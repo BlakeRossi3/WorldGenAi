@@ -2,7 +2,7 @@ import { Application, Container, Graphics } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import type { WorldDocument } from '#lib/data/contract.ts';
 import { atlas } from './palette.ts';
-import { cellPolygon, riverSegments, uniqueEdges } from './cells.ts';
+import { cellEdges, cellPolygon, riverPaths, smooth } from './cells.ts';
 
 /** Owns the PixiJS canvas for one world: pan/zoom viewport, terrain clipped to the map, and the frame. */
 export class MapRenderer {
@@ -65,7 +65,7 @@ export class MapRenderer {
 		if (this.viewport) this.app.destroy(true, { children: true });
 	}
 
-	/** Land over sea (lakes are the gaps), rivers, and the optional mesh overlay, clipped to the map. */
+	/** Land over sea (lakes are the gaps), inked shorelines, rivers, and the optional mesh overlay, clipped to the map. */
 	private terrain(world: WorldDocument, showMesh: boolean): Container {
 		const { mesh, map } = world;
 		const land = new Graphics();
@@ -74,29 +74,37 @@ export class MapRenderer {
 		}
 		land.fill(atlas.parchment);
 
-		const rivers = new Graphics();
-		const r = riverSegments(mesh, map.riverFlux);
-		for (let i = 0; i < r.length; i += 5) {
-			rivers.moveTo(r[i], r[i + 1]).lineTo(r[i + 2], r[i + 3]);
-			rivers.stroke({ width: r[i + 4], color: atlas.river, cap: 'round' });
-		}
-
-		const lines = new Graphics();
-		const edges = uniqueEdges(mesh);
+		// One pass over the edges gives both the debug mesh and the shorelines (land next to ocean or lake).
 		const v = mesh.vertices;
-		for (let i = 0; i < edges.length; i += 2) {
-			lines
-				.moveTo(v[edges[i] * 2], v[edges[i] * 2 + 1])
-				.lineTo(v[edges[i + 1] * 2], v[edges[i + 1] * 2 + 1]);
+		const shore = new Graphics();
+		const lines = new Graphics();
+		const edges = cellEdges(mesh);
+		for (let i = 0; i < edges.length; i += 4) {
+			const [a, b, c1, c2] = [edges[i] * 2, edges[i + 1] * 2, edges[i + 2], edges[i + 3]];
+			lines.moveTo(v[a], v[a + 1]).lineTo(v[b], v[b + 1]);
+			if (c2 >= 0 && (mesh.water[c1] === 0) !== (mesh.water[c2] === 0)) {
+				shore.moveTo(v[a], v[a + 1]).lineTo(v[b], v[b + 1]);
+			}
 		}
+		shore.stroke({ width: 1.1, color: atlas.ink, cap: 'round', join: 'round' });
 		// pixelLine keeps the overlay 1px wide at every zoom level.
 		lines.stroke({ width: 1, color: atlas.inkFaded, alpha: 0.4, pixelLine: true });
 		lines.visible = showMesh;
 		this.meshLines = lines;
 
+		// Short strokes with interpolated widths make each smoothed river taper continuously.
+		const rivers = new Graphics();
+		for (const path of riverPaths(mesh, map.riverFlux)) {
+			const p = smooth(path);
+			for (let i = 0; i + 3 < p.length; i += 3) {
+				rivers.moveTo(p[i], p[i + 1]).lineTo(p[i + 3], p[i + 4]);
+				rivers.stroke({ width: (p[i + 2] + p[i + 5]) / 2, color: atlas.river, cap: 'round' });
+			}
+		}
+
 		const mask = new Graphics().rect(0, 0, map.width, map.height).fill(0xffffff);
 		const terrain = new Container();
-		terrain.addChild(land, rivers, lines, mask);
+		terrain.addChild(land, rivers, shore, lines, mask);
 		terrain.mask = mask;
 		return terrain;
 	}

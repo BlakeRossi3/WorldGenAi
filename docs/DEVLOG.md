@@ -104,3 +104,14 @@ Blake: "rivers should always flow from higher elevation to lower elevation."
   before the fix (e.g. seed 7, region 1954 drained uphill) and passes after it.
 
 **Goldens**: engine **0.4.0 → 0.5.0** (land elevations change where depressions were filled).
+- RENDER-005: rivers are traced as courses from each source down to the shore or the confluence, smoothed with
+  Catmull-Rom and drawn as short strokes with interpolated width, so they taper toward their sources. Coastlines
+  and lake shores are inked; one shared-edge pass (`cellEdges`) feeds both the shores and the debug mesh overlay,
+  replacing `uniqueEdges` and `riverSegments`.
+- Tests: 56 engine, 11 web.
+
+**Review** (before `…-hyd001-gallery.jpg`, after `…-render005-gallery.jpg`, zoom `…-render005-rivers-zoom.jpg`):
+rivers now read as continuous water courses instead of cell-to-cell zigzags. Shores show the Voronoi polygon edges
+up close; noisy coastlines (RENDER-002) fix that. Drainage is still radial because the terrain is one dome.
+
+**Next**: WG-004 Mask/Smooth, WG-005 templates as data, WG-006 three archetypes.

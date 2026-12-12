@@ -27,7 +27,7 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 
 ### Water (pulled forward from M2 at Blake's request)
 - [x] HYD-001 Drainage and rivers — priority flood (depression filling, flow direction), flux accumulation, rivers above a flux threshold, contract v4 (`water`, `downstream`, `flux`), rivers drawn with width ∝ √flux. *Done 2026-12-12.*
-- [ ] RENDER-005 Beautiful rivers — AC: rivers assembled into polylines and drawn as smooth tapered curves (Catmull-Rom or quadratic), joining cleanly at confluences, meeting coasts and lakes at the shore; lake shores inked; before/after screenshots.
+- [x] RENDER-005 Beautiful rivers — AC: rivers assembled into polylines and drawn as smooth tapered curves (Catmull-Rom or quadratic), joining cleanly at confluences, meeting coasts and lakes at the shore; lake shores inked; before/after screenshots.
 - [ ] HYD-002 Rainfall instead of uniform flux (moved from M2 when ready) — AC: wind direction per world, moisture carried from the sea and dropped on windward slopes (rain shadow); flux weighted by rainfall; visibly drier leeward rivers.
 
 ### Look
