@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Chronicler heightmap template",
+  "description": "Editor help only; TerrainTemplate.Parse is the real validator. Every parameter is a [min, max] range sampled per world.",
+  "type": "object",
+  "required": ["archetype", "steps"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "archetype": { "type": "string", "pattern": "^[a-z]+(-[a-z]+)*$" },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["op"],
+        "properties": {
+          "op": { "enum": ["hill", "pit", "range", "trough", "noise", "mask", "smooth"] },
+          "count": { "$ref": "#/$defs/range" }, "x": { "$ref": "#/$defs/range" }, "y": { "$ref": "#/$defs/range" },
+          "toX": { "$ref": "#/$defs/range" }, "toY": { "$ref": "#/$defs/range" }, "height": { "$ref": "#/$defs/range" },
+          "decay": { "$ref": "#/$defs/range" }, "amplitude": { "$ref": "#/$defs/range" }, "scale": { "$ref": "#/$defs/range" },
+          "strength": { "$ref": "#/$defs/range" }, "passes": { "$ref": "#/$defs/range" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "$defs": { "range": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 } }
+}

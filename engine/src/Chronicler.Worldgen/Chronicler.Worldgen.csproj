@@ -3,5 +3,6 @@
   <ItemGroup>
     <ProjectReference Include="../Chronicler.Core/Chronicler.Core.csproj" />
     <ProjectReference Include="../Chronicler.Geometry/Chronicler.Geometry.csproj" />
+    <EmbeddedResource Include="Templates/*.json" LogicalName="templates/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

@@ -17,7 +17,7 @@ public static class WorldExporter
             ContractInfo.SchemaVersion,
             EngineInfo.EngineVersion,
             world.Seed.Value,
-            new MapInfo(world.Settings.Width, world.Settings.Height, world.Settings.Spacing, Heightmap.SeaLevel, Hydrology.RiverFlux),
+            new MapInfo(world.Settings.Width, world.Settings.Height, world.Settings.Spacing, Heightmap.SeaLevel, Hydrology.RiverFlux, world.Archetype),
             ToCellMesh(world));
     }
 

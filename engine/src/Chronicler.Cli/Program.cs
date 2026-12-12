@@ -10,14 +10,16 @@ var outOption = new Option<FileInfo?>("--out", "-o") { Description = "Output JSO
 var widthOption = new Option<double>("--width") { Description = "Map width in map units.", DefaultValueFactory = _ => WorldGenSettings.Default.Width };
 var heightOption = new Option<double>("--height") { Description = "Map height in map units.", DefaultValueFactory = _ => WorldGenSettings.Default.Height };
 var spacingOption = new Option<double>("--spacing") { Description = "Minimum distance between mesh points.", DefaultValueFactory = _ => WorldGenSettings.Default.Spacing };
+var archetypeOption = new Option<string?>("--archetype", "-a") { Description = "Terrain archetype; omit to let the seed choose." };
+archetypeOption.AcceptOnlyFromAmong([.. TerrainTemplate.All.Select(t => t.Archetype)]);
 
 var gen = new Command("gen", "Generate a world and write it as JSON.")
 {
-    seedOption, outOption, widthOption, heightOption, spacingOption,
+    seedOption, outOption, widthOption, heightOption, spacingOption, archetypeOption,
 };
 gen.SetAction(parse =>
 {
-    var settings = new WorldGenSettings(parse.GetValue(widthOption), parse.GetValue(heightOption), parse.GetValue(spacingOption));
+    var settings = new WorldGenSettings(parse.GetValue(widthOption), parse.GetValue(heightOption), parse.GetValue(spacingOption), Archetype: parse.GetValue(archetypeOption));
     var seed = new WorldSeed(parse.GetValue(seedOption));
     long start = Stopwatch.GetTimestamp();
     GeneratedWorld world = WorldGenerator.Generate(seed, settings);
@@ -36,7 +38,7 @@ gen.SetAction(parse =>
         File.WriteAllBytes(output.FullName, json);
     }
     Console.Error.WriteLine(string.Create(CultureInfo.InvariantCulture,
-        $"seed {seed}: {world.CellCount} cells, {json.Length / 1024.0:F1} KiB, {elapsed.TotalMilliseconds:F0} ms{(output is null ? "" : $" -> {output.FullName}")}"));
+        $"seed {seed} ({world.Archetype}): {world.CellCount} cells, {json.Length / 1024.0:F1} KiB, {elapsed.TotalMilliseconds:F0} ms{(output is null ? "" : $" -> {output.FullName}")}"));
     return 0;
 });
 
@@ -51,5 +53,28 @@ types.SetAction(parse =>
     return 0;
 });
 
-var root = new RootCommand("Chronicler: generates fantasy worlds and their histories.") { gen, types };
+var templateFiles = new Argument<FileInfo[]>("files") { Description = "Template JSON files.", Arity = ArgumentArity.OneOrMore };
+var validate = new Command("validate", "Check heightmap template files; errors name the step and parameter.") { templateFiles };
+validate.SetAction(parse =>
+{
+    int failed = 0;
+    foreach (FileInfo file in parse.GetValue(templateFiles)!)
+    {
+        try
+        {
+            Console.Error.WriteLine($"ok {TerrainTemplate.Parse(File.ReadAllBytes(file.FullName), file.Name).Archetype}");
+        }
+        catch (FormatException e)
+        {
+            Console.Error.WriteLine(e.Message);
+            failed++;
+        }
+    }
+    return failed == 0 ? 0 : 1;
+});
+
+var root = new RootCommand("Chronicler: generates fantasy worlds and their histories.")
+{
+    gen, types, new Command("templates", "Heightmap template tools.") { validate },
+};
 return root.Parse(args).Invoke();

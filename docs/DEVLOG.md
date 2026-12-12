@@ -115,3 +115,28 @@ rivers now read as continuous water courses instead of cell-to-cell zigzags. Sho
 up close; noisy coastlines (RENDER-002) fix that. Drainage is still radial because the terrain is one dome.
 
 **Next**: WG-004 Mask/Smooth, WG-005 templates as data, WG-006 three archetypes.
+
+## 2026-12-12 (session 6) — Archetypes: WG-003, WG-004, WG-005, WG-006
+**Shipped**
+- WG-003/004: `Trough` (a strait is a deep trough cut coast to coast), `Mask` (edge fade), `Smooth`, and the noise
+  texture as a `Noise` primitive. Tests: a coast-to-coast trough splits one landmass into two; mask fades the edges and
+  keeps the center; smooth spreads a spike over exactly its neighbors.
+- WG-005: `TerrainTemplate` loads embedded JSON recipes with `[min, max]` parameter ranges (D-014);
+  `chronicler templates validate <files>`; errors name file, step and parameter (5 rejection tests).
+- WG-006: *great-continent*, *twin-kingdoms*, *archipelago* replace the placeholder terrain. The archetype is chosen
+  from the new `"archetype"` stream or `--archetype`; contract **v5** exports `map.archetype`, shown in the web header.
+  Tests: land share per archetype stays in its band on 4 seeds; twin kingdoms always has two large realms; naming a
+  seed's own archetype changes nothing.
+- Tests: 70 engine, 11 web. Export tests now read `ContractInfo.SchemaVersion` instead of a literal.
+
+**Goldens**: engine **0.5.0 → 0.6.0** (new terrain for every seed).
+
+**Review**: tuned on 8 seeds per archetype with a scratch preview renderer, then checked in the app
+(`docs/devlog/2026-12-12-wg006-gallery.jpg`: seeds 1, 7, 42 archipelago; 1337 twin kingdoms; 3, 5 great continent).
+First pass was too small and too round (25–35% land), the twin-kingdom gap was a sea rather than a strait, and the
+archipelago overshot to 5–13% land; all retuned. Drainage is no longer radial. Weak spots: great-continent outlines
+are still compact, the mask makes some coasts boxy, and there are single-cell islets (WG-008).
+
+**Trim**: worldgen tests share one fixture (mesh, `CellNear`, `Landmasses`) instead of three copies.
+
+**Next**: WG-008 coastline cleanup, WG-009 landmass ids and coast distance, RENDER-002 noisy coastlines.

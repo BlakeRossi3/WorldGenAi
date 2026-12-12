@@ -40,6 +40,7 @@
 	<header>
 		<a href={resolve('/')} class="home">Chronicler</a>
 		<span class="seed">World {data.seed}</span>
+		<span class="archetype">{data.world.map.archetype.replaceAll('-', ' ')}</span>
 		<span class="meta">
 			{data.world.mesh.cellCount.toLocaleString()} cells · engine {data.world.engineVersion}
 		</span>
@@ -87,6 +88,10 @@
 	}
 	.meta {
 		color: var(--ink-faded);
+	}
+	.archetype {
+		font-style: italic;
+		text-transform: capitalize;
 	}
 	.toggle {
 		display: inline-flex;

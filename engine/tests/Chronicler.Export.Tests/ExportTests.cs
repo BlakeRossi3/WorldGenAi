@@ -31,7 +31,7 @@ public class ExportTests
         WorldDocument doc = WorldExporter.ToDocument(WorldGenerator.Generate(new WorldSeed(7), Small));
         byte[] json = WorldExporter.ToJsonBytes(doc);
         string text = Encoding.UTF8.GetString(json);
-        Assert.StartsWith("{\"schemaVersion\":4,", text, StringComparison.Ordinal);
+        Assert.StartsWith($"{{\"schemaVersion\":{ContractInfo.SchemaVersion},", text, StringComparison.Ordinal);
 
         WorldDocument? back = WorldExporter.FromJson(json);
         Assert.NotNull(back);
@@ -44,7 +44,7 @@ public class ExportTests
     public void TypeScript_module_declares_every_contract_type()
     {
         string ts = ContractTypeScript.Generate();
-        Assert.Contains("export const SCHEMA_VERSION = 4;", ts, StringComparison.Ordinal);
+        Assert.Contains($"export const SCHEMA_VERSION = {ContractInfo.SchemaVersion};", ts, StringComparison.Ordinal);
         Assert.Contains("export interface WorldDocument {", ts, StringComparison.Ordinal);
         Assert.Contains("  mesh: CellMesh;", ts, StringComparison.Ordinal);
         Assert.Contains("  cellVertices: number[];", ts, StringComparison.Ordinal);

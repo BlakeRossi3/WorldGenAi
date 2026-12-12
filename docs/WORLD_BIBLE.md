@@ -9,6 +9,11 @@ Everything here must be **original**: no names, houses, places or terms from exi
 - Lakes sit in real basins; a lake's outlet is lower than its surface. Lakes under 6 cells are not drawn.
 - Every river reaches the sea, possibly through lakes. Rivers widen downstream.
 
+## Archetypes (enforced by templates and tests)
+Every world is one of: **Great Continent** (one broad landmass with bays and peninsulas, 28–55% land),
+**Twin Kingdoms** (two large realms across a narrow strait, the natural chokepoint), **Archipelago** (several large
+islands and islets, 15–40% land). Recipes: `engine/src/Chronicler.Worldgen/Templates/`.
+
 ## Time (M4)
 - One tick = one season; four seasons per year; histories run ~500 years.
 - Dates: `Year N, Season` counted from a founding event; each world names its own calendar (M3).

@@ -5,7 +5,8 @@ namespace Chronicler.Worldgen;
 /// <param name="Height">Map height in map units.</param>
 /// <param name="Spacing">Minimum distance between mesh points; smaller means more, finer cells.</param>
 /// <param name="RelaxIterations">Lloyd relaxation passes applied to the sites (0 disables).</param>
-public sealed record WorldGenSettings(double Width, double Height, double Spacing, int RelaxIterations = 1)
+/// <param name="Archetype">Terrain archetype (see <see cref="TerrainTemplate.All"/>); null lets the seed choose.</param>
+public sealed record WorldGenSettings(double Width, double Height, double Spacing, int RelaxIterations = 1, string? Archetype = null)
 {
     /// <summary>The default 16:10 map with roughly 11k cells.</summary>
     public static WorldGenSettings Default { get; } = new(1600, 1000, 9.5);

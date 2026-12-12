@@ -1,0 +1,15 @@
+{
+  "$schema": "schema/template.schema.json",
+  "archetype": "archipelago",
+  "steps": [
+    // Many islands of mixed size, a few long ridges, then channels cut between them.
+    { "op": "hill", "count": [11, 14], "x": [0.1, 0.9], "y": [0.12, 0.88], "height": [0.4, 0.55], "decay": [0.86, 0.88] },
+    { "op": "range", "count": [2, 3], "x": [0.15, 0.85], "y": [0.2, 0.8], "toX": [0.15, 0.85], "toY": [0.2, 0.8], "height": [0.2, 0.3], "decay": [0.75, 0.8] },
+    { "op": "hill", "count": [8, 12], "x": [0.06, 0.94], "y": [0.08, 0.92], "height": [0.25, 0.35], "decay": [0.75, 0.8] },
+    { "op": "pit", "count": [3, 5], "x": [0.15, 0.85], "y": [0.15, 0.85], "height": [0.15, 0.3], "decay": [0.8, 0.85] },
+    { "op": "mask", "strength": [0.4, 0.5] },
+    { "op": "noise", "amplitude": [0.06, 0.08], "scale": [110, 150] },
+    { "op": "trough", "count": [1, 2], "x": [0.1, 0.9], "y": [0, 0.05], "toX": [0.1, 0.9], "toY": [0.95, 1], "height": [0.35, 0.45], "decay": [0.62, 0.68] },
+    { "op": "trough", "count": [1, 1], "x": [0, 0.05], "y": [0.1, 0.9], "toX": [0.95, 1], "toY": [0.1, 0.9], "height": [0.35, 0.45], "decay": [0.62, 0.68] }
+  ]
+}

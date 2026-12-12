@@ -22,7 +22,8 @@ public sealed record MapInfo(
     [property: Description("Height in map units.")] double Height,
     [property: Description("Minimum distance between mesh sites, in map units.")] double Spacing,
     [property: Description("Cells with elevation above this are land (unless they hold a lake).")] double SeaLevel,
-    [property: Description("Land cells with at least this much flux carry a river.")] int RiverFlux);
+    [property: Description("Land cells with at least this much flux carry a river.")] int RiverFlux,
+    [property: Description("Terrain archetype id, e.g. \"great-continent\".")] string Archetype);
 
 /// <summary>The map's Voronoi cells in compressed-sparse-row form.</summary>
 [Description("The map's Voronoi cells in compressed-sparse-row form. Cell i's polygon is vertices[cellVertices[cellOffsets[i] .. cellOffsets[i+1]-1]]. Cells along the map edge extend slightly past it; clip to the map rectangle when drawing.")]
@@ -42,5 +43,5 @@ public sealed record CellMesh(
 public static class ContractInfo
 {
     /// <summary>Current version of the JSON shape. Bump on any breaking or additive change to the records.</summary>
-    public const int SchemaVersion = 4;
+    public const int SchemaVersion = 5;
 }

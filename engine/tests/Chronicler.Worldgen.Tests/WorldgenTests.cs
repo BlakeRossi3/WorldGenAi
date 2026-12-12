@@ -1,27 +1,123 @@
+using System.Text;
 using Chronicler.Core;
 using Chronicler.Core.Random;
 using Chronicler.Geometry;
+using static Chronicler.Worldgen.Tests.Fixture;
 
 namespace Chronicler.Worldgen.Tests;
 
-public class HeightmapTests
+/// <summary>A small 200×120 mesh and helpers shared by the tests below.</summary>
+internal static class Fixture
 {
-    private static readonly DualMesh Mesh = DualMeshBuilder.Build(
+    public static readonly DualMesh Mesh = DualMeshBuilder.Build(
         BoundaryPoints.Generate(200, 120, 5),
         PoissonDiscSampler.Sample(new Pcg32(1, 1), 200, 120, 5));
 
-    private static int CenterCell()
+    public static int CellNear(double x, double y) =>
+        Enumerable.Range(Mesh.BoundaryRegionCount, Mesh.SolidRegionCount - Mesh.BoundaryRegionCount)
+            .MinBy(r => Mesh.RegionPosition(r).DistanceSquaredTo(new Vec2(x, y)));
+
+    /// <summary>Sizes (in cells) of the connected land areas, largest first.</summary>
+    public static List<int> Landmasses(DualMesh mesh, float[] elevation)
     {
-        var center = new Vec2(100, 60);
-        return Enumerable.Range(Mesh.BoundaryRegionCount, Mesh.SolidRegionCount - Mesh.BoundaryRegionCount)
-            .MinBy(r => Mesh.RegionPosition(r).DistanceSquaredTo(center));
+        bool[] seen = new bool[mesh.RegionCount];
+        var sizes = new List<int>();
+        var neighbors = new List<int>();
+        for (int start = mesh.BoundaryRegionCount; start < mesh.SolidRegionCount; start++)
+        {
+            if (seen[start] || elevation[start] <= Heightmap.SeaLevel)
+            {
+                continue;
+            }
+            int size = 0;
+            var queue = new Queue<int>([start]);
+            seen[start] = true;
+            while (queue.TryDequeue(out int r))
+            {
+                size++;
+                neighbors.Clear();
+                mesh.RegionsAroundRegion(r, neighbors);
+                foreach (int n in neighbors.Where(n => n < mesh.SolidRegionCount && !seen[n] && elevation[n] > Heightmap.SeaLevel))
+                {
+                    seen[n] = true;
+                    queue.Enqueue(n);
+                }
+            }
+            sizes.Add(size);
+        }
+        return [.. sizes.OrderDescending()];
+    }
+}
+
+public class TemplateTests
+{
+    [Fact]
+    public void Built_in_templates_load()
+    {
+        Assert.Equal(["archipelago", "great-continent", "twin-kingdoms"], TerrainTemplate.All.Select(t => t.Archetype));
     }
 
+    [Theory]
+    [InlineData("""{ "archetype": "x", "steps": [{ "op": "mask", "strength": [0, 1] }, { "op": "hill", "count": [1, 1], "x": [0, 1], "y": [0, 1], "height": [0.5, 0.5], "decay": [0.9, 1.5] }] }""", "t.json: step 2 (hill): \"decay\" must be [min, max]")]
+    [InlineData("""{ "archetype": "x", "steps": [{ "op": "smooth", "passes": [1, 1], "hieght": [1, 1] }] }""", "t.json: step 1 (smooth): unknown parameter \"hieght\"")]
+    [InlineData("""{ "archetype": "x", "steps": [{ "op": "volcano" }] }""", "t.json: step 1: \"op\" must be one of")]
+    [InlineData("""{ "archetype": "x", "steps": [{ "op": "mask", "strength": [0.9, 0.1] }] }""", "t.json: step 1 (mask): \"strength\" must be")]
+    [InlineData("""{ "steps": [] }""", "t.json: needs \"archetype\"")]
+    public void Invalid_templates_are_rejected_with_the_step_and_parameter(string json, string message)
+    {
+        var e = Assert.Throws<FormatException>(() => TerrainTemplate.Parse(Encoding.UTF8.GetBytes(json), "t.json"));
+        Assert.StartsWith(message, e.Message, StringComparison.Ordinal);
+    }
+}
+
+public class ArchetypeTests
+{
+    [Fact]
+    public void Generation_is_deterministic()
+    {
+        Assert.Equal(WorldGenerator.Generate(new WorldSeed(42)).Elevation, WorldGenerator.Generate(new WorldSeed(42)).Elevation);
+    }
+
+    [Fact]
+    public void Naming_the_seed_s_own_archetype_changes_nothing()
+    {
+        GeneratedWorld chosen = WorldGenerator.Generate(new WorldSeed(5));
+        GeneratedWorld named = WorldGenerator.Generate(new WorldSeed(5), WorldGenSettings.Default with { Archetype = chosen.Archetype });
+        Assert.Equal(chosen.Elevation, named.Elevation);
+    }
+
+    [Theory]
+    [InlineData("great-continent", 0.28, 0.55)]
+    [InlineData("twin-kingdoms", 0.25, 0.5)]
+    [InlineData("archipelago", 0.15, 0.4)]
+    public void Each_archetype_keeps_its_land_share(string archetype, double min, double max)
+    {
+        foreach (uint seed in new uint[] { 1, 2, 3, 4 })
+        {
+            GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed), WorldGenSettings.Default with { Archetype = archetype });
+            Assert.InRange(world.Water.Cover.Count(c => c == Water.Land) / (double)world.CellCount, min, max);
+        }
+    }
+
+    [Fact]
+    public void Twin_kingdoms_are_two_large_realms()
+    {
+        foreach (uint seed in new uint[] { 1, 2, 3, 4 })
+        {
+            GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed), WorldGenSettings.Default with { Archetype = "twin-kingdoms" });
+            List<int> sizes = Landmasses(world.Mesh, world.Elevation);
+            Assert.True(sizes[1] > sizes.Sum() / 4, $"seed {seed}: landmasses {string.Join(", ", sizes.Take(3))}");
+        }
+    }
+}
+
+public class PrimitiveTests
+{
     [Fact]
     public void Hill_peaks_at_start_and_falls_off_with_distance()
     {
         float[] elevation = new float[Mesh.RegionCount];
-        int start = CenterCell();
+        int start = CellNear(100, 60);
         Heightmap.Hill(Mesh, elevation, new Pcg32(5, 5), start, height: 0.8f, decay: 0.9f);
 
         Assert.Equal(0.8f, elevation[start]);
@@ -39,32 +135,21 @@ public class HeightmapTests
         float[] elevation = new float[Mesh.RegionCount];
         for (int i = 0; i < 3; i++)
         {
-            Heightmap.Hill(Mesh, elevation, new Pcg32(9, 9), CenterCell(), height: 0.7f, decay: 0.98f);
+            Heightmap.Hill(Mesh, elevation, new Pcg32(9, 9), CellNear(100, 60), height: 0.7f, decay: 0.98f);
         }
         Assert.All(elevation, e => Assert.InRange(e, 0f, 1f));
         Assert.All(Enumerable.Range(0, Mesh.BoundaryRegionCount), r => Assert.Equal(0f, elevation[r]));
     }
 
     [Fact]
-    public void Generated_worlds_have_land_and_sea_and_are_deterministic()
+    public void Trough_cut_coast_to_coast_splits_a_landmass()
     {
-        GeneratedWorld a = WorldGenerator.Generate(new WorldSeed(42));
-        GeneratedWorld b = WorldGenerator.Generate(new WorldSeed(42));
-        Assert.Equal(a.Elevation, b.Elevation);
-        double land = a.Elevation.Count(e => e > Heightmap.SeaLevel) / (double)a.CellCount;
-        Assert.InRange(land, 0.15, 0.7);
+        float[] elevation = new float[Mesh.RegionCount];
+        Array.Fill(elevation, 0.5f, Mesh.BoundaryRegionCount, Mesh.SolidRegionCount - Mesh.BoundaryRegionCount);
+        Assert.Single(Landmasses(Mesh, elevation));
+        Heightmap.Trough(Mesh, elevation, new Pcg32(6, 6), CellNear(100, 0), CellNear(100, 120), depth: 0.9f, decay: 0.5f);
+        Assert.Equal(2, Landmasses(Mesh, elevation).Count(size => size > 100));
     }
-}
-
-public class PrimitiveTests
-{
-    private static readonly DualMesh Mesh = DualMeshBuilder.Build(
-        BoundaryPoints.Generate(200, 120, 5),
-        PoissonDiscSampler.Sample(new Pcg32(1, 1), 200, 120, 5));
-
-    private static int CellNear(double x, double y) =>
-        Enumerable.Range(Mesh.BoundaryRegionCount, Mesh.SolidRegionCount - Mesh.BoundaryRegionCount)
-            .MinBy(r => Mesh.RegionPosition(r).DistanceSquaredTo(new Vec2(x, y)));
 
     [Fact]
     public void Pit_lowers_around_its_center()
@@ -74,6 +159,32 @@ public class PrimitiveTests
         Heightmap.Pit(Mesh, elevation, new Pcg32(2, 2), center, depth: 0.3f, decay: 0.8f);
         Assert.Equal(0.2f, elevation[center], 5);
         Assert.Equal(elevation.Min(), elevation[center]);
+    }
+
+    [Fact]
+    public void Mask_keeps_the_center_and_fades_the_edges()
+    {
+        float[] elevation = Enumerable.Repeat(0.5f, Mesh.RegionCount).ToArray();
+        Heightmap.Mask(Mesh, elevation, 200, 120, strength: 1);
+        Assert.InRange(elevation[CellNear(100, 60)], 0.48f, 0.5f);
+        Assert.True(elevation[CellNear(3, 60)] < 0.1f);
+        Assert.True(elevation[CellNear(100, 2)] < 0.1f);
+    }
+
+    [Fact]
+    public void Smooth_spreads_a_spike_over_its_neighbors()
+    {
+        float[] elevation = new float[Mesh.RegionCount];
+        int spike = CellNear(100, 60);
+        elevation[spike] = 1;
+        var neighbors = new List<int>();
+        Mesh.RegionsAroundRegion(spike, neighbors);
+
+        Heightmap.Smooth(Mesh, elevation, passes: 1);
+
+        Assert.Equal(1f / (neighbors.Count + 1), elevation[spike], 5);
+        Assert.All(neighbors, n => Assert.True(elevation[n] > 0));
+        Assert.Equal(neighbors.Count + 1, elevation.Count(e => e > 0));
     }
 
     [Fact]
@@ -154,15 +265,13 @@ public class HydrologyTests
     [Fact]
     public void Inland_basin_becomes_a_lake()
     {
-        DualMesh mesh = DualMeshBuilder.Build(BoundaryPoints.Generate(200, 120, 5), PoissonDiscSampler.Sample(new Pcg32(1, 1), 200, 120, 5));
-        float[] elevation = new float[mesh.RegionCount];
-        int center = Enumerable.Range(mesh.BoundaryRegionCount, mesh.SolidRegionCount - mesh.BoundaryRegionCount)
-            .MinBy(r => mesh.RegionPosition(r).DistanceSquaredTo(new Vec2(100, 60)));
+        float[] elevation = new float[Mesh.RegionCount];
+        int center = CellNear(100, 60);
         var rng = new Pcg32(4, 4);
-        Heightmap.Hill(mesh, elevation, rng, center, 0.8f, 0.97f);
-        Heightmap.Pit(mesh, elevation, rng, center, 0.4f, 0.6f); // steep and narrow: a closed basin
+        Heightmap.Hill(Mesh, elevation, rng, center, 0.8f, 0.97f);
+        Heightmap.Pit(Mesh, elevation, rng, center, 0.4f, 0.6f); // steep and narrow: a closed basin
 
-        Hydrology h = Hydrology.Compute(mesh, elevation);
+        Hydrology h = Hydrology.Compute(Mesh, elevation);
         Assert.Equal(Water.Lake, h.Cover[center]);
         Assert.True(h.Cover.Count(c => c == Water.Lake) >= 6, "lakes below the minimum size are dropped");
         Assert.Contains(Water.Land, h.Cover);

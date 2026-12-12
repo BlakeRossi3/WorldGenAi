@@ -24,6 +24,59 @@ public static class Heightmap
     public static void Range(DualMesh mesh, float[] elevation, Pcg32 rng, int from, int to, float height, float decay) =>
         Spread(mesh, elevation, rng, Path(mesh, rng, from, to), height, decay);
 
+    /// <summary>Lowers a channel along a wandering path; cut deep from coast to coast, it becomes a strait.</summary>
+    public static void Trough(DualMesh mesh, float[] elevation, Pcg32 rng, int from, int to, float depth, float decay) =>
+        Spread(mesh, elevation, rng, Path(mesh, rng, from, to), -depth, decay);
+
+    /// <summary>Adds fractal simplex noise of the given amplitude; <paramref name="scale"/> is its feature size in map units.</summary>
+    public static void Noise(DualMesh mesh, float[] elevation, Pcg32 rng, float amplitude, float scale)
+    {
+        var noise = new SimplexNoise(rng);
+        for (int r = mesh.BoundaryRegionCount; r < mesh.SolidRegionCount; r++)
+        {
+            Vec2 p = mesh.RegionPosition(r);
+            elevation[r] = Math.Clamp(elevation[r] + (amplitude * (float)noise.Fractal(p.X / scale, p.Y / scale, 4)), 0f, 1f);
+        }
+    }
+
+    /// <summary>
+    /// Fades elevation toward the map edges: each cell is scaled by (1 − nx²)(1 − ny²), where nx and ny run from −1 to 1
+    /// across the map, blended in by <paramref name="strength"/> (0 = no change, 1 = full fade).
+    /// Keeps land off the map frame.
+    /// </summary>
+    public static void Mask(DualMesh mesh, float[] elevation, double width, double height, float strength)
+    {
+        for (int r = mesh.BoundaryRegionCount; r < mesh.SolidRegionCount; r++)
+        {
+            Vec2 p = mesh.RegionPosition(r);
+            double nx = (2 * p.X / width) - 1, ny = (2 * p.Y / height) - 1;
+            double fade = Math.Clamp((1 - (nx * nx)) * (1 - (ny * ny)), 0, 1);
+            elevation[r] *= (float)(1 - (strength * (1 - fade)));
+        }
+    }
+
+    /// <summary>Replaces each cell with the mean of itself and its neighbors, <paramref name="passes"/> times.</summary>
+    public static void Smooth(DualMesh mesh, float[] elevation, int passes)
+    {
+        float[] next = new float[elevation.Length];
+        var neighbors = new List<int>(8);
+        for (int pass = 0; pass < passes; pass++)
+        {
+            for (int r = mesh.BoundaryRegionCount; r < mesh.SolidRegionCount; r++)
+            {
+                neighbors.Clear();
+                mesh.RegionsAroundRegion(r, neighbors);
+                float sum = elevation[r];
+                foreach (int n in neighbors)
+                {
+                    sum += n == mesh.GhostRegion ? 0 : elevation[n];
+                }
+                next[r] = sum / (neighbors.Count + 1);
+            }
+            Array.Copy(next, mesh.BoundaryRegionCount, elevation, mesh.BoundaryRegionCount, mesh.SolidRegionCount - mesh.BoundaryRegionCount);
+        }
+    }
+
     /// <summary>
     /// Adds <paramref name="delta"/> to every start region; each further ring of neighbors gets the previous ring's
     /// change × <paramref name="decay"/> × a ±10% jitter (never more than its parent), until it fades out.

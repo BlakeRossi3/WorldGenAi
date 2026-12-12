@@ -119,3 +119,12 @@ Consequences: drainage always reaches the sea with no cycles (tested); rivers fl
 *Amended same day (Blake):* routing on the filled surface let raw terrain climb out of filled hollows, so non-lake
 land is now raised to its filled level. Every land cell is strictly higher than its downstream cell (tested on 4 seeds). The
 contract carries raw `downstream`/`flux`, so the web decides how rivers look.
+
+## D-014: Heightmap templates are JSON recipes; archetype has its own stream (2026-12-12)
+Each archetype is one embedded `Templates/<id>.json`: ordered steps (`hill`, `pit`, `range`, `trough`, `noise`,
+`mask`, `smooth`) whose parameters are all `[min, max]` ranges sampled per world. `TerrainTemplate.Parse` is the
+validator (errors name file, step and parameter); the JSON schema is editor help only, so no validator dependency.
+Unknown parameters are errors (typos fail loudly). Parameters are drawn in the order `Apply` reads them, so that order
+is part of the determinism contract. The archetype comes from its own `"archetype"` stream, so `--archetype` with a
+seed's own archetype gives the identical world (tested). A strait is a deep `trough` drawn coast to coast, not a
+separate primitive. Adding a template changes which archetype some seeds get: that is an engine-version bump.
