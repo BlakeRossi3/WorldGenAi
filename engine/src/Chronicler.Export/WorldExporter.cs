@@ -20,7 +20,8 @@ public static class WorldExporter
             new MapInfo(world.Settings.Width, world.Settings.Height, world.Settings.Spacing, Heightmap.SeaLevel, Hydrology.RiverFlux, world.Archetype,
                 TerrainDetail.KilometresPerUnit, TerrainDetail.MetresPerElevation, TerrainDetail.TileSize, TerrainDetail.MaxZoom),
             ToCellMesh(world),
-            [.. world.Volcanoes.Select(v => new VolcanoInfo(v.Region - world.Mesh.BoundaryRegionCount, v.Active))]);
+            [.. world.Volcanoes.Select(v => new VolcanoInfo(v.Region - world.Mesh.BoundaryRegionCount, v.Active))],
+            [.. world.Rivers.Select(r => new RiverInfo([.. r.Points.Where((_, i) => i % Rivers.Stride != 3)]))]);
     }
 
     /// <summary>Serializes a document to compact UTF-8 JSON. Byte-identical for identical documents.</summary>

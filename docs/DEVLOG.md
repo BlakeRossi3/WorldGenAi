@@ -193,3 +193,20 @@ two; at 1 m/px a straight crease can show along a mesh triangle edge; rivers are
 valleys; ground is bare until ground cover (ZOOM-004).
 
 **Next**: ZOOM-006 close-up polish (speed, creases, river valleys), CLIM-001 temperature, WG-012 reefs.
+
+## 2026-12-12 (session 7, cont.) — Close-up polish (ZOOM-006)
+**Shipped**
+- Speed: tiles are 23–32 ms in a Release build (the 60–130 ms earlier came from a Debug API). The coarse field is
+  sampled once per world onto a grid (half the cell spacing), so tiles no longer search the mesh per pixel.
+- No creases: the grid is read with Catmull-Rom (C1), and ridged noise uses a soft |n| so broad crests are rounded.
+- Rivers (D-018): `Rivers.Trace` replaces the web's tracer; contract **v8** exports the courses. Tiles fade detail into
+  valley floors around each course and cut the bed to its surface. Web: rivers drawn from the export; foam on shores.
+- Tests: 84 engine (river surfaces never rise; beds at or below the surface in tiles), 17 web.
+
+**Goldens**: engine **0.9.0 → 0.10.0**.
+
+**Review**: zoomed a river, the inlet coast and the volcano on seed 42. First valley attempt cut narrow trenches
+where the detail noise was high and left the river above the ground where it was low; fading the detail across the
+valley fixed both. Straight lines at 1 m/px turned out to be ridged-noise crests, fixed with the soft |n|.
+
+**Next**: ZOOM-007 animated water (Blake asked for it during this session), ZOOM-008 meanders, CLIM-001.

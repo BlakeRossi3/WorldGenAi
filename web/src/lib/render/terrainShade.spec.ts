@@ -41,6 +41,12 @@ describe('shadeTile', () => {
 		expect(sb).toBeGreaterThan(sr);
 	});
 
+	it('foams water next to land', () => {
+		const open = shadeTile(flat(0.1, [1, 1, 1, 1]), map, 10)[0];
+		const shore = shadeTile(flat(0.1, [1, 0, 1, 1]), map, 10)[0];
+		expect(shore).toBeGreaterThan(open + 40);
+	});
+
 	it('lights slopes facing north-west and darkens those facing away', () => {
 		// Elevation rising to the east: the slope faces west, towards the light.
 		const tile = flat(0.3);

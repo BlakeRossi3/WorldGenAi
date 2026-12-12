@@ -22,6 +22,7 @@ const sea: Ramp = [
 const sand = 0xd6c79c;
 const rock = 0x8a8580;
 const lake = 0x3d7a92;
+const foam = 0xe4ece6;
 
 /** Pure-ish ramp lookup with linear blending between stops. */
 export function ramp(stops: Ramp, value: number): number {
@@ -44,8 +45,8 @@ function mix(a: number, b: number, t: number): number {
 }
 
 /**
- * Colours a tile as RGBA pixels: elevation colours, rock on steep slopes, sand at the shoreline, sea by depth, and
- * hillshade lit from the north-west. Relief is exaggerated when zoomed out so mountains still read.
+ * Colours a tile as RGBA pixels: elevation colours, rock on steep slopes, sand at the shoreline, sea by depth, foam
+ * where water meets land, and hillshade lit from the north-west. Relief is exaggerated when zoomed out so mountains still read.
  */
 export function shadeTile(
 	tile: TerrainTile,
@@ -67,9 +68,16 @@ export function shadeTile(
 			const water = tile.cover[j * size + i];
 			let colour: number;
 			let light = 1;
-			if (water === 1) colour = ramp(sea, -metres);
-			else if (water === 2) colour = lake;
-			else {
+			if (water !== 0) {
+				colour = water === 1 ? ramp(sea, -metres) : lake;
+				const p = j * size + i;
+				const shore =
+					(i > 0 && tile.cover[p - 1] === 0) ||
+					(i < size - 1 && tile.cover[p + 1] === 0) ||
+					(j > 0 && tile.cover[p - size] === 0) ||
+					(j < size - 1 && tile.cover[p + size] === 0);
+				if (shore) colour = mix(colour, foam, 0.6);
+			} else {
 				const dx = (e[c + 1] - e[c - 1]) * k;
 				const dy = (e[c + n] - e[c - n]) * k;
 				const slope = Math.hypot(dx, dy) / exaggeration;

@@ -2,7 +2,7 @@ import { Application, Container, Graphics } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import type { WorldDocument } from '#lib/data/contract.ts';
 import { atlas } from './palette.ts';
-import { cellEdges, cellPolygon, edgeKey, noisyShores, riverPaths, smooth } from './cells.ts';
+import { cellEdges, cellPolygon, edgeKey, noisyShores } from './cells.ts';
 import { closeUpFade, TileLayer, tileZoom } from './TileLayer.ts';
 
 /**
@@ -160,15 +160,14 @@ export class MapRenderer {
 	}
 }
 
-/** Rivers as short strokes with interpolated widths, so each smoothed course tapers continuously. */
+/** Rivers as short strokes with interpolated widths, so each course tapers continuously. */
 function strokeRivers(
 	g: Graphics,
 	world: WorldDocument,
 	width: (strength: number) => number,
 	color: number
 ): void {
-	for (const path of riverPaths(world.mesh, world.map.riverFlux)) {
-		const p = smooth(path);
+	for (const { points: p } of world.rivers) {
 		for (let i = 0; i + 3 < p.length; i += 3) {
 			g.moveTo(p[i], p[i + 1]).lineTo(p[i + 3], p[i + 4]);
 			g.stroke({ width: width((p[i + 2] + p[i + 5]) / 2), color, cap: 'round' });

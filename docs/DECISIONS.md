@@ -153,7 +153,14 @@ coarse world (coasts, rivers, landforms stay where the world map puts them) with
 scale. Tiles are never stored; the same tile is always identical. Close up the look shifts from the parchment atlas
 to realistic (hillshaded terrain, ground cover, then buildings), cross-fading by zoom. Template distances become
 kilometres instead of per-ring decay, so terrain no longer depends on mesh resolution.
-*Amended when built:* elevation is a continuous field (linear over the Delaunay triangles of the world mesh) plus
+*Amended when built:* elevation is a continuous field (the world mesh sampled onto a grid at half its spacing, read back bicubically: smooth, no creases) plus
 fractal simplex detail below the mesh spacing (one `"detail"` stream, ridged in mountains, relief growing with
 height). Water follows the triangle corners, so shores are contours. Since tiles refine any mesh, km-based templates
 and a finer base mesh were not needed and the world stays at ~11k cells.
+
+## D-018: Rivers are traced once, in the engine (2026-12-12)
+River courses (source → shore or confluence, Catmull-Rom smoothed, rounded to 0.01) are computed by the engine and
+exported (contract v8), instead of being traced by the web from `downstream`. Tiles carve their valleys along exactly
+these courses, so the drawn river always lies in its valley. Each course point also carries its water surface,
+interpolated linearly between cells so it never rises downstream; the detail noise fades into a smooth valley floor
+that meets that surface at the banks.

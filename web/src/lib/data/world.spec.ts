@@ -69,7 +69,8 @@ describe('loadWorld', () => {
 			flux: [],
 			landform: []
 		},
-		volcanoes: []
+		volcanoes: [],
+		rivers: []
 	};
 
 	it('fetches from the engine API', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CellMesh } from '#lib/data/contract.ts';
-import { cellEdges, cellPolygon, edgeKey, noisyShores, riverPaths, smooth } from './cells.ts';
+import { cellEdges, cellPolygon, edgeKey, noisyShores } from './cells.ts';
 
 // Three unit squares in a row; A drains into B, B into the sea C.
 //  0 --- 1 --- 2 --- 3
@@ -64,32 +64,5 @@ describe('noisyShores', () => {
 		const reversed: number[] = [];
 		for (let j = wiggle.length - 2; j >= 0; j -= 2) reversed.push(wiggle[j], wiggle[j + 1]);
 		expect(c.slice(-wiggle.length)).toEqual(reversed);
-	});
-});
-
-describe('riverPaths', () => {
-	it('follows downstream from the source and stops at the shore', () => {
-		const [path] = riverPaths(mesh, 30);
-		const points = [];
-		for (let i = 0; i < path.length; i += 3) points.push([path[i], path[i + 1]]);
-		expect(points).toEqual([
-			[0.5, 0.5],
-			[1.5, 0.5],
-			[2, 0.5]
-		]);
-	});
-
-	it('ignores cells below the river threshold', () => {
-		expect(riverPaths(mesh, 100)).toEqual([]);
-	});
-});
-
-describe('smooth', () => {
-	it('passes through the input points', () => {
-		const path = [0, 0, 1, 10, 5, 2, 20, 0, 3];
-		const out = smooth(path, 4);
-		expect(out.slice(0, 3)).toEqual([0, 0, 1]);
-		expect(out.slice(12, 15)).toEqual([10, 5, 2]);
-		expect(out.slice(-3)).toEqual([20, 0, 3]);
 	});
 });

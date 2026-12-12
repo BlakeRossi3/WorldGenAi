@@ -323,6 +323,47 @@ public class TerrainDetailTests
         Assert.Contains(world.Water.Cover, c => c == Water.Lake);
         Assert.Contains(tiles.Values, t => t.Cover.Contains(Water.Lake));
     }
+
+    [Fact]
+    public void Rivers_flow_in_beds_cut_to_their_surface()
+    {
+        // At zoom 10 a pixel is ~7.6 m, so the pixel under a course point is inside even a 15 m source stream.
+        const int Z = 10;
+        double size = Detail.World.Settings.Width / (1 << Z), pixel = size / TerrainDetail.TileSize;
+        foreach (River river in Detail.World.Rivers.Take(40))
+        {
+            int k = (river.Points.Length / Rivers.Stride / 2) * Rivers.Stride;
+            double x = river.Points[k], y = river.Points[k + 1];
+            int tx = (int)(x / size), ty = (int)(y / size);
+            int i = (int)((x - (tx * size)) / pixel) + 1, j = (int)((y - (ty * size)) / pixel) + 1;
+            float bed = Detail.Tile(Z, tx, ty).Elevation[(j * N) + i];
+            Assert.True(bed <= river.Points[k + 3], $"bed {bed} above the surface {river.Points[k + 3]} at ({x}, {y})");
+        }
+    }
+}
+
+public class RiverTests
+{
+    [Fact]
+    public void Courses_start_at_a_source_and_their_surface_never_rises()
+    {
+        foreach (uint seed in new uint[] { 1, 7, 42, 1337 })
+        {
+            IReadOnlyList<River> rivers = WorldGenerator.Generate(new WorldSeed(seed)).Rivers;
+            Assert.NotEmpty(rivers);
+            foreach (River river in rivers)
+            {
+                double[] p = river.Points;
+                Assert.Equal(0, p.Length % Rivers.Stride);
+                Assert.True(p.Length >= 2 * Rivers.Stride);
+                Assert.True(p[2] >= 1, "a source carries at least the river threshold");
+                for (int k = Rivers.Stride; k < p.Length; k += Rivers.Stride)
+                {
+                    Assert.True(p[k + 3] <= p[k - 1], $"seed {seed}: surface rises from {p[k - 1]} to {p[k + 3]}");
+                }
+            }
+        }
+    }
 }
 
 public class HydrologyTests

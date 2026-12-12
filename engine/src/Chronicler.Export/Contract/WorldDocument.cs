@@ -14,7 +14,13 @@ public sealed record WorldDocument(
     [property: Description("World seed (unsigned 32-bit integer).")] uint Seed,
     [property: Description("Map dimensions and resolution.")] MapInfo Map,
     [property: Description("Voronoi cells of the map.")] CellMesh Mesh,
-    [property: Description("Volcanoes, by cell.")] VolcanoInfo[] Volcanoes);
+    [property: Description("Volcanoes, by cell.")] VolcanoInfo[] Volcanoes,
+    [property: Description("River courses, source first.")] RiverInfo[] Rivers);
+
+/// <summary>A river's course.</summary>
+[Description("A river's course, as carved into the terrain tiles.")]
+public sealed record RiverInfo(
+    [property: Description("Flat [x, y, strength] triples. Strength is √(flux / riverFlux): 1 at a source, growing downstream; the river is min(300, 15 × strength) metres wide.")] double[] Points);
 
 /// <summary>A volcano.</summary>
 [Description("A volcano.")]
@@ -55,5 +61,5 @@ public sealed record CellMesh(
 public static class ContractInfo
 {
     /// <summary>Current version of the JSON shape. Bump on any breaking or additive change to the records.</summary>
-    public const int SchemaVersion = 7;
+    public const int SchemaVersion = 8;
 }
