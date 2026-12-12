@@ -71,3 +71,26 @@ milestone-end task.
 archetypes (WG-005/006) and edge masking (WG-004) are what fix it. Screenshot: `docs/devlog/2026-12-12-wg001-gallery.jpg`.
 
 **Next**: WG-002 Pit + Range, WG-003 Trough + Strait, WG-004 Mask/Smooth/noise texture.
+
+## 2026-12-12 (session 4) — Lakes and rivers: WG-002, WG-007, HYD-001
+Blake asked to make sure we have lakes and rivers, so hydrology moved up from M2.
+
+**Shipped**
+- WG-002: `Pit` and `Range` (wandering ridge). Hill, Pit and Range share one `Spread` routine (~70-line file).
+- WG-007 + HYD-001: `Hydrology.Compute`: ocean flood fill, priority-flood drainage, lakes from filled depressions,
+  small-lake cleanup, flux accumulation (D-013). Contract **v4**: `water`, `downstream`, `flux`, `map.riverFlux`.
+- Placeholder terrain now has two ridges, three pits and low-amplitude fBm, which gives the basins lakes need.
+- Web: lakes show as water inside the land; rivers drawn site-to-site, ending at the shore, width ∝ √flux.
+- Tests: 52 engine (drainage reaches the ocean without cycles, flux grows downstream, an inland basin becomes a lake,
+  a ridge is a connected path) and 10 web.
+
+**Goldens**: engine **0.3.0 → 0.4.0**. Seed 42: 1.0 MB JSON, ~276 river cells, 3 lakes.
+
+**Review of the gallery** (`docs/devlog/2026-12-12-hyd001-gallery.jpg`, zoom `…-rivers-zoom.jpg`): rivers read
+correctly and lakes sit in real basins. The first pass had dozens of one-cell "pockmark" lakes from noise; fixed with
+a 6-cell minimum. Still weak: rivers zigzag cell-to-cell (RENDER-005) and drainage is radial because the placeholder
+terrain is a single dome (templates, WG-005/006).
+
+**Trim**: removed unused `parchmentDeep` palette entry; worldgen tests merged into one file.
+
+**Next**: RENDER-005 smooth rivers, WG-004 Mask/Smooth, WG-005 templates as data.

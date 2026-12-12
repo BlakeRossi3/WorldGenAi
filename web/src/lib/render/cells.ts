@@ -37,3 +37,22 @@ export function uniqueEdges(mesh: CellMesh): Uint32Array {
 	}
 	return Uint32Array.from(edges);
 }
+
+/**
+ * River segments as [x0, y0, x1, y1, width, ...]: one per land cell whose flux reaches `riverFlux`, from its site
+ * toward its downstream neighbor. A segment that enters water stops halfway, at the shore. Width grows with the
+ * square root of flux, so rivers taper toward their sources.
+ */
+export function riverSegments(mesh: CellMesh, riverFlux: number): number[] {
+	const out: number[] = [];
+	const s = mesh.sites;
+	for (let cell = 0; cell < mesh.cellCount; cell++) {
+		const down = mesh.downstream[cell];
+		if (mesh.water[cell] !== 0 || mesh.flux[cell] < riverFlux || down < 0) continue;
+		const t = mesh.water[down] === 0 ? 1 : 0.5;
+		const [x, y] = [s[cell * 2], s[cell * 2 + 1]];
+		out.push(x, y, x + (s[down * 2] - x) * t, y + (s[down * 2 + 1] - y) * t);
+		out.push(Math.min(3.5, 0.6 * Math.sqrt(mesh.flux[cell] / riverFlux)));
+	}
+	return out;
+}

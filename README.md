@@ -4,10 +4,10 @@
 with family trees and coats of arms, succession crises, feuds that last generations, and wars that redraw the map,
 all written up as in-world chronicles. Every world is different. Every world is good.*
 
-> **Status:** Milestone 1 in progress. Each seed produces a deterministic Voronoi mesh of ~11k relaxed cells with a
-> first elevation pass (land and sea), rendered with pan and zoom. Terrain templates are next. See the [roadmap](docs/ROADMAP.md).
+> **Status:** Milestone 1 in progress. Each seed produces a deterministic Voronoi mesh of ~11k relaxed cells with
+> elevation, lakes and rivers, rendered with pan and zoom. Terrain templates are next. See the [roadmap](docs/ROADMAP.md).
 
-![World 42: the relaxed Voronoi mesh](docs/devlog/2026-12-12-geo-cells-world42.jpg)
+![Four seeds with lakes and rivers](docs/devlog/2026-12-12-hyd001-gallery.jpg)
 
 ## How it works (so far)
 ```
@@ -19,6 +19,8 @@ Seed ──► Worldgen ──► Peoples ──► History Sim ──► Narrat
 - **Blue-noise dual mesh.** Bridson Poisson-disc sampling (written without trig so results are bit-identical on every
   platform), Lloyd relaxation, and a Delaunay/Voronoi dual mesh closed by a ghost region so every algorithm on top is
   free of hull special cases.
+- **Real drainage.** A priority flood fills depressions, routes every cell downhill to the sea, and turns deep basins
+  into lakes; rivers appear where enough water accumulates.
 - **Platform-proof math.** Transcendental functions (`sin`, `exp`, `pow`…) are banned in engine code because their
   last bits differ across operating systems; noise uses gradient tables instead.
 - **One contract.** C# records define the JSON shape; TypeScript types are generated from them and CI fails on drift.

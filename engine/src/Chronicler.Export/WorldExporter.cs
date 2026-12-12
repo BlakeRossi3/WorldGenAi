@@ -17,7 +17,7 @@ public static class WorldExporter
             ContractInfo.SchemaVersion,
             EngineInfo.EngineVersion,
             world.Seed.Value,
-            new MapInfo(world.Settings.Width, world.Settings.Height, world.Settings.Spacing, Heightmap.SeaLevel),
+            new MapInfo(world.Settings.Width, world.Settings.Height, world.Settings.Spacing, Heightmap.SeaLevel, Hydrology.RiverFlux),
             ToCellMesh(world));
     }
 
@@ -36,6 +36,8 @@ public static class WorldExporter
 
         double[] sites = new double[cells * 2];
         double[] elevation = new double[cells];
+        int[] water = new int[cells], downstream = new int[cells], flux = new int[cells];
+        Hydrology hydrology = world.Water;
         int[] offsets = new int[cells + 1];
         var cellVertices = new List<int>(cells * 6);
         var around = new List<int>(8);
@@ -46,6 +48,10 @@ public static class WorldExporter
             sites[2 * cell] = Round(site.X);
             sites[(2 * cell) + 1] = Round(site.Y);
             elevation[cell] = Math.Round(world.Elevation[region], 3, MidpointRounding.ToEven);
+            water[cell] = (int)hydrology.Cover[region];
+            flux[cell] = hydrology.Flux[region];
+            int down = hydrology.Downstream[region];
+            downstream[cell] = down < mesh.BoundaryRegionCount ? -1 : down - mesh.BoundaryRegionCount;
 
             offsets[cell] = cellVertices.Count;
             around.Clear();
@@ -65,7 +71,7 @@ public static class WorldExporter
             vertices[(2 * t) + 1] = Round(v.Y);
         }
 
-        return new CellMesh(cells, sites, vertexCount, vertices, offsets, [.. cellVertices], elevation);
+        return new CellMesh(cells, sites, vertexCount, vertices, offsets, [.. cellVertices], elevation, water, downstream, flux);
     }
 
     // Rounding keeps files small; Math.Round is exact IEEE arithmetic, so it is deterministic.

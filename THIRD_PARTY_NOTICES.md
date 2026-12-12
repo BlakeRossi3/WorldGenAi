@@ -7,6 +7,7 @@
 - **FNV-1a** hash — Glenn Fowler, Landon Curt Noll, Kiem-Phong Vo (public domain).
 - **SplitMix64 finalizer** — Sebastiano Vigna / Guy Steele et al. (public domain constants).
 - **Fast Poisson Disk Sampling** — Robert Bridson, SIGGRAPH 2007.
+- **Priority-Flood** depression filling — Richard Barnes, Clarence Lehman, David Mulla, *Computers & Geosciences* 2014.
 - **Dual mesh layout and ghost structure** — Amit Patel, Red Blob Games (https://github.com/redblobgames/dual-mesh,
   Apache-2.0). `DualMeshBuilder.AddGhostStructure` follows the same approach, rewritten in C#.
 

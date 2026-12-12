@@ -107,3 +107,13 @@ polynomials; noise uses gradient tables, not angles. If a real need appears, add
 `Chronicler.Core` with golden tests, rather than unbanning.
 Consequences: cross-platform determinism by construction; OPS-001 (multi-OS CI) verifies it. Rendering code in the web
 app is unaffected.
+
+## D-013: Lakes and rivers from a priority flood (2026-12-12)
+Context: Blake asked for lakes and rivers now, ahead of M2's climate work.
+Decision: ocean is flood-filled from the boundary ring; a priority flood (Barnes, Lehman & Mulla 2014) then climbs
+from the ocean, giving every land cell a downstream neighbor and filling depressions to their spill level. Filled
+depressions deeper than 0.015 become lakes, then lakes under 6 cells are dropped (they read as pockmarks). Flux
+accumulates in reverse flood order (a topological order); rivers are land cells with flux ≥ 30. Rainfall is uniform
+until HYD-002. Heap ties are broken by region index, so results don't depend on `PriorityQueue` internals.
+Consequences: drainage always reaches the sea with no cycles (tested); rivers flow through lakes naturally. The
+contract carries raw `downstream`/`flux`, so the web decides how rivers look.

@@ -16,13 +16,19 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 - [x] CORE-002 Deterministic math policy — AC: decide (DECISIONS) how we use sin/cos/exp/pow: own polynomial approximations in `Chronicler.Core.Math.DMath` *or* a documented allowlist; implement whichever is chosen with tests against known values; add banned symbols for the rest.
 - [x] CORE-003 Deterministic fractal noise — AC: seeded 2D value or simplex noise using only `DMath`; octave/fBm helper; golden fixture of a 16×16 sample; no `System.Random`.
 - [x] WG-001 Elevation field + sea level — AC: `float[] Elevation` per cell (struct-of-arrays); `Hill` primitive (BFS blob growth from a start cell with per-ring decay and jitter); land = elevation > 0.2; exported per cell; land/water colors rendered.
-- [ ] WG-002 `Pit` and `Range` primitives — AC: Pit mirrors Hill downward; Range walks a noisy path between two points raising a ridge; unit tests on a small hand-built mesh; visible on gallery seed 7.
+- [x] WG-002 `Pit` and `Range` primitives — AC: Pit mirrors Hill downward; Range walks a noisy path between two points raising a ridge; unit tests on a small hand-built mesh; visible on gallery seed 7.
 - [ ] WG-003 `Trough` and `Strait` primitives — AC: Trough lowers along a path; Strait carves a water channel across land between two edges; test asserts the channel splits a landmass on a fixture.
-- [ ] WG-004 `Mask`, `Smooth`, `Add`, `Multiply` ops + noise texture — AC: Mask fades elevation toward map edges; Smooth averages neighbors N times; low-amplitude fBm added last; each op unit-tested.
+- [ ] WG-004 `Mask` and `Smooth` ops — AC: Mask fades elevation toward map edges; Smooth averages neighbors N times; each op unit-tested. (Noise texture already added in the placeholder terrain; `Add`/`Multiply` only if a template needs them.)
 - [ ] WG-005 Heightmap templates as data — AC: JSON template format (`archetype`, ordered steps with parameter *ranges*), JSON schema, loader with validation errors that name the step; templates embedded as resources; `chronicler templates validate`.
 - [ ] WG-006 Three archetypes — AC: *Great Continent*, *Twin Kingdoms*, *Archipelago* templates; archetype chosen per seed from the `"terrain"` stream (or `--archetype`); exported in the document; each looks intentional on 8 seeds.
-- [ ] WG-007 Water classification — AC: flood-fill ocean from the map edge, remaining water cells are lakes; landmass ids and sizes; distance-to-coast field; tests on fixtures.
+- [x] WG-007 Water classification — ocean flood-filled from the edge, lakes from filled depressions (≥ 6 cells). *Done 2026-12-12 with HYD-001.*
+- [ ] WG-009 Landmass ids, sizes and distance-to-coast field — AC: per-cell landmass id and coast distance; tests on fixtures; needed by QA-001 metrics.
 - [ ] WG-008 Coastline cleanup — AC: remove islands/lakes below a size threshold, smooth single-cell spikes; land ratio change ≤ 3%; before/after screenshots.
+
+### Water (pulled forward from M2 at Blake's request)
+- [x] HYD-001 Drainage and rivers — priority flood (depression filling, flow direction), flux accumulation, rivers above a flux threshold, contract v4 (`water`, `downstream`, `flux`), rivers drawn with width ∝ √flux. *Done 2026-12-12.*
+- [ ] RENDER-005 Beautiful rivers — AC: rivers assembled into polylines and drawn as smooth tapered curves (Catmull-Rom or quadratic), joining cleanly at confluences, meeting coasts and lakes at the shore; lake shores inked; before/after screenshots.
+- [ ] HYD-002 Rainfall instead of uniform flux (moved from M2 when ready) — AC: wind direction per world, moisture carried from the sea and dropped on windward slopes (rain shadow); flux weighted by rainfall; visibly drier leeward rivers.
 
 ### Look
 - [ ] DOC-001 STYLE_GUIDE v1 review — AC: Blake reviews palette, typography and the Atlas references in STYLE_GUIDE.md; open questions resolved and recorded.

@@ -44,7 +44,7 @@ describe('loadWorld', () => {
 		schemaVersion: SCHEMA_VERSION,
 		engineVersion: 'test',
 		seed: 7,
-		map: { width: 10, height: 10, spacing: 1, seaLevel: 0.2 },
+		map: { width: 10, height: 10, spacing: 1, seaLevel: 0.2, riverFlux: 30 },
 		mesh: {
 			cellCount: 0,
 			sites: [],
@@ -52,7 +52,10 @@ describe('loadWorld', () => {
 			vertices: [],
 			cellOffsets: [0],
 			cellVertices: [],
-			elevation: []
+			elevation: [],
+			water: [],
+			downstream: [],
+			flux: []
 		}
 	};
 

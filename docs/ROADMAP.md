@@ -5,8 +5,8 @@ Each milestone ends with something demoable. Full descriptions: [KICKOFF.md §10
 | Milestone | Status | Demo |
 |---|---|---|
 | **M0 — Foundations** | ✅ Done (2026-12-12) | `chronicler gen --seed 42`; `/w/42` shows ~11k Poisson points with pan/zoom. |
-| **M1 — Terrain that looks authored** | 🚧 In progress (mesh done) | 24 seeds, every one a map worth hanging on a wall. |
-| M2 — Climate, rivers, biomes, icons | Planned | |
+| **M1 — Terrain that looks authored** | 🚧 In progress (mesh, elevation, lakes & rivers done) | 24 seeds, every one a map worth hanging on a wall. |
+| M2 — Climate, rivers, biomes, icons | Planned (lakes & basic rivers pulled into M1) | |
 | M3 — Peoples | Planned | A populated, named, heraldic world at year 0. |
 | M4 — History core | Planned | |
 | M5 — Politics and war | Planned | |

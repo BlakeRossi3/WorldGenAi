@@ -20,17 +20,33 @@ public static class WorldGenerator
         DualMesh mesh = DualMeshBuilder.Build(boundary, sites);
 
         float[] elevation = PlaceholderTerrain(mesh, WorldRng.Derive(seed.Key, "terrain"), settings);
-        return new GeneratedWorld(seed, settings, mesh, elevation);
+        return new GeneratedWorld(seed, settings, mesh, elevation, Hydrology.Compute(mesh, elevation));
     }
 
-    // Temporary until heightmap templates land (WG-005/WG-006): one central continent plus a few smaller hills.
+    // Temporary until heightmap templates land (WG-005/WG-006): a continent with ridges, basins and texture.
     private static float[] PlaceholderTerrain(DualMesh mesh, Pcg32 rng, WorldGenSettings settings)
     {
         float[] elevation = new float[mesh.RegionCount];
-        Heightmap.Hill(mesh, elevation, rng, RandomCell(mesh, rng, settings, 0.4), height: 0.8f, decay: 0.95f);
+        Heightmap.Hill(mesh, elevation, rng, RandomCell(mesh, rng, settings, 0.4), height: 0.75f, decay: 0.95f);
+        for (int i = 0; i < 2; i++)
+        {
+            Heightmap.Range(mesh, elevation, rng, RandomCell(mesh, rng, settings, 0.25), RandomCell(mesh, rng, settings, 0.25), rng.NextFloat(0.25f, 0.4f), 0.8f);
+        }
         for (int i = 0; i < 4; i++)
         {
             Heightmap.Hill(mesh, elevation, rng, RandomCell(mesh, rng, settings, 0.2), rng.NextFloat(0.3f, 0.5f), rng.NextFloat(0.85f, 0.9f));
+        }
+        for (int i = 0; i < 3; i++)
+        {
+            Heightmap.Pit(mesh, elevation, rng, RandomCell(mesh, rng, settings, 0.3), rng.NextFloat(0.1f, 0.25f), 0.8f);
+        }
+
+        // Low-amplitude noise roughens coasts and leaves small basins for lakes.
+        var noise = new SimplexNoise(rng);
+        for (int r = mesh.BoundaryRegionCount; r < mesh.SolidRegionCount; r++)
+        {
+            Vec2 p = mesh.RegionPosition(r);
+            elevation[r] = Math.Clamp(elevation[r] + (0.06f * (float)noise.Fractal(p.X / 160, p.Y / 160, 4)), 0f, 1f);
         }
         return elevation;
     }

@@ -12,10 +12,10 @@ Source of truth in code: `web/src/app.css` (CSS variables) and `web/src/lib/rend
 | Token | Hex | Use |
 |---|---|---|
 | parchment | `#efe3c8` | land, page background |
-| parchment-deep | `#e2d2ae` | shading, vignette |
 | ink | `#3b2f24` | coastlines, text, icons |
 | ink-faded | `#8a7558` | secondary text, ripples, frames |
-| sea | `#c9d3c4` | water |
+| sea | `#c9d3c4` | ocean and lakes |
+| river | `#6d8584` | rivers (a darker sage so they read as water, not roads) |
 | accent | `#7a2e1f` | interactive emphasis (sealing-wax red), used sparingly |
 
 Rule: colors are hand-tuned and stored as data. Never random.
