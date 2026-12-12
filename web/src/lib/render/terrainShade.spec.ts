@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MapInfo } from '#lib/data/contract.ts';
-import { ramp, shadeTile } from './terrainShade.ts';
+import { ramp, shadeTile, waterData } from './terrainShade.ts';
 import { closeUpFade, tileZoom } from './TileLayer.ts';
 
 const map = {
@@ -12,9 +12,13 @@ const map = {
 	maxZoom: 13
 } as MapInfo;
 
-/** A 2×2 tile (4×4 with border) at one elevation, with the given cover. */
-function flat(elevation: number, cover = [0, 0, 0, 0]) {
-	return { elevation: new Float32Array(16).fill(elevation), cover: new Uint8Array(cover) };
+/** A 2×2 tile (4×4 with border) at one elevation and water depth, with the given cover. */
+function flat(elevation: number, cover = [0, 0, 0, 0], depth = 0) {
+	return {
+		elevation: new Float32Array(16).fill(elevation),
+		depth: new Float32Array(16).fill(depth),
+		cover: new Uint8Array(cover)
+	};
 }
 
 describe('ramp', () => {
@@ -32,19 +36,15 @@ describe('ramp', () => {
 describe('shadeTile', () => {
 	const green = (e: number) => [...shadeTile(flat(e), map, 10).slice(0, 4)];
 
-	it('colours lowland green, high peaks near white, and deep sea dark blue', () => {
+	it('colours lowland green, high peaks near white, and a sandy bed that darkens with depth', () => {
 		const [r, g, b] = green(0.22);
 		expect(g).toBeGreaterThan(r);
 		expect(g).toBeGreaterThan(b);
 		expect(Math.min(...green(0.9).slice(0, 3))).toBeGreaterThan(200);
-		const [sr, , sb] = shadeTile(flat(0.1, [1, 1, 1, 1]), map, 10);
-		expect(sb).toBeGreaterThan(sr);
-	});
-
-	it('foams water next to land', () => {
-		const open = shadeTile(flat(0.1, [1, 1, 1, 1]), map, 10)[0];
-		const shore = shadeTile(flat(0.1, [1, 0, 1, 1]), map, 10)[0];
-		expect(shore).toBeGreaterThan(open + 40);
+		const shallow = shadeTile(flat(0.199, [1, 1, 1, 1], 0.001), map, 10);
+		const deep = shadeTile(flat(0.1, [1, 1, 1, 1], 0.1), map, 10);
+		expect(shallow[0]).toBeGreaterThan(shallow[2]);
+		expect(deep[0]).toBeLessThan(shallow[0] - 60);
 	});
 
 	it('lights slopes facing north-west and darkens those facing away', () => {
@@ -56,6 +56,18 @@ describe('shadeTile', () => {
 		const away = shadeTile(tile, map, 10)[1];
 		expect(facing).toBeGreaterThan(green(0.3)[1]);
 		expect(away).toBeLessThan(green(0.3)[1]);
+	});
+});
+
+describe('waterData', () => {
+	it('marks ocean and lake apart and encodes depth finely in the shallows', () => {
+		const tile = flat(0.1, [1, 2, 0, 1], 1 / 5000);
+		const data = waterData(tile, map);
+		expect([...data.slice(0, 4)]).toEqual([255, 0, Math.round(Math.sqrt(1 / 1250) * 255), 255]);
+		expect([data[4], data[5]]).toEqual([0, 255]);
+		expect([data[8], data[9]]).toEqual([0, 0]);
+		// 1 m of water already takes 7 of 255 steps.
+		expect(data[2]).toBe(7);
 	});
 });
 

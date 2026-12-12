@@ -1,9 +1,10 @@
-import { Application, Container, Graphics } from 'pixi.js';
+import { Application, Container, Graphics, type Mesh } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import type { WorldDocument } from '#lib/data/contract.ts';
 import { atlas } from './palette.ts';
 import { cellEdges, cellPolygon, edgeKey, noisyShores } from './cells.ts';
 import { closeUpFade, TileLayer, tileZoom } from './TileLayer.ts';
+import { riverGeometry, riverMeshes, riverStrips, WaterClock } from './water.ts';
 
 /**
  * Owns the PixiJS canvas for one world: pan/zoom viewport, the atlas terrain, the realistic close-up that fades in as
@@ -14,6 +15,7 @@ export class MapRenderer {
 	private viewport?: Viewport;
 	private meshLines?: Graphics;
 	private tiles?: TileLayer;
+	private readonly clock = new WaterClock();
 	private frameRequest = 0;
 	private observer?: ResizeObserver;
 	private destroyed = false;
@@ -22,6 +24,7 @@ export class MapRenderer {
 		await this.app.init({
 			background: atlas.sea,
 			antialias: true,
+			preference: 'webgl', // the water shaders are GLSL
 			autoDensity: true,
 			resolution: Math.min(window.devicePixelRatio || 1, 2),
 			resizeTo: host
@@ -49,6 +52,16 @@ export class MapRenderer {
 		this.viewport = viewport;
 		this.fit();
 
+		// Water moves while the close-up shows; the clock runs in metres per device pixel.
+		const metresPerUnit = map.kilometresPerUnit * 1000;
+		this.app.ticker.add((ticker) => {
+			if (closeUp.visible)
+				this.clock.tick(
+					ticker.deltaMS / 1000,
+					metresPerUnit / (viewport.scale.x * this.app.renderer.resolution)
+				);
+		});
+
 		// Re-plan tiles at most once per frame while the view moves.
 		let riverZoom = -1;
 		const refresh = () => {
@@ -62,7 +75,9 @@ export class MapRenderer {
 			const z = tileZoom(map, scale);
 			if (z !== riverZoom) {
 				riverZoom = z;
-				drawRivers(closeUp.getChildByLabel('rivers') as Graphics, world, viewport.scale.x);
+				const rivers = closeUp.getChildByLabel('rivers', true) as Container;
+				rivers.zIndex = 3 * z + 1; // over this zoom's land, under its water
+				this.drawRivers(rivers, world, viewport.scale.x);
 			}
 		};
 		const schedule = () => (this.frameRequest ||= requestAnimationFrame(refresh));
@@ -149,12 +164,26 @@ export class MapRenderer {
 		return terrain;
 	}
 
+	/** Close-up rivers: animated strips at true width, never thinner than a screen pixel (rebuilt per tile zoom). */
+	private drawRivers(layer: Container, world: WorldDocument, scale: number): void {
+		const old = layer.removeChildren() as Mesh[];
+		const geometry = old[0]?.geometry;
+		for (const mesh of old) {
+			mesh.shader?.destroy();
+			mesh.destroy();
+		}
+		geometry?.destroy();
+		const strips = riverStrips(world.rivers, world.map.kilometresPerUnit * 1000, 0.8 / scale);
+		layer.addChild(...riverMeshes(this.clock, riverGeometry(strips)));
+	}
+
 	/** Streamed terrain tiles under true-width rivers, clipped to the map. */
 	private closeUp(world: WorldDocument): Container {
-		this.tiles = new TileLayer(world.seed, world.map);
+		this.tiles = new TileLayer(world.seed, world.map, this.clock);
 		const closeUp = new Container();
 		const mask = new Graphics().rect(0, 0, world.map.width, world.map.height).fill(0xffffff);
-		closeUp.addChild(this.tiles.container, new Graphics({ label: 'rivers' }), mask);
+		this.tiles.container.addChild(new Container({ label: 'rivers' }));
+		closeUp.addChild(this.tiles.container, mask);
 		closeUp.mask = mask;
 		return closeUp;
 	}
@@ -173,18 +202,6 @@ function strokeRivers(
 			g.stroke({ width: width((p[i + 2] + p[i + 5]) / 2), color, cap: 'round' });
 		}
 	}
-}
-
-/** Close-up rivers at their true width (15 m at a source, up to 300 m), never thinner than a screen pixel. */
-function drawRivers(g: Graphics, world: WorldDocument, scale: number): void {
-	const unitsPerMetre = 1 / (world.map.kilometresPerUnit * 1000);
-	g.clear();
-	strokeRivers(
-		g,
-		world,
-		(s) => Math.max(Math.min(300, 15 * s) * unitsPerMetre, 1 / scale),
-		0x3d7a92
-	);
 }
 
 /** The simple double rule chosen in STYLE_GUIDE: heavy ink inside, thin faded rule outside. */

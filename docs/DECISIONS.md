@@ -164,3 +164,11 @@ exported (contract v8), instead of being traced by the web from `downstream`. Ti
 these courses, so the drawn river always lies in its valley. Each course point also carries its water surface,
 interpolated linearly between cells so it never rises downstream; the detail noise fades into a smooth valley floor
 that meets that surface at the banks.
+
+## D-019: Water is shaded on the GPU, periodic, and drawn over what runs into it (2026-12-12)
+Sea, lakes and rivers share one GLSL library (wave sum, Beer–Lambert colour through the depth, Fresnel sky, Beckmann
+glint, foam), so they differ in character but not in style. Every pattern repeats on 131,072 m and each tile reduces its
+origin modulo that in double precision, so float32 is exact anywhere on the map and tiles join. Detail below ~3 pixels
+fades and its slope variance widens the glint (LOD without aliasing). Tiles carry per-pixel water depth, and elevation
+and depth are quantized over each tile's own range (no terracing close up). Tiles draw land, then rivers, then water,
+so the sea covers a river's mouth wherever the detailed coast actually is. Rivers move by two-phase flow-map advection.

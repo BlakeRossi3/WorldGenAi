@@ -1,7 +1,25 @@
-import { Container, Sprite, Texture, type Rectangle } from 'pixi.js';
+import {
+	Container,
+	Sprite,
+	Texture,
+	type Geometry,
+	type Mesh,
+	type Rectangle,
+	type Shader
+} from 'pixi.js';
 import type { MapInfo } from '#lib/data/contract.ts';
 import { fetchTile } from '#lib/data/tiles.ts';
-import { shadeTile } from './terrainShade.ts';
+import { shadeTile, waterData } from './terrainShade.ts';
+import { tileMesh, type WaterClock } from './water.ts';
+
+interface Tile {
+	land: Sprite;
+	water: Mesh<Geometry, Shader>;
+	z: number;
+	x: number;
+	y: number;
+	size: number;
+}
 
 /** Tile zoom whose pixels are no larger than a screen pixel at `scale` (screen pixels per map unit). */
 export function tileZoom(map: MapInfo, scale: number): number {
@@ -17,15 +35,19 @@ export function closeUpFade(metresPerPixel: number): number {
 /**
  * Streams terrain tiles for the visible area: requests the tiles at the zoom the view needs, centre first; cancels
  * requests that scroll away; keeps coarser tiles underneath as placeholders until the detail arrives.
+ *
+ * Each tile draws its land, then (above anything at zIndex 3z + 1, such as rivers) its animated sea and lakes, so the
+ * sea covers whatever runs into it: zIndex 3z and 3z + 2 for tile zoom z keep finer tiles above coarser ones.
  */
 export class TileLayer {
 	readonly container = new Container({ sortableChildren: true });
-	private readonly tiles = new Map<string, Sprite>();
+	private readonly tiles = new Map<string, Tile>();
 	private readonly pending = new Map<string, AbortController>();
 
 	constructor(
 		private readonly seed: number,
-		private readonly map: MapInfo
+		private readonly map: MapInfo,
+		private readonly clock: WaterClock
 	) {}
 
 	/** Requests the tiles `view` needs at `scale` (device pixels per map unit) and drops those no longer needed. */
@@ -56,14 +78,15 @@ export class TileLayer {
 				this.pending.delete(key);
 			}
 		}
-		for (const [key, sprite] of this.tiles) {
+		for (const [key, t] of this.tiles) {
 			const offScreen =
-				sprite.x > view.x + view.width ||
-				sprite.y > view.y + view.height ||
-				sprite.x + sprite.width < view.x ||
-				sprite.y + sprite.height < view.y;
-			if (sprite.zIndex > z || offScreen) this.remove(key);
+				t.x > view.x + view.width ||
+				t.y > view.y + view.height ||
+				t.x + t.size < view.x ||
+				t.y + t.size < view.y;
+			if (t.z > z || offScreen) this.remove(key);
 		}
+
 		for (const [key, x, y] of wanted.sort((a, b) => a[3] - b[3])) {
 			if (!this.tiles.has(key) && !this.pending.has(key)) this.load(key, z, x, y, size);
 		}
@@ -82,22 +105,24 @@ export class TileLayer {
 			.then((tile) => {
 				if (this.pending.get(key) !== request) return;
 				this.pending.delete(key);
-				const canvas = document.createElement('canvas');
-				canvas.width = canvas.height = this.map.tileSize;
-				const pixels = shadeTile(
-					tile,
-					this.map,
-					(size / this.map.tileSize) * this.map.kilometresPerUnit * 1000
+				const metresPerUnit = this.map.kilometresPerUnit * 1000;
+				const land = texture(
+					shadeTile(tile, this.map, (size / this.map.tileSize) * metresPerUnit),
+					this.map.tileSize
 				);
-				canvas
-					.getContext('2d')
-					?.putImageData(new ImageData(new Uint8ClampedArray(pixels), this.map.tileSize), 0, 0);
-				const sprite = new Sprite(Texture.from(canvas));
-				sprite.position.set(x * size, y * size);
-				sprite.setSize(size);
-				sprite.zIndex = z;
-				this.container.addChild(sprite);
-				this.tiles.set(key, sprite);
+				const water = texture(waterData(tile, this.map), this.map.tileSize);
+				const sprite = new Sprite({
+					texture: land,
+					x: x * size,
+					y: y * size,
+					width: size,
+					height: size
+				});
+				const mesh = tileMesh(this.clock, land, water, x * size, y * size, size, metresPerUnit);
+				sprite.zIndex = 3 * z;
+				mesh.zIndex = 3 * z + 2;
+				this.container.addChild(sprite, mesh);
+				this.tiles.set(key, { land: sprite, water: mesh, z, x: x * size, y: y * size, size });
 			})
 			.catch(() => {
 				if (this.pending.get(key) === request) this.pending.delete(key);
@@ -105,7 +130,23 @@ export class TileLayer {
 	}
 
 	private remove(key: string): void {
-		this.tiles.get(key)?.destroy({ texture: true, textureSource: true });
+		const tile = this.tiles.get(key);
+		if (!tile) return;
+		const { land, water } = tile;
+		const textures = [land.texture.source, water.shader?.resources.uWater as { destroy(): void }];
+		land.destroy();
+		water.shader?.destroy();
+		water.geometry.destroy();
+		water.destroy();
+		for (const t of textures) t.destroy();
 		this.tiles.delete(key);
 	}
+}
+
+/** RGBA pixels as a texture (through a canvas, which keeps the bytes as they are when alpha is opaque). */
+function texture(pixels: Uint8ClampedArray, size: number): Texture {
+	const canvas = document.createElement('canvas');
+	canvas.width = canvas.height = size;
+	canvas.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(pixels), size), 0, 0);
+	return Texture.from(canvas);
 }

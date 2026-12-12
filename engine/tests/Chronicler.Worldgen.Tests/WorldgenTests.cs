@@ -288,12 +288,15 @@ public class TerrainDetailTests
     [Fact]
     public void Neighbouring_tiles_share_their_border()
     {
-        float[] left = Detail.Tile(5, 12, 9).Elevation, right = Detail.Tile(5, 13, 9).Elevation;
-        for (int j = 0; j < N; j++)
+        TerrainTile left = Detail.Tile(5, 12, 9), right = Detail.Tile(5, 13, 9);
+        foreach ((float[] a, float[] b) in new[] { (left.Elevation, right.Elevation), (left.Depth, right.Depth) })
         {
-            // Left tile's last two columns are the right tile's border and first column, and vice versa.
-            Assert.Equal(left[(j * N) + N - 2], right[j * N], 4);
-            Assert.Equal(left[(j * N) + N - 1], right[(j * N) + 1], 4);
+            for (int j = 0; j < N; j++)
+            {
+                // Left tile's last two columns are the right tile's border and first column, and vice versa.
+                Assert.Equal(a[(j * N) + N - 2], b[j * N], 4);
+                Assert.Equal(a[(j * N) + N - 1], b[(j * N) + 1], 4);
+            }
         }
     }
 
@@ -322,6 +325,16 @@ public class TerrainDetailTests
         Assert.True(agree >= checkedCells * 0.99, $"{agree} of {checkedCells} cells agree");
         Assert.Contains(world.Water.Cover, c => c == Water.Lake);
         Assert.Contains(tiles.Values, t => t.Cover.Contains(Water.Lake));
+
+        // Depth is measured from the sea or lake surface: positive under lakes, zero on land.
+        foreach (TerrainTile t in tiles.Values)
+        {
+            for (int p = 0; p < t.Cover.Length; p++)
+            {
+                float depth = t.Depth[(((p / TerrainDetail.TileSize) + 1) * N) + (p % TerrainDetail.TileSize) + 1];
+                Assert.True(t.Cover[p] == Water.Land ? depth == 0 : t.Cover[p] == Water.Ocean ? depth >= 0 : depth > 0);
+            }
+        }
     }
 
     [Fact]
@@ -339,6 +352,53 @@ public class TerrainDetailTests
             float bed = Detail.Tile(Z, tx, ty).Elevation[(j * N) + i];
             Assert.True(bed <= river.Points[k + 3], $"bed {bed} above the surface {river.Points[k + 3]} at ({x}, {y})");
         }
+    }
+}
+
+public class RiverValleyTests
+{
+    [Theory]
+    [InlineData(1)]
+    [InlineData(42)]
+    public void Rivers_are_the_lowest_line_of_their_valleys(uint seed)
+    {
+        // Across each course, the valley walls 375 m to either side stand above the river bed (within 2.5 m: floodplains
+        // are flat), unless they are the sea, lake or coastal flats the river runs into. Near its end a river meets the lower water it
+        // joins, so the last stretch is left out.
+        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
+        const int Z = 10, N = TerrainDetail.TileSize + 2;
+        double size = detail.World.Settings.Width / (1 << Z), pixel = size / TerrainDetail.TileSize, offset = 0.3;
+        var tiles = new Dictionary<(int, int), TerrainTile>();
+        (float Elevation, Water Cover) At(double x, double y)
+        {
+            int tx = (int)(x / size), ty = (int)(y / size);
+            int i = (int)((x - (tx * size)) / pixel) + 1, j = (int)((y - (ty * size)) / pixel) + 1;
+            if (!tiles.TryGetValue((tx, ty), out TerrainTile? tile))
+            {
+                tiles[(tx, ty)] = tile = detail.Tile(Z, tx, ty);
+            }
+            return (tile.Elevation[(j * N) + i], tile.Cover[(j * TerrainDetail.TileSize) + i - 1 - TerrainDetail.TileSize]);
+        }
+        int checkedPoints = 0, lowest = 0;
+        foreach (River river in detail.World.Rivers)
+        {
+            double[] p = river.Points;
+            for (int k = Rivers.Stride; k + Rivers.Stride < p.Length; k += 15 * Rivers.Stride)
+            {
+                double dx = p[k + Rivers.Stride] - p[k - Rivers.Stride], dy = p[k + Rivers.Stride + 1] - p[k - Rivers.Stride + 1];
+                double length = Math.Sqrt((dx * dx) + (dy * dy));
+                if (Math.Abs(p[k] - p[^4]) + Math.Abs(p[k + 1] - p[^3]) < 0.8)
+                {
+                    continue;
+                }
+                (double nx, double ny) = (-dy / length * offset, dx / length * offset);
+                float bed = At(p[k], p[k + 1]).Elevation;
+                bool Above((float Elevation, Water Cover) side) => side.Cover != Water.Land || side.Elevation <= Heightmap.SeaLevel || side.Elevation >= bed - 0.0005;
+                checkedPoints++;
+                lowest += Above(At(p[k] + nx, p[k + 1] + ny)) && Above(At(p[k] - nx, p[k + 1] - ny)) ? 1 : 0;
+            }
+        }
+        Assert.Equal(checkedPoints, lowest);
     }
 }
 

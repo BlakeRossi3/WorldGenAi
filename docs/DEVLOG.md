@@ -210,3 +210,25 @@ where the detail noise was high and left the river above the ground where it was
 valley fixed both. Straight lines at 1 m/px turned out to be ridged-noise crests, fixed with the soft |n|.
 
 **Next**: ZOOM-007 animated water (Blake asked for it during this session), ZOOM-008 meanders, CLIM-001.
+
+
+## 2026-12-12 (session 7, cont.) — Animated water (ZOOM-007)
+**Shipped**
+- Engine **0.11.0**: tiles carry water depth (D-019 format: three float32 ranges, then uint16 elevations and depths
+  quantized per tile). Valleys rebuilt: a river's surface stays under the detailed ground across its valley and above
+  the sea; every river's carve is a min over the ground, so confluences are smooth and no river raises a levee.
+- Web (D-019, `water.ts`): one shader library for all water. Sea: 22 dispersive waves in travelling groups, drifting
+  slicks, whitecaps, caustics, lapping swash and rolling surf. Lakes: calmer wind ripples and gusts. Rivers: current
+  stretched eddies and foam lines carried at a speed set by width (fast middle, slow banks, flow-map advection), pools
+  and riffles with white water, gravel shallows, wet banks. A shared clock keeps motion visible at every zoom.
+- Tiles draw land sprite, rivers, then water, so rivers end under the real shoreline.
+- Tests: 86 engine (new: rivers are the lowest line of their valleys, seeds 1 and 42), 22 web.
+
+**Goldens**: engine **0.10.0 → 0.11.0** (depth channel, tile format, river surfaces and carving).
+
+**Review** (`docs/devlog/2026-12-12-zoom007-water.jpg`: seed 1 reef sea, seed 42 river at 0.5 m/px, seed 1's 74 m
+river). Fixed along the way: sub-pixel caustics speckled the shallows; rivers ran along a valley side, then on a levee
+where the detail noise was low; star creases at confluences; rivers continued out over the sea. Weak: river courses are
+still straight between cells (ZOOM-008); riffle white water is a texture, not physics.
+
+**Next**: ZOOM-008 meanders, CLIM-001 temperature, WG-012 reefs.
