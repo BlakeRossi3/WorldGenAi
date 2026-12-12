@@ -95,7 +95,7 @@ public sealed class Pcg32
     /// <summary>Returns a uniform float in <c>[min, max)</c>.</summary>
     public float NextFloat(float min, float max) => min + ((max - min) * NextFloat());
 
-    /// <summary>Returns <c>true</c> with probability <paramref name="probability"/> (clamped to [0, 1]).</summary>
+    /// <summary>Returns <c>true</c> with probability <paramref name="probability"/>.</summary>
     public bool Chance(double probability) => NextDouble() < probability;
 
     /// <summary>Picks a uniformly random element.</summary>
@@ -149,18 +149,6 @@ public sealed class Pcg32
         return lastPositive;
     }
 
-    /// <summary>Picks an element with probability proportional to <paramref name="weightOf"/>.</summary>
-    public T WeightedPick<T>(IReadOnlyList<T> items, Func<T, double> weightOf)
-    {
-        ArgumentNullException.ThrowIfNull(items);
-        ArgumentNullException.ThrowIfNull(weightOf);
-        double[] weights = new double[items.Count];
-        for (int i = 0; i < items.Count; i++)
-        {
-            weights[i] = weightOf(items[i]);
-        }
-        return items[WeightedIndex(weights)];
-    }
 
     /// <summary>Shuffles in place with an unbiased Fisher–Yates shuffle.</summary>
     public void Shuffle<T>(Span<T> items)
@@ -172,14 +160,4 @@ public sealed class Pcg32
         }
     }
 
-    /// <summary>Shuffles a list in place with an unbiased Fisher–Yates shuffle.</summary>
-    public void Shuffle<T>(IList<T> items)
-    {
-        ArgumentNullException.ThrowIfNull(items);
-        for (int i = items.Count - 1; i > 0; i--)
-        {
-            int j = NextInt(i + 1);
-            (items[i], items[j]) = (items[j], items[i]);
-        }
-    }
 }

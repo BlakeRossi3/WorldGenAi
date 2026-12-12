@@ -1,12 +1,12 @@
 using System.Runtime.CompilerServices;
 
-namespace Chronicler.Core.Tests;
+namespace Chronicler.Testing;
 
 /// <summary>
 /// Compares output against a committed fixture. Run with CHRONICLER_UPDATE_GOLDENS=1 to rewrite fixtures
 /// deliberately (then bump EngineInfo.EngineVersion if world output changed, and note it in DEVLOG).
 /// </summary>
-internal static class GoldenFile
+public static class GoldenFile
 {
     public static void Verify(string fixtureName, string actual, [CallerFilePath] string callerPath = "")
     {

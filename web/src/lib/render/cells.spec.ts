@@ -12,7 +12,8 @@ const mesh: CellMesh = {
 	vertexCount: 6,
 	vertices: [0, 0, 1, 0, 2, 0, 0, 1, 1, 1, 2, 1],
 	cellOffsets: [0, 4, 8],
-	cellVertices: [0, 1, 4, 3, 1, 2, 5, 4]
+	cellVertices: [0, 1, 4, 3, 1, 2, 5, 4],
+	elevation: [0, 0]
 };
 
 describe('cellPolygon', () => {

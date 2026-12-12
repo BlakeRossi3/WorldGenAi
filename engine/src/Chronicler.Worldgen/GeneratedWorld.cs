@@ -8,7 +8,8 @@ namespace Chronicler.Worldgen;
 /// <param name="Settings">The settings used.</param>
 /// <param name="Mesh">Dual mesh. Regions <c>[0, Mesh.BoundaryRegionCount)</c> are the boundary ring outside the map;
 /// the following <see cref="CellCount"/> regions are the map's cells.</param>
-public sealed record GeneratedWorld(WorldSeed Seed, WorldGenSettings Settings, DualMesh Mesh)
+/// <param name="Elevation">Elevation per mesh region in [0, 1] (see <see cref="Heightmap.SeaLevel"/>).</param>
+public sealed record GeneratedWorld(WorldSeed Seed, WorldGenSettings Settings, DualMesh Mesh, float[] Elevation)
 {
     /// <summary>Number of real map cells (interior regions).</summary>
     public int CellCount => Mesh.SolidRegionCount - Mesh.BoundaryRegionCount;

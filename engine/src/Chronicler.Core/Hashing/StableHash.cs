@@ -20,9 +20,7 @@ public static class StableHash
     public static ulong Fnv1a64(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        Span<byte> buffer = text.Length <= 128 ? stackalloc byte[Encoding.UTF8.GetMaxByteCount(text.Length)] : new byte[Encoding.UTF8.GetMaxByteCount(text.Length)];
-        int length = Encoding.UTF8.GetBytes(text, buffer);
-        return Fnv1a64(buffer[..length]);
+        return Fnv1a64(Encoding.UTF8.GetBytes(text));
     }
 
     /// <summary>64-bit FNV-1a over raw bytes.</summary>

@@ -82,23 +82,14 @@ public sealed class DualMesh
     /// <summary>True for boundary regions (outside the map).</summary>
     public bool IsBoundaryRegion(int r) => r < BoundaryRegionCount;
 
-    /// <summary>True for the ghost region.</summary>
-    public bool IsGhostRegion(int r) => r == GhostRegion;
-
     /// <summary>True for ghost triangles and their sides.</summary>
     public bool IsGhostTriangle(int t) => (3 * t) >= SolidSideCount;
 
     /// <summary>The next side counter-clockwise within the same triangle.</summary>
     public static int NextSide(int s) => (s % 3 == 2) ? s - 2 : s + 1;
 
-    /// <summary>The previous side within the same triangle.</summary>
-    public static int PreviousSide(int s) => (s % 3 == 0) ? s + 2 : s - 1;
-
     /// <summary>The triangle containing side <paramref name="s"/>.</summary>
     public static int InnerTriangle(int s) => s / 3;
-
-    /// <summary>The triangle on the other side of <paramref name="s"/>.</summary>
-    public int OuterTriangle(int s) => _sideOpposite[s] / 3;
 
     /// <summary>The twin of a side (same edge, opposite direction).</summary>
     public int Opposite(int s) => _sideOpposite[s];

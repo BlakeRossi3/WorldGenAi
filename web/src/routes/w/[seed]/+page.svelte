@@ -1,32 +1,32 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import type { MapRenderer } from '#lib/render/MapRenderer.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	let host: HTMLDivElement;
-	let renderer: MapRenderer | null = $state(null);
-	let showMesh = $state(true);
+	let renderer: MapRenderer | undefined;
+	let showMesh = $state(false);
 
-	$effect(() => {
-		renderer?.setMeshVisible(showMesh);
-	});
+	$effect(() => renderer?.setMeshVisible(showMesh));
 
 	$effect(() => {
 		const world = data.world;
-		let disposed = false;
-		let current: MapRenderer | null = null;
+		const current = { renderer: undefined as MapRenderer | undefined, disposed: false };
 		// Pixi is loaded lazily so the landing page stays light.
-		void import('#lib/render/MapRenderer.ts').then(async ({ MapRenderer }) => {
-			if (disposed) return;
-			current = new MapRenderer();
-			renderer = current;
-			await current.mount(host, world);
+		void import('#lib/render/MapRenderer.ts').then(({ MapRenderer }) => {
+			if (current.disposed) return;
+			renderer = current.renderer = new MapRenderer();
+			return current.renderer.mount(
+				host,
+				world,
+				untrack(() => showMesh)
+			);
 		});
 		return () => {
-			disposed = true;
-			current?.destroy();
-			renderer = null;
+			current.disposed = true;
+			current.renderer?.destroy();
 		};
 	});
 </script>

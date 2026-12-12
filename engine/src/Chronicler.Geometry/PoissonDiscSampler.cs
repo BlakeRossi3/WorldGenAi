@@ -37,11 +37,6 @@ public static class PoissonDiscSampler
         double cellSize = minDistance / Math.Sqrt(2.0);
         int columns = (int)Math.Ceiling(width / cellSize);
         int rows = (int)Math.Ceiling(height / cellSize);
-        if ((long)columns * rows > 50_000_000)
-        {
-            throw new ArgumentOutOfRangeException(nameof(minDistance), "Spacing is too small for the domain.");
-        }
-
         int[] grid = new int[columns * rows];
         Array.Fill(grid, -1);
         List<Vec2> points = [];

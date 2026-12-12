@@ -13,9 +13,9 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 - [x] RENDER-001 Draw Voronoi cells — AC: `/w/[seed]` fills cells instead of dots (one batched Graphics or mesh); debug toggle shows cell edges; 60 fps pan on a laptop; screenshot in DEVLOG.
 
 ### Elevation
-- [ ] CORE-002 Deterministic math policy — AC: decide (DECISIONS) how we use sin/cos/exp/pow: own polynomial approximations in `Chronicler.Core.Math.DMath` *or* a documented allowlist; implement whichever is chosen with tests against known values; add banned symbols for the rest.
-- [ ] CORE-003 Deterministic fractal noise — AC: seeded 2D value or simplex noise using only `DMath`; octave/fBm helper; golden fixture of a 16×16 sample; no `System.Random`.
-- [ ] WG-001 Elevation field + sea level — AC: `float[] Elevation` per cell (struct-of-arrays); `Hill` primitive (BFS blob growth from a start cell with per-ring decay and jitter); land = elevation > 0.2; exported per cell; land/water colors rendered.
+- [x] CORE-002 Deterministic math policy — AC: decide (DECISIONS) how we use sin/cos/exp/pow: own polynomial approximations in `Chronicler.Core.Math.DMath` *or* a documented allowlist; implement whichever is chosen with tests against known values; add banned symbols for the rest.
+- [x] CORE-003 Deterministic fractal noise — AC: seeded 2D value or simplex noise using only `DMath`; octave/fBm helper; golden fixture of a 16×16 sample; no `System.Random`.
+- [x] WG-001 Elevation field + sea level — AC: `float[] Elevation` per cell (struct-of-arrays); `Hill` primitive (BFS blob growth from a start cell with per-ring decay and jitter); land = elevation > 0.2; exported per cell; land/water colors rendered.
 - [ ] WG-002 `Pit` and `Range` primitives — AC: Pit mirrors Hill downward; Range walks a noisy path between two points raising a ridge; unit tests on a small hand-built mesh; visible on gallery seed 7.
 - [ ] WG-003 `Trough` and `Strait` primitives — AC: Trough lowers along a path; Strait carves a water channel across land between two edges; test asserts the channel splits a landmass on a fixture.
 - [ ] WG-004 `Mask`, `Smooth`, `Add`, `Multiply` ops + noise texture — AC: Mask fades elevation toward map edges; Smooth averages neighbors N times; low-amplitude fBm added last; each op unit-tested.
@@ -37,6 +37,7 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 - [ ] QA-003 `chronicler batch` — AC: `chronicler batch --count 500 --out reports/` writes metrics CSV + a self-contained HTML report (histograms, failure rate per gate, mean attempts); runs in < 60 s.
 - [ ] QA-004 Gallery contact sheet — AC: `tools/gallery` renders 24 fixed + 24 random seeds via Playwright into a contact sheet PNG/HTML; CI uploads it as an artifact; instructions in CLAUDE.md.
 - [ ] QA-005 Visual regression — AC: Playwright screenshot tests for seeds 1, 42, 1337 (pinned Chromium, tolerance documented); runs in CI.
+- [ ] QA-TRIM Milestone trim pass — AC: whole-repo review for unused members, one-use helpers, speculative options and verbose code; net line count goes down; tests and goldens unchanged.
 - [ ] OPS-001 Run tests on Windows and macOS runners — AC: CI matrix for the engine job; golden hashes identical on all three OSes (determinism proof for the README).
 
 ## Later (unsorted ideas)

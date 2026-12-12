@@ -44,14 +44,15 @@ describe('loadWorld', () => {
 		schemaVersion: SCHEMA_VERSION,
 		engineVersion: 'test',
 		seed: 7,
-		map: { width: 10, height: 10, spacing: 1 },
+		map: { width: 10, height: 10, spacing: 1, seaLevel: 0.2 },
 		mesh: {
 			cellCount: 0,
 			sites: [],
 			vertexCount: 0,
 			vertices: [],
 			cellOffsets: [0],
-			cellVertices: []
+			cellVertices: [],
+			elevation: []
 		}
 	};
 

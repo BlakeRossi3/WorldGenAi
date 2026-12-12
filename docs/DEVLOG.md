@@ -44,3 +44,30 @@ PCG32 fixture unchanged.
 **Notes**: headless software-GL fps numbers are meaningless; measure on real hardware in RENDER-004.
 
 **Next**: CORE-002 deterministic math policy → CORE-003 noise → WG-001 elevation + Hill.
+
+## 2026-12-12 (session 3) — Trim pass, CORE-002, CORE-003, WG-001
+Blake's standing rule: **keep the code lean**. It's now in CLAUDE.md ("Keep it lean"), and QA-TRIM is added as a
+milestone-end task.
+
+**Trim pass** (output unchanged, goldens identical):
+- Pcg32: removed unused `WeightedPick`, list `Shuffle` overload. WorldRng: one `Derive(seed, params path)` instead of two
+  overloads. StableHash: dropped a stackalloc micro-optimisation. DualMesh: removed three unused members.
+- TypeScript generator: 196 → ~110 lines (dropped enums, constructor-attribute fallback and extra list interfaces;
+  nothing in the contract used them).
+- Tests: one shared `GoldenFile` helper and a `tests/Directory.Build.props`, so each test csproj is 5 lines.
+- MapRenderer: dropped three empty layer containers and the separate sheet; ~40 fewer lines.
+
+**Shipped**
+- CORE-002: transcendental math banned in engine code (D-012); verified the analyzer fires.
+- CORE-003: `SimplexNoise` (Gustavson 2D, gradient table, no trig) with fBm; golden fixture `noise-seed42.txt`.
+- WG-001: per-region `Elevation`, `Heightmap.Hill` (BFS blob with per-ring decay and jitter), a temporary
+  placeholder composition (one continent + 4 small hills) on the `"terrain"` stream. Contract **v3** adds
+  `mesh.elevation` and `map.seaLevel`; the web draws land over sea; mesh overlay now off by default.
+- Tests: 47 engine (new Worldgen.Tests project), 8 web.
+
+**Goldens**: engine **0.2.0 → 0.3.0** (elevation added to export). Seed 42 JSON: 936 KiB.
+
+**Honest assessment**: the four seeds read as "the same blob, moved". That is the oatmeal problem; the template
+archetypes (WG-005/006) and edge masking (WG-004) are what fix it. Screenshot: `docs/devlog/2026-12-12-wg001-gallery.jpg`.
+
+**Next**: WG-002 Pit + Range, WG-003 Trough + Strait, WG-004 Mask/Smooth/noise texture.

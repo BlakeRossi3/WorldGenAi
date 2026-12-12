@@ -20,7 +20,8 @@ public sealed record WorldDocument(
 public sealed record MapInfo(
     [property: Description("Width in map units.")] double Width,
     [property: Description("Height in map units.")] double Height,
-    [property: Description("Minimum distance between mesh sites, in map units.")] double Spacing);
+    [property: Description("Minimum distance between mesh sites, in map units.")] double Spacing,
+    [property: Description("Cells with elevation above this are land.")] double SeaLevel);
 
 /// <summary>The map's Voronoi cells in compressed-sparse-row form.</summary>
 [Description("The map's Voronoi cells in compressed-sparse-row form. Cell i's polygon is vertices[cellVertices[cellOffsets[i] .. cellOffsets[i+1]-1]]. Cells along the map edge extend slightly past it; clip to the map rectangle when drawing.")]
@@ -30,11 +31,12 @@ public sealed record CellMesh(
     [property: Description("Number of Voronoi vertices.")] int VertexCount,
     [property: Description("Voronoi vertices (Delaunay circumcenters), flat [x0, y0, ...], rounded to 2 decimals.")] double[] Vertices,
     [property: Description("Start of each cell's run in cellVertices; length cellCount + 1.")] int[] CellOffsets,
-    [property: Description("Vertex indices of every cell's polygon, in winding order.")] int[] CellVertices);
+    [property: Description("Vertex indices of every cell's polygon, in winding order.")] int[] CellVertices,
+    [property: Description("Elevation per cell in [0, 1], rounded to 3 decimals.")] double[] Elevation);
 
 /// <summary>Contract-level constants.</summary>
 public static class ContractInfo
 {
     /// <summary>Current version of the JSON shape. Bump on any breaking or additive change to the records.</summary>
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 3;
 }

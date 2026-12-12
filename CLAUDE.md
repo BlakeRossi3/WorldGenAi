@@ -30,15 +30,25 @@ Same seed + same engine version = byte-identical world.
 - New subsystem → new named stream, so it can't reshuffle existing ones.
 - Banned at compile time (BannedSymbols.txt): `System.Random`, `Guid.NewGuid`, clocks, `GetHashCode`, `HashCode`, `Parallel`.
 - Never iterate `Dictionary`/`HashSet` where order affects output; sort or use lists.
-- Avoid `Math.Sin/Cos/Pow/Exp/Log` in generation until CORE-002 sets the policy.
+- Transcendental math (`Sin/Cos/Tan/Atan/Exp/Log/Pow`) is banned in engine code (D-012): their results differ
+  across platforms. Use `+ - * /`, `Sqrt`, `Floor`, `Abs`, `Min/Max`, `Round` (all exactly rounded) and polynomial curves.
 - If world output changes on purpose: bump `EngineInfo.EngineVersion`, rerun with `CHRONICLER_UPDATE_GOLDENS=1`,
   explain in DEVLOG. An unexplained golden diff is a bug.
 - Contract shape change: bump `ContractInfo.SchemaVersion` and regenerate `contract.ts` (CI checks drift).
 
+## Keep it lean (Blake's standing rule)
+We tend to over-engineer and to write simple things in too many lines. Push against that:
+- Write the simplest code that meets the acceptance criteria. No speculative overloads, options, layers, interfaces or
+  "for later" hooks: add them in the task that needs them.
+- Delete unused members as soon as they appear. Prefer one clear line over five defensive ones.
+- No wrapper types, helper classes or config knobs that are used once. Inline them.
+- Tests check behaviour that matters, not every getter.
+- End every session with a trim pass over the files you touched; each milestone ends with a whole-repo trim (QA-TRIM).
+
 ## Every session
 1. Read `docs/ROADMAP.md`, the top of `docs/BACKLOG.md`, and the last 3 entries of `docs/DEVLOG.md`.
 2. Pick the top unblocked backlog item (or the one Blake names). Restate goal + acceptance criteria before coding.
-3. Implement with tests. Keep the diff focused.
+3. Implement with tests. Keep the diff focused and small (see "Keep it lean").
 4. Run all engine tests and web checks. When visuals change, regenerate the gallery (QA-004; until then screenshot
    seeds 1, 7, 42, 1337) and actually look at it.
 5. Update DEVLOG (what, why, next); new non-obvious decision → DECISIONS (2–5 lines); tick BACKLOG.

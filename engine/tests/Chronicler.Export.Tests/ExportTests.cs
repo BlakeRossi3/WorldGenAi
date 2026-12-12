@@ -20,6 +20,7 @@ public class ExportTests
         Assert.Equal(doc.Mesh.CellCount + 1, doc.Mesh.CellOffsets.Length);
         Assert.Equal(doc.Mesh.VertexCount * 2, doc.Mesh.Vertices.Length);
         Assert.Equal(doc.Mesh.CellVertices.Length, doc.Mesh.CellOffsets[^1]);
+        Assert.Equal(doc.Mesh.CellCount, doc.Mesh.Elevation.Length);
         Assert.All(doc.Mesh.CellVertices, v => Assert.InRange(v, 0, doc.Mesh.VertexCount - 1));
     }
 
@@ -29,7 +30,7 @@ public class ExportTests
         WorldDocument doc = WorldExporter.ToDocument(WorldGenerator.Generate(new WorldSeed(7), Small));
         byte[] json = WorldExporter.ToJsonBytes(doc);
         string text = Encoding.UTF8.GetString(json);
-        Assert.StartsWith("{\"schemaVersion\":2,", text, StringComparison.Ordinal);
+        Assert.StartsWith("{\"schemaVersion\":3,", text, StringComparison.Ordinal);
 
         WorldDocument? back = WorldExporter.FromJson(json);
         Assert.NotNull(back);
@@ -42,7 +43,7 @@ public class ExportTests
     public void TypeScript_module_declares_every_contract_type()
     {
         string ts = ContractTypeScript.Generate();
-        Assert.Contains("export const SCHEMA_VERSION = 2;", ts, StringComparison.Ordinal);
+        Assert.Contains("export const SCHEMA_VERSION = 3;", ts, StringComparison.Ordinal);
         Assert.Contains("export interface WorldDocument {", ts, StringComparison.Ordinal);
         Assert.Contains("  mesh: CellMesh;", ts, StringComparison.Ordinal);
         Assert.Contains("  cellVertices: number[];", ts, StringComparison.Ordinal);
@@ -50,23 +51,26 @@ public class ExportTests
     }
 
     [Fact]
-    public void TypeScript_generator_handles_nullables_lists_and_enums()
+    public void TypeScript_generator_handles_nullables_lists_and_nested_records()
     {
         string ts = TypeScript.TypeScriptGenerator.Generate([typeof(Sample)]);
         Assert.Contains("  maybeName: string | null;", ts, StringComparison.Ordinal);
         Assert.Contains("  maybeCount: number | null;", ts, StringComparison.Ordinal);
         Assert.Contains("  tags: string[];", ts, StringComparison.Ordinal);
-        Assert.Contains("  kind: SampleKind;", ts, StringComparison.Ordinal);
-        Assert.Contains("export type SampleKind = 'Keep' | 'Town';", ts, StringComparison.Ordinal);
+        Assert.Contains("  child: Child | null;", ts, StringComparison.Ordinal);
+        Assert.Contains("export interface Child {", ts, StringComparison.Ordinal);
     }
 
     [Fact]
     public void TypeScript_generator_rejects_64_bit_integers()
         => Assert.Throws<NotSupportedException>(() => TypeScript.TypeScriptGenerator.Generate([typeof(Unsupported)]));
 
-    public enum SampleKind { Keep, Town }
+    [System.ComponentModel.Description("Sample.")]
+    public sealed record Sample(string? MaybeName, int? MaybeCount, IReadOnlyList<string> Tags, Child? Child);
 
-    public sealed record Sample(string? MaybeName, int? MaybeCount, IReadOnlyList<string> Tags, SampleKind Kind);
+    [System.ComponentModel.Description("Child.")]
+    public sealed record Child(double[] Values);
 
+    [System.ComponentModel.Description("Unsupported.")]
     public sealed record Unsupported(long Big);
 }

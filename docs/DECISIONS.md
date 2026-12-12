@@ -97,3 +97,13 @@ polygon centroids). Only interior cells are exported, as CSR polygons (`cellOffs
 vertex array); the web clips edge cells to the map rectangle. Default: 1 Lloyd pass.
 Consequences: invariants are easy to test (twin consistency, Euler characteristic V−E+F=2, symmetric neighbors).
 Seed 42 is ~874 KiB of JSON; payload size is watched against the 1.5 MB budget.
+
+## D-012: No transcendental functions in generation code (2026-12-12)
+Context: `Math.Sin/Cos/Exp/Log/Pow` call the platform's math library, whose last-bit results differ between
+glibc, the Windows CRT, macOS and WebAssembly. One differing bit can flip a comparison and change a whole world.
+Decision: ban them in engine code (BannedSymbols.txt). Allowed: `+ - * /`, `Math.Sqrt`, `Floor`, `Ceiling`, `Round`,
+`Abs`, `Min`, `Max`, `Clamp` (IEEE 754 requires these exactly rounded). Falloffs use repeated multiplication or
+polynomials; noise uses gradient tables, not angles. If a real need appears, add our own polynomial approximation in
+`Chronicler.Core` with golden tests, rather than unbanning.
+Consequences: cross-platform determinism by construction; OPS-001 (multi-OS CI) verifies it. Rendering code in the web
+app is unaffected.
