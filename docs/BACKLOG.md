@@ -22,13 +22,24 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 - [x] WG-005 Heightmap templates as data — AC: JSON template format (`archetype`, ordered steps with parameter *ranges*), JSON schema, loader with validation errors that name the step; templates embedded as resources; `chronicler templates validate`.
 - [x] WG-006 Three archetypes — AC: *Great Continent*, *Twin Kingdoms*, *Archipelago* templates; archetype chosen per seed from the `"terrain"` stream (or `--archetype`); exported in the document; each looks intentional on 8 seeds.
 - [x] WG-007 Water classification — ocean flood-filled from the edge, lakes from filled depressions (≥ 6 cells). *Done 2026-12-12 with HYD-001.*
-- [ ] WG-009 Landmass ids, sizes and distance-to-coast field — AC: per-cell landmass id and coast distance; tests on fixtures; needed by QA-001 metrics.
 - [ ] WG-008 Coastline cleanup — AC: remove islands/lakes below a size threshold, smooth single-cell spikes; land ratio change ≤ 3%; before/after screenshots.
+- [ ] WG-009 Landmass ids, sizes and distance-to-coast field — AC: per-cell landmass id and coast distance; tests on fixtures; needed by QA-001 metrics and by the sim (coastal vs. inland holdings).
+
+### Landforms (Blake, 2026-12-12: mountains, plateaus, volcanoes and reefs must all exist)
+- [ ] WG-010 Plateaus and landform classes — AC: `plateau` template op (flat top, steep escarpment); every land cell classed plains / hills / mountains / plateau from elevation and local slope; exported per cell; each archetype yields mountains on every gallery seed and plateaus on some; tests on fixtures.
+- [ ] WG-011 Volcanoes — AC: 0–3 per world from a `"features"` stream (more in archipelagos: volcanic islands); steep cone with a crater; exported as features (`kind`, `cell`, `active`); drawn with a simple marker until M2 icons; tests: cones are local peaks, count bands per archetype.
+- [ ] WG-012 Coral reefs — AC (after CLIM-001): shallow sea cells (just below sea level, near land) in warm latitudes become reef; exported; drawn as a dotted shoal pattern; none in cold seas (tested).
 
 ### Water (pulled forward from M2 at Blake's request)
 - [x] HYD-001 Drainage and rivers — priority flood (depression filling, flow direction), flux accumulation, rivers above a flux threshold, contract v4 (`water`, `downstream`, `flux`), rivers drawn with width ∝ √flux. *Done 2026-12-12.*
 - [x] RENDER-005 Beautiful rivers — AC: rivers assembled into polylines and drawn as smooth tapered curves (Catmull-Rom or quadratic), joining cleanly at confluences, meeting coasts and lakes at the shore; lake shores inked; before/after screenshots.
 - [ ] HYD-002 Rainfall instead of uniform flux (moved from M2 when ready) — AC: wind direction per world, moisture carried from the sea and dropped on windward slopes (rain shadow); flux weighted by rainfall; visibly drier leeward rivers.
+
+### Climate and weather (M2, pulled forward as needed)
+- [ ] CLIM-001 Temperature — AC: latitude-based temperature cooled by elevation (polynomial lapse curve, no trig); per-cell `temperature` exported; snowline visible on high mountains; test: higher is colder.
+- [ ] HYD-002 is the rainfall half of climate (wind, moisture, rain shadow, deserts).
+- [ ] CLIM-002 Biomes with resources — AC: Whittaker lookup (temperature × moisture) plus marsh/alpine special cases; per biome a small data table of yields (food, timber, game, stone, ore, fish) and terrain traits (movement cost, defense, concealment) that the sim will read (D-015).
+- [ ] CLIM-003 Seasonal weather model — AC: per-region climate profile (season temperatures, storm/drought/flood odds, harsh-winter odds) from the fields above; deterministic `"weather"` stream yields one weather state per region per season for the sim; no rendering yet.
 
 ### Look
 - [ ] DOC-001 STYLE_GUIDE v1 review — AC: Blake reviews palette, typography and the Atlas references in STYLE_GUIDE.md; open questions resolved and recorded.
@@ -45,6 +56,15 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 - [ ] QA-005 Visual regression — AC: Playwright screenshot tests for seeds 1, 42, 1337 (pinned Chromium, tolerance documented); runs in CI.
 - [ ] QA-TRIM Milestone trim pass — AC: whole-repo review for unused members, one-use helpers, speculative options and verbose code; net line count goes down; tests and goldens unchanged.
 - [ ] OPS-001 Run tests on Windows and macOS runners — AC: CI matrix for the engine job; golden hashes identical on all three OSes (determinism proof for the README).
+
+## Terrain-driven history (design intent for M3–M5; Blake, 2026-12-12)
+Terrain must *heavily* shape what houses and characters do. These items are placeholders so the design isn't lost;
+see WORLD_BIBLE "Terrain shapes history" and D-015.
+- [ ] PPL-TERRAIN Settlement suitability from terrain — resources (forest, farmland, mines, fisheries, reefs), defensibility (hills, plateaus, river bends, mountain passes) and exposure (open plains, forest edges, coasts) each score separately, so "rich but raided" places exist.
+- [ ] AI-TERRAIN Terrain considerations in the utility AI — e.g. covet rich neighbours (forests, river valleys), fear exposed borders, prefer defensible seats in wartime, avoid winter campaigns through mountains; every one logged in `causes[]`.
+- [ ] SIM-WEATHER Weather in the tick loop — harvests, famine, campaign seasons, storms at sea and impassable winter passes come from CLIM-003.
+- [ ] SIM-VOLCANO Eruptions — active volcanoes erupt (rarely), destroying nearby holdings and enriching soil afterwards; logged as notable events.
+- [ ] DESIGN-MAGIC Landmark-bound magic (proposal, needs Blake's call) — rare characters bound to a landmark, e.g. a lava mage dwelling in an active volcano who can trigger an eruption to aid allies. Open questions in WORLD_BIBLE.
 
 ## Later (unsorted ideas)
 - [ ] OPS-002 Choose hosting (static web + API) and deploy a preview.

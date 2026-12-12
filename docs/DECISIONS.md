@@ -128,3 +128,10 @@ Unknown parameters are errors (typos fail loudly). Parameters are drawn in the o
 is part of the determinism contract. The archetype comes from its own `"archetype"` stream, so `--archetype` with a
 seed's own archetype gives the identical world (tested). A strait is a deep `trough` drawn coast to coast, not a
 separate primitive. Adding a template changes which archetype some seeds get: that is an engine-version bump.
+
+## D-015: Terrain is the simulation's input (2026-12-12)
+Blake wants terrain to heavily drive AI behaviour. So each terrain and climate stage exports per-cell fields that the
+sim reads directly: resources, defense, movement cost, concealment, hazard (from landforms, biomes and weather).
+Biome effects live in a data table, not in AI code. Utility AI considerations are computed from these fields, never
+from hard-coded place types, and each one appears in a decision's `causes[]`. Resources and exposure stay separate
+numbers so "rich but raided" places fall out naturally.

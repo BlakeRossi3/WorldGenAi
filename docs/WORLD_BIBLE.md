@@ -14,6 +14,28 @@ Every world is one of: **Great Continent** (one broad landmass with bays and pen
 **Twin Kingdoms** (two large realms across a narrow strait, the natural chokepoint), **Archipelago** (several large
 islands and islets, 15–40% land). Recipes: `engine/src/Chronicler.Worldgen/Templates/`.
 
+## Landforms (planned, WG-010..012)
+Every world has **mountains** (ridges from `range` steps); many have **plateaus** (flat high tablelands with steep
+escarpments: natural fortresses); some have **volcanoes** (active or dormant; most common in archipelagos); warm
+shallow seas have **coral reefs** (rich fishing, dangerous for ships). Weather follows from latitude, elevation, wind
+and season (CLIM-001..003).
+
+## Terrain shapes history (design intent, M3–M5)
+Geography is the first cause of history. Every cell carries terrain-derived numbers the simulation reads
+(D-015): **resources** (food, timber, game, stone, ore, fish), **defense**, **movement cost**, **concealment** and
+**hazard**. They are kept separate on purpose, so places can be *rich but exposed*:
+- A holding in a forest has timber and game and can thrive, but its wealth draws raiders and the forest hides them.
+- Plateaus and mountain passes are hard to take and poor to farm; river valleys are the reverse.
+- Straits (twin kingdoms) are chokepoints worth a war; islands breed naval powers; reefs feed fishermen and wreck fleets.
+- Weather decides harvests, famines and when armies can march; winter closes high passes.
+- Active volcanoes erupt rarely, burying holdings and leaving rich soil.
+AI decisions cite these factors in their logged causes ("seized the valley for its harvests").
+
+**Landmark magic (Blake's proposal, not yet decided):** rare characters bound to a landmark, e.g. a lava mage living in
+an active volcano who can make it erupt to help allies. Open questions for Blake before M4: how common is magic
+(one per world? per landmark?); is it known to all or legendary; can it be killed or inherited; which landmarks
+(volcano, deep forest, reef, peak)? Until decided, eruptions are natural events only.
+
 ## Time (M4)
 - One tick = one season; four seasons per year; histories run ~500 years.
 - Dates: `Year N, Season` counted from a founding event; each world names its own calendar (M3).

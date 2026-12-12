@@ -27,7 +27,7 @@ Each milestone ends with something demoable. Full descriptions: [KICKOFF.md §10
 
 ## M1 — Terrain that looks authored
 Tracked in [BACKLOG.md](BACKLOG.md). Exit criteria:
-- ✅ Dual mesh. ⬜ Heightmap primitives, ≥3 archetype templates, coastline cleanup.
+- ✅ Dual mesh, heightmap primitives, 3 archetype templates. ⬜ Coastline cleanup, landforms (mountains, plateaus, volcanoes, reefs).
 - Parchment "Atlas" renderer with land/water, coast ripples, noisy edges.
 - Terrain gates, `chronicler batch` metrics, and a 24-seed gallery contact sheet in CI.
 - Blake reviews the gallery and signs off.
