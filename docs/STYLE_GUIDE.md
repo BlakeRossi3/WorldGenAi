@@ -36,6 +36,6 @@ Self-hosted through Fontsource npm packages (no third-party font CDN at runtime)
 - Labels: serif, curved along features, letter-spaced for large regions, zoom-dependent detail, collision-free.
 - Restraint: when in doubt, remove.
 
-## Open questions for Blake
-- Sea color: muted sage (current) vs. pale blue-grey vs. parchment-with-hatching?
-- Map frame: simple double rule (current) vs. ornamental border?
+## Resolved with Blake
+- 2026-12-12 — **Sea color: muted sage** (`#c9d3c4`), not pale blue-grey or hatched parchment.
+- 2026-12-12 — **Map frame: simple double rule** (heavy inner ink rule + thin faded outer rule), not ornamental.

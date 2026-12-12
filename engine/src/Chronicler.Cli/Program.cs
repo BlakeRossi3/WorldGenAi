@@ -36,7 +36,7 @@ gen.SetAction(parse =>
         File.WriteAllBytes(output.FullName, json);
     }
     Console.Error.WriteLine(string.Create(CultureInfo.InvariantCulture,
-        $"seed {seed}: {world.Points.Count} points, {json.Length / 1024.0:F1} KiB, {elapsed.TotalMilliseconds:F0} ms{(output is null ? "" : $" -> {output.FullName}")}"));
+        $"seed {seed}: {world.CellCount} cells, {json.Length / 1024.0:F1} KiB, {elapsed.TotalMilliseconds:F0} ms{(output is null ? "" : $" -> {output.FullName}")}"));
     return 0;
 });
 

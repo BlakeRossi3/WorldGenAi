@@ -16,7 +16,11 @@ public class ExportTests
         Assert.Equal(ContractInfo.SchemaVersion, doc.SchemaVersion);
         Assert.Equal(EngineInfo.EngineVersion, doc.EngineVersion);
         Assert.Equal(7u, doc.Seed);
-        Assert.Equal(doc.Points.Count * 2, doc.Points.Xy.Length);
+        Assert.Equal(doc.Mesh.CellCount * 2, doc.Mesh.Sites.Length);
+        Assert.Equal(doc.Mesh.CellCount + 1, doc.Mesh.CellOffsets.Length);
+        Assert.Equal(doc.Mesh.VertexCount * 2, doc.Mesh.Vertices.Length);
+        Assert.Equal(doc.Mesh.CellVertices.Length, doc.Mesh.CellOffsets[^1]);
+        Assert.All(doc.Mesh.CellVertices, v => Assert.InRange(v, 0, doc.Mesh.VertexCount - 1));
     }
 
     [Fact]
@@ -25,11 +29,12 @@ public class ExportTests
         WorldDocument doc = WorldExporter.ToDocument(WorldGenerator.Generate(new WorldSeed(7), Small));
         byte[] json = WorldExporter.ToJsonBytes(doc);
         string text = Encoding.UTF8.GetString(json);
-        Assert.StartsWith("{\"schemaVersion\":1,", text, StringComparison.Ordinal);
+        Assert.StartsWith("{\"schemaVersion\":2,", text, StringComparison.Ordinal);
 
         WorldDocument? back = WorldExporter.FromJson(json);
         Assert.NotNull(back);
-        Assert.Equal(doc.Points.Xy, back.Points.Xy);
+        Assert.Equal(doc.Mesh.Vertices, back.Mesh.Vertices);
+        Assert.Equal(doc.Mesh.CellVertices, back.Mesh.CellVertices);
         Assert.Equal(doc.Map, back.Map);
     }
 
@@ -37,11 +42,11 @@ public class ExportTests
     public void TypeScript_module_declares_every_contract_type()
     {
         string ts = ContractTypeScript.Generate();
-        Assert.Contains("export const SCHEMA_VERSION = 1;", ts, StringComparison.Ordinal);
+        Assert.Contains("export const SCHEMA_VERSION = 2;", ts, StringComparison.Ordinal);
         Assert.Contains("export interface WorldDocument {", ts, StringComparison.Ordinal);
-        Assert.Contains("  map: MapInfo;", ts, StringComparison.Ordinal);
-        Assert.Contains("  xy: number[];", ts, StringComparison.Ordinal);
-        Assert.Contains("export interface PointSet {", ts, StringComparison.Ordinal);
+        Assert.Contains("  mesh: CellMesh;", ts, StringComparison.Ordinal);
+        Assert.Contains("  cellVertices: number[];", ts, StringComparison.Ordinal);
+        Assert.Contains("export interface CellMesh {", ts, StringComparison.Ordinal);
     }
 
     [Fact]

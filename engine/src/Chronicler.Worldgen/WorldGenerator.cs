@@ -17,8 +17,11 @@ public static class WorldGenerator
         settings.Validate();
 
         Pcg32 meshRng = WorldRng.Derive(seed.Key, MeshStream);
-        IReadOnlyList<Vec2> points = PoissonDiscSampler.Sample(meshRng, settings.Width, settings.Height, settings.Spacing);
+        IReadOnlyList<Vec2> boundary = BoundaryPoints.Generate(settings.Width, settings.Height, settings.Spacing);
+        IReadOnlyList<Vec2> sites = PoissonDiscSampler.Sample(meshRng, settings.Width, settings.Height, settings.Spacing);
+        sites = LloydRelaxation.Relax(boundary, sites, settings.Width, settings.Height, settings.RelaxIterations);
+        DualMesh mesh = DualMeshBuilder.Build(boundary, sites);
 
-        return new GeneratedWorld(seed, settings, points);
+        return new GeneratedWorld(seed, settings, mesh);
     }
 }

@@ -4,10 +4,10 @@
 with family trees and coats of arms, succession crises, feuds that last generations, and wars that redraw the map,
 all written up as in-world chronicles. Every world is different. Every world is good.*
 
-> **Status:** Milestone 0 (foundations) complete. The engine generates a deterministic point mesh per seed and the
-> web app renders it with pan and zoom. Terrain arrives in M1. See the [roadmap](docs/ROADMAP.md).
+> **Status:** Milestone 1 in progress. Each seed produces a deterministic Voronoi mesh of ~11k relaxed cells, rendered
+> with pan and zoom. Elevation and coastlines are next. See the [roadmap](docs/ROADMAP.md).
 
-![World 42 in M0: Poisson-disc mesh sites](docs/devlog/2026-12-12-m0-world42-points.jpg)
+![World 42: the relaxed Voronoi mesh](docs/devlog/2026-12-12-geo-cells-world42.jpg)
 
 ## How it works (so far)
 ```
@@ -16,7 +16,9 @@ Seed ──► Worldgen ──► Peoples ──► History Sim ──► Narrat
 - **Deterministic by construction.** Every subsystem draws from its own named PCG32 stream derived from the world
   seed, so adding a history feature never moves a mountain on an existing seed. Non-deterministic .NET APIs
   (`System.Random`, clocks, hash codes) are compile errors in engine code, and golden tests hash the exported world.
-- **Blue-noise mesh.** Bridson Poisson-disc sampling, written without trig so results are bit-identical on every platform.
+- **Blue-noise dual mesh.** Bridson Poisson-disc sampling (written without trig so results are bit-identical on every
+  platform), Lloyd relaxation, and a Delaunay/Voronoi dual mesh closed by a ghost region so every algorithm on top is
+  free of hull special cases.
 - **One contract.** C# records define the JSON shape; TypeScript types are generated from them and CI fails on drift.
 
 ## Tech

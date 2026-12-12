@@ -22,3 +22,25 @@ One short entry per session, newest at the bottom.
 **Decisions**: D-001 … D-010.
 
 **Next**: GEO-001 boundary points + Lloyd relaxation, GEO-002 dual mesh, WG-001 elevation field + first primitives.
+
+## 2026-12-12 (session 2) — The mesh: GEO-001, GEO-002, GEO-003, RENDER-001
+Blake chose **muted sage sea** and the **simple double-rule frame** (STYLE_GUIDE updated).
+
+**Shipped**
+- `DualMesh` + `DualMeshBuilder` on Delaunator 1.0.11 with a ghost region closing the hull (D-011).
+- `BoundaryPoints` ring outside the map; `LloydRelaxation` (1 pass by default) via exact Voronoi centroids.
+- Pipeline: Poisson → relax → dual mesh. Contract **v2**: `mesh` with sites, vertices and CSR cell polygons
+  (replaces `points`). Seed 42: 10,988 cells, 874 KiB JSON.
+- Web: cells drawn as filled polygons (one batched Graphics), unique Voronoi edges as 1px debug lines with a
+  "Cells" toggle, terrain clipped to the map and the double rule drawn on top.
+- Tests: 40 engine (9 new mesh/Lloyd invariants incl. Euler characteristic, neighbor symmetry, site-inside-cell,
+  relaxation evens out cell areas) and 8 web.
+
+**Goldens**: `world-hashes.txt` deliberately updated; engine **0.1.0 → 0.2.0** (new pipeline + contract v2).
+PCG32 fixture unchanged.
+
+**Screenshots**: `docs/devlog/2026-12-12-geo-cells-world42.jpg`, `docs/devlog/2026-12-12-geo-cells-corner.jpg`.
+
+**Notes**: headless software-GL fps numbers are meaningless; measure on real hardware in RENDER-004.
+
+**Next**: CORE-002 deterministic math policy → CORE-003 noise → WG-001 elevation + Hill.

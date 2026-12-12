@@ -5,7 +5,7 @@ Each milestone ends with something demoable. Full descriptions: [KICKOFF.md §10
 | Milestone | Status | Demo |
 |---|---|---|
 | **M0 — Foundations** | ✅ Done (2026-12-12) | `chronicler gen --seed 42`; `/w/42` shows ~11k Poisson points with pan/zoom. |
-| **M1 — Terrain that looks authored** | ⏭ Next | 24 seeds, every one a map worth hanging on a wall. |
+| **M1 — Terrain that looks authored** | 🚧 In progress (mesh done) | 24 seeds, every one a map worth hanging on a wall. |
 | M2 — Climate, rivers, biomes, icons | Planned | |
 | M3 — Peoples | Planned | A populated, named, heraldic world at year 0. |
 | M4 — History core | Planned | |
@@ -27,7 +27,7 @@ Each milestone ends with something demoable. Full descriptions: [KICKOFF.md §10
 
 ## M1 — Terrain that looks authored
 Tracked in [BACKLOG.md](BACKLOG.md). Exit criteria:
-- Dual mesh, heightmap primitives, ≥3 archetype templates, coastline cleanup.
+- ✅ Dual mesh. ⬜ Heightmap primitives, ≥3 archetype templates, coastline cleanup.
 - Parchment "Atlas" renderer with land/water, coast ripples, noisy edges.
 - Terrain gates, `chronicler batch` metrics, and a 24-seed gallery contact sheet in CI.
 - Blake reviews the gallery and signs off.

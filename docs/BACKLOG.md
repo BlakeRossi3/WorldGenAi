@@ -7,10 +7,10 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 ## M1 — Terrain that looks authored
 
 ### Mesh
-- [ ] GEO-001 Boundary points + Lloyd relaxation — AC: optional ring of evenly spaced points just outside the map so edge cells are bounded; `relaxIterations` setting (default 1) moves interior points to Voronoi centroids; property test: min spacing ≥ 0.5r after relaxation; goldens deliberately updated (engine 0.2.0).
-- [ ] GEO-002 Dual mesh on Delaunator — AC: add `Delaunator` NuGet; `DualMesh` exposes regions (cells), triangles, half-edges, `Neighbors(cell)`, `IsBoundary(cell)`, triangle circumcenters/centroids, all as arrays; invariant tests (each half-edge's opposite points back; neighbor relation is symmetric; Euler characteristic); THIRD_PARTY_NOTICES updated.
-- [ ] GEO-003 Export mesh polygons — AC: contract v2 adds per-cell polygon vertex indices (flat arrays + offsets) and vertex coordinates; TS regenerated; payload for seed 42 < 1.5 MB uncompressed, size noted in DEVLOG.
-- [ ] RENDER-001 Draw Voronoi cells — AC: `/w/[seed]` fills cells instead of dots (one batched Graphics or mesh); debug toggle shows cell edges; 60 fps pan on a laptop; screenshot in DEVLOG.
+- [x] GEO-001 Boundary points + Lloyd relaxation — AC: optional ring of evenly spaced points just outside the map so edge cells are bounded; `relaxIterations` setting (default 1) moves interior points to Voronoi centroids; property test: min spacing ≥ 0.5r after relaxation; goldens deliberately updated (engine 0.2.0). *Done 2026-12-12 (built after GEO-002, which it depends on).*
+- [x] GEO-002 Dual mesh on Delaunator — AC: add `Delaunator` NuGet; `DualMesh` exposes regions (cells), triangles, half-edges, `Neighbors(cell)`, `IsBoundary(cell)`, triangle circumcenters/centroids, all as arrays; invariant tests (each half-edge's opposite points back; neighbor relation is symmetric; Euler characteristic); THIRD_PARTY_NOTICES updated.
+- [x] GEO-003 Export mesh polygons — AC: contract v2 adds per-cell polygon vertex indices (flat arrays + offsets) and vertex coordinates; TS regenerated; payload for seed 42 < 1.5 MB uncompressed, size noted in DEVLOG.
+- [x] RENDER-001 Draw Voronoi cells — AC: `/w/[seed]` fills cells instead of dots (one batched Graphics or mesh); debug toggle shows cell edges; 60 fps pan on a laptop; screenshot in DEVLOG.
 
 ### Elevation
 - [ ] CORE-002 Deterministic math policy — AC: decide (DECISIONS) how we use sin/cos/exp/pow: own polynomial approximations in `Chronicler.Core.Math.DMath` *or* a documented allowlist; implement whichever is chosen with tests against known values; add banned symbols for the rest.

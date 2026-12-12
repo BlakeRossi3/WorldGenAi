@@ -5,7 +5,12 @@
 
 	let { data }: PageProps = $props();
 	let host: HTMLDivElement;
-	let renderer: MapRenderer | null = null;
+	let renderer: MapRenderer | null = $state(null);
+	let showMesh = $state(true);
+
+	$effect(() => {
+		renderer?.setMeshVisible(showMesh);
+	});
 
 	$effect(() => {
 		const world = data.world;
@@ -36,9 +41,10 @@
 		<a href={resolve('/')} class="home">Chronicler</a>
 		<span class="seed">World {data.seed}</span>
 		<span class="meta">
-			{data.world.points.count.toLocaleString()} cells · engine {data.world.engineVersion}
+			{data.world.mesh.cellCount.toLocaleString()} cells · engine {data.world.engineVersion}
 		</span>
 		<button type="button" onclick={() => renderer?.fit()}>Fit</button>
+		<label class="toggle"><input type="checkbox" bind:checked={showMesh} /> Cells</label>
 	</header>
 </div>
 
@@ -81,6 +87,12 @@
 	}
 	.meta {
 		color: var(--ink-faded);
+	}
+	.toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		cursor: pointer;
 	}
 	button {
 		font: inherit;

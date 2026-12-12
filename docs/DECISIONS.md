@@ -87,3 +87,13 @@ Decision: `GET /api/worlds/{seed}` on the minimal API; Vite proxies `/api` to `l
 Responses are cacheable (`Cache-Control`, ETag of engine version + seed) because worlds are pure functions.
 Consequences: running the site needs the API; the data source is isolated in `web/src/lib/data/world.ts`, so swapping
 in WASM or static files later touches one module.
+
+## D-011: Dual mesh with ghost region, circumcenter Voronoi, interior-only export (2026-12-12)
+Context: M1 needs neighbors, cell polygons and Lloyd relaxation on top of Delaunator's flat triangle/half-edge arrays.
+Decision: `DualMesh` follows Red Blob's layout: a ring of boundary sites just outside the map (slightly bulged so no
+three are collinear) forms the hull, and a ghost region plus ghost triangles close it, so every side has an opposite
+and circulation never special-cases the hull. Voronoi vertices are true circumcenters (convex cells; Lloyd uses exact
+polygon centroids). Only interior cells are exported, as CSR polygons (`cellOffsets`/`cellVertices` into a shared
+vertex array); the web clips edge cells to the map rectangle. Default: 1 Lloyd pass.
+Consequences: invariants are easy to test (twin consistency, Euler characteristic V−E+F=2, symmetric neighbors).
+Seed 42 is ~874 KiB of JSON; payload size is watched against the 1.5 MB budget.

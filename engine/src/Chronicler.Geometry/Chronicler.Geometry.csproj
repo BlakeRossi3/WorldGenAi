@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Poisson-disc sampling, dual mesh, noisy edges. -->
   <ItemGroup>
+    <PackageReference Include="Delaunator" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Chronicler.Core/Chronicler.Core.csproj" />
   </ItemGroup>
 </Project>

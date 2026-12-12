@@ -45,7 +45,14 @@ describe('loadWorld', () => {
 		engineVersion: 'test',
 		seed: 7,
 		map: { width: 10, height: 10, spacing: 1 },
-		points: { count: 1, xy: [1, 2] }
+		mesh: {
+			cellCount: 0,
+			sites: [],
+			vertexCount: 0,
+			vertices: [],
+			cellOffsets: [0],
+			cellVertices: []
+		}
 	};
 
 	it('fetches from the engine API', async () => {
