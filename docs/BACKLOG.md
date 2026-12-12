@@ -25,6 +25,13 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 - [x] WG-008 Coastline cleanup — AC: remove islands/lakes below a size threshold, smooth single-cell spikes; land ratio change ≤ 3%; before/after screenshots.
 - [x] WG-009 Landmass ids, sizes and distance-to-coast field — AC: per-cell landmass id and coast distance; tests on fixtures; needed by QA-001 metrics and by the sim (coastal vs. inland holdings).
 
+### Deep zoom (M1.5, Blake 2026-12-12: "zoom in a lot and see as small as a home"; D-017)
+- [ ] ZOOM-001 World scale and resolution-independent templates — AC: 1 map unit = 1.25 km (2,000 km across) documented in WORLD_BIBLE; template spreads in km instead of per-ring decay; base mesh raised to ~40k cells with archetypes looking the same as at 11k (gallery side by side); payload stays < 3 MB (compact binary arrays if needed).
+- [ ] ZOOM-002 Tile pyramid — AC: `/api/worlds/{seed}/tiles/{z}/{x}/{y}` returns a 256×256 heightfield (+ water, landform) for the tile; each zoom halves km per pixel down to ~1 m; deterministic per tile (named `"tile"` streams); coasts and rivers match the world map at every zoom (tested: tile land mask vs. world cells); generation < 50 ms per tile.
+- [ ] ZOOM-003 Zoomable renderer — AC: the web streams visible tiles as you zoom (cache, cancel off-screen requests), hillshaded and coloured by landform; cross-fades from the atlas look at world zoom to realistic close up; smooth at 60 fps.
+- [ ] ZOOM-004 Ground cover — AC (after CLIM-002): forests as individual trees, grassland, rock, snow, beaches, reef shallows, drawn from biomes at close zoom.
+- [ ] ZOOM-005 Settlements and homes — AC (after M3 places settlements): roads, fields, town and village layouts, castles and individual building footprints with realistic roofs at the closest zoom.
+
 ### Landforms (Blake, 2026-12-12: mountains, plateaus, volcanoes and reefs must all exist)
 - [x] WG-010 Plateaus and landform classes — AC: `plateau` template op (flat top, steep escarpment); every land cell classed plains / hills / mountains / plateau from elevation and local slope; exported per cell; each archetype yields mountains on every gallery seed and plateaus on some; tests on fixtures.
 - [x] WG-011 Volcanoes — AC: 0–3 per world from a `"features"` stream (more in archipelagos: volcanic islands); steep cone with a crater; exported as features (`kind`, `cell`, `active`); drawn with a simple marker until M2 icons; tests: cones are local peaks, count bands per archetype.

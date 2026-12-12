@@ -163,3 +163,7 @@ coastlines no longer show cells; ranges read as mountain chains in twin kingdoms
 continent's central highland still classes as one mountain mass; landform tints show the cell grid; volcano marks are
 tiny. Tuning was stopped on purpose: Blake asked for far more detail ("zoom in until I can see a home"), which changes
 the resolution everything is tuned at (see next entry).
+
+**Deep zoom (Blake's answers)**: keep the continent ~2,000 km across but zoom to ~1 m per pixel; build the zoom
+framework now (M1.5) with towns and homes as soon as M3 places settlements; realistic look close up. Plan in D-017
+and the ZOOM backlog. **Next**: ZOOM-001 (km-based templates, ~40k-cell world mesh), then ZOOM-002 tiles.

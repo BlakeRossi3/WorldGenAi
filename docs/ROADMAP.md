@@ -6,6 +6,7 @@ Each milestone ends with something demoable. Full descriptions: [KICKOFF.md §10
 |---|---|---|
 | **M0 — Foundations** | ✅ Done (2026-12-12) | `chronicler gen --seed 42`; `/w/42` shows ~11k Poisson points with pan/zoom. |
 | **M1 — Terrain that looks authored** | 🚧 In progress (mesh, elevation, lakes & rivers, 3 archetypes done) | 24 seeds, every one a map worth hanging on a wall. |
+| **M1.5 — Deep zoom** | Next (Blake, 2026-12-12) | Zoom from the whole continent to ~1 m per pixel; realistic terrain close up. Homes once M3 places settlements. |
 | M2 — Climate, rivers, biomes, icons | Planned (lakes & basic rivers pulled into M1) | |
 | M3 — Peoples | Planned | A populated, named, heraldic world at year 0. |
 | M4 — History core | Planned | |

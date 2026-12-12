@@ -143,3 +143,13 @@ jitter makes almost all high ground look rugged. Volcanoes are a `volcano` templ
 `"features"` stream as WG-011 first said), so each archetype controls how many it gets; after all steps each volcano
 climbs to the summit of its cone, so it is always a peak. 60% are active. `plateau` raises land up to a flat top and
 leaves higher ground alone.
+
+## D-017: Deep zoom by on-demand tiles; realistic close up (Blake, 2026-12-12)
+Blake wants to zoom from the whole continent down to a single home, at the current continent size (~2,000 km), i.e.
+far less distance per pixel, not a bigger world. One map at home resolution would be ~4 trillion pixels, so detail
+is generated on demand: the world mesh (where the sim runs) stays coarse, and zooming in requests tiles
+`(seed, z, x, y)` that the engine generates deterministically from the seed (own `"tile"` streams), constrained by the
+coarse world (coasts, rivers, landforms stay where the world map puts them) with detail whose amplitude shrinks with
+scale. Tiles are never stored; the same tile is always identical. Close up the look shifts from the parchment atlas
+to realistic (hillshaded terrain, ground cover, then buildings), cross-fading by zoom. Template distances become
+kilometres instead of per-ring decay, so terrain no longer depends on mesh resolution.
