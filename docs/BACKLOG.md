@@ -22,8 +22,8 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 - [x] WG-005 Heightmap templates as data — AC: JSON template format (`archetype`, ordered steps with parameter *ranges*), JSON schema, loader with validation errors that name the step; templates embedded as resources; `chronicler templates validate`.
 - [x] WG-006 Three archetypes — AC: *Great Continent*, *Twin Kingdoms*, *Archipelago* templates; archetype chosen per seed from the `"terrain"` stream (or `--archetype`); exported in the document; each looks intentional on 8 seeds.
 - [x] WG-007 Water classification — ocean flood-filled from the edge, lakes from filled depressions (≥ 6 cells). *Done 2026-12-12 with HYD-001.*
-- [ ] WG-008 Coastline cleanup — AC: remove islands/lakes below a size threshold, smooth single-cell spikes; land ratio change ≤ 3%; before/after screenshots.
-- [ ] WG-009 Landmass ids, sizes and distance-to-coast field — AC: per-cell landmass id and coast distance; tests on fixtures; needed by QA-001 metrics and by the sim (coastal vs. inland holdings).
+- [x] WG-008 Coastline cleanup — AC: remove islands/lakes below a size threshold, smooth single-cell spikes; land ratio change ≤ 3%; before/after screenshots.
+- [x] WG-009 Landmass ids, sizes and distance-to-coast field — AC: per-cell landmass id and coast distance; tests on fixtures; needed by QA-001 metrics and by the sim (coastal vs. inland holdings).
 
 ### Landforms (Blake, 2026-12-12: mountains, plateaus, volcanoes and reefs must all exist)
 - [ ] WG-010 Plateaus and landform classes — AC: `plateau` template op (flat top, steep escarpment); every land cell classed plains / hills / mountains / plateau from elevation and local slope; exported per cell; each archetype yields mountains on every gallery seed and plateaus on some; tests on fixtures.

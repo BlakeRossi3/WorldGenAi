@@ -124,31 +124,12 @@ public sealed record Hydrology(Water[] Cover, int[] Downstream, int[] Flux)
 
     private static void DropSmallLakes(DualMesh mesh, Water[] cover)
     {
-        bool[] seen = new bool[cover.Length];
-        var lake = new List<int>();
-        var neighbors = new List<int>(8);
-        for (int start = 0; start < cover.Length; start++)
+        int[] lake = Geography.Label(mesh, r => cover[r] == Water.Lake, out List<int> sizes);
+        for (int r = 0; r < cover.Length; r++)
         {
-            if (cover[start] != Water.Lake || seen[start])
+            if (lake[r] >= 0 && sizes[lake[r]] < MinLakeCells)
             {
-                continue;
-            }
-            lake.Clear();
-            lake.Add(start);
-            seen[start] = true;
-            for (int i = 0; i < lake.Count; i++)
-            {
-                neighbors.Clear();
-                mesh.RegionsAroundRegion(lake[i], neighbors);
-                foreach (int n in neighbors.Where(n => n < cover.Length && cover[n] == Water.Lake && !seen[n]))
-                {
-                    seen[n] = true;
-                    lake.Add(n);
-                }
-            }
-            if (lake.Count < MinLakeCells)
-            {
-                lake.ForEach(r => cover[r] = Water.Land);
+                cover[r] = Water.Land;
             }
         }
     }

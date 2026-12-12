@@ -18,35 +18,8 @@ internal static class Fixture
             .MinBy(r => Mesh.RegionPosition(r).DistanceSquaredTo(new Vec2(x, y)));
 
     /// <summary>Sizes (in cells) of the connected land areas, largest first.</summary>
-    public static List<int> Landmasses(DualMesh mesh, float[] elevation)
-    {
-        bool[] seen = new bool[mesh.RegionCount];
-        var sizes = new List<int>();
-        var neighbors = new List<int>();
-        for (int start = mesh.BoundaryRegionCount; start < mesh.SolidRegionCount; start++)
-        {
-            if (seen[start] || elevation[start] <= Heightmap.SeaLevel)
-            {
-                continue;
-            }
-            int size = 0;
-            var queue = new Queue<int>([start]);
-            seen[start] = true;
-            while (queue.TryDequeue(out int r))
-            {
-                size++;
-                neighbors.Clear();
-                mesh.RegionsAroundRegion(r, neighbors);
-                foreach (int n in neighbors.Where(n => n < mesh.SolidRegionCount && !seen[n] && elevation[n] > Heightmap.SeaLevel))
-                {
-                    seen[n] = true;
-                    queue.Enqueue(n);
-                }
-            }
-            sizes.Add(size);
-        }
-        return [.. sizes.OrderDescending()];
-    }
+    public static IReadOnlyList<int> Landmasses(DualMesh mesh, float[] elevation) =>
+        Geography.Compute(mesh, [.. elevation.Take(mesh.SolidRegionCount).Select(e => e > Heightmap.SeaLevel ? Water.Land : Water.Ocean)]).LandmassSizes;
 }
 
 public class TemplateTests
@@ -105,7 +78,7 @@ public class ArchetypeTests
         foreach (uint seed in new uint[] { 1, 2, 3, 4 })
         {
             GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed), WorldGenSettings.Default with { Archetype = "twin-kingdoms" });
-            List<int> sizes = Landmasses(world.Mesh, world.Elevation);
+            IReadOnlyList<int> sizes = world.Land.LandmassSizes;
             Assert.True(sizes[1] > sizes.Sum() / 4, $"seed {seed}: landmasses {string.Join(", ", sizes.Take(3))}");
         }
     }
@@ -209,6 +182,63 @@ public class PrimitiveTests
             }
         }
         Assert.Contains(to, ridge);
+    }
+}
+
+public class GeographyTests
+{
+    [Fact]
+    public void Landmasses_are_labelled_largest_first_and_only_ocean_is_unlabelled()
+    {
+        float[] elevation = new float[Mesh.RegionCount];
+        var rng = new Pcg32(8, 8);
+        Heightmap.Hill(Mesh, elevation, rng, CellNear(50, 60), 0.6f, 0.75f);
+        Heightmap.Hill(Mesh, elevation, rng, CellNear(160, 60), 0.6f, 0.65f);
+        Hydrology water = Hydrology.Compute(Mesh, elevation);
+        Geography g = Geography.Compute(Mesh, water.Cover);
+
+        Assert.Equal(2, g.LandmassSizes.Count);
+        Assert.True(g.LandmassSizes[0] > g.LandmassSizes[1]);
+        Assert.Equal(0, g.Landmass[CellNear(50, 60)]);
+        Assert.Equal(1, g.Landmass[CellNear(160, 60)]);
+        Assert.All(Enumerable.Range(0, water.Cover.Length), r => Assert.Equal(water.Cover[r] == Water.Ocean, g.Landmass[r] < 0));
+    }
+
+    [Fact]
+    public void Coast_distance_is_one_on_the_coast_and_changes_by_at_most_one_per_step()
+    {
+        GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(42));
+        int[] d = world.Land.CoastDistance;
+        Water[] cover = world.Water.Cover;
+        var neighbors = new List<int>();
+        for (int r = 0; r < d.Length; r++)
+        {
+            neighbors.Clear();
+            world.Mesh.RegionsAroundRegion(r, neighbors);
+            neighbors.RemoveAll(n => n >= d.Length);
+            bool ocean = cover[r] == Water.Ocean;
+            Assert.Equal(neighbors.Any(n => (cover[n] == Water.Ocean) != ocean), d[r] == 1);
+            Assert.All(neighbors.Where(n => (cover[n] == Water.Ocean) == ocean), n => Assert.InRange(d[n] - d[r], -1, 1));
+        }
+    }
+
+    [Theory]
+    [InlineData("great-continent")]
+    [InlineData("twin-kingdoms")]
+    [InlineData("archipelago")]
+    public void Coast_cleanup_sinks_specks_and_barely_changes_the_land(string archetype)
+    {
+        foreach (uint seed in new uint[] { 1, 2, 3, 4 })
+        {
+            GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed), WorldGenSettings.Default with { Archetype = archetype });
+            float[] raw = TerrainTemplate.Get(archetype).Apply(world.Mesh, WorldRng.Derive(seed, "terrain"), 1600, 1000);
+            float[] clean = (float[])raw.Clone();
+            Geography.CleanCoast(world.Mesh, clean);
+
+            int Land(float[] e) => e.Count(h => h > Heightmap.SeaLevel);
+            Assert.InRange(Math.Abs(Land(clean) - Land(raw)), 0, Land(raw) * 0.03);
+            Assert.All(Landmasses(world.Mesh, clean), size => Assert.True(size >= Geography.MinIslandCells));
+        }
     }
 }
 
