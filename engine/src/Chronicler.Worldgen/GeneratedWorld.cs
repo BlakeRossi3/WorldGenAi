@@ -11,8 +11,9 @@ namespace Chronicler.Worldgen;
 /// <param name="Archetype">Terrain archetype the world was built from.</param>
 /// <param name="Elevation">Elevation per mesh region in [0, 1] (see <see cref="Heightmap.SeaLevel"/>).</param>
 /// <param name="Water">Ocean, lakes and drainage per solid mesh region.</param>
-/// <param name="Land">Landmasses and coast distance per solid mesh region.</param>
-public sealed record GeneratedWorld(WorldSeed Seed, WorldGenSettings Settings, DualMesh Mesh, string Archetype, float[] Elevation, Hydrology Water, Geography Land)
+/// <param name="Land">Landmasses, coast distance and landforms per solid mesh region.</param>
+/// <param name="Volcanoes">Volcanoes raised by the terrain template.</param>
+public sealed record GeneratedWorld(WorldSeed Seed, WorldGenSettings Settings, DualMesh Mesh, string Archetype, float[] Elevation, Hydrology Water, Geography Land, IReadOnlyList<Volcano> Volcanoes)
 {
     /// <summary>Number of real map cells (interior regions).</summary>
     public int CellCount => Mesh.SolidRegionCount - Mesh.BoundaryRegionCount;

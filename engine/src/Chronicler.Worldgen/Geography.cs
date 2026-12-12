@@ -2,21 +2,48 @@ using Chronicler.Geometry;
 
 namespace Chronicler.Worldgen;
 
+/// <summary>The shape of the land in a region.</summary>
+public enum Landform : byte
+{
+    /// <summary>Ocean or lake.</summary>
+    Water,
+    /// <summary>Low land: farmland, river valleys, open ground.</summary>
+    Plains,
+    /// <summary>Raised, uneven ground.</summary>
+    Hills,
+    /// <summary>High ground: ridges and peaks.</summary>
+    Mountains,
+    /// <summary>Raised flat tableland with steep edges: a natural fortress.</summary>
+    Plateau,
+}
+
 /// <summary>Landmasses and distance to the coast, one entry per solid mesh region.</summary>
 /// <param name="Landmass">Landmass id per region, or -1 for ocean. Lakes belong to the land around them.
 /// Ids are ordered by size, so 0 is the largest landmass.</param>
 /// <param name="LandmassSizes">Regions per landmass, indexed by id (descending).</param>
 /// <param name="CoastDistance">Steps to the other side of the coastline: for land (and lakes) to the nearest ocean,
 /// for ocean to the nearest land. 1 means on the coast.</param>
-public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes, int[] CoastDistance)
+/// <param name="Landforms">Plains, hills, mountains or plateau for land; water otherwise.</param>
+public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes, int[] CoastDistance, Landform[] Landforms)
 {
     /// <summary>Islands smaller than this are sunk by <see cref="CleanCoast"/>.</summary>
     public const int MinIslandCells = 5;
 
-    /// <summary>Labels landmasses and measures coast distance from the final water cover.</summary>
-    public static Geography Compute(DualMesh mesh, Water[] cover)
+    /// <summary>Land at or above this elevation is hills (or plateau, where flat).</summary>
+    public const float HillLevel = 0.4f;
+
+    /// <summary>Land at or above this elevation is mountains.</summary>
+    public const float MountainLevel = 0.6f;
+
+    // Raised land whose neighbors all lie within this much of it is flat; flat areas under MinPlateauCells are hills.
+    private const float FlatRelief = 0.02f;
+    private const int MinPlateauCells = 12;
+
+    /// <summary>Labels landmasses, measures coast distance and classifies landforms from the final terrain.</summary>
+    public static Geography Compute(DualMesh mesh, float[] elevation, Water[] cover)
     {
         ArgumentNullException.ThrowIfNull(mesh);
+        ArgumentNullException.ThrowIfNull(elevation);
         ArgumentNullException.ThrowIfNull(cover);
         int[] found = Label(mesh, r => cover[r] != Water.Ocean, out List<int> sizes);
         int[] bySize = [.. Enumerable.Range(0, sizes.Count).OrderByDescending(i => sizes[i])]; // stable: ties keep discovery order
@@ -30,7 +57,33 @@ public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes,
         int[] toOcean = Distances(mesh, r => cover[r] == Water.Ocean);
         int[] toLand = Distances(mesh, r => cover[r] != Water.Ocean);
         int[] coast = [.. Enumerable.Range(0, cover.Length).Select(r => cover[r] == Water.Ocean ? toLand[r] : toOcean[r])];
-        return new Geography(landmass, [.. bySize.Select(i => sizes[i])], coast);
+        return new Geography(landmass, [.. bySize.Select(i => sizes[i])], coast, Classify(mesh, elevation, cover));
+    }
+
+    private static Landform[] Classify(DualMesh mesh, float[] elevation, Water[] cover)
+    {
+        var form = new Landform[cover.Length];
+        var neighbors = new List<int>(8);
+        for (int r = 0; r < form.Length; r++)
+        {
+            float e = elevation[r];
+            neighbors.Clear();
+            mesh.RegionsAroundRegion(r, neighbors);
+            float relief = neighbors.Where(n => n < form.Length).Max(n => Math.Abs(elevation[n] - e));
+            form[r] = cover[r] != Water.Land ? Landform.Water
+                : e >= MountainLevel ? Landform.Mountains
+                : e < HillLevel ? Landform.Plains
+                : relief < FlatRelief ? Landform.Plateau : Landform.Hills;
+        }
+        int[] plateau = Label(mesh, r => form[r] == Landform.Plateau, out List<int> sizes);
+        for (int r = 0; r < form.Length; r++)
+        {
+            if (plateau[r] >= 0 && sizes[plateau[r]] < MinPlateauCells)
+            {
+                form[r] = Landform.Hills;
+            }
+        }
+        return form;
     }
 
     /// <summary>

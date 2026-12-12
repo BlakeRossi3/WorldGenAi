@@ -23,9 +23,9 @@ public static class WorldGenerator
         TerrainTemplate template = settings.Archetype is { } archetype
             ? TerrainTemplate.Get(archetype)
             : WorldRng.Derive(seed.Key, "archetype").Pick(TerrainTemplate.All);
-        float[] elevation = template.Apply(mesh, WorldRng.Derive(seed.Key, "terrain"), settings.Width, settings.Height);
+        (float[] elevation, List<Volcano> volcanoes) = template.Apply(mesh, WorldRng.Derive(seed.Key, "terrain"), settings.Width, settings.Height);
         Geography.CleanCoast(mesh, elevation);
         Hydrology water = Hydrology.Compute(mesh, elevation);
-        return new GeneratedWorld(seed, settings, mesh, template.Archetype, elevation, water, Geography.Compute(mesh, water.Cover));
+        return new GeneratedWorld(seed, settings, mesh, template.Archetype, elevation, water, Geography.Compute(mesh, elevation, water.Cover), volcanoes);
     }
 }

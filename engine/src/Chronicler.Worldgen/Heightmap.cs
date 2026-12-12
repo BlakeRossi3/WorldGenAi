@@ -24,6 +24,20 @@ public static class Heightmap
     public static void Range(DualMesh mesh, float[] elevation, Pcg32 rng, int from, int to, float height, float decay) =>
         Spread(mesh, elevation, rng, Path(mesh, rng, from, to), height, decay);
 
+    /// <summary>
+    /// Raises a tableland around <paramref name="start"/>: a hill's shape scaled up 3× and capped at
+    /// <paramref name="height"/>, which gives a flat top and steep escarpments. Ground already higher is left alone.
+    /// </summary>
+    public static void Plateau(DualMesh mesh, float[] elevation, Pcg32 rng, int start, float height, float decay)
+    {
+        float[] rise = new float[elevation.Length];
+        Spread(mesh, rise, rng, [start], height, decay);
+        for (int r = 0; r < rise.Length; r++)
+        {
+            elevation[r] = Math.Max(elevation[r], Math.Min(3 * rise[r], height));
+        }
+    }
+
     /// <summary>Lowers a channel along a wandering path; cut deep from coast to coast, it becomes a strait.</summary>
     public static void Trough(DualMesh mesh, float[] elevation, Pcg32 rng, int from, int to, float depth, float decay) =>
         Spread(mesh, elevation, rng, Path(mesh, rng, from, to), -depth, decay);

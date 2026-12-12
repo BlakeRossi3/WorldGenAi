@@ -16,7 +16,8 @@ const mesh: CellMesh = {
 	elevation: [0.6, 0.4, 0.1],
 	water: [0, 0, 1],
 	downstream: [1, 2, -1],
-	flux: [30, 31, 32]
+	flux: [30, 31, 32],
+	landform: [1, 1, 0]
 };
 
 describe('cellPolygon', () => {

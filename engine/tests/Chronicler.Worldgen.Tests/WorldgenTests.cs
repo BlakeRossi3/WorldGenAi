@@ -19,7 +19,7 @@ internal static class Fixture
 
     /// <summary>Sizes (in cells) of the connected land areas, largest first.</summary>
     public static IReadOnlyList<int> Landmasses(DualMesh mesh, float[] elevation) =>
-        Geography.Compute(mesh, [.. elevation.Take(mesh.SolidRegionCount).Select(e => e > Heightmap.SeaLevel ? Water.Land : Water.Ocean)]).LandmassSizes;
+        Geography.Compute(mesh, elevation, [.. elevation.Take(mesh.SolidRegionCount).Select(e => e > Heightmap.SeaLevel ? Water.Land : Water.Ocean)]).LandmassSizes;
 }
 
 public class TemplateTests
@@ -33,7 +33,7 @@ public class TemplateTests
     [Theory]
     [InlineData("""{ "archetype": "x", "steps": [{ "op": "mask", "strength": [0, 1] }, { "op": "hill", "count": [1, 1], "x": [0, 1], "y": [0, 1], "height": [0.5, 0.5], "decay": [0.9, 1.5] }] }""", "t.json: step 2 (hill): \"decay\" must be [min, max]")]
     [InlineData("""{ "archetype": "x", "steps": [{ "op": "smooth", "passes": [1, 1], "hieght": [1, 1] }] }""", "t.json: step 1 (smooth): unknown parameter \"hieght\"")]
-    [InlineData("""{ "archetype": "x", "steps": [{ "op": "volcano" }] }""", "t.json: step 1: \"op\" must be one of")]
+    [InlineData("""{ "archetype": "x", "steps": [{ "op": "geyser" }] }""", "t.json: step 1: \"op\" must be one of")]
     [InlineData("""{ "archetype": "x", "steps": [{ "op": "mask", "strength": [0.9, 0.1] }] }""", "t.json: step 1 (mask): \"strength\" must be")]
     [InlineData("""{ "steps": [] }""", "t.json: needs \"archetype\"")]
     public void Invalid_templates_are_rejected_with_the_step_and_parameter(string json, string message)
@@ -62,13 +62,40 @@ public class ArchetypeTests
     [Theory]
     [InlineData("great-continent", 0.28, 0.55)]
     [InlineData("twin-kingdoms", 0.25, 0.5)]
-    [InlineData("archipelago", 0.15, 0.4)]
+    [InlineData("archipelago", 0.15, 0.45)]
     public void Each_archetype_keeps_its_land_share(string archetype, double min, double max)
     {
         foreach (uint seed in new uint[] { 1, 2, 3, 4 })
         {
             GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed), WorldGenSettings.Default with { Archetype = archetype });
             Assert.InRange(world.Water.Cover.Count(c => c == Water.Land) / (double)world.CellCount, min, max);
+        }
+    }
+
+    [Theory]
+    [InlineData("great-continent")]
+    [InlineData("twin-kingdoms")]
+    [InlineData("archipelago")]
+    public void Every_world_has_mountains_and_volcanoes_are_peaks(string archetype)
+    {
+        foreach (uint seed in new uint[] { 1, 2, 3, 4 })
+        {
+            GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed), WorldGenSettings.Default with { Archetype = archetype });
+            Landform[] form = world.Land.Landforms;
+            Assert.Contains(Landform.Mountains, form);
+            Assert.All(Enumerable.Range(0, form.Length), r => Assert.Equal(world.Water.Cover[r] != Water.Land, form[r] == Landform.Water));
+            var neighbors = new List<int>();
+            foreach (Volcano v in world.Volcanoes)
+            {
+                neighbors.Clear();
+                world.Mesh.RegionsAroundRegion(v.Region, neighbors); // flat summits are tilted by drainage epsilons
+                Assert.Equal(Water.Land, world.Water.Cover[v.Region]);
+                Assert.All(neighbors, n => Assert.True(world.Elevation[n] <= world.Elevation[v.Region] + 0.001f, $"seed {seed}: volcano {v.Region} is not a peak"));
+            }
+            if (archetype == "archipelago")
+            {
+                Assert.InRange(world.Volcanoes.Count, 1, 3);
+            }
         }
     }
 
@@ -112,6 +139,17 @@ public class PrimitiveTests
         }
         Assert.All(elevation, e => Assert.InRange(e, 0f, 1f));
         Assert.All(Enumerable.Range(0, Mesh.BoundaryRegionCount), r => Assert.Equal(0f, elevation[r]));
+    }
+
+    [Fact]
+    public void Plateau_has_a_flat_top_at_its_height()
+    {
+        float[] elevation = new float[Mesh.RegionCount];
+        int start = CellNear(100, 60);
+        Heightmap.Plateau(Mesh, elevation, new Pcg32(7, 7), start, height: 0.5f, decay: 0.9f);
+        Assert.Equal(0.5f, elevation[start]);
+        Assert.Equal(0.5f, elevation.Max());
+        Assert.True(elevation.Count(e => e == 0.5f) > 30, "a broad flat top");
     }
 
     [Fact]
@@ -195,7 +233,7 @@ public class GeographyTests
         Heightmap.Hill(Mesh, elevation, rng, CellNear(50, 60), 0.6f, 0.75f);
         Heightmap.Hill(Mesh, elevation, rng, CellNear(160, 60), 0.6f, 0.65f);
         Hydrology water = Hydrology.Compute(Mesh, elevation);
-        Geography g = Geography.Compute(Mesh, water.Cover);
+        Geography g = Geography.Compute(Mesh, elevation, water.Cover);
 
         Assert.Equal(2, g.LandmassSizes.Count);
         Assert.True(g.LandmassSizes[0] > g.LandmassSizes[1]);
@@ -231,7 +269,7 @@ public class GeographyTests
         foreach (uint seed in new uint[] { 1, 2, 3, 4 })
         {
             GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed), WorldGenSettings.Default with { Archetype = archetype });
-            float[] raw = TerrainTemplate.Get(archetype).Apply(world.Mesh, WorldRng.Derive(seed, "terrain"), 1600, 1000);
+            float[] raw = TerrainTemplate.Get(archetype).Apply(world.Mesh, WorldRng.Derive(seed, "terrain"), 1600, 1000).Elevation;
             float[] clean = (float[])raw.Clone();
             Geography.CleanCoast(world.Mesh, clean);
 

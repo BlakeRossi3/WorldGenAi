@@ -17,6 +17,8 @@ public sealed class TerrainTemplate
     {
         ["hill"] = ["count", "x", "y", "height", "decay"],
         ["pit"] = ["count", "x", "y", "height", "decay"],
+        ["plateau"] = ["count", "x", "y", "height", "decay"],
+        ["volcano"] = ["count", "x", "y", "height", "decay"],
         ["range"] = ["count", "x", "y", "toX", "toY", "height", "decay"],
         ["trough"] = ["count", "x", "y", "toX", "toY", "height", "decay"],
         ["noise"] = ["amplitude", "scale"],
@@ -98,12 +100,16 @@ public sealed class TerrainTemplate
         return new TerrainTemplate(file.Archetype, steps);
     }
 
-    /// <summary>Runs the steps on a flat sea floor and returns elevation per mesh region.</summary>
-    public float[] Apply(DualMesh mesh, Pcg32 rng, double width, double height)
+    /// <summary>
+    /// Runs the steps on a flat sea floor. Returns elevation per mesh region and the volcanoes raised, each moved to
+    /// the summit of its cone.
+    /// </summary>
+    public (float[] Elevation, List<Volcano> Volcanoes) Apply(DualMesh mesh, Pcg32 rng, double width, double height)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(rng);
         float[] e = new float[mesh.RegionCount];
+        var volcanoes = new List<Volcano>();
         foreach ((string op, Dictionary<string, (float Min, float Max)> ranges) in _steps)
         {
             // Parameters are drawn in the order the calls below are written: part of the determinism contract.
@@ -123,6 +129,11 @@ public sealed class TerrainTemplate
                         {
                             case "hill": Heightmap.Hill(mesh, e, rng, at, Sample("height"), Sample("decay")); break;
                             case "pit": Heightmap.Pit(mesh, e, rng, at, Sample("height"), Sample("decay")); break;
+                            case "plateau": Heightmap.Plateau(mesh, e, rng, at, Sample("height"), Sample("decay")); break;
+                            case "volcano":
+                                Heightmap.Hill(mesh, e, rng, at, Sample("height"), Sample("decay"));
+                                volcanoes.Add(new Volcano(at, rng.Chance(0.6)));
+                                break;
                             case "range": Heightmap.Range(mesh, e, rng, at, Cell("toX", "toY"), Sample("height"), Sample("decay")); break;
                             default: Heightmap.Trough(mesh, e, rng, at, Cell("toX", "toY"), Sample("height"), Sample("decay")); break;
                         }
@@ -130,7 +141,24 @@ public sealed class TerrainTemplate
                     break;
             }
         }
-        return e;
+        // Later steps may have raised higher ground beside a cone, so each volcano climbs to its summit.
+        return (e, [.. volcanoes.Select(v => v with { Region = Summit(mesh, e, v.Region) }).DistinctBy(v => v.Region)]);
+    }
+
+    private static int Summit(DualMesh mesh, float[] e, int r)
+    {
+        var neighbors = new List<int>(8);
+        while (true)
+        {
+            neighbors.Clear();
+            mesh.RegionsAroundRegion(r, neighbors);
+            int best = neighbors.Where(n => n < mesh.SolidRegionCount).MaxBy(n => e[n]);
+            if (e[best] <= e[r])
+            {
+                return r;
+            }
+            r = best;
+        }
     }
 
     // The map cell whose site is closest to (x, y); ties go to the lower region id.
@@ -150,6 +178,9 @@ public sealed class TerrainTemplate
         })];
     }
 }
+
+/// <summary>A volcano: the region of its peak, and whether it can still erupt.</summary>
+public readonly record struct Volcano(int Region, bool Active);
 
 internal sealed record TemplateFile(string? Archetype, List<Dictionary<string, JsonElement>>? Steps);
 

@@ -18,7 +18,8 @@ public static class WorldExporter
             EngineInfo.EngineVersion,
             world.Seed.Value,
             new MapInfo(world.Settings.Width, world.Settings.Height, world.Settings.Spacing, Heightmap.SeaLevel, Hydrology.RiverFlux, world.Archetype),
-            ToCellMesh(world));
+            ToCellMesh(world),
+            [.. world.Volcanoes.Select(v => new VolcanoInfo(v.Region - world.Mesh.BoundaryRegionCount, v.Active))]);
     }
 
     /// <summary>Serializes a document to compact UTF-8 JSON. Byte-identical for identical documents.</summary>
@@ -36,7 +37,7 @@ public static class WorldExporter
 
         double[] sites = new double[cells * 2];
         double[] elevation = new double[cells];
-        int[] water = new int[cells], downstream = new int[cells], flux = new int[cells];
+        int[] water = new int[cells], downstream = new int[cells], flux = new int[cells], landform = new int[cells];
         Hydrology hydrology = world.Water;
         int[] offsets = new int[cells + 1];
         var cellVertices = new List<int>(cells * 6);
@@ -50,6 +51,7 @@ public static class WorldExporter
             elevation[cell] = Math.Round(world.Elevation[region], 3, MidpointRounding.ToEven);
             water[cell] = (int)hydrology.Cover[region];
             flux[cell] = hydrology.Flux[region];
+            landform[cell] = (int)world.Land.Landforms[region];
             int down = hydrology.Downstream[region];
             downstream[cell] = down < mesh.BoundaryRegionCount ? -1 : down - mesh.BoundaryRegionCount;
 
@@ -71,7 +73,7 @@ public static class WorldExporter
             vertices[(2 * t) + 1] = Round(v.Y);
         }
 
-        return new CellMesh(cells, sites, vertexCount, vertices, offsets, [.. cellVertices], elevation, water, downstream, flux);
+        return new CellMesh(cells, sites, vertexCount, vertices, offsets, [.. cellVertices], elevation, water, downstream, flux, landform);
     }
 
     // Rounding keeps files small; Math.Round is exact IEEE arithmetic, so it is deterministic.

@@ -73,9 +73,9 @@ export class MapRenderer {
 		const shores = noisyShores(mesh, edges);
 		const land = new Graphics();
 		for (let cell = 0; cell < mesh.cellCount; cell++) {
-			if (mesh.water[cell] === 0) land.poly(cellPolygon(mesh, cell, shores));
+			if (mesh.water[cell] === 0)
+				land.poly(cellPolygon(mesh, cell, shores)).fill(atlas.landform[mesh.landform[cell]]);
 		}
-		land.fill(atlas.parchment);
 
 		// Shorelines (land next to ocean or lake) follow the same noisy lines as the land fill.
 		const shore = new Graphics();
@@ -107,7 +107,18 @@ export class MapRenderer {
 
 		const mask = new Graphics().rect(0, 0, map.width, map.height).fill(0xffffff);
 		const terrain = new Container();
-		terrain.addChild(land, rivers, shore, lines, mask);
+		// Placeholder volcano marks until the M2 icon set: an inked cone, glowing at the top when active.
+		const volcanoes = new Graphics();
+		for (const { cell, active } of world.volcanoes) {
+			const [x, y] = [mesh.sites[cell * 2], mesh.sites[cell * 2 + 1]];
+			volcanoes
+				.poly([x - 7, y + 5, x - 2, y - 5, x + 2, y - 5, x + 7, y + 5])
+				.fill(atlas.landform[3])
+				.stroke({ width: 1.2, color: atlas.ink });
+			if (active) volcanoes.circle(x, y - 7, 2).fill(atlas.lava);
+		}
+
+		terrain.addChild(land, rivers, shore, volcanoes, lines, mask);
 		terrain.mask = mask;
 		return terrain;
 	}

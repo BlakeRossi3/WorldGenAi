@@ -13,7 +13,14 @@ public sealed record WorldDocument(
     [property: Description("Engine version that generated the world; a different engine may generate a different world from the same seed.")] string EngineVersion,
     [property: Description("World seed (unsigned 32-bit integer).")] uint Seed,
     [property: Description("Map dimensions and resolution.")] MapInfo Map,
-    [property: Description("Voronoi cells of the map.")] CellMesh Mesh);
+    [property: Description("Voronoi cells of the map.")] CellMesh Mesh,
+    [property: Description("Volcanoes, by cell.")] VolcanoInfo[] Volcanoes);
+
+/// <summary>A volcano.</summary>
+[Description("A volcano.")]
+public sealed record VolcanoInfo(
+    [property: Description("Cell of its peak.")] int Cell,
+    [property: Description("Whether it can still erupt.")] bool Active);
 
 /// <summary>Map dimensions and resolution.</summary>
 [Description("Map dimensions and resolution.")]
@@ -37,11 +44,12 @@ public sealed record CellMesh(
     [property: Description("Elevation per cell in [0, 1], rounded to 3 decimals.")] double[] Elevation,
     [property: Description("Water cover per cell: 0 land, 1 ocean, 2 lake.")] int[] Water,
     [property: Description("Cell each cell drains into, or -1 (ocean, or off the map).")] int[] Downstream,
-    [property: Description("Number of cells draining through each cell, itself included.")] int[] Flux);
+    [property: Description("Number of cells draining through each cell, itself included.")] int[] Flux,
+    [property: Description("Landform per cell: 0 water, 1 plains, 2 hills, 3 mountains, 4 plateau.")] int[] Landform);
 
 /// <summary>Contract-level constants.</summary>
 public static class ContractInfo
 {
     /// <summary>Current version of the JSON shape. Bump on any breaking or additive change to the records.</summary>
-    public const int SchemaVersion = 5;
+    public const int SchemaVersion = 6;
 }

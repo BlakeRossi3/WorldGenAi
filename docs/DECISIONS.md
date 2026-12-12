@@ -135,3 +135,11 @@ sim reads directly: resources, defense, movement cost, concealment, hazard (from
 Biome effects live in a data table, not in AI code. Utility AI considerations are computed from these fields, never
 from hard-coded place types, and each one appears in a decision's `causes[]`. Resources and exposure stay separate
 numbers so "rich but raided" places fall out naturally.
+
+## D-016: Landforms by height; volcanoes are a template op (2026-12-12)
+Land is classed by elevation: mountains ≥ 0.6, hills ≥ 0.4, plateau where raised land is flat (all neighbors within
+0.02) over ≥ 12 cells, else plains. A slope-based "rugged" rule was tried and rejected: at ~9 km cells the hill
+jitter makes almost all high ground look rugged. Volcanoes are a `volcano` template step (not a separate
+`"features"` stream as WG-011 first said), so each archetype controls how many it gets; after all steps each volcano
+climbs to the summit of its cone, so it is always a peak. 60% are active. `plateau` raises land up to a flat top and
+leaves higher ground alone.

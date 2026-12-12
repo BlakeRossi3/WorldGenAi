@@ -140,3 +140,26 @@ are still compact, the mask makes some coasts boxy, and there are single-cell is
 **Trim**: worldgen tests share one fixture (mesh, `CellNear`, `Landmasses`) instead of three copies.
 
 **Next**: WG-008 coastline cleanup, WG-009 landmass ids and coast distance, RENDER-002 noisy coastlines.
+
+## 2026-12-12 (session 7) — Coasts, landmasses, noisy shores, landforms and volcanoes
+Blake asked to continue with WG-008/009/RENDER-002, to make sure mountains, plateaus, weather, volcanoes and coral
+reefs are all included, and that terrain will heavily drive AI behaviour (forests rich but raided; maybe a lava mage
+who makes his volcano erupt for his allies).
+
+**Shipped**
+- Docs: backlog items for landforms, temperature, biomes with resources, seasonal weather, terrain-driven AI,
+  eruptions and landmark magic (proposal with open questions); D-015 terrain fields are the sim's input.
+- WG-008: `Geography.CleanCoast` sinks one-cell spikes and islands under 5 cells and fills one-cell notches (≤ 3% land
+  change, tested on 12 worlds). WG-009: landmass ids (largest first) and coast distance per region.
+- RENDER-002: Red Blob noisy coastlines; the land fill and the inked shore share the same per-edge lines.
+- WG-010: `plateau` op and landform classes (D-016). WG-011: `volcano` op; volcanoes are summits, 60% active.
+  Contract **v6**: `mesh.landform`, `volcanoes`. Web: landform tint, placeholder volcano marks.
+- Tests: 79 engine, 13 web.
+
+**Goldens**: engine **0.6.0 → 0.7.0** (coast cleanup) **→ 0.8.0** (landforms, volcanoes, template retune).
+
+**Review** (`docs/devlog/2026-12-12-render002-gallery.jpg`, `…-render002-coast-zoom.jpg`, `…-wg010-gallery.jpg`):
+coastlines no longer show cells; ranges read as mountain chains in twin kingdoms and archipelagos. Weak: the great
+continent's central highland still classes as one mountain mass; landform tints show the cell grid; volcano marks are
+tiny. Tuning was stopped on purpose: Blake asked for far more detail ("zoom in until I can see a home"), which changes
+the resolution everything is tuned at (see next entry).
