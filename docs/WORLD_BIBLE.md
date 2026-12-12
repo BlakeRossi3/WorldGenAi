@@ -3,6 +3,12 @@
 Rules every generated world follows. These keep worlds coherent and give the narrative layer a shared vocabulary.
 Everything here must be **original**: no names, houses, places or terms from existing fictional settings.
 
+## Water (enforced in code and tests)
+- **Water always flows downhill.** Every land cell is strictly higher than the cell it drains into
+  (`Water_always_flows_downhill`). Shallow hollows that don't hold a lake are filled, as sediment would fill them.
+- Lakes sit in real basins; a lake's outlet is lower than its surface. Lakes under 6 cells are not drawn.
+- Every river reaches the sea, possibly through lakes. Rivers widen downstream.
+
 ## Time (M4)
 - One tick = one season; four seasons per year; histories run ~500 years.
 - Dates: `Year N, Season` counted from a founding event; each world names its own calendar (M3).

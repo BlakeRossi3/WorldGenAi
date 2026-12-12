@@ -119,6 +119,24 @@ public class HydrologyTests
         }
     }
 
+    [Theory]
+    [InlineData(1u)]
+    [InlineData(7u)]
+    [InlineData(42u)]
+    [InlineData(1337u)]
+    public void Water_always_flows_downhill(uint seed)
+    {
+        GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed));
+        Hydrology h = world.Water;
+        for (int r = 0; r < h.Cover.Length; r++)
+        {
+            if (h.Cover[r] == Water.Land)
+            {
+                Assert.True(world.Elevation[h.Downstream[r]] < world.Elevation[r], $"seed {seed}: region {r} drains uphill");
+            }
+        }
+    }
+
     [Fact]
     public void Flux_grows_downstream_and_rivers_exist()
     {

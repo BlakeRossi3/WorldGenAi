@@ -94,3 +94,13 @@ terrain is a single dome (templates, WG-005/006).
 **Trim**: removed unused `parchmentDeep` palette entry; worldgen tests merged into one file.
 
 **Next**: RENDER-005 smooth rivers, WG-004 Mask/Smooth, WG-005 templates as data.
+
+## 2026-12-12 (session 5) — Water flows downhill; RENDER-005 beautiful rivers
+Blake: "rivers should always flow from higher elevation to lower elevation."
+
+**Shipped**
+- Hydrology now raises each land cell to its priority-flood level, so every land cell's `downstream` is strictly
+  lower (D-013 amended, WORLD_BIBLE "Water"). New theory `Water_always_flows_downhill` failed on all four test seeds
+  before the fix (e.g. seed 7, region 1954 drained uphill) and passes after it.
+
+**Goldens**: engine **0.4.0 → 0.5.0** (land elevations change where depressions were filled).

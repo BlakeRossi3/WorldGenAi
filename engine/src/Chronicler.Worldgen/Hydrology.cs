@@ -34,6 +34,11 @@ public sealed record Hydrology(Water[] Cover, int[] Downstream, int[] Flux)
     /// filled up to their spill level. Deep enough fills become lakes. Flux accumulates in reverse flood order, which
     /// is a topological order: everything upstream of a region is processed before it.
     /// </summary>
+    /// <remarks>
+    /// Water always flows downhill: shallow depressions that don't become lakes are filled in
+    /// <paramref name="elevation"/> (modified in place), so every land region is strictly higher than the region it
+    /// drains into. Lakes keep their beds; their outlets sit below the lake surface.
+    /// </remarks>
     public static Hydrology Compute(DualMesh mesh, float[] elevation)
     {
         ArgumentNullException.ThrowIfNull(mesh);
@@ -107,6 +112,13 @@ public sealed record Hydrology(Water[] Cover, int[] Downstream, int[] Flux)
             flux[downstream[r]] += flux[r];
         }
         DropSmallLakes(mesh, cover);
+        for (int r = 0; r < count; r++)
+        {
+            if (cover[r] == Water.Land)
+            {
+                elevation[r] = filled[r];
+            }
+        }
         return new Hydrology(cover, downstream, flux);
     }
 

@@ -115,5 +115,7 @@ from the ocean, giving every land cell a downstream neighbor and filling depress
 depressions deeper than 0.015 become lakes, then lakes under 6 cells are dropped (they read as pockmarks). Flux
 accumulates in reverse flood order (a topological order); rivers are land cells with flux ≥ 30. Rainfall is uniform
 until HYD-002. Heap ties are broken by region index, so results don't depend on `PriorityQueue` internals.
-Consequences: drainage always reaches the sea with no cycles (tested); rivers flow through lakes naturally. The
+Consequences: drainage always reaches the sea with no cycles (tested); rivers flow through lakes naturally.
+*Amended same day (Blake):* routing on the filled surface let raw terrain climb out of filled hollows, so non-lake
+land is now raised to its filled level. Every land cell is strictly higher than its downstream cell (tested on 4 seeds). The
 contract carries raw `downstream`/`flux`, so the web decides how rivers look.
