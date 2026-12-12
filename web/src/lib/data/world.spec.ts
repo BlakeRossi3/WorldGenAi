@@ -50,7 +50,11 @@ describe('loadWorld', () => {
 			spacing: 1,
 			seaLevel: 0.2,
 			riverFlux: 30,
-			archetype: 'archipelago'
+			archetype: 'archipelago',
+			kilometresPerUnit: 1.25,
+			metresPerElevation: 5000,
+			tileSize: 256,
+			maxZoom: 13
 		},
 		mesh: {
 			cellCount: 0,

@@ -1,31 +1,65 @@
 using Chronicler.Core;
 using Chronicler.Export;
 using Chronicler.Worldgen;
+using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.Extensions.Caching.Memory;
 
 var builder = WebApplication.CreateBuilder(args);
 const string DevCors = "dev";
 builder.Services.AddCors(options => options.AddPolicy(DevCors, policy =>
     policy.WithOrigins("http://localhost:5173", "http://127.0.0.1:5173").AllowAnyHeader().WithMethods("GET")));
+builder.Services.AddMemoryCache(options => options.SizeLimit = 16); // up to 16 worlds in memory
+builder.Services.AddResponseCompression(options =>
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(["application/octet-stream"]));
 
 var app = builder.Build();
+app.UseResponseCompression();
 app.UseCors(DevCors);
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok", engineVersion = EngineInfo.EngineVersion }));
 
-// Worlds are a pure function of (seed, engineVersion), so responses can be cached aggressively.
-app.MapGet("/api/worlds/{seed}", (string seed, HttpContext http) =>
+// Worlds and tiles are pure functions of (seed, engineVersion), so responses can be cached aggressively.
+app.MapGet("/api/worlds/{seed}", (string seed, HttpContext http, IMemoryCache cache) =>
 {
     if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed))
     {
-        return Results.BadRequest(new { error = "Seed must be an integer from 0 to 4294967295." });
+        return BadSeed();
     }
-    byte[] json = WorldExporter.ToJsonBytes(WorldExporter.ToDocument(WorldGenerator.Generate(worldSeed)));
-    http.Response.Headers.CacheControl = "public, max-age=86400";
-    http.Response.Headers.ETag = $"\"{EngineInfo.EngineVersion}-{worldSeed}\"";
-    return Results.Bytes(json, "application/json");
+    Cacheable(http, $"{worldSeed}");
+    return Results.Bytes(WorldExporter.ToJsonBytes(WorldExporter.ToDocument(Detail(cache, worldSeed).World)), "application/json");
+});
+
+app.MapGet("/api/worlds/{seed}/tiles/{z:int}/{x:int}/{y:int}", (string seed, int z, int x, int y, HttpContext http, IMemoryCache cache) =>
+{
+    if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed))
+    {
+        return BadSeed();
+    }
+    TerrainDetail detail = Detail(cache, worldSeed);
+    if (z < 0 || z > TerrainDetail.MaxZoom || x < 0 || x >= 1 << z || y < 0 || y >= detail.Rows(z))
+    {
+        return Results.NotFound();
+    }
+    Cacheable(http, $"{worldSeed}-{z}-{x}-{y}");
+    return Results.Bytes(TileExporter.ToBytes(detail.Tile(z, x, y)), "application/octet-stream");
 });
 
 app.Run();
+
+static TerrainDetail Detail(IMemoryCache cache, WorldSeed seed) => cache.GetOrCreate(seed.Value, entry =>
+{
+    entry.Size = 1;
+    entry.SlidingExpiration = TimeSpan.FromMinutes(10);
+    return new TerrainDetail(WorldGenerator.Generate(seed));
+})!;
+
+static IResult BadSeed() => Results.BadRequest(new { error = "Seed must be an integer from 0 to 4294967295." });
+
+static void Cacheable(HttpContext http, string key)
+{
+    http.Response.Headers.CacheControl = "public, max-age=86400";
+    http.Response.Headers.ETag = $"\"{EngineInfo.EngineVersion}-{key}\"";
+}
 
 /// <summary>Exposed for integration tests (WebApplicationFactory).</summary>
 public partial class Program;

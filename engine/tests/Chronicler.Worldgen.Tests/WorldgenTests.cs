@@ -280,6 +280,51 @@ public class GeographyTests
     }
 }
 
+public class TerrainDetailTests
+{
+    private static readonly TerrainDetail Detail = new(WorldGenerator.Generate(new WorldSeed(42)));
+    private const int N = TerrainDetail.TileSize + 2;
+
+    [Fact]
+    public void Neighbouring_tiles_share_their_border()
+    {
+        float[] left = Detail.Tile(5, 12, 9).Elevation, right = Detail.Tile(5, 13, 9).Elevation;
+        for (int j = 0; j < N; j++)
+        {
+            // Left tile's last two columns are the right tile's border and first column, and vice versa.
+            Assert.Equal(left[(j * N) + N - 2], right[j * N], 4);
+            Assert.Equal(left[(j * N) + N - 1], right[(j * N) + 1], 4);
+        }
+    }
+
+    [Fact]
+    public void Tiles_agree_with_the_world_map_away_from_coasts_and_show_lakes()
+    {
+        GeneratedWorld world = Detail.World;
+        const int Z = 2;
+        double pixel = world.Settings.Width / (1 << Z) / TerrainDetail.TileSize;
+        var tiles = new Dictionary<(int, int), TerrainTile>();
+        TerrainTile TileAt(int x, int y) => tiles.TryGetValue((x, y), out TerrainTile? t) ? t : tiles[(x, y)] = Detail.Tile(Z, x, y);
+
+        int checkedCells = 0, agree = 0;
+        for (int r = world.Mesh.BoundaryRegionCount; r < world.Mesh.SolidRegionCount; r++)
+        {
+            if (world.Water.Cover[r] == Water.Lake || world.Land.CoastDistance[r] < 3)
+            {
+                continue;
+            }
+            Vec2 p = world.Mesh.RegionPosition(r);
+            int px = (int)(p.X / pixel), py = (int)(p.Y / pixel);
+            Water w = TileAt(px / TerrainDetail.TileSize, py / TerrainDetail.TileSize).Cover[((py % TerrainDetail.TileSize) * TerrainDetail.TileSize) + (px % TerrainDetail.TileSize)];
+            checkedCells++;
+            agree += w == world.Water.Cover[r] ? 1 : 0;
+        }
+        Assert.True(agree >= checkedCells * 0.99, $"{agree} of {checkedCells} cells agree");
+        Assert.Contains(world.Water.Cover, c => c == Water.Lake);
+        Assert.Contains(tiles.Values, t => t.Cover.Contains(Water.Lake));
+    }
+}
+
 public class HydrologyTests
 {
     private static readonly GeneratedWorld World = WorldGenerator.Generate(new WorldSeed(42));

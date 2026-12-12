@@ -17,7 +17,8 @@ public enum Water : byte
 /// <param name="Cover">Land, ocean or lake.</param>
 /// <param name="Downstream">Region each region drains into (-1 for ocean).</param>
 /// <param name="Flux">Number of regions draining through each region, itself included (uniform rainfall for now).</param>
-public sealed record Hydrology(Water[] Cover, int[] Downstream, int[] Flux)
+/// <param name="Level">Surface height: sea level for ocean, the spill level for lakes, the ground for land.</param>
+public sealed record Hydrology(Water[] Cover, int[] Downstream, int[] Flux, float[] Level)
 {
     /// <summary>Land regions with at least this much flux carry a river.</summary>
     public const int RiverFlux = 30;
@@ -119,7 +120,8 @@ public sealed record Hydrology(Water[] Cover, int[] Downstream, int[] Flux)
                 elevation[r] = filled[r];
             }
         }
-        return new Hydrology(cover, downstream, flux);
+        float[] level = [.. Enumerable.Range(0, count).Select(r => cover[r] == Water.Ocean ? Heightmap.SeaLevel : filled[r])];
+        return new Hydrology(cover, downstream, flux, level);
     }
 
     private static void DropSmallLakes(DualMesh mesh, Water[] cover)

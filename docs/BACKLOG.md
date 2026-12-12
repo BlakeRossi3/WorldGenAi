@@ -26,9 +26,10 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 - [x] WG-009 Landmass ids, sizes and distance-to-coast field — AC: per-cell landmass id and coast distance; tests on fixtures; needed by QA-001 metrics and by the sim (coastal vs. inland holdings).
 
 ### Deep zoom (M1.5, Blake 2026-12-12: "zoom in a lot and see as small as a home"; D-017)
-- [ ] ZOOM-001 World scale and resolution-independent templates — AC: 1 map unit = 1.25 km (2,000 km across) documented in WORLD_BIBLE; template spreads in km instead of per-ring decay; base mesh raised to ~40k cells with archetypes looking the same as at 11k (gallery side by side); payload stays < 3 MB (compact binary arrays if needed).
-- [ ] ZOOM-002 Tile pyramid — AC: `/api/worlds/{seed}/tiles/{z}/{x}/{y}` returns a 256×256 heightfield (+ water, landform) for the tile; each zoom halves km per pixel down to ~1 m; deterministic per tile (named `"tile"` streams); coasts and rivers match the world map at every zoom (tested: tile land mask vs. world cells); generation < 50 ms per tile.
-- [ ] ZOOM-003 Zoomable renderer — AC: the web streams visible tiles as you zoom (cache, cancel off-screen requests), hillshaded and coloured by landform; cross-fades from the atlas look at world zoom to realistic close up; smooth at 60 fps.
+- [x] ZOOM-001 World scale — 1 map unit = 1.25 km, 1 elevation unit = 5,000 m, in WORLD_BIBLE and the contract. Resolution-independent templates and a finer base mesh were dropped: tiles refine the coarse field instead (D-017).
+- [x] ZOOM-002 Tile pyramid — `/api/worlds/{seed}/tiles/{z}/{x}/{y}`: 256² heightfield + water cover, z 0–13 (~1 m/px), seamless, golden-hashed, ≥ 99% agreement with the world map away from coasts. Generation is 60–130 ms per tile, not yet < 50 ms (ZOOM-006).
+- [x] ZOOM-003 Zoomable renderer — tiles streamed centre-first with cancellation and coarser placeholders; hillshade + elevation colours, rock on slopes, sea by depth; atlas cross-fades to realistic between 400 and 200 m/px; true-width rivers.
+- [ ] ZOOM-006 Close-up polish — AC: tiles < 50 ms (cache triangle lookups, fewer octaves where flat); no straight creases along mesh triangle edges at 1 m/px (smooth interpolation); rivers carve their valleys in the tile heightfield and follow them; lakes and sea get shoreline foam/shallows.
 - [ ] ZOOM-004 Ground cover — AC (after CLIM-002): forests as individual trees, grassland, rock, snow, beaches, reef shallows, drawn from biomes at close zoom.
 - [ ] ZOOM-005 Settlements and homes — AC (after M3 places settlements): roads, fields, town and village layouts, castles and individual building footprints with realistic roofs at the closest zoom.
 

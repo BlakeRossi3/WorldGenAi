@@ -3,6 +3,11 @@
 Rules every generated world follows. These keep worlds coherent and give the narrative layer a shared vocabulary.
 Everything here must be **original**: no names, houses, places or terms from existing fictional settings.
 
+## Scale (enforced in the contract)
+- 1 map unit = 1.25 km: the default map is 2,000 × 1,250 km. A world cell is ~12 km across.
+- Elevation 0–1 maps to metres as (e − sea level) × 5,000: sea level 0, highest peaks ~4,000 m, deepest sea −1,000 m.
+- Close zoom reaches ~1 m per pixel (tile zoom 13): a house is 10–20 pixels wide.
+
 ## Water (enforced in code and tests)
 - **Water always flows downhill.** Every land cell is strictly higher than the cell it drains into
   (`Water_always_flows_downhill`). Shallow hollows that don't hold a lake are filled, as sediment would fill them.

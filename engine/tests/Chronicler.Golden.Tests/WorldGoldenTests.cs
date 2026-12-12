@@ -28,6 +28,20 @@ public class WorldGoldenTests
     }
 
     [Fact]
+    public void Terrain_tiles_match_golden_hashes()
+    {
+        var detail = new Worldgen.TerrainDetail(Worldgen.WorldGenerator.Generate(new WorldSeed(42)));
+        var output = new StringBuilder();
+        output.Append("# z x y sha256(tile) for seed 42 — engine ").Append(EngineInfo.EngineVersion).Append('\n');
+        foreach ((int z, int x, int y) in new[] { (0, 0, 0), (4, 7, 4), (9, 260, 160), (13, 4100, 2600) })
+        {
+            byte[] tile = TileExporter.ToBytes(detail.Tile(z, x, y));
+            output.Append($"{z} {x} {y} ").Append(Convert.ToHexStringLower(SHA256.HashData(tile))).Append('\n');
+        }
+        GoldenFile.Verify("tile-hashes.txt", output.ToString());
+    }
+
+    [Fact]
     public void Generating_twice_in_one_process_is_byte_identical()
     {
         byte[] a = WorldExporter.ToJsonBytes(WorldExporter.ToDocument(Worldgen.WorldGenerator.Generate(new WorldSeed(99))));

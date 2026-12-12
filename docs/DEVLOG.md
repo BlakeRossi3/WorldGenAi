@@ -167,3 +167,29 @@ the resolution everything is tuned at (see next entry).
 **Deep zoom (Blake's answers)**: keep the continent ~2,000 km across but zoom to ~1 m per pixel; build the zoom
 framework now (M1.5) with towns and homes as soon as M3 places settlements; realistic look close up. Plan in D-017
 and the ZOOM backlog. **Next**: ZOOM-001 (km-based templates, ~40k-cell world mesh), then ZOOM-002 tiles.
+
+## 2026-12-12 (session 7, cont.) — Deep zoom: terrain tiles and the realistic close-up
+Blake: "Go" on the deep-zoom plan (zoom framework now, realistic close up).
+
+**Shipped**
+- ZOOM-001: world scale fixed and exported (1 unit = 1.25 km, elevation × 5,000 m); WORLD_BIBLE "Scale".
+- ZOOM-002: `TerrainDetail` samples a continuous elevation field (barycentric over the mesh's Delaunay triangles +
+  fractal simplex detail below the mesh spacing, ridged in mountains) into 256² tiles with a shared 1-px border, zoom
+  0–13. Water cover follows the triangle corners (lake surface from the new `Hydrology.Level`). Binary format:
+  258² uint16 elevations, then 256² cover bytes. API `/api/worlds/{seed}/tiles/{z}/{x}/{y}`, world cached per seed,
+  ETag + compression. Contract **v7** (scale and tile constants in `map`).
+- ZOOM-003: web `TileLayer` streams the visible tiles centre-first, cancels requests that scroll away, keeps coarser
+  tiles as placeholders. `shadeTile`: elevation colours, rock on steep slopes, sand at the shore, sea by depth,
+  NW hillshade with relief exaggerated when zoomed out. The atlas cross-fades out between 400 and 200 m/px; rivers are
+  redrawn at true width (15–300 m, at least a pixel). Max zoom ~0.8 m/px.
+- Tests: 82 engine (tile seams, tile vs world agreement, golden tile hashes), 19 web.
+
+**Goldens**: engine **0.8.0 → 0.9.0** (`Hydrology.Level`, contract v7) plus new tile hashes.
+
+**Review** (`docs/devlog/2026-12-12-zoom003-levels.jpg`: seed 42 fit, 110 m/px lake, 100 m/px volcano massif,
+1 m/px): the first pass made mountains smooth fog and whole highlands snow; fixed with ridged, height-scaled detail
+and a 3,300–3,600 m snow line. Weak: tiles take 60–130 ms, so a fast zoom shows coarse placeholders for a second or
+two; at 1 m/px a straight crease can show along a mesh triangle edge; rivers are drawn on top and do not sit in
+valleys; ground is bare until ground cover (ZOOM-004).
+
+**Next**: ZOOM-006 close-up polish (speed, creases, river valleys), CLIM-001 temperature, WG-012 reefs.

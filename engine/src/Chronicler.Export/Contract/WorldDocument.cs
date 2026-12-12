@@ -30,7 +30,11 @@ public sealed record MapInfo(
     [property: Description("Minimum distance between mesh sites, in map units.")] double Spacing,
     [property: Description("Cells with elevation above this are land (unless they hold a lake).")] double SeaLevel,
     [property: Description("Land cells with at least this much flux carry a river.")] int RiverFlux,
-    [property: Description("Terrain archetype id, e.g. \"great-continent\".")] string Archetype);
+    [property: Description("Terrain archetype id, e.g. \"great-continent\".")] string Archetype,
+    [property: Description("Kilometres per map unit.")] double KilometresPerUnit,
+    [property: Description("Metres above sea level per unit of elevation above seaLevel.")] double MetresPerElevation,
+    [property: Description("Terrain tile width and height in pixels (GET /api/worlds/{seed}/tiles/{z}/{x}/{y}).")] int TileSize,
+    [property: Description("Deepest tile zoom; zoom z has 2^z tiles across the map width.")] int MaxZoom);
 
 /// <summary>The map's Voronoi cells in compressed-sparse-row form.</summary>
 [Description("The map's Voronoi cells in compressed-sparse-row form. Cell i's polygon is vertices[cellVertices[cellOffsets[i] .. cellOffsets[i+1]-1]]. Cells along the map edge extend slightly past it; clip to the map rectangle when drawing.")]
@@ -51,5 +55,5 @@ public sealed record CellMesh(
 public static class ContractInfo
 {
     /// <summary>Current version of the JSON shape. Bump on any breaking or additive change to the records.</summary>
-    public const int SchemaVersion = 6;
+    public const int SchemaVersion = 7;
 }

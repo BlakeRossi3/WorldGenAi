@@ -120,14 +120,14 @@ export function cellEdges(mesh: CellMesh): Int32Array {
 }
 
 /**
- * River courses as polylines of [x, y, width] points. Each course starts at a source (a river cell nothing drains
+ * River courses as polylines of [x, y, strength] points. Each course starts at a source (a river cell nothing drains
  * into), follows `downstream`, and ends at the shore of the sea or a lake, or where it joins a river already traced.
- * Width grows with √flux, so rivers taper toward their sources.
+ * Strength is √(flux / riverFlux): 1 at a source, growing downstream; callers turn it into a width.
  */
 export function riverPaths(mesh: CellMesh, riverFlux: number): number[][] {
 	const { sites: s, water, flux, downstream } = mesh;
 	const isRiver = (c: number) => water[c] === 0 && flux[c] >= riverFlux && downstream[c] >= 0;
-	const width = (c: number) => Math.min(3.5, 0.6 * Math.sqrt(flux[c] / riverFlux));
+	const width = (c: number) => Math.sqrt(flux[c] / riverFlux);
 	const fed = new Uint8Array(mesh.cellCount);
 	for (let c = 0; c < mesh.cellCount; c++) if (isRiver(c)) fed[downstream[c]] = 1;
 

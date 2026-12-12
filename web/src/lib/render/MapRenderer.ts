@@ -3,12 +3,18 @@ import { Viewport } from 'pixi-viewport';
 import type { WorldDocument } from '#lib/data/contract.ts';
 import { atlas } from './palette.ts';
 import { cellEdges, cellPolygon, edgeKey, noisyShores, riverPaths, smooth } from './cells.ts';
+import { closeUpFade, TileLayer, tileZoom } from './TileLayer.ts';
 
-/** Owns the PixiJS canvas for one world: pan/zoom viewport, terrain clipped to the map, and the frame. */
+/**
+ * Owns the PixiJS canvas for one world: pan/zoom viewport, the atlas terrain, the realistic close-up that fades in as
+ * you zoom (terrain tiles and true-width rivers, D-017), and the frame.
+ */
 export class MapRenderer {
 	private readonly app = new Application();
 	private viewport?: Viewport;
 	private meshLines?: Graphics;
+	private tiles?: TileLayer;
+	private frameRequest = 0;
 	private observer?: ResizeObserver;
 	private destroyed = false;
 
@@ -33,11 +39,35 @@ export class MapRenderer {
 			events: this.app.renderer.events
 		});
 		viewport.drag().pinch().wheel({ smooth: 4 }).decelerate({ friction: 0.92 });
-		viewport.clampZoom({ minScale: 0.2, maxScale: 12 });
-		viewport.addChild(this.terrain(world, showMesh), frame(width, height));
+		// Down to under a metre per screen pixel: houses-size detail.
+		const map = world.map;
+		viewport.clampZoom({ minScale: 0.2, maxScale: (map.kilometresPerUnit * 1000) / 0.8 });
+		const atlasTerrain = this.terrain(world, showMesh);
+		const closeUp = this.closeUp(world);
+		viewport.addChild(atlasTerrain, closeUp, frame(width, height));
 		this.app.stage.addChild(viewport);
 		this.viewport = viewport;
 		this.fit();
+
+		// Re-plan tiles at most once per frame while the view moves.
+		let riverZoom = -1;
+		const refresh = () => {
+			this.frameRequest = 0;
+			const scale = viewport.scale.x * this.app.renderer.resolution;
+			const fade = closeUpFade((map.kilometresPerUnit * 1000) / viewport.scale.x);
+			closeUp.alpha = fade;
+			closeUp.visible = fade > 0;
+			if (!closeUp.visible) return;
+			this.tiles?.update(viewport.getVisibleBounds(), scale);
+			const z = tileZoom(map, scale);
+			if (z !== riverZoom) {
+				riverZoom = z;
+				drawRivers(closeUp.getChildByLabel('rivers') as Graphics, world, viewport.scale.x);
+			}
+		};
+		const schedule = () => (this.frameRequest ||= requestAnimationFrame(refresh));
+		viewport.on('moved', schedule).on('zoomed', schedule);
+		schedule();
 
 		this.observer = new ResizeObserver(() =>
 			viewport.resize(host.clientWidth, host.clientHeight, width, height)
@@ -61,6 +91,8 @@ export class MapRenderer {
 	destroy(): void {
 		this.destroyed = true;
 		this.observer?.disconnect();
+		cancelAnimationFrame(this.frameRequest);
+		this.tiles?.destroy();
 		// Destroying before init() finishes would throw; mount() cleans up in that case.
 		if (this.viewport) this.app.destroy(true, { children: true });
 	}
@@ -97,13 +129,7 @@ export class MapRenderer {
 
 		// Short strokes with interpolated widths make each smoothed river taper continuously.
 		const rivers = new Graphics();
-		for (const path of riverPaths(mesh, map.riverFlux)) {
-			const p = smooth(path);
-			for (let i = 0; i + 3 < p.length; i += 3) {
-				rivers.moveTo(p[i], p[i + 1]).lineTo(p[i + 3], p[i + 4]);
-				rivers.stroke({ width: (p[i + 2] + p[i + 5]) / 2, color: atlas.river, cap: 'round' });
-			}
-		}
+		strokeRivers(rivers, world, (strength) => Math.min(3.5, 0.6 * strength), atlas.river);
 
 		const mask = new Graphics().rect(0, 0, map.width, map.height).fill(0xffffff);
 		const terrain = new Container();
@@ -122,6 +148,44 @@ export class MapRenderer {
 		terrain.mask = mask;
 		return terrain;
 	}
+
+	/** Streamed terrain tiles under true-width rivers, clipped to the map. */
+	private closeUp(world: WorldDocument): Container {
+		this.tiles = new TileLayer(world.seed, world.map);
+		const closeUp = new Container();
+		const mask = new Graphics().rect(0, 0, world.map.width, world.map.height).fill(0xffffff);
+		closeUp.addChild(this.tiles.container, new Graphics({ label: 'rivers' }), mask);
+		closeUp.mask = mask;
+		return closeUp;
+	}
+}
+
+/** Rivers as short strokes with interpolated widths, so each smoothed course tapers continuously. */
+function strokeRivers(
+	g: Graphics,
+	world: WorldDocument,
+	width: (strength: number) => number,
+	color: number
+): void {
+	for (const path of riverPaths(world.mesh, world.map.riverFlux)) {
+		const p = smooth(path);
+		for (let i = 0; i + 3 < p.length; i += 3) {
+			g.moveTo(p[i], p[i + 1]).lineTo(p[i + 3], p[i + 4]);
+			g.stroke({ width: width((p[i + 2] + p[i + 5]) / 2), color, cap: 'round' });
+		}
+	}
+}
+
+/** Close-up rivers at their true width (15 m at a source, up to 300 m), never thinner than a screen pixel. */
+function drawRivers(g: Graphics, world: WorldDocument, scale: number): void {
+	const unitsPerMetre = 1 / (world.map.kilometresPerUnit * 1000);
+	g.clear();
+	strokeRivers(
+		g,
+		world,
+		(s) => Math.max(Math.min(300, 15 * s) * unitsPerMetre, 1 / scale),
+		0x3d7a92
+	);
 }
 
 /** The simple double rule chosen in STYLE_GUIDE: heavy ink inside, thin faded rule outside. */
