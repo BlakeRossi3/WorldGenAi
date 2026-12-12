@@ -2,7 +2,7 @@ import { Application, Container, Graphics } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import type { WorldDocument } from '#lib/data/contract.ts';
 import { atlas } from './palette.ts';
-import { cellEdges, cellPolygon, riverPaths, smooth } from './cells.ts';
+import { cellEdges, cellPolygon, edgeKey, noisyShores, riverPaths, smooth } from './cells.ts';
 
 /** Owns the PixiJS canvas for one world: pan/zoom viewport, terrain clipped to the map, and the frame. */
 export class MapRenderer {
@@ -68,23 +68,26 @@ export class MapRenderer {
 	/** Land over sea (lakes are the gaps), inked shorelines, rivers, and the optional mesh overlay, clipped to the map. */
 	private terrain(world: WorldDocument, showMesh: boolean): Container {
 		const { mesh, map } = world;
+		const v = mesh.vertices;
+		const edges = cellEdges(mesh);
+		const shores = noisyShores(mesh, edges);
 		const land = new Graphics();
 		for (let cell = 0; cell < mesh.cellCount; cell++) {
-			if (mesh.water[cell] === 0) land.poly(cellPolygon(mesh, cell));
+			if (mesh.water[cell] === 0) land.poly(cellPolygon(mesh, cell, shores));
 		}
 		land.fill(atlas.parchment);
 
-		// One pass over the edges gives both the debug mesh and the shorelines (land next to ocean or lake).
-		const v = mesh.vertices;
+		// Shorelines (land next to ocean or lake) follow the same noisy lines as the land fill.
 		const shore = new Graphics();
 		const lines = new Graphics();
-		const edges = cellEdges(mesh);
 		for (let i = 0; i < edges.length; i += 4) {
-			const [a, b, c1, c2] = [edges[i] * 2, edges[i + 1] * 2, edges[i + 2], edges[i + 3]];
-			lines.moveTo(v[a], v[a + 1]).lineTo(v[b], v[b + 1]);
-			if (c2 >= 0 && (mesh.water[c1] === 0) !== (mesh.water[c2] === 0)) {
-				shore.moveTo(v[a], v[a + 1]).lineTo(v[b], v[b + 1]);
-			}
+			const [a, b] = [Math.min(edges[i], edges[i + 1]), Math.max(edges[i], edges[i + 1])];
+			lines.moveTo(v[a * 2], v[a * 2 + 1]).lineTo(v[b * 2], v[b * 2 + 1]);
+			const wiggle = shores.get(edgeKey(mesh, a, b));
+			if (!wiggle) continue;
+			shore.moveTo(v[a * 2], v[a * 2 + 1]);
+			for (let j = 0; j < wiggle.length; j += 2) shore.lineTo(wiggle[j], wiggle[j + 1]);
+			shore.lineTo(v[b * 2], v[b * 2 + 1]);
 		}
 		shore.stroke({ width: 1.1, color: atlas.ink, cap: 'round', join: 'round' });
 		// pixelLine keeps the overlay 1px wide at every zoom level.

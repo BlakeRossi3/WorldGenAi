@@ -43,7 +43,7 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 
 ### Look
 - [ ] DOC-001 STYLE_GUIDE v1 review — AC: Blake reviews palette, typography and the Atlas references in STYLE_GUIDE.md; open questions resolved and recorded.
-- [ ] RENDER-002 Noisy coastlines — AC: Red Blob noisy edges (recursive subdivision, seeded per edge so they're stable) on land/water borders; polygon structure no longer visible at default zoom.
+- [x] RENDER-002 Noisy coastlines — AC: Red Blob noisy edges (recursive subdivision, seeded per edge so they're stable) on land/water borders; polygon structure no longer visible at default zoom.
 - [ ] RENDER-003 Atlas styling — AC: parchment texture + vignette, ink coastline, 2–3 fading coast ripple lines, sea tint; follows STYLE_GUIDE; screenshot pair before/after.
 - [ ] RENDER-004 Bake static terrain — AC: terrain layer rendered once to a RenderTexture (with LOD re-bake on deep zoom); frame time measured before/after in DEVLOG.
 - [ ] WEB-001 World page states — AC: loading state (ink-drawn spinner), friendly error for unreachable API/bad seed, mobile-friendly header; Playwright smoke test.

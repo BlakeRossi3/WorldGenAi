@@ -7,7 +7,7 @@ all written up as in-world chronicles. Every world is different. Every world is 
 > **Status:** Milestone 1 in progress. Each seed produces a deterministic Voronoi mesh of ~11k relaxed cells with
 > elevation, lakes and rivers, rendered with pan and zoom. Terrain templates are next. See the [roadmap](docs/ROADMAP.md).
 
-![Six seeds across three archetypes](docs/devlog/2026-12-12-wg006-gallery.jpg)
+![Six seeds across three archetypes](docs/devlog/2026-12-12-render002-gallery.jpg)
 
 ## How it works (so far)
 ```
