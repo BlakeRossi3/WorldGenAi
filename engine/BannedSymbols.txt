@@ -1,0 +1,12 @@
+T:System.Random;Use Chronicler.Core.Random.Pcg32 / WorldRng.Derive: System.Random's seeded sequence is not stable across .NET versions.
+M:System.Guid.NewGuid;Non-deterministic. Derive ids from the world's RNG or from counters.
+P:System.DateTime.Now;Non-deterministic. Generation must not read the clock.
+P:System.DateTime.UtcNow;Non-deterministic. Generation must not read the clock.
+P:System.DateTimeOffset.Now;Non-deterministic. Generation must not read the clock.
+P:System.DateTimeOffset.UtcNow;Non-deterministic. Generation must not read the clock.
+P:System.Environment.TickCount;Non-deterministic.
+P:System.Environment.TickCount64;Non-deterministic.
+T:System.HashCode;HashCode is randomized per process. Use Chronicler.Core.Hashing.StableHash.
+M:System.String.GetHashCode;string.GetHashCode is randomized per process. Use Chronicler.Core.Hashing.StableHash.
+M:System.Object.GetHashCode;Hash codes are not stable across runs; never let them influence generation.
+T:System.Threading.Tasks.Parallel;Simulation logic must be single-threaded unless provably order-independent (see CLAUDE.md).

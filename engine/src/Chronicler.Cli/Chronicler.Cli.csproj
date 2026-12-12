@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Command-line front end: `chronicler gen`, `chronicler types`, later `chronicler batch`. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>chronicler</AssemblyName>
+    <RootNamespace>Chronicler.Cli</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Chronicler.Export/Chronicler.Export.csproj" />
+  </ItemGroup>
+</Project>

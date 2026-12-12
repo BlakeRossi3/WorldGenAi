@@ -1,0 +1,15 @@
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+artifacts/
+
+# Editors / OS
+.vs/
+.idea/
+.DS_Store
+
+# Secrets (use dotnet user-secrets or environment variables)
+*.env
+appsettings.*.local.json

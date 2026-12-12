@@ -1,0 +1,89 @@
+# Decisions
+
+Lightweight ADRs: context, decision, consequences. Newest at the bottom. Numbers are permanent; superseded
+decisions are marked, never deleted.
+
+## D-001: Repository layout and solution format (2026-12-12)
+Context: KICKOFF §4.1 proposes a nested `chronicler/` folder and `Chronicler.sln`.
+Decision: the repo root *is* the project root (`engine/`, `web/`, `docs/`, `tools/`). The solution is
+`engine/Chronicler.slnx`, the XML solution format that `dotnet new sln` creates by default on .NET 10.
+All ten engine projects exist from day one; future ones (Peoples, Sim, …) are empty until their milestone.
+Consequences: shorter paths; `.slnx` needs VS 17.13+/Rider 2024.3+ (both current).
+
+## D-002: Verified tool versions at kickoff (2026-12-12)
+Context: KICKOFF §0.2 asks to verify every version.
+Decision / findings:
+| Tool | Version | Note |
+|---|---|---|
+| .NET SDK | 10.0.1xx (LTS) | `global.json` pins `10.0.100`, rolls forward to latest feature band. |
+| SvelteKit | 3.5 | Config now lives in `vite.config.ts` (`sveltekit({ adapter })`); `$lib` became `#lib` (D-009). |
+| Svelte | 5.60 (runes) | Runes forced on for app code. |
+| Vite | 8.4 | |
+| TypeScript | 6.0 | TS 7 (native port) exists; see D-009. |
+| PixiJS | 8.23 | |
+| pixi-viewport | 7.1 | Peer dep `pixi.js >= 8`. Works for pan/zoom/pinch/momentum. |
+| Delaunator (C#) | 1.0.11 (`nol1fe/delaunator-sharp`, MIT, netstandard2.0) | Not referenced until M1 (GEO-002). |
+| Anthropic C# SDK | `Anthropic` 13.20 (official, MIT) | Out of beta; much newer than the "v10+" in KICKOFF. Not referenced until M7. |
+| xUnit | `xunit.v3` 4.0 | v3 test projects are executables (D-003). |
+| FsCheck | 3.6 + `FsCheck.Xunit.v3` | |
+| Playwright | 1.66 latest; container ships 1.63 | Visual tests arrive in M1 (QA-004). |
+| System.CommandLine | 3.0 | Stable at last; used for the CLI. |
+| GitHub Actions | checkout@v7, setup-dotnet@v6, setup-node@v7, upload-artifact@v7 | |
+Consequences: record any future upgrade here with its reason.
+
+## D-003: xUnit v3 on Microsoft.Testing.Platform (2026-12-12)
+Context: the .NET 10 SDK refuses the old VSTest path for xUnit v3 projects.
+Decision: `global.json` opts into `"test": { "runner": "Microsoft.Testing.Platform" }`; test projects reference only
+`xunit.v3` (+ `FsCheck.Xunit.v3`), no `Microsoft.NET.Test.Sdk`.
+Consequences: `dotnet test` from `engine/` runs everything; output format differs from classic VSTest.
+
+## D-004: Own PRNG instead of System.Random (2026-12-12)
+Context: seeds must reproduce worlds forever. `System.Random`'s seeded sequence isn't contractual across .NET versions.
+Decision: PCG32 (XSH-RR 64/32), ~150 lines in `Chronicler.Core.Random.Pcg32`, with bias-free bounded ints (Lemire),
+53-bit doubles, weighted choice and Fisher–Yates. A test pins it to the reference C implementation's output,
+and a golden fixture pins the first 16 draws of seed 42's streams.
+Consequences: we maintain the RNG; seeds are stable. Chosen over xoshiro256** for its built-in stream selector
+(the increment), which maps naturally onto named sub-streams.
+
+## D-005: Determinism enforced by the compiler, not by discipline (2026-12-12)
+Context: one stray `new Random()` or `string.GetHashCode()` silently breaks reproducibility, and code review misses it.
+Decision: `Microsoft.CodeAnalysis.BannedApiAnalyzers` runs on every engine library (`engine/BannedSymbols.txt`):
+`System.Random`, `Guid.NewGuid`, `DateTime.Now/UtcNow`, `Environment.TickCount`, `HashCode`, `GetHashCode`, `Parallel`.
+Warnings are errors, so a banned call fails the build. Hosts (the API) opt out with `AllowNondeterministicApis`.
+Consequences: a strong interview talking point; unordered `Dictionary`/`HashSet` iteration still needs review (no analyzer).
+
+## D-006: World seeds are unsigned 32-bit integers (2026-12-12)
+Context: seeds appear in URLs and JSON; JavaScript numbers lose precision above 2^53.
+Decision: `WorldSeed(uint)`; the JSON carries it as a number; stream derivation widens it to 64 bits and hashes per stream.
+Consequences: 4.29 billion worlds, short permalinks (`/w/42`). Text seeds ("dragonfall") can later hash to a uint.
+
+## D-007: Stream derivation and trig-free sampling (2026-12-12)
+Context: KICKOFF §4.3 wants `Hash(worldSeed, "terrain")` streams and warns about platform-dependent transcendentals.
+Decision: a stream key is `Combine(seed, FNV-1a-64(UTF-8 name))` with a SplitMix64 finalizer; state and PCG stream id
+both derive from the key. Nested paths and retry attempts (`DeriveAttempt(seed, stage, n)`) use the same combiner.
+Poisson-disc sampling draws annulus candidates by rejection from a square instead of using sin/cos.
+Consequences: stream names are public API (renaming one changes worlds). We still need a policy for transcendentals
+before noise/climate land (backlog CORE-002).
+
+## D-008: Hand-rolled C# → TypeScript generator (2026-12-12)
+Context: the contract must have one source of truth. Reinforced.Typings and TypeGen are MSBuild/attribute heavy.
+Decision: ~200 lines of reflection in `Chronicler.Export.TypeScript` turn contract records into interfaces;
+`[Description]` becomes TSDoc; 64-bit integers are rejected. `chronicler types` writes `web/src/lib/data/contract.ts`,
+and CI fails if the committed file is stale. JSON uses System.Text.Json source generation (no runtime reflection,
+friendly to trimming/WASM in M8).
+Consequences: we own a small tool; unsupported shapes fail loudly rather than generating wrong types.
+
+## D-009: Web toolchain details (2026-12-12)
+Context: SvelteKit 3 changed conventions.
+Decision: imports use the `#lib/...` package subpath alias **with explicit `.ts` extensions** (the generated tsconfig
+enables `allowImportingTsExtensions`); `adapter-static` with fallback `404.html` (GitHub Pages style SPA fallback;
+the landing page is prerendered, `/w/[seed]` is client-only). TypeScript 6.0 rather than 7.x, because 7 (the native
+compiler) is new and the svelte toolchain supports both; revisit at M9.
+Consequences: revisit hosting fallback when we choose a host.
+
+## D-010: In M0–M7 the web app gets worlds from the API (2026-12-12)
+Context: generation is C#; the browser can't run it until the M8 WASM spike.
+Decision: `GET /api/worlds/{seed}` on the minimal API; Vite proxies `/api` to `localhost:5080` in dev and preview.
+Responses are cacheable (`Cache-Control`, ETag of engine version + seed) because worlds are pure functions.
+Consequences: running the site needs the API; the data source is isolated in `web/src/lib/data/world.ts`, so swapping
+in WASM or static files later touches one module.

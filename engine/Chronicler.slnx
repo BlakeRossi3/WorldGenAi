@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Chronicler.Api/Chronicler.Api.csproj" />
+    <Project Path="src/Chronicler.Cli/Chronicler.Cli.csproj" />
+    <Project Path="src/Chronicler.Core/Chronicler.Core.csproj" />
+    <Project Path="src/Chronicler.Export/Chronicler.Export.csproj" />
+    <Project Path="src/Chronicler.Geometry/Chronicler.Geometry.csproj" />
+    <Project Path="src/Chronicler.Narrative/Chronicler.Narrative.csproj" />
+    <Project Path="src/Chronicler.Peoples/Chronicler.Peoples.csproj" />
+    <Project Path="src/Chronicler.Quality/Chronicler.Quality.csproj" />
+    <Project Path="src/Chronicler.Sim/Chronicler.Sim.csproj" />
+    <Project Path="src/Chronicler.Worldgen/Chronicler.Worldgen.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Chronicler.Core.Tests/Chronicler.Core.Tests.csproj" />
+    <Project Path="tests/Chronicler.Export.Tests/Chronicler.Export.Tests.csproj" />
+    <Project Path="tests/Chronicler.Geometry.Tests/Chronicler.Geometry.Tests.csproj" />
+    <Project Path="tests/Chronicler.Golden.Tests/Chronicler.Golden.Tests.csproj" />
+  </Folder>
+</Solution>

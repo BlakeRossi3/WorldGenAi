@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Versioned JSON contract, world assembly, TypeScript type generation. -->
+  <ItemGroup>
+    <ProjectReference Include="../Chronicler.Core/Chronicler.Core.csproj" />
+    <ProjectReference Include="../Chronicler.Geometry/Chronicler.Geometry.csproj" />
+    <ProjectReference Include="../Chronicler.Worldgen/Chronicler.Worldgen.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  engine:
+    name: Engine (.NET)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: engine/global.json
+      - run: dotnet restore
+      - name: Build (warnings are errors)
+        run: dotnet build --no-restore -c Release
+      - name: Test (unit, property, golden)
+        run: dotnet test --no-build -c Release
+      - name: TypeScript contract is up to date
+        run: |
+          dotnet run --no-build -c Release --project src/Chronicler.Cli -- types --out ../web/src/lib/data/contract.ts
+          git diff --exit-code -- ../web/src/lib/data/contract.ts || (echo "::error::Run 'chronicler types' and commit web/src/lib/data/contract.ts" && exit 1)
+      - name: Generate sample worlds
+        run: |
+          for seed in 1 42 1337; do
+            dotnet run --no-build -c Release --project src/Chronicler.Cli -- gen --seed $seed --out ../artifacts/worlds/$seed.json
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sample-worlds
+          path: artifacts/worlds/
+
+  web:
+    name: Web (SvelteKit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
+      - run: npm run build

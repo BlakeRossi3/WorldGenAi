@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tick loop, systems, utility AI, event log. -->
+  <ItemGroup>
+    <ProjectReference Include="../Chronicler.Core/Chronicler.Core.csproj" />
+    <ProjectReference Include="../Chronicler.Peoples/Chronicler.Peoples.csproj" />
+  </ItemGroup>
+</Project>

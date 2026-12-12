@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Grammars, event phrasing, chronicle assembly, LLM prompts. -->
+  <ItemGroup>
+    <ProjectReference Include="../Chronicler.Core/Chronicler.Core.csproj" />
+    <ProjectReference Include="../Chronicler.Sim/Chronicler.Sim.csproj" />
+  </ItemGroup>
+</Project>

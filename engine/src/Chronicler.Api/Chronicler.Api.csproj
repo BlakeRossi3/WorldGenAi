@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- ASP.NET Core minimal API: serves worlds during development; later LLM chronicles and caching. -->
+  <PropertyGroup>
+    <!-- A host, not generation logic: it may read the clock (logging, caching headers). -->
+    <AllowNondeterministicApis>true</AllowNondeterministicApis>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Chronicler.Export/Chronicler.Export.csproj" />
+  </ItemGroup>
+</Project>

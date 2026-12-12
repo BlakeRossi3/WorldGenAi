@@ -1,0 +1,93 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import type { MapRenderer } from '#lib/render/MapRenderer.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+	let host: HTMLDivElement;
+	let renderer: MapRenderer | null = null;
+
+	$effect(() => {
+		const world = data.world;
+		let disposed = false;
+		let current: MapRenderer | null = null;
+		// Pixi is loaded lazily so the landing page stays light.
+		void import('#lib/render/MapRenderer.ts').then(async ({ MapRenderer }) => {
+			if (disposed) return;
+			current = new MapRenderer();
+			renderer = current;
+			await current.mount(host, world);
+		});
+		return () => {
+			disposed = true;
+			current?.destroy();
+			renderer = null;
+		};
+	});
+</script>
+
+<svelte:head>
+	<title>World {data.seed} · Chronicler</title>
+</svelte:head>
+
+<div class="world">
+	<div class="map" bind:this={host} data-testid="map"></div>
+	<header>
+		<a href={resolve('/')} class="home">Chronicler</a>
+		<span class="seed">World {data.seed}</span>
+		<span class="meta">
+			{data.world.points.count.toLocaleString()} cells · engine {data.world.engineVersion}
+		</span>
+		<button type="button" onclick={() => renderer?.fit()}>Fit</button>
+	</header>
+</div>
+
+<style>
+	.world {
+		position: fixed;
+		inset: 0;
+		background: var(--sea);
+	}
+	.map {
+		position: absolute;
+		inset: 0;
+		touch-action: none;
+	}
+	header {
+		position: absolute;
+		top: 0.75rem;
+		left: 0.75rem;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.5rem 1rem;
+		padding: 0.5rem 0.9rem;
+		background: rgb(239 227 200 / 0.92);
+		border: 1px solid var(--ink-faded);
+		box-shadow: 0 2px 10px rgb(59 47 36 / 0.15);
+		font-family: var(--font-ui);
+		font-size: 0.8rem;
+	}
+	.home {
+		font-family: var(--font-display);
+		font-weight: 700;
+		font-size: 1rem;
+		letter-spacing: 0.08em;
+		color: var(--ink);
+		text-decoration: none;
+	}
+	.seed {
+		font-family: var(--font-display);
+	}
+	.meta {
+		color: var(--ink-faded);
+	}
+	button {
+		font: inherit;
+		padding: 0.15rem 0.6rem;
+		color: var(--ink);
+		background: transparent;
+		border: 1px solid var(--ink-faded);
+		cursor: pointer;
+	}
+</style>

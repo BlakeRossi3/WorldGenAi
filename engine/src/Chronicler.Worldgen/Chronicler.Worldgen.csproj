@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Heightmap templates, climate, hydrology, biomes. -->
+  <ItemGroup>
+    <ProjectReference Include="../Chronicler.Core/Chronicler.Core.csproj" />
+    <ProjectReference Include="../Chronicler.Geometry/Chronicler.Geometry.csproj" />
+  </ItemGroup>
+</Project>

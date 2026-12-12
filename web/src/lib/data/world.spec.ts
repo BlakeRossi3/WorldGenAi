@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { SCHEMA_VERSION } from './contract';
+import {
+	assertSupported,
+	loadWorld,
+	MAX_SEED,
+	parseSeed,
+	randomSeed,
+	WorldLoadError
+} from './world';
+
+describe('parseSeed', () => {
+	it('accepts plain unsigned 32-bit integers', () => {
+		expect(parseSeed('0')).toBe(0);
+		expect(parseSeed('42')).toBe(42);
+		expect(parseSeed('4294967295')).toBe(MAX_SEED);
+	});
+
+	it('rejects everything else', () => {
+		for (const bad of ['', '-1', '4294967296', '12.5', ' 42', '1e3', 'abc', '99999999999']) {
+			expect(parseSeed(bad)).toBeNull();
+		}
+	});
+});
+
+describe('randomSeed', () => {
+	it('stays in range', () => {
+		for (let i = 0; i < 100; i++) {
+			const seed = randomSeed();
+			expect(Number.isInteger(seed) && seed >= 0 && seed <= MAX_SEED).toBe(true);
+		}
+	});
+});
+
+describe('assertSupported', () => {
+	it('rejects unknown schema versions', () => {
+		expect(() => assertSupported({ schemaVersion: SCHEMA_VERSION + 1 })).toThrow(WorldLoadError);
+		expect(() => assertSupported(null)).toThrow(WorldLoadError);
+	});
+});
+
+describe('loadWorld', () => {
+	const world = {
+		schemaVersion: SCHEMA_VERSION,
+		engineVersion: 'test',
+		seed: 7,
+		map: { width: 10, height: 10, spacing: 1 },
+		points: { count: 1, xy: [1, 2] }
+	};
+
+	it('fetches from the engine API', async () => {
+		let requested = '';
+		const fake = ((url: string) => {
+			requested = url;
+			return Promise.resolve(new Response(JSON.stringify(world)));
+		}) as typeof fetch;
+		await expect(loadWorld(7, fake)).resolves.toEqual(world);
+		expect(requested).toBe('/api/worlds/7');
+	});
+
+	it('reports HTTP errors', async () => {
+		const fake = (() => Promise.resolve(new Response('nope', { status: 500 }))) as typeof fetch;
+		await expect(loadWorld(7, fake)).rejects.toThrow(/500/);
+	});
+});

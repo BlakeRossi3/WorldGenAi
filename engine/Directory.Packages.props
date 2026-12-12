@@ -1,0 +1,15 @@
+<Project>
+  <!-- Central package management: every version lives here. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Engine -->
+    <PackageVersion Include="System.CommandLine" Version="3.0.1" />
+    <!-- Analyzers -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
+    <!-- Tests -->
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <PackageVersion Include="FsCheck.Xunit.v3" Version="3.6.0" />
+  </ItemGroup>
+</Project>

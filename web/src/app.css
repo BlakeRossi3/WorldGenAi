@@ -1,0 +1,40 @@
+@import '@fontsource/cinzel/500.css';
+@import '@fontsource/cinzel/700.css';
+@import '@fontsource/eb-garamond/400.css';
+@import '@fontsource/eb-garamond/400-italic.css';
+@import '@fontsource-variable/inter';
+
+:root {
+	--parchment: #efe3c8;
+	--parchment-deep: #e2d2ae;
+	--ink: #3b2f24;
+	--ink-faded: #8a7558;
+	--sea: #c9d3c4;
+	--accent: #7a2e1f;
+
+	--font-display: 'Cinzel', 'Times New Roman', serif;
+	--font-book: 'EB Garamond', Georgia, serif;
+	--font-ui: 'Inter Variable', system-ui, sans-serif;
+
+	color: var(--ink);
+	background: var(--parchment);
+	font-family: var(--font-book);
+	-webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	min-height: 100%;
+}
+
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
