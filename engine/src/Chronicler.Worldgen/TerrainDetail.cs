@@ -67,6 +67,11 @@ public sealed class TerrainDetail
     private const double Erosion = 0.35; // how strongly the slope built up by coarser octaves damps finer ones
     private const double MountainRelief = 5; // extra relief for the ridged octaves in the mountains
     private const int RidgedFrom = 3; // the first ridged octave (~3 km): wider ones are the drainage relief's job
+    private const int GullyFrom = 4, GullyTo = 8; // gully octaves: ~1.5 km down to ~190 m
+    private const double GullyDepth = 1.5, GullySlope = 0.06; // gully amplitude (of the octave's); relief slope of full gullies
+
+    // Gully orientations at 0°, 60° and 120°: cos and sin of the doubled angle, then the downhill direction (cos, sin).
+    private static readonly double[] Gully = [1, 0, 1, 0, -0.5, 0.8660254037844386, 0.5, 0.8660254037844386, -0.5, -0.8660254037844386, -0.5, 0.8660254037844386];
     private const int ReliefCells = 6; // relief grid nodes per mesh spacing (~2 km)
     private const double ReliefSlope = 0.2; // relief slope where one node drains alone (0.8: 39°), elevation per map unit
     private const double ValleyWidening = 12; // map units of valley side per elevation unit it climbs: ~18° on average
@@ -426,6 +431,24 @@ public sealed class TerrainDetail
     // (tiles reach beyond the map) the field holds its edge value instead of shooting off.
     private double Smooth(float[] grid, double x, double y, out int node) => Bicubic(grid, _columns, _rows, _step, x, y, out node);
 
+    // The drainage relief's gradient at (x, y), per map unit: the derivative of its Catmull-Rom read.
+    private (double X, double Y) ReliefGradient(double x, double y)
+    {
+        double fx = (x / _reliefStep) + 2, fy = (y / _reliefStep) + 2;
+        int i = Math.Clamp((int)Math.Floor(fx), 1, _reliefColumns - 3), j = Math.Clamp((int)Math.Floor(fy), 1, _reliefRows - 3);
+        double tx = Math.Clamp(fx - i, 0, 1), ty = Math.Clamp(fy - j, 0, 1), gx = 0, gy = 0;
+        for (int row = -1; row <= 2; row++)
+        {
+            for (int column = -1; column <= 2; column++)
+            {
+                double h = _relief[((j + row) * _reliefColumns) + i + column];
+                gx += CatmullRomSlope(tx, column) * CatmullRom(ty, row) * h;
+                gy += CatmullRom(tx, column) * CatmullRomSlope(ty, row) * h;
+            }
+        }
+        return (gx / _reliefStep, gy / _reliefStep);
+    }
+
     // Catmull-Rom read of a grid of `step` spacing that starts two nodes before the map's corner.
     private static double Bicubic(float[] grid, int columns, int rows, double step, double x, double y, out int node)
     {
@@ -487,12 +510,38 @@ public sealed class TerrainDetail
     private (double A, double B) Detail(double x, double y, int from, int to, ref double dx, ref double dy)
     {
         double a = 0, b = 0, amplitude = 0.04 / (1 << from), wavelength = 2 * World.Settings.Spacing / (1 << from);
+        Span<double> lean = stackalloc double[3]; // how far each gully orientation lies along the slope, 0 to 1
+        if (from < GullyTo && to > GullyFrom)
+        {
+            // Downhill on the drainage relief, as a doubled angle (a gully runs either way along its line).
+            (double sx, double sy) = ReliefGradient(x, y);
+            double steep = (sx * sx) + (sy * sy), fade = Math.Clamp(Math.Sqrt(steep) / GullySlope, 0, 1), total = 0;
+            for (int k = 0; k < 3 && steep > 0; k++)
+            {
+                double along = Math.Max(0, (((sx * sx) - (sy * sy)) * Gully[4 * k] + (2 * sx * sy * Gully[(4 * k) + 1])) / steep);
+                (lean[k], total) = (along * along, total + (along * along));
+            }
+            for (int k = 0; k < 3 && total > 0; k++)
+            {
+                lean[k] *= fade / total;
+            }
+        }
         for (int octave = from; octave < to; octave++)
         {
             (double n, double gx, double gy) = _noise.SampleWithGradient((x / wavelength) + (octave * 31.7), (y / wavelength) - (octave * 17.3));
             double damp = amplitude / (1 + (Erosion * ((dx * dx) + (dy * dy))));
             a += damp * n;
             b += octave < RidgedFrom ? 0 : damp * (1 - (2 * Math.Sqrt((n * n) + 0.0025)) - n);
+            for (int k = 0; k < 3 && octave >= GullyFrom && octave < GullyTo; k++)
+            {
+                if (lean[k] > 0)
+                {
+                    // Noise stretched 2x down the slope: |n| is V-shaped where n crosses zero, a groove.
+                    double cx = Gully[(4 * k) + 2], cy = Gully[(4 * k) + 3], u = ((x * -cy) + (y * cx)) / wavelength, v = ((x * cx) + (y * cy)) / (2 * wavelength);
+                    double g = _noise.Sample(u + (octave * 13.1) + (k * 57.7), v - (octave * 7.9));
+                    b += amplitude * GullyDepth * lean[k] * ((2 * Math.Sqrt((g * g) + 0.0004)) - 0.7);
+                }
+            }
             (dx, dy) = (dx + gx, dy + gy);
             amplitude *= 0.5;
             wavelength *= 0.5;
@@ -602,6 +651,15 @@ public sealed class TerrainDetail
         0 => 1 + (t * t * ((1.5 * t) - 2.5)),
         1 => 0.5 * t * (1 + (t * (4 - (3 * t)))),
         _ => 0.5 * t * t * (t - 1),
+    };
+
+    // d/dt of CatmullRom(t, k).
+    private static double CatmullRomSlope(double t, int k) => k switch
+    {
+        -1 => 0.5 * (-1 + (t * (4 - (3 * t)))),
+        0 => t * ((4.5 * t) - 5),
+        1 => 0.5 * (1 + (t * (8 - (9 * t)))),
+        _ => 0.5 * t * ((3 * t) - 2),
     };
 
     private static float LakeLevel(Hydrology h, int r) => h.Cover[r] == Water.Lake ? h.Level[r] : -1;

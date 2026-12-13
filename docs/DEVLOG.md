@@ -519,3 +519,13 @@ still soft (WG-021).
 anything I start, so tests and my API copy ran from builds in a scratch folder (same code; Blake's own runs work).
 
 **Next**: WG-021 crags close up, HYD-010, RENDER-013.
+
+## 2026-12-13 (session 5, cont.) — WG-021: gullies (engine 0.22.0 → 0.23.0)
+- Close up, mountain slopes were soft blobs. Gullies now run down them: noise stretched 2× along the downhill
+  direction of the drainage relief, as V-shaped grooves (|n|), at ~1.5 km to ~190 m. The direction is blended from
+  three fixed orientations (0°, 60°, 120°) weighted by how well each matches the local slope, so gullies bend with the
+  terrain without seams; they fade out on gentle ground. Not damped by the slope-erosion term (that flattened them).
+- Tried: 3× stretch and twice the depth: hair-like streaks that swallowed the big forms. The ~90 m octave cost
+  z9–z10 tiles ~20 ms for detail of a few pixels: dropped.
+- Test: the median across-slope / down-slope curvature at 7.6 m pixels is ≥ 1.33 in mountain cells (1.50–1.54 now,
+  0.96–1.05 without gullies). Warm mountain tiles 26–42 ms end to end. Goldens updated deliberately.
