@@ -26,7 +26,9 @@ public static class WorldGenerator
         (float[] elevation, List<Volcano> volcanoes) = template.Apply(mesh, WorldRng.Derive(seed.Key, "terrain"), settings.Width, settings.Height);
         Geography.CleanCoast(mesh, elevation);
         Hydrology water = Hydrology.Compute(mesh, elevation);
-        return new GeneratedWorld(seed, settings, mesh, template.Archetype, elevation, water, Geography.Compute(mesh, elevation, water.Cover), volcanoes,
-            Rivers.Trace(mesh, water, WorldRng.Derive(seed.Key, "meanders")), Climate.Compute(mesh, water, settings.Height, WorldRng.Derive(seed.Key, "climate")));
+        Geography land = Geography.Compute(mesh, elevation, water.Cover);
+        Climate climate = Climate.Compute(mesh, water, settings.Height, WorldRng.Derive(seed.Key, "climate"));
+        return new GeneratedWorld(seed, settings, mesh, template.Archetype, elevation, water, land, volcanoes,
+            Rivers.Trace(mesh, water, WorldRng.Derive(seed.Key, "meanders")), climate, land.Reefs(mesh, elevation, water.Cover, climate.Temperature));
     }
 }

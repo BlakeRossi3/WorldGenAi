@@ -293,3 +293,21 @@ moderating effect and wind (HYD-002 / CLIM-003 territory); the parchment atlas d
 
 **Next**: WG-012 reefs (warm shallow sea, now possible), HYD-002 rainfall, CLIM-002 biomes.
 
+## 2026-12-13 (session 7, cont.) — Coral reefs (WG-012)
+**Shipped**
+- Engine **0.15.0**, contract **v10**: ocean cells at most 60 m deep, within two steps of land, in water with a mean
+  annual temperature of at least 22 °C hold reefs (`Geography.Reefs`, no randomness, so no new stream). Exported as
+  `reefs` (cell ids). Seed 42 (tropical) has 132 reef cells, seed 7 has 56 on its warm southern coasts, 1 and 1337 none.
+- Web: an engraver's stipple of shoal dots on one global hex lattice, jittered by a stable hash with a quarter of the
+  dots left out, drawn under the land so the inked shore stays clean.
+- Tests: 92 engine (reefs only in warm shallow sea near land; the same coasts chilled by 10 °C grow none; a cold world
+  has none), 23 web (stipple is stable, seamless and stays in its cells).
+
+**Goldens**: engine **0.14.0 → 0.15.0** (export only; tiles unchanged).
+
+**Review** (`docs/devlog/2026-12-13-wg012-reefs.jpg`: seed 42 at regional zoom). A plain lattice showed the cells'
+straight edges; jitter and dropped dots fixed it. Weak: reefs only exist on the atlas; the realistic close-up has no
+reef colour yet, and river mouths (fresh water, silt) still grow coral.
+
+**Next**: HYD-002 rainfall (wind, rain shadow), CLIM-002 biomes, then reefs in the close-up water.
+

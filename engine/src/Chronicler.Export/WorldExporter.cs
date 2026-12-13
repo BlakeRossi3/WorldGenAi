@@ -21,6 +21,7 @@ public static class WorldExporter
                 TerrainDetail.KilometresPerUnit, TerrainDetail.MetresPerElevation, TerrainDetail.TileSize, TerrainDetail.MaxZoom, Math.Round(world.Climate.Snowline(0)), Math.Round(world.Climate.Snowline(1))),
             ToCellMesh(world),
             [.. world.Volcanoes.Select(v => new VolcanoInfo(v.Region - world.Mesh.BoundaryRegionCount, v.Active))],
+            [.. world.Reefs.Select(r => r - world.Mesh.BoundaryRegionCount)],
             [.. world.Rivers.Select(r => new RiverInfo([.. r.Points.Where((_, i) => i % Rivers.Stride != 3)]))]);
     }
 

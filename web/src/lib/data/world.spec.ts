@@ -73,6 +73,7 @@ describe('loadWorld', () => {
 			temperature: []
 		},
 		volcanoes: [],
+		reefs: [],
 		rivers: []
 	};
 

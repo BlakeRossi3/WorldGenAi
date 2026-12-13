@@ -596,3 +596,25 @@ public class ClimateTests
         Assert.True(souths.Max() - souths.Min() > 15);
     }
 }
+
+public class ReefTests
+{
+    [Fact]
+    public void Reefs_grow_in_warm_shallow_sea_near_land_and_never_in_cold_seas()
+    {
+        GeneratedWorld warm = WorldGenerator.Generate(new WorldSeed(42));
+        Assert.True(warm.Reefs.Length > 20);
+        Assert.All(warm.Reefs, r =>
+        {
+            Assert.Equal(Water.Ocean, warm.Water.Cover[r]);
+            Assert.InRange(warm.Land.CoastDistance[r], 1, Geography.ReefReach);
+            Assert.InRange((Heightmap.SeaLevel - warm.Elevation[r]) * TerrainDetail.MetresPerElevation, 0, Geography.ReefDepth);
+            Assert.True(warm.Climate.Temperature[r] >= Geography.ReefTemperature);
+        });
+
+        // The same coasts in colder water grow none, and nor does a cold world.
+        float[] chilled = [.. warm.Climate.Temperature.Select(t => t - 10)];
+        Assert.Empty(warm.Land.Reefs(warm.Mesh, warm.Elevation, warm.Water.Cover, chilled));
+        Assert.Empty(WorldGenerator.Generate(new WorldSeed(1)).Reefs);
+    }
+}

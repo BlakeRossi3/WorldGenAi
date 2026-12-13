@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CellMesh } from '#lib/data/contract.ts';
-import { cellEdges, cellPolygon, edgeKey, noisyShores } from './cells.ts';
+import { cellEdges, cellPolygon, edgeKey, noisyShores, stipple } from './cells.ts';
 
 // Three unit squares in a row; A drains into B, B into the sea C.
 //  0 --- 1 --- 2 --- 3
@@ -65,5 +65,19 @@ describe('noisyShores', () => {
 		const reversed: number[] = [];
 		for (let j = wiggle.length - 2; j >= 0; j -= 2) reversed.push(wiggle[j], wiggle[j + 1]);
 		expect(c.slice(-wiggle.length)).toEqual(reversed);
+	});
+});
+
+describe('stipple', () => {
+	it('dots only the given cells, from one lattice, each dot once', () => {
+		const one = stipple(mesh, [2], 0.25);
+		const two = stipple(mesh, [1, 2], 0.25);
+		expect(one.length).toBeGreaterThan(20);
+		for (let i = 0; i < one.length; i += 2) expect(one[i]).toBeGreaterThanOrEqual(2);
+		expect(stipple(mesh, [2], 0.25)).toEqual(one);
+		const keys = new Set<string>();
+		for (let i = 0; i < two.length; i += 2) keys.add(`${two[i]},${two[i + 1]}`);
+		expect(keys.size).toBe(two.length / 2);
+		expect(two.length).toBeGreaterThan(one.length * 1.5);
 	});
 });

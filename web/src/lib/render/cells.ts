@@ -118,3 +118,50 @@ export function cellEdges(mesh: CellMesh): Int32Array {
 	}
 	return Int32Array.from(out);
 }
+
+/**
+ * Stipple for `cells`: points of one global hex lattice `spacing` apart, each nudged by a stable hash and a quarter
+ * left out (hand-stippled, so cell edges don't show), that fall inside them, flat [x0, y0, ...]. Neighbouring cells
+ * continue the same lattice, so the pattern has no seams.
+ */
+export function stipple(mesh: CellMesh, cells: number[], spacing: number): number[] {
+	const dots: number[] = [];
+	const rowHeight = spacing * 0.866;
+	for (const cell of cells) {
+		const p = cellPolygon(mesh, cell);
+		const xs = p.filter((_, i) => i % 2 === 0);
+		const ys = p.filter((_, i) => i % 2 === 1);
+		const [left, right] = [Math.min(...xs) - spacing, Math.max(...xs) + spacing];
+		for (
+			let row = Math.floor(Math.min(...ys) / rowHeight) - 1;
+			row * rowHeight <= Math.max(...ys) + spacing;
+			row++
+		) {
+			for (let column = Math.floor(left / spacing); column * spacing <= right; column++) {
+				const h = hash(column, row);
+				const x = (column + (row & 1) * 0.5 + ((h & 255) / 255 - 0.5) * 0.6) * spacing;
+				const y = (row + (((h >> 8) & 255) / 255 - 0.5) * 0.6) * rowHeight;
+				if ((h >> 16) % 4 !== 0 && inside(p, x, y)) dots.push(x, y);
+			}
+		}
+	}
+	return dots;
+}
+
+function hash(a: number, b: number): number {
+	let h = Math.imul(a, 0x27d4eb2d) ^ Math.imul(b, 0x165667b1);
+	h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+	return (h ^ (h >>> 13)) >>> 0;
+}
+
+// Even-odd ray cast; a point on the boundary counts for one side only, so neighbours never both claim it.
+function inside(p: number[], x: number, y: number): boolean {
+	let hit = false;
+	for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2)
+		if (
+			p[i + 1] > y !== p[j + 1] > y &&
+			x < ((p[j] - p[i]) * (y - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]
+		)
+			hit = !hit;
+	return hit;
+}

@@ -15,6 +15,7 @@ public sealed record WorldDocument(
     [property: Description("Map dimensions and resolution.")] MapInfo Map,
     [property: Description("Voronoi cells of the map.")] CellMesh Mesh,
     [property: Description("Volcanoes, by cell.")] VolcanoInfo[] Volcanoes,
+    [property: Description("Cells holding coral reefs (warm, shallow sea near land), ascending.")] int[] Reefs,
     [property: Description("River courses, source first.")] RiverInfo[] Rivers);
 
 /// <summary>A river's course.</summary>
@@ -64,5 +65,5 @@ public sealed record CellMesh(
 public static class ContractInfo
 {
     /// <summary>Current version of the JSON shape. Bump on any breaking or additive change to the records.</summary>
-    public const int SchemaVersion = 9;
+    public const int SchemaVersion = 10;
 }

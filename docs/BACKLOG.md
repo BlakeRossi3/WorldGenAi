@@ -38,7 +38,7 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 ### Landforms (Blake, 2026-12-12: mountains, plateaus, volcanoes and reefs must all exist)
 - [x] WG-010 Plateaus and landform classes — AC: `plateau` template op (flat top, steep escarpment); every land cell classed plains / hills / mountains / plateau from elevation and local slope; exported per cell; each archetype yields mountains on every gallery seed and plateaus on some; tests on fixtures.
 - [x] WG-011 Volcanoes — AC: 0–3 per world from a `"features"` stream (more in archipelagos: volcanic islands); steep cone with a crater; exported as features (`kind`, `cell`, `active`); drawn with a simple marker until M2 icons; tests: cones are local peaks, count bands per archetype.
-- [ ] WG-012 Coral reefs — AC (after CLIM-001): shallow sea cells (just below sea level, near land) in warm latitudes become reef; exported; drawn as a dotted shoal pattern; none in cold seas (tested).
+- [x] WG-012 Coral reefs — AC (after CLIM-001): shallow sea cells (just below sea level, near land) in warm latitudes become reef; exported; drawn as a dotted shoal pattern; none in cold seas (tested).
 
 ### Water (pulled forward from M2 at Blake's request)
 - [x] HYD-001 Drainage and rivers — priority flood (depression filling, flow direction), flux accumulation, rivers above a flux threshold, contract v4 (`water`, `downstream`, `flux`), rivers drawn with width ∝ √flux. *Done 2026-12-12.*

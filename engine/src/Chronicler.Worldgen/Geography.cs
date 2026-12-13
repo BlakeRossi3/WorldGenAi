@@ -39,6 +39,21 @@ public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes,
     private const float FlatRelief = 0.02f;
     private const int MinPlateauCells = 12;
 
+    /// <summary>Coral grows in ocean at most this many metres deep...</summary>
+    public const double ReefDepth = 60;
+
+    /// <summary>...within this many steps of land...</summary>
+    public const int ReefReach = 2;
+
+    /// <summary>...where the water's mean annual temperature is at least this, °C.</summary>
+    public const double ReefTemperature = 22;
+
+    /// <summary>Map regions (in order) that hold coral reefs: warm, shallow ocean near land.</summary>
+    public int[] Reefs(DualMesh mesh, float[] elevation, Water[] cover, float[] temperature) =>
+        [.. Enumerable.Range(mesh.BoundaryRegionCount, mesh.SolidRegionCount - mesh.BoundaryRegionCount).Where(r =>
+            cover[r] == Water.Ocean && CoastDistance[r] <= ReefReach && temperature[r] >= ReefTemperature
+            && (Heightmap.SeaLevel - elevation[r]) * TerrainDetail.MetresPerElevation <= ReefDepth)];
+
     /// <summary>Labels landmasses, measures coast distance and classifies landforms from the final terrain.</summary>
     public static Geography Compute(DualMesh mesh, float[] elevation, Water[] cover)
     {

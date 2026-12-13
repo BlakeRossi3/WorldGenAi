@@ -2,7 +2,7 @@ import { Application, Container, Graphics, type Mesh } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import type { WorldDocument } from '#lib/data/contract.ts';
 import { atlas } from './palette.ts';
-import { cellEdges, cellPolygon, edgeKey, noisyShores } from './cells.ts';
+import { cellEdges, cellPolygon, edgeKey, noisyShores, stipple } from './cells.ts';
 import { closeUpFade, TileLayer, tileZoom } from './TileLayer.ts';
 import { riverGeometry, riverMeshes, riverStrips, WaterClock } from './water.ts';
 
@@ -146,6 +146,12 @@ export class MapRenderer {
 		const rivers = new Graphics();
 		strokeRivers(rivers, world, (strength) => Math.min(3.5, 0.6 * strength), atlas.river);
 
+		// Coral reefs: an engraver's stipple of shoal dots, under the land so the shore stays clean.
+		const reefs = new Graphics();
+		const dots = stipple(mesh, world.reefs, 2.2);
+		for (let i = 0; i < dots.length; i += 2) reefs.circle(dots[i], dots[i + 1], 0.4);
+		reefs.fill({ color: atlas.inkFaded, alpha: 0.75 });
+
 		const mask = new Graphics().rect(0, 0, map.width, map.height).fill(0xffffff);
 		const terrain = new Container();
 		// Placeholder volcano marks until the M2 icon set: an inked cone, glowing at the top when active.
@@ -159,7 +165,7 @@ export class MapRenderer {
 			if (active) volcanoes.circle(x, y - 7, 2).fill(atlas.lava);
 		}
 
-		terrain.addChild(land, rivers, shore, volcanoes, lines, mask);
+		terrain.addChild(reefs, land, rivers, shore, volcanoes, lines, mask);
 		terrain.mask = mask;
 		return terrain;
 	}
