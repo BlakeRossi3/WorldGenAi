@@ -3,7 +3,7 @@ import type { MapInfo, WorldDocument } from '#lib/data/contract.ts';
 import { fetchTile } from '#lib/data/tiles.ts';
 import { destroyTile, tileData, tileMeshes } from './terrain.ts';
 import { treeMeshes } from './trees.ts';
-import { plantTrees } from './vegetation.ts';
+import type { plantTrees } from './vegetation.ts';
 import type { WaterClock } from './water.ts';
 
 interface Tile {
@@ -24,6 +24,23 @@ export function tileZoom(map: MapInfo, scale: number): number {
 }
 
 const key = (z: number, x: number, y: number) => `${z}/${x}/${y}`;
+
+let planter: Worker | undefined;
+const planting = new Map<number, (trees: Float32Array) => void>();
+let plantings = 0;
+/** plantTrees in a worker, so planting never stalls the main thread. */
+function plantOffThread(...args: Parameters<typeof plantTrees>): Promise<Float32Array> {
+	if (!planter) {
+		planter = new Worker(new URL('./plant.worker.ts', import.meta.url), { type: 'module' });
+		planter.onmessage = ({ data }: MessageEvent<{ id: number; trees: Float32Array }>) => {
+			planting.get(data.id)?.(data.trees);
+			planting.delete(data.id);
+		};
+	}
+	const id = plantings++;
+	planter.postMessage({ id, args });
+	return new Promise((resolve) => planting.set(id, resolve));
+}
 
 /** Tiles of zoom `z` covering `view` (map units), nearest the view's centre first, as [z, x, y]. */
 export function covering(map: MapInfo, view: Rectangle, z: number): [number, number, number][] {
@@ -82,8 +99,8 @@ const CACHE = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 ?
  * of a still view.
  *
  * Each tile draws its land, then (above anything at zIndex 3z + 1, such as rivers) its animated sea and lakes, so the
- * sea covers whatever runs into it: zIndex 3z and 3z + 2 for tile zoom z keep finer tiles above coarser ones. Tiles at
- * the deepest zoom also grow trees (D-022): every tile's shadows, then every tile's crowns, above everything else.
+ * sea covers whatever runs into it: zIndex 3z and 3z + 2 for tile zoom z keep finer tiles above coarser ones. Tiles of
+ * the three deepest zooms also grow trees (D-022): every tile's shadows, then every tile's crowns, above the rest.
  */
 export class TileLayer {
 	readonly container = new Container({ sortableChildren: true });
@@ -203,9 +220,7 @@ export class TileLayer {
 		const request = new AbortController();
 		this.pending.set(k, request);
 		fetchTile(this.world.seed, this.world.engineVersion, z, x, y, this.map.tileSize, request.signal)
-			.then((tile) => {
-				if (this.pending.get(k) !== request) return;
-				this.pending.delete(k);
+			.then(async (tile) => {
 				const size = this.map.width / 2 ** z;
 				const metresPerUnit = this.map.kilometresPerUnit * 1000;
 				const { height, snowlineNorth: north, snowlineSouth: south } = this.map;
@@ -216,20 +231,25 @@ export class TileLayer {
 					y * size * metresPerUnit,
 					(size / this.map.tileSize) * metresPerUnit
 				];
+				// Trees on the three finest zooms, the coarser two planting a thinner lattice (ZOOM-019).
+				const thin = this.map.maxZoom - z;
+				const planted =
+					thin <= 2
+						? await plantOffThread(tile, this.map, x0, y0, pixel, lines, this.world.seed, 1 << thin)
+						: null;
+				if (this.pending.get(k) !== request) return;
+				this.pending.delete(k);
 				const ground = tileMeshes(this.clock, tileData(tile, this.map), this.map, z, x, y);
 				ground.forEach((m, n) => {
 					m.zIndex = 3 * z + 2 * n;
 					this.container.addChild(m);
 				});
-				const planted =
-					z === this.map.maxZoom
-						? plantTrees(tile, this.map, x0, y0, pixel, lines, this.world.seed)
-						: null;
 				const trees = planted?.length
-					? treeMeshes(this.clock, planted, x * size, y * size, metresPerUnit)
+					? treeMeshes(this.clock, planted, x * size, y * size, metresPerUnit, thin === 0)
 					: [];
+				// Thinned trees cast no shadows: alone on the canopy they would streak it.
 				trees.forEach((m, n) => {
-					m.zIndex = 3 * z + 3 + n;
+					m.zIndex = 3 * z + 3 + n + (thin ? 1 : 0);
 					this.container.addChild(m);
 				});
 				const now = performance.now();

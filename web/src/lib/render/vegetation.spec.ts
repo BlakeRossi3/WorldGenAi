@@ -99,4 +99,18 @@ describe('plantTrees', () => {
 			if (whole[i + 1] < 64) top.push(`${whole[i].toFixed(2)} ${whole[i + 1].toFixed(2)}`);
 		expect(pair.map((t) => `${t[0].toFixed(2)} ${t[1].toFixed(2)}`).sort()).toEqual(top.sort());
 	});
+
+	it('plants a quarter of the same trees on a tile thinned by 2', () => {
+		const { tile, snowline } = flat(10, 1500);
+		const spots = (step: number) => {
+			const trees = plantTrees(tile, map, 0, 0, 1, snowline, 7, step);
+			const out: string[] = [];
+			for (let i = 0; i < trees.length; i += TREE_STRIDE) out.push(trees.subarray(i, i + 4).join());
+			return out;
+		};
+		const [all, thin] = [new Set(spots(1)), spots(2)];
+		expect(thin.every((t) => all.has(t))).toBe(true);
+		expect(thin.length / all.size).toBeGreaterThan(0.18);
+		expect(thin.length / all.size).toBeLessThan(0.32);
+	});
 });

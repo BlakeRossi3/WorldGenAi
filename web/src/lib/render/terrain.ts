@@ -38,10 +38,10 @@ const colours = Object.entries({
 	SAND2: 0xe7dcb8,
 	MUD: 0x5f5a45,
 	FLOOR: 0x232c1d, // the shaded ground between trees
-	FOREST0: 0x203020, // canopy from afar (matched to the trees): conifer, broadleaf, tropical, dry
-	FOREST1: 0x2a3f1d,
-	FOREST2: 0x26401a,
-	FOREST3: 0x444727,
+	FOREST0: 0x192519, // canopy from afar (matched to the drawn forest close up): conifer, broadleaf, tropical, dry
+	FOREST1: 0x213117,
+	FOREST2: 0x1e3214,
+	FOREST3: 0x35371e,
 	CORAL0: 0x8d7b5b,
 	CORAL1: 0x5f8a7d,
 	CORAL2: 0xb08a7e,
@@ -221,7 +221,8 @@ vec3 landColour(Ground g, out float shade) {
 	c = mix(c, ROCK, sat((g.slope - 0.6) / 0.6));
 	float wood = cover(g, canopy(g, beach, mangal), max(uMpp, uPixel));
 	bool trees = uTrees > 0.5;
-	c = mix(c, trees ? FLOOR : canopyColour(g), wood * (trees ? 0.9 : 0.95));
+	// From afar, crowns fill more of the ground than their share of it (they are wider than their spacing).
+	c = trees ? mix(c, FLOOR, wood * 0.9) : mix(c, canopyColour(g), sat(1.5 * wood));
 	c = mix(c, SNOW, g.snow);
 	shade = (1.0 + 0.16 * fine * (vnoise(g.m / 40.0, 12) - 0.5))
 		* (1.0 + (0.06 + (trees ? 0.0 : 0.14 * wood)) * fine * grain(g));

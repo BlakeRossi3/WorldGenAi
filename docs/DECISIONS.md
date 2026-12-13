@@ -249,3 +249,9 @@ difference from the prediction left + up − up-left, split into low- and high-b
 56–75 KB on the wire (Brotli). Depth is sent as the byte the shader uses (√(depth / 1,250 m) × 255). Tile URLs carry
 `?v=<engineVersion>` and are then served `immutable` for a year: a new engine can never meet an old cached tile.
 No server-side tile cache: tiles take ~30 ms to make and browsers now keep them.
+
+## D-026: Trees on the three finest zooms, planted in a worker (2026-12-13)
+Tiles of zooms 11 and 12 plant one lattice point in 16 and in 4 (chosen by the point's hash), so a tree seen from
+afar is the same tree close up and every tile costs about the same to plant; their trees cast no shadows (alone on
+the canopy, shadows streak it). Each tree fades in as its crown passes ~2 screen pixels. Planting runs in one Web
+Worker (`plant.worker.ts`), the first piece of ZOOM-013; decoding and texture data stay on the main thread for now.

@@ -39,6 +39,9 @@ float rnd(float k) {
 }
 
 const float TAU = 6.2831853;
+
+// A tree fades in as its crown grows from about 1 to 2.4 screen pixels across (ZOOM-019), the biggest first.
+#define GROW smoothstep(0.5, 1.2, vRadius / uMpp)
 `;
 
 // Shadows fall south-east, 0.7 of a tree's height long (the sun 55° up: a little higher than the hillshade's 45°, so
@@ -287,7 +290,7 @@ void main() {
 	}
 
 	float edge = 1.0 - smoothstep(-px, px, d);
-	alpha *= edge;
+	alpha *= edge * GROW;
 	if (alpha <= 0.002) discard;
 	// Lit like the ground (0.35 + 0.85 n·sun), the lower parts of the crown in its own shade.
 	float light = 0.35 + 0.85 * max(dot(n, sun), 0.0);
@@ -372,6 +375,7 @@ void main() {
 		pattern = mix(1.0, smoothstep(0.2, 0.5, vnoise(vQ * 0.8 + vSeed * 77.0)), open * smoothstep(0.5, 2.0, 1.0 / uMpp));
 	}
 	float a = max((1.0 - smoothstep(-soft, soft, crown)) * pattern, 1.0 - smoothstep(-uMpp, uMpp, trunk));
+	a *= GROW;
 	if (a <= 0.002) discard;
 	finalColor = vec4(0.02, 0.03, 0.06, 1.0) * (0.34 * a);
 }
@@ -390,8 +394,8 @@ const shadowProgram = program(shadowVertex, shadowFragment);
 export const treePrograms = [shadowProgram.gl, crownProgram.gl];
 
 /**
- * A tile's trees as two meshes on one instanced geometry, its shadows and its crowns (draw every tile's shadows
- * under every tile's crowns). `trees` is plantTrees' output; the meshes sit at the tile's corner `x`, `y` (map units)
+ * A tile's trees as meshes on one instanced geometry, its shadows if `shadows` and its crowns (draw every tile's
+ * shadows under every tile's crowns). `trees` is plantTrees' output; the meshes sit at the tile's corner `x`, `y` (map units)
  * and draw in metres.
  */
 export function treeMeshes(
@@ -399,8 +403,9 @@ export function treeMeshes(
 	trees: Float32Array,
 	x: number,
 	y: number,
-	metresPerUnit: number
-): [Mesh<Geometry, Shader>, Mesh<Geometry, Shader>] {
+	metresPerUnit: number,
+	shadows: boolean
+): Mesh<Geometry, Shader>[] {
 	const buffer = new Buffer({ data: trees, usage: BufferUsage.VERTEX });
 	const instance = (offset: number) => ({
 		buffer,
@@ -419,7 +424,7 @@ export function treeMeshes(
 		indexBuffer: [0, 1, 2, 0, 2, 3],
 		instanceCount: trees.length / TREE_STRIDE
 	});
-	return [shadowProgram, crownProgram].map((p) => {
+	return (shadows ? [shadowProgram, crownProgram] : [crownProgram]).map((p) => {
 		const mesh = new Mesh({
 			geometry,
 			shader: Shader.from({ gl: p.gl, resources: { water: clock.uniforms } })
@@ -427,5 +432,5 @@ export function treeMeshes(
 		mesh.position.set(x, y);
 		mesh.scale.set(1 / metresPerUnit);
 		return mesh;
-	}) as [Mesh<Geometry, Shader>, Mesh<Geometry, Shader>];
+	});
 }

@@ -22,7 +22,7 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 - [x] ZOOM-017 A coarse world that is always there.
 - [x] RENDER-010 The far view is the same picture (relief capped at 12x for now; RENDER-011 brings it to 1–6x).
 - [x] ZOOM-018 Prefetch — next zoom for the middle of a still view; ~45% of arrival tiles ready (AC 50%; a ring and wider area cost more than they saved).
-- [ ] ZOOM-019 Detail that grows in.
+- [x] ZOOM-019 Detail that grows in — D-026; no per-view instance cap yet (≈100k at z11, not needed so far).
 - [ ] RENDER-011 Relief you can read at every scale.
 - [ ] RENDER-012 Altitude belts and the treeline.
 - [ ] WG-020 Mountains with ridges and valleys.

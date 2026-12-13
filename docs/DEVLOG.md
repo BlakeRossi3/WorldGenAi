@@ -492,4 +492,9 @@ long tasks up to ~0.2 s at z12–13 (CPU tree planting, ZOOM-019).
   out finds every level ready. Cost: 470 tiles, 28 MB (from 379, 25 MB). A one-tile ring around the view as well
   reached ~40% for 643 tiles and 40 MB and slowed frames: dropped.
 
-**Next**: ZOOM-019 trees that grow in.
+- ZOOM-019 (D-026): trees on zooms 11–13, coarser tiles planting a hash-thinned subset of the same trees, each
+  fading in as its crown passes ~2 screen pixels; planting moved to a Web Worker. Canopy colours darkened ~22% and
+  canopy coverage filled out (×1.5) to match the drawn forest's measured colour, so a z12 stand-in and its z13 tile
+  agree within a few levels. Bench at tree zooms: 29–37 fps (17–30 with planting on the main thread).
+
+**Next**: Phase C: RENDER-011 multi-scale relief, RENDER-012 treeline and altitude belts.

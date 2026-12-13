@@ -405,7 +405,9 @@ export const TREE_STRIDE = 12;
  * The trees on a tile: a candidate on every point of one global hex lattice (SPACING metres, jittered), kept with the
  * tile's cover there (thinned for big crowns, so they don't pile up), choosing a species by niche × a grove pattern
  * per species, and its size, lean, colour and form from a hash of the point and the world `seed`. `x0`, `y0` is the
- * tile's corner and `pixel` its pixel size in metres; `snowline` the snowline (m) at its top and bottom edge.
+ * tile's corner and `pixel` its pixel size in metres; `snowline` the snowline (m) at its top and bottom edge. Coarser
+ * tiles plant only one lattice point in `step`² (by its hash, ZOOM-019), so a tree seen from afar is the same tree
+ * close up.
  *
  * Returns TREE_STRIDE floats a tree, shortest first (so taller crowns draw over lower ones): x, y (metres from the
  * tile's corner), crown radius, height, shape, form seed (0–1), lean x, y (metres the crown stands off its trunk's
@@ -418,7 +420,8 @@ export function plantTrees(
 	y0: number,
 	pixel: number,
 	snowline: [number, number],
-	seed: number
+	seed: number,
+	step = 1
 ): Float32Array {
 	const size = map.tileSize;
 	const width = size * pixel;
@@ -430,6 +433,7 @@ export function plantTrees(
 	for (let r = Math.floor(y0 / row) - 1; r * row < y0 + width + row; r++) {
 		for (let q = Math.floor(x0 / SPACING) - 1; q * SPACING < x0 + width + SPACING; q++) {
 			const h1 = hash(q, r, seed);
+			if (step > 1 && hash(h1, 9, seed) % (step * step)) continue;
 			const h2 = hash(h1, 1, seed);
 			const h3 = hash(h1, 2, seed);
 			const u = (h: number, k: number) => ((h >>> (16 * k)) & 0xffff) / 65536;
