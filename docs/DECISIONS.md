@@ -180,3 +180,11 @@ origin modulo that in double precision, so float32 is exact anywhere on the map 
 fades and its slope variance widens the glint (LOD without aliasing). Tiles carry per-pixel water depth, and elevation
 and depth are quantized over each tile's own range (no terracing close up). Tiles draw land, then rivers, then water,
 so the sea covers a river's mouth wherever the detailed coast actually is. Rivers move by two-phase flow-map advection.
+
+## D-020: Each world has a latitude; temperature is latitude minus lapse (2026-12-13)
+The map lies in the northern hemisphere, north up; its centre latitude is drawn per world from the `"climate"`
+stream in [10°, 55°] (the map spans ~11°), so some worlds are tropical and some have ice caps. Sea-level mean annual
+temperature is 27 − 0.0072·φ² °C (a quadratic fit of Earth's zonal mean, no trig, D-012), blended linearly between the
+map's edges, minus 6.5 °C/km of surface height. The permanent snowline is where that reaches −6 °C, so it is linear
+too and exported as two numbers; the web draws snow above it, lower on shaded north faces, never on cliffs.
+

@@ -54,7 +54,9 @@ describe('loadWorld', () => {
 			kilometresPerUnit: 1.25,
 			metresPerElevation: 5000,
 			tileSize: 256,
-			maxZoom: 13
+			maxZoom: 13,
+			snowlineNorth: 3000,
+			snowlineSouth: 3500
 		},
 		mesh: {
 			cellCount: 0,
@@ -67,7 +69,8 @@ describe('loadWorld', () => {
 			water: [],
 			downstream: [],
 			flux: [],
-			landform: []
+			landform: [],
+			temperature: []
 		},
 		volcanoes: [],
 		rivers: []

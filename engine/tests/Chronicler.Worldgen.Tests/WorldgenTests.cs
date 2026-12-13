@@ -554,3 +554,45 @@ public class HydrologyTests
         Assert.Contains(Water.Ocean, h.Cover);
     }
 }
+
+public class ClimateTests
+{
+    [Theory]
+    [InlineData(1u)]
+    [InlineData(42u)]
+    public void Higher_is_colder_north_is_colder_and_the_snowline_is_where_it_freezes(uint seed)
+    {
+        GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed));
+        Climate climate = world.Climate;
+        Assert.InRange(climate.South, 4, 55);
+        Assert.True(climate.North - climate.South is > 11 and < 13);
+
+        // Within a band of latitude, a region whose surface is clearly higher is colder.
+        var regions = Enumerable.Range(world.Mesh.BoundaryRegionCount, world.CellCount)
+            .OrderBy(r => world.Mesh.RegionPosition(r).Y).ToList();
+        for (int i = 0; i + 1 < regions.Count; i++)
+        {
+            int a = regions[i], b = regions[i + 1];
+            float rise = world.Water.Level[b] - world.Water.Level[a];
+            if (Math.Abs(rise) > 0.01 && world.Water.Level[a] > Heightmap.SeaLevel && world.Water.Level[b] > Heightmap.SeaLevel)
+            {
+                Assert.Equal(rise > 0, world.Climate.Temperature[b] < world.Climate.Temperature[a]);
+            }
+        }
+
+        Assert.True(climate.Snowline(0) < climate.Snowline(1));
+        for (int r = world.Mesh.BoundaryRegionCount; r < world.Mesh.SolidRegionCount; r++)
+        {
+            double metres = Math.Max(0, world.Water.Level[r] - Heightmap.SeaLevel) * TerrainDetail.MetresPerElevation;
+            double snowline = climate.Snowline(world.Mesh.RegionPosition(r).Y / world.Settings.Height);
+            Assert.Equal(metres >= snowline, climate.Temperature[r] <= Climate.SnowTemperature + 1e-4);
+        }
+    }
+
+    [Fact]
+    public void Latitude_varies_between_worlds()
+    {
+        double[] souths = [.. Enumerable.Range(1, 8).Select(s => WorldGenerator.Generate(new WorldSeed((uint)s)).Climate.South)];
+        Assert.True(souths.Max() - souths.Min() > 15);
+    }
+}

@@ -18,7 +18,7 @@ public static class WorldExporter
             EngineInfo.EngineVersion,
             world.Seed.Value,
             new MapInfo(world.Settings.Width, world.Settings.Height, world.Settings.Spacing, Heightmap.SeaLevel, Hydrology.RiverFlux, world.Archetype,
-                TerrainDetail.KilometresPerUnit, TerrainDetail.MetresPerElevation, TerrainDetail.TileSize, TerrainDetail.MaxZoom),
+                TerrainDetail.KilometresPerUnit, TerrainDetail.MetresPerElevation, TerrainDetail.TileSize, TerrainDetail.MaxZoom, Math.Round(world.Climate.Snowline(0)), Math.Round(world.Climate.Snowline(1))),
             ToCellMesh(world),
             [.. world.Volcanoes.Select(v => new VolcanoInfo(v.Region - world.Mesh.BoundaryRegionCount, v.Active))],
             [.. world.Rivers.Select(r => new RiverInfo([.. r.Points.Where((_, i) => i % Rivers.Stride != 3)]))]);
@@ -40,6 +40,7 @@ public static class WorldExporter
         double[] sites = new double[cells * 2];
         double[] elevation = new double[cells];
         int[] water = new int[cells], downstream = new int[cells], flux = new int[cells], landform = new int[cells];
+        double[] temperature = new double[cells];
         Hydrology hydrology = world.Water;
         int[] offsets = new int[cells + 1];
         var cellVertices = new List<int>(cells * 6);
@@ -54,6 +55,7 @@ public static class WorldExporter
             water[cell] = (int)hydrology.Cover[region];
             flux[cell] = hydrology.Flux[region];
             landform[cell] = (int)world.Land.Landforms[region];
+            temperature[cell] = Math.Round(world.Climate.Temperature[region], 1, MidpointRounding.ToEven);
             int down = hydrology.Downstream[region];
             downstream[cell] = down < mesh.BoundaryRegionCount ? -1 : down - mesh.BoundaryRegionCount;
 
@@ -75,7 +77,7 @@ public static class WorldExporter
             vertices[(2 * t) + 1] = Round(v.Y);
         }
 
-        return new CellMesh(cells, sites, vertexCount, vertices, offsets, [.. cellVertices], elevation, water, downstream, flux, landform);
+        return new CellMesh(cells, sites, vertexCount, vertices, offsets, [.. cellVertices], elevation, water, downstream, flux, landform, temperature);
     }
 
     // Rounding keeps files small; Math.Round is exact IEEE arithmetic, so it is deterministic.

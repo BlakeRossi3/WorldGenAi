@@ -40,7 +40,9 @@ public sealed record MapInfo(
     [property: Description("Kilometres per map unit.")] double KilometresPerUnit,
     [property: Description("Metres above sea level per unit of elevation above seaLevel.")] double MetresPerElevation,
     [property: Description("Terrain tile width and height in pixels (GET /api/worlds/{seed}/tiles/{z}/{x}/{y}).")] int TileSize,
-    [property: Description("Deepest tile zoom; zoom z has 2^z tiles across the map width.")] int MaxZoom);
+    [property: Description("Deepest tile zoom; zoom z has 2^z tiles across the map width.")] int MaxZoom,
+    [property: Description("Height of the permanent snowline at the map's top edge, metres; it changes linearly to snowlineSouth.")] double SnowlineNorth,
+    [property: Description("Height of the permanent snowline at the map's bottom edge, metres.")] double SnowlineSouth);
 
 /// <summary>The map's Voronoi cells in compressed-sparse-row form.</summary>
 [Description("The map's Voronoi cells in compressed-sparse-row form. Cell i's polygon is vertices[cellVertices[cellOffsets[i] .. cellOffsets[i+1]-1]]. Cells along the map edge extend slightly past it; clip to the map rectangle when drawing.")]
@@ -55,11 +57,12 @@ public sealed record CellMesh(
     [property: Description("Water cover per cell: 0 land, 1 ocean, 2 lake.")] int[] Water,
     [property: Description("Cell each cell drains into, or -1 (ocean, or off the map).")] int[] Downstream,
     [property: Description("Number of cells draining through each cell, itself included.")] int[] Flux,
-    [property: Description("Landform per cell: 0 water, 1 plains, 2 hills, 3 mountains, 4 plateau.")] int[] Landform);
+    [property: Description("Landform per cell: 0 water, 1 plains, 2 hills, 3 mountains, 4 plateau.")] int[] Landform,
+    [property: Description("Mean annual temperature per cell at its surface (water or ground), °C, rounded to 0.1.")] double[] Temperature);
 
 /// <summary>Contract-level constants.</summary>
 public static class ContractInfo
 {
     /// <summary>Current version of the JSON shape. Bump on any breaking or additive change to the records.</summary>
-    public const int SchemaVersion = 8;
+    public const int SchemaVersion = 9;
 }

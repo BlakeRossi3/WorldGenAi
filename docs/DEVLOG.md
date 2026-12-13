@@ -273,3 +273,23 @@ read as flat at z10–12; 45% shows texture while the valley stays legible. Weak
 z12+ (points every ~150 m); z8 tiles are still ~35 ms.
 
 **Next**: CLIM-001 temperature, WG-012 reefs.
+
+## 2026-12-13 (session 7, cont.) — Temperature and snow (CLIM-001)
+**Shipped**
+- Engine **0.14.0**, contract **v9** (D-020): `Climate` draws each world's latitude (stream `"climate"`, centre
+  10°–55°N) and gives every cell a mean annual temperature: quadratic in latitude at sea level, minus 6.5 °C/km.
+  Exported per cell (`temperature`, 0.1 °C) with the snowline at the map's north and south edges.
+- Web: snow on tiles above the snowline, up to 500 m lower on north-facing slopes (snow streaks down shaded gullies),
+  none on cliffs; the fixed snow at 3,600 m is gone. Gallery seeds: 1 is subarctic (snowline 2.1–3.3 km, an ice cap on
+  its 4 km massif), 1337 has snow-capped peaks, 7 and 42 are warm with bare summits.
+- Tests: 91 engine (higher is colder within a latitude band, north colder, snowline = −6 °C exactly, latitude varies
+  between worlds), 22 web (snow only above the snowline).
+
+**Goldens**: engine **0.13.0 → 0.14.0** (new stream and fields; terrain and tiles unchanged except the export).
+
+**Review** (`docs/devlog/2026-12-13-clim001-snow.jpg`: seed 1337's range at z4, seed 1's snow edge at z9). The first
+snow edge followed contours too evenly; adding aspect made it ragged and believable. Weak: temperature ignores the sea's
+moderating effect and wind (HYD-002 / CLIM-003 territory); the parchment atlas does not show climate yet.
+
+**Next**: WG-012 reefs (warm shallow sea, now possible), HYD-002 rainfall, CLIM-002 biomes.
+

@@ -34,15 +34,19 @@ describe('ramp', () => {
 });
 
 describe('shadeTile', () => {
-	const green = (e: number) => [...shadeTile(flat(e), map, 10).slice(0, 4)];
+	const below: [number, number] = [9000, 9000]; // a snowline above every peak
+	const green = (e: number) => [...shadeTile(flat(e), map, 10, below).slice(0, 4)];
 
-	it('colours lowland green, high peaks near white, and a sandy bed that darkens with depth', () => {
+	it('colours lowland green, peaks white only above the snowline, and a sandy bed that darkens with depth', () => {
 		const [r, g, b] = green(0.22);
 		expect(g).toBeGreaterThan(r);
 		expect(g).toBeGreaterThan(b);
-		expect(Math.min(...green(0.9).slice(0, 3))).toBeGreaterThan(200);
-		const shallow = shadeTile(flat(0.199, [1, 1, 1, 1], 0.001), map, 10);
-		const deep = shadeTile(flat(0.1, [1, 1, 1, 1], 0.1), map, 10);
+		const peak = (snowline: number) =>
+			Math.min(...shadeTile(flat(0.8), map, 10, [snowline, snowline]).slice(0, 3));
+		expect(peak(2500)).toBeGreaterThan(200);
+		expect(peak(4000)).toBeLessThan(180);
+		const shallow = shadeTile(flat(0.199, [1, 1, 1, 1], 0.001), map, 10, below);
+		const deep = shadeTile(flat(0.1, [1, 1, 1, 1], 0.1), map, 10, below);
 		expect(shallow[0]).toBeGreaterThan(shallow[2]);
 		expect(deep[0]).toBeLessThan(shallow[0] - 60);
 	});
@@ -51,9 +55,9 @@ describe('shadeTile', () => {
 		// Elevation rising to the east: the slope faces west, towards the light.
 		const tile = flat(0.3);
 		for (let i = 0; i < 16; i++) tile.elevation[i] = 0.3 + (i % 4) * 0.001;
-		const facing = shadeTile(tile, map, 10)[1];
+		const facing = shadeTile(tile, map, 10, below)[1];
 		for (let i = 0; i < 16; i++) tile.elevation[i] = 0.3 - (i % 4) * 0.001;
-		const away = shadeTile(tile, map, 10)[1];
+		const away = shadeTile(tile, map, 10, below)[1];
 		expect(facing).toBeGreaterThan(green(0.3)[1]);
 		expect(away).toBeLessThan(green(0.3)[1]);
 	});

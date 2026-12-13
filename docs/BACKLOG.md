@@ -46,7 +46,7 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 - [ ] HYD-002 Rainfall instead of uniform flux (moved from M2 when ready) — AC: wind direction per world, moisture carried from the sea and dropped on windward slopes (rain shadow); flux weighted by rainfall; visibly drier leeward rivers.
 
 ### Climate and weather (M2, pulled forward as needed)
-- [ ] CLIM-001 Temperature — AC: latitude-based temperature cooled by elevation (polynomial lapse curve, no trig); per-cell `temperature` exported; snowline visible on high mountains; test: higher is colder.
+- [x] CLIM-001 Temperature — AC: latitude-based temperature cooled by elevation (polynomial lapse curve, no trig); per-cell `temperature` exported; snowline visible on high mountains; test: higher is colder.
 - [ ] HYD-002 is the rainfall half of climate (wind, moisture, rain shadow, deserts).
 - [ ] CLIM-002 Biomes with resources — AC: Whittaker lookup (temperature × moisture) plus marsh/alpine special cases; per biome a small data table of yields (food, timber, game, stone, ore, fish) and terrain traits (movement cost, defense, concealment) that the sim will read (D-015).
 - [ ] CLIM-003 Seasonal weather model — AC: per-region climate profile (season temperatures, storm/drought/flood odds, harsh-winter odds) from the fields above; deterministic `"weather"` stream yields one weather state per region per season for the sim; no rendering yet.

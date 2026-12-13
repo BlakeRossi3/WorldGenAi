@@ -106,8 +106,13 @@ export class TileLayer {
 				if (this.pending.get(key) !== request) return;
 				this.pending.delete(key);
 				const metresPerUnit = this.map.kilometresPerUnit * 1000;
+				const { height, snowlineNorth: north, snowlineSouth: south } = this.map;
+				const snowline = (mapY: number) => north + ((south - north) * mapY) / height;
 				const land = texture(
-					shadeTile(tile, this.map, (size / this.map.tileSize) * metresPerUnit),
+					shadeTile(tile, this.map, (size / this.map.tileSize) * metresPerUnit, [
+						snowline(y * size),
+						snowline((y + 1) * size)
+					]),
 					this.map.tileSize
 				);
 				const water = texture(waterData(tile, this.map), this.map.tileSize);

@@ -17,7 +17,8 @@ const mesh: CellMesh = {
 	water: [0, 0, 1],
 	downstream: [1, 2, -1],
 	flux: [30, 31, 32],
-	landform: [1, 1, 0]
+	landform: [1, 1, 0],
+	temperature: [8, 10, 14]
 };
 
 describe('cellPolygon', () => {

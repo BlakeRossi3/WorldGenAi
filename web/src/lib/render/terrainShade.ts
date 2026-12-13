@@ -3,7 +3,7 @@ import type { TerrainTile } from '#lib/data/tiles.ts';
 
 type Ramp = [number, number][]; // [metres, 0xRRGGBB], ascending
 
-// Realistic colours for close zoom (D-017): lowland green to rock to snow. Under water this is the bed, which the
+// Realistic colours for close zoom (D-017): lowland green to bare rock; snow lies above the world's snowline. Under water this is the bed, which the
 // water shader looks through (water.ts): sand in the shallows, then silt, darker with depth.
 const land: Ramp = [
 	[0, 0x6b8f47],
@@ -11,9 +11,9 @@ const land: Ramp = [
 	[1000, 0x8c8a5c],
 	[1800, 0x877862],
 	[2600, 0x8d8983],
-	[3300, 0xaaa7a2],
-	[3600, 0xf1f3f5]
+	[3300, 0xaaa7a2]
 ];
+const snow = 0xf1f3f5;
 const seabed: Ramp = [
 	[0, 0xd9c9a0],
 	[8, 0xc8b68c],
@@ -38,6 +38,8 @@ export function ramp(stops: Ramp, value: number): number {
 	return stops[stops.length - 1][1];
 }
 
+const clamp = (t: number) => Math.min(1, Math.max(0, t));
+
 function mix(a: number, b: number, t: number): number {
 	const ch = (shift: number) =>
 		Math.round(((a >> shift) & 255) * (1 - t) + ((b >> shift) & 255) * t);
@@ -45,13 +47,17 @@ function mix(a: number, b: number, t: number): number {
 }
 
 /**
- * Colours a tile as RGBA pixels: elevation colours, rock on steep slopes, sand at the shoreline, the bed under water,
- * all hillshaded from the north-west. Relief is exaggerated when zoomed out so mountains still read.
+ * Colours a tile as RGBA pixels: elevation colours, rock on steep slopes, snow above the snowline (which runs linearly
+ * from `snowline[0]` at the tile's top to `snowline[1]` at its bottom, in metres; up to 500 m lower on shaded north faces)
+ * except on cliffs, sand at the
+ * shoreline, the bed under water, all hillshaded from the north-west. Relief is exaggerated when zoomed out so
+ * mountains still read.
  */
 export function shadeTile(
 	tile: TerrainTile,
 	map: MapInfo,
-	metresPerPixel: number
+	metresPerPixel: number,
+	snowline: [number, number]
 ): Uint8ClampedArray {
 	const size = map.tileSize;
 	const n = size + 2;
@@ -62,6 +68,7 @@ export function shadeTile(
 	const [lx, ly, lz] = [-0.5, -0.5, 0.707]; // towards the light: north-west, 45° up
 	const out = new Uint8ClampedArray(size * size * 4);
 	for (let j = 0; j < size; j++) {
+		const line = snowline[0] + ((snowline[1] - snowline[0]) * (j + 0.5)) / size;
 		for (let i = 0; i < size; i++) {
 			const c = (j + 1) * n + i + 1;
 			const metres = toMetres(e[c]);
@@ -76,7 +83,12 @@ export function shadeTile(
 						? lakebed
 						: metres < 4
 							? sand
-							: mix(ramp(land, metres), rock, Math.min(1, Math.max(0, (slope - 0.6) / 0.6)));
+							: mix(
+									mix(ramp(land, metres), rock, clamp((slope - 0.6) / 0.6)),
+									snow,
+									clamp((metres - line + 150 + 500 * clamp(dy / exaggeration)) / 300) *
+										(1 - clamp((slope - 0.9) / 0.5))
+								);
 			const light = 0.35 + 0.85 * Math.max(0, (-dx * lx - dy * ly + lz) / Math.hypot(dx, dy, 1));
 			const o = (j * size + i) * 4;
 			out[o] = ((colour >> 16) & 255) * light;
