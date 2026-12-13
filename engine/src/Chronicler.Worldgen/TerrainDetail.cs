@@ -48,6 +48,9 @@ public sealed class TerrainDetail
     private readonly int _columns, _rows;
     private readonly float[] _coarse, _lake, _rain; // per grid node: elevation; lake surface nearby, or -1; rainfall (mm)
     private readonly bool[] _sea; // per grid node: next to the ocean
+    private readonly double _reliefStep;
+    private readonly int _reliefColumns, _reliefRows;
+    private readonly float[] _relief; // mountain relief (see Relief), on its own finer grid with the same two-node border
     private readonly double[] _segments; // valley and channel segments: ax, ay, bx, by, floor half-width, reach, surface at a, b, box x0, y0, x1, y1
     private readonly List<int>[] _buckets; // valley segments whose reach overlaps each BucketSize square
     private readonly Dictionary<long, List<int>> _channels = []; // channel segments overlapping each ChannelCell square
@@ -61,6 +64,12 @@ public sealed class TerrainDetail
     private const double BucketSize = 1; // map units: a few meander bends
     private const double SurfaceDetail = 0.05; // finest detail (map units, ~60 m) a river's surface is kept beneath
     private const double MetresPerUnit = KilometresPerUnit * 1000;
+    private const double Erosion = 0.35; // how strongly the slope built up by coarser octaves damps finer ones
+    private const double MountainRelief = 5; // extra relief for the ridged octaves in the mountains
+    private const int RidgedFrom = 3; // the first ridged octave (~3 km): wider ones are the drainage relief's job
+    private const int ReliefCells = 6; // relief grid nodes per mesh spacing (~2 km)
+    private const double ReliefSlope = 0.2; // relief slope where one node drains alone (0.8: 39°), elevation per map unit
+    private const double ValleyWidening = 12; // map units of valley side per elevation unit it climbs: ~18° on average
 
     /// <summary>Prepares detail for <paramref name="world"/>; the noise has its own <c>"detail"</c> stream.</summary>
     public TerrainDetail(GeneratedWorld world)
@@ -107,6 +116,11 @@ public sealed class TerrainDetail
             }
         }
 
+        _reliefStep = world.Settings.Spacing / ReliefCells;
+        _reliefColumns = (int)Math.Ceiling(world.Settings.Width / _reliefStep) + 5;
+        _reliefRows = (int)Math.Ceiling(world.Settings.Height / _reliefStep) + 5;
+        _relief = Relief();
+
         // River segments, bucketed by the squares their valley can reach.
         var segments = new List<double>();
         _bucketColumns = Bucket(world.Settings.Width) + 1;
@@ -118,7 +132,7 @@ public sealed class TerrainDetail
             // far as the course strays from that line within two bends.
             double[] p = river.Points;
             int n = p.Length / Rivers.Stride;
-            double[] cx = Mean(Mean(p, 0, n), 0, n), cy = Mean(Mean(p, 1, n), 0, n), belt = new double[n], surface = new double[n];
+            double[] cx = Mean(Mean(p, 0, n), 0, n), cy = Mean(Mean(p, 1, n), 0, n), belt = new double[n], surface = new double[n], wall = new double[n];
             for (int k = 0; k < n; k++)
             {
                 for (int j = Math.Max(0, k - 12); j <= Math.Min(n - 1, k + 12); j++)
@@ -128,27 +142,31 @@ public sealed class TerrainDetail
             }
 
             // The water surface may not stand above the ground anywhere across its valley, nor rise downstream, nor sink
-            // below the sea.
+            // below the sea. `wall` is how far the ground across the valley stands above it.
             for (int k = 0; k < n; k++)
             {
                 int a = Math.Max(0, k - 1), b = Math.Min(n - 1, k + 1);
                 double dx = cx[b] - cx[a], dy = cy[b] - cy[a], length = Math.Max(Math.Sqrt((dx * dx) + (dy * dy)), 1e-9);
                 double reach = (belt[k] + ValleyHalfWidth(p[(k * Rivers.Stride) + 2])) / length;
-                double level = Math.Min(p[(k * Rivers.Stride) + 3], k > 0 ? surface[k - 1] : double.MaxValue);
+                double level = Math.Min(p[(k * Rivers.Stride) + 3], k > 0 ? surface[k - 1] : double.MaxValue), high = 0;
                 for (int side = -2; side <= 2; side++)
                 {
-                    level = Math.Min(level, Ground(cx[k] - (dy * reach * side / 2), cy[k] + (dx * reach * side / 2), SurfaceDetail, out _));
+                    double g = Ground(cx[k] - (dy * reach * side / 2), cy[k] + (dx * reach * side / 2), SurfaceDetail, out _);
+                    (level, high) = (Math.Min(level, g), Math.Max(high, g));
                 }
                 surface[k] = Math.Max(level, Heightmap.SeaLevel);
+                wall[k] = Math.Max(0, high - surface[k]);
             }
-            // One valley segment a bend (the averaged course is smooth at that scale), and the channel along every
-            // step of the course itself, with banks ChannelBank wide.
+            // One valley segment a bend (the averaged course is smooth at that scale), its sides wider the higher they
+            // rise (ValleyWidening), so deep valleys are not box canyons; and the channel along every step of the course
+            // itself, with banks ChannelBank wide.
             for (int k = 0; k + 1 < n; k += ValleyStep)
             {
                 int e = Math.Min(k + ValleyStep, n - 1);
                 double strength = Math.Max(p[(k * Rivers.Stride) + 2], p[(e * Rivers.Stride) + 2]);
                 double floor = Math.Max(belt[k], belt[e]) + RiverHalfWidth(strength);
-                AddSegment(segments, cx[k], cy[k], cx[e], cy[e], floor, floor + ValleyHalfWidth(strength), surface[k], surface[e], channel: false);
+                double sides = ValleyHalfWidth(strength) + (ValleyWidening * Math.Max(wall[k], wall[e]));
+                AddSegment(segments, cx[k], cy[k], cx[e], cy[e], floor, floor + sides, surface[k], surface[e], channel: false);
             }
             for (int k = 0; k + 1 < n; k++)
             {
@@ -158,6 +176,136 @@ public sealed class TerrainDetail
             }
         }
         _segments = [.. segments];
+    }
+
+    // Mountain relief (WG-020): ridges and valleys that branch the way water drains a range. Over a grid ReliefCells to
+    // the mesh spacing, water runs downhill from every node across the mesh's smooth surface (a little noise keeps it
+    // from running straight down its facets), and each node then stands above the node it drains to by a slope that
+    // eases as more ground drains through it (steady-state stream power: slope ∝ 1 / √area). Rerouted a few times,
+    // that is steep near divides, and valleys that flatten as they gather water and lead down to the rivers. The relief is this surface's departure
+    // from its own blur, so it never moves a range's mean height; it fades out below the hills.
+    private float[] Relief()
+    {
+        int columns = _reliefColumns, rows = _reliefRows, count = columns * rows;
+        double step = _reliefStep, origin = -2 * step;
+        double[] h = new double[count], grade = new double[count], area = new double[count];
+        int[] receiver = new int[count], order = new int[count];
+        bool[] outlet = new bool[count]; // on a river's course: the rivers drain the range, so its valleys lead to them
+        foreach (River river in World.Rivers)
+        {
+            for (int k = 0; k < river.Points.Length; k += Rivers.Stride)
+            {
+                outlet[((int)Math.Round((river.Points[k + 1] / step) + 2) * columns) + (int)Math.Round((river.Points[k] / step) + 2)] = true;
+            }
+        }
+        for (int j = 0; j < rows; j++)
+        {
+            for (int i = 0; i < columns; i++)
+            {
+                int n = (j * columns) + i;
+                double x = origin + (i * step), y = origin + (j * step), coarse = Smooth(_coarse, x, y, out _);
+                double rough = 1 + (0.6 * _noise.Sample((x / (3 * step)) + 5.5, (y / (3 * step)) - 81.2)); // bends the channels off the grid
+                grade[n] = ReliefSlope * step * rough * Math.Clamp((coarse - Heightmap.SeaLevel - 0.1) / 0.5, 0, 1);
+                h[n] = coarse + (0.02 * _noise.Sample((x / (4 * step)) - 47.3, (y / (4 * step)) + 12.9));
+            }
+        }
+        // Each pass floods the surface from its outlets, lowest first (a priority flood), so every node drains out of the
+        // range, over the lowest pass of any hollow: the node that reaches it first is where its water goes. Flood
+        // order is downstream first, so the area drained is summed backwards and the heights rebuilt forwards.
+        var flood = new PriorityQueue<int, (double, int)>();
+        bool[] reached = new bool[count];
+        for (int pass = 0; pass < 4; pass++)
+        {
+            Array.Clear(reached);
+            for (int n = 0; n < count; n++)
+            {
+                int i = n % columns, j = n / columns;
+                if (grade[n] == 0 || outlet[n] || i == 0 || j == 0 || i == columns - 1 || j == rows - 1)
+                {
+                    (receiver[n], reached[n]) = (n, true);
+                    flood.Enqueue(n, (h[n], n));
+                }
+            }
+            int popped = 0;
+            while (flood.TryDequeue(out int n, out (double Level, int) top))
+            {
+                order[popped++] = n;
+                area[n] = 1;
+                int i = n % columns, j = n / columns;
+                for (int k = 0; k < 8; k++)
+                {
+                    int ni = i + Neighbours[2 * k], nj = j + Neighbours[(2 * k) + 1];
+                    int m = (nj * columns) + ni;
+                    if (ni >= 0 && nj >= 0 && ni < columns && nj < rows && !reached[m])
+                    {
+                        (receiver[m], reached[m]) = (n, true);
+                        flood.Enqueue(m, (Math.Max(h[m], top.Level), m));
+                    }
+                }
+            }
+            for (int k = popped - 1; k >= 0; k--)
+            {
+                int n = order[k];
+                if (receiver[n] != n)
+                {
+                    area[receiver[n]] += area[n];
+                }
+            }
+            for (int k = 0; k < popped; k++)
+            {
+                int n = order[k], r = receiver[n];
+                if (r != n)
+                {
+                    bool diagonal = (r - n) % columns != 0 && Math.Abs(r - n) != 1;
+                    h[n] = h[r] + (grade[n] * (diagonal ? Math.Sqrt(2) : 1) / Math.Sqrt(area[n]));
+                }
+            }
+        }
+        double[] blurred = Blur(Blur(h, columns, rows, ReliefCells), columns, rows, ReliefCells), sharp = Blur(h, columns, rows, 1);
+        float[] relief = new float[count];
+        for (int n = 0; n < count; n++)
+        {
+            relief[n] = grade[n] == 0 ? 0 : (float)(sharp[n] - blurred[n]); // a node's blur softens the grid's steps
+        }
+        for (int n = columns + 1; n < count - columns - 1; n++)
+        {
+            for (int k = 0; k < 8 && outlet[n]; k++)
+            {
+                int m = n + Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * columns);
+                (relief[n], relief[m]) = (Math.Max(relief[n], 0), Math.Max(relief[m], 0)); // a river carves its own valley
+            }
+        }
+        return relief;
+    }
+
+    // Neighbour offsets (column, row): the four sides, then the four corners.
+    private static readonly int[] Neighbours = [1, 0, -1, 0, 0, 1, 0, -1, 1, 1, -1, 1, 1, -1, -1, -1];
+
+    // Box blur of `radius` nodes, rows then columns (edges clamped).
+    private static double[] Blur(double[] grid, int columns, int rows, int radius)
+    {
+        double[] across = new double[grid.Length], result = new double[grid.Length];
+        for (int n = 0; n < grid.Length; n++)
+        {
+            int i = n % columns, j = n / columns;
+            double sum = 0;
+            for (int d = -radius; d <= radius; d++)
+            {
+                sum += grid[(j * columns) + Math.Clamp(i + d, 0, columns - 1)];
+            }
+            across[n] = sum / ((2 * radius) + 1);
+        }
+        for (int n = 0; n < grid.Length; n++)
+        {
+            int i = n % columns, j = n / columns;
+            double sum = 0;
+            for (int d = -radius; d <= radius; d++)
+            {
+                sum += across[(Math.Clamp(j + d, 0, rows - 1) * columns) + i];
+            }
+            result[n] = sum / ((2 * radius) + 1);
+        }
+        return result;
     }
 
     // Adds a carving segment to the valley buckets or the channel cells its reach overlaps.
@@ -216,13 +364,16 @@ public sealed class TerrainDetail
         int octaves = Octaves(2 * pixel), smooth = Octaves(64 * pixel);
         const int Nodes = (TileSize / Lattice) + 4;
         int first = (x * TileSize / Lattice) - 1, firstRow = (y * TileSize / Lattice) - 1;
-        double[] lowA = new double[Nodes * Nodes], lowB = new double[Nodes * Nodes], lowRain = new double[Nodes * Nodes];
+        double[] lowA = new double[Nodes * Nodes], lowB = new double[Nodes * Nodes], lowDx = new double[Nodes * Nodes], lowDy = new double[Nodes * Nodes];
+        double[] lowRain = new double[Nodes * Nodes];
         for (int j = 0; j < Nodes; j++)
         {
             for (int i = 0; i < Nodes; i++)
             {
                 double nx = (((first + i) * Lattice) - 0.5) * pixel, ny = (((firstRow + j) * Lattice) - 0.5) * pixel;
-                (lowA[(j * Nodes) + i], lowB[(j * Nodes) + i]) = Detail(nx, ny, 0, smooth);
+                double dx = 0, dy = 0;
+                (lowA[(j * Nodes) + i], lowB[(j * Nodes) + i]) = Detail(nx, ny, 0, smooth, ref dx, ref dy);
+                (lowDx[(j * Nodes) + i], lowDy[(j * Nodes) + i]) = (dx, dy);
                 lowRain[(j * Nodes) + i] = Smooth(_rain, nx, ny, out _);
             }
         }
@@ -233,20 +384,23 @@ public sealed class TerrainDetail
             for (int i = 0; i < N; i++)
             {
                 int gx = (x * TileSize) + i, nx = (gx / Lattice) - first;
-                double tx = (double)(gx % Lattice) / Lattice, a = 0, b = 0, r = 0;
+                double tx = (double)(gx % Lattice) / Lattice, a = 0, b = 0, r = 0, slopeX = 0, slopeY = 0;
                 for (int row = -1; row <= 2; row++)
                 {
                     double wy = CatmullRom(ty, row);
                     for (int column = -1; column <= 2; column++)
                     {
                         int n = ((ny + row) * Nodes) + nx + column;
-                        a += wy * CatmullRom(tx, column) * lowA[n];
-                        b += wy * CatmullRom(tx, column) * lowB[n];
-                        r += wy * CatmullRom(tx, column) * lowRain[n];
+                        double weight = wy * CatmullRom(tx, column);
+                        a += weight * lowA[n];
+                        b += weight * lowB[n];
+                        r += weight * lowRain[n];
+                        slopeX += weight * lowDx[n];
+                        slopeY += weight * lowDy[n];
                     }
                 }
                 double px = (x * size) + ((i - 0.5) * pixel), py = (y * size) + ((j - 0.5) * pixel);
-                (double fineA, double fineB) = Detail(px, py, smooth, octaves);
+                (double fineA, double fineB) = Detail(px, py, smooth, octaves, ref slopeX, ref slopeY);
                 (float e, float d, Water w, double drain, double edge) = Sample(px, py, a + fineA, b + fineB);
                 elevation[(j * N) + i] = e;
                 depth[(j * N) + i] = d;
@@ -270,17 +424,20 @@ public sealed class TerrainDetail
     // A grid field (the world's shape, its rainfall) at (x, y): Catmull-Rom over the 4×4 grid nodes around the point,
     // smooth slopes that pass through every node. `node` is the grid node at or before the point. Past the grid's edge
     // (tiles reach beyond the map) the field holds its edge value instead of shooting off.
-    private double Smooth(float[] grid, double x, double y, out int node)
+    private double Smooth(float[] grid, double x, double y, out int node) => Bicubic(grid, _columns, _rows, _step, x, y, out node);
+
+    // Catmull-Rom read of a grid of `step` spacing that starts two nodes before the map's corner.
+    private static double Bicubic(float[] grid, int columns, int rows, double step, double x, double y, out int node)
     {
-        double fx = (x - _origin) / _step, fy = (y - _origin) / _step;
-        int i = Math.Clamp((int)Math.Floor(fx), 1, _columns - 3), j = Math.Clamp((int)Math.Floor(fy), 1, _rows - 3);
+        double fx = (x / step) + 2, fy = (y / step) + 2;
+        int i = Math.Clamp((int)Math.Floor(fx), 1, columns - 3), j = Math.Clamp((int)Math.Floor(fy), 1, rows - 3);
         double tx = Math.Clamp(fx - i, 0, 1), ty = Math.Clamp(fy - j, 0, 1), coarse = 0; // beyond the grid: its edge, not an extrapolation
         for (int row = -1; row <= 2; row++)
         {
-            int n = ((j + row) * _columns) + i;
+            int n = ((j + row) * columns) + i;
             coarse += CatmullRom(ty, row) * ((CatmullRom(tx, -1) * grid[n - 1]) + (CatmullRom(tx, 0) * grid[n]) + (CatmullRom(tx, 1) * grid[n + 1]) + (CatmullRom(tx, 2) * grid[n + 2]));
         }
-        node = (j * _columns) + i;
+        node = (j * columns) + i;
         return coarse;
     }
 
@@ -304,32 +461,39 @@ public sealed class TerrainDetail
     // The ground at (x, y) before rivers carve it, with detail down to minWavelength; `node` as for Coarse.
     private double Ground(double x, double y, double minWavelength, out int node)
     {
-        (double a, double b) = Detail(x, y, 0, Octaves(minWavelength));
+        double dx = 0, dy = 0;
+        (double a, double b) = Detail(x, y, 0, Octaves(minWavelength), ref dx, ref dy);
         return Ground(x, y, a, b, out node);
     }
 
-    // Fractal detail below the mesh spacing, halving amplitude with wavelength. Relief grows with height, from gentle
-    // coasts to rugged highlands, and mountain noise is ridged (1 - 2|n|) so it forms crests and valleys: the detail is
-    // a + ridged · b (see Detail).
+    // The mesh's smooth surface, the mountains' drainage relief (see Relief), and fractal detail below them, halving
+    // amplitude with wavelength. Detail grows with height, from gentle coasts to rugged highlands, and the mountains'
+    // finer octaves are ridged (1 - 2|n|), with more again, for crags: the detail is a + ridged · b (see Detail).
     private double Ground(double x, double y, double a, double b, out int node)
     {
         double coarse = Smooth(_coarse, x, y, out node);
-        double relief = 0.25 + (3 * Math.Clamp(coarse - Heightmap.SeaLevel, 0, 0.6));
         double ridged = Math.Clamp((coarse - Geography.HillLevel) / 0.3, 0, 1);
-        return coarse + ((a + (ridged * b)) * relief);
+        double relief = 0.25 + (3 * Math.Clamp(coarse - Heightmap.SeaLevel, 0, 0.6));
+        double drainage = Bicubic(_relief, _reliefColumns, _reliefRows, _reliefStep, x, y, out _);
+        return coarse + drainage + (a * relief) + (ridged * b * (relief + MountainRelief));
     }
 
     // Octaves [from, to) of the detail noise at (x, y): the plain sum a, and b, what ridging adds to it. |n| is softened to
     // √(n² + 0.05²): a crest is rounded below a fraction of its octave's wavelength, so broad ridges don't show as
-    // razor-straight lines close up.
-    private (double A, double B) Detail(double x, double y, int from, int to)
+    // razor-straight lines close up. Each octave is damped by the slope the octaves before it built up (dx, dy: their
+    // summed noise gradient, carried in and out), as erosion would: long slopes stay smooth while crests and valleys
+    // keep their detail and branch (derivative fBm, WG-020). Every octave adds as much slope as the last, so the sum
+    // of their gradients stands for the slope.
+    private (double A, double B) Detail(double x, double y, int from, int to, ref double dx, ref double dy)
     {
         double a = 0, b = 0, amplitude = 0.04 / (1 << from), wavelength = 2 * World.Settings.Spacing / (1 << from);
         for (int octave = from; octave < to; octave++)
         {
-            double n = _noise.Sample((x / wavelength) + (octave * 31.7), (y / wavelength) - (octave * 17.3));
-            a += amplitude * n;
-            b += amplitude * (1 - (2 * Math.Sqrt((n * n) + 0.0025)) - n);
+            (double n, double gx, double gy) = _noise.SampleWithGradient((x / wavelength) + (octave * 31.7), (y / wavelength) - (octave * 17.3));
+            double damp = amplitude / (1 + (Erosion * ((dx * dx) + (dy * dy))));
+            a += damp * n;
+            b += octave < RidgedFrom ? 0 : damp * (1 - (2 * Math.Sqrt((n * n) + 0.0025)) - n);
+            (dx, dy) = (dx + gx, dy + gy);
             amplitude *= 0.5;
             wavelength *= 0.5;
         }

@@ -108,35 +108,35 @@ const species: Species[] = [
 		radius: [1.4, 2.5],
 		height: [16, 32],
 		colour: 0x2b4636,
-		niche: (g) => band(g.t, -4, -1, 4, 9) * smooth((g.rain - 300) / 200)
+		niche: (g) => band(g.t, -0.5, 2.5, 4, 9) * smooth((g.rain - 300) / 200)
 	},
 	{
 		shape: Shape.conifer,
 		radius: [1.6, 2.8],
 		height: [22, 38],
 		colour: 0x284a3e,
-		niche: (g) => band(g.t, -2, 2, 9, 14) * smooth((g.rain - 800) / 500)
+		niche: (g) => band(g.t, 1.5, 4, 9, 14) * smooth((g.rain - 800) / 500)
 	},
 	{
 		shape: Shape.conifer,
 		radius: [1.4, 2.3],
 		height: [14, 26],
 		colour: 0x6c8044,
-		niche: (g) => 0.35 * band(g.t, -4, -2, 2, 6)
+		niche: (g) => 0.35 * band(g.t, -0.5, 1.5, 2, 6)
 	},
 	{
 		shape: Shape.pine,
 		radius: [2, 3.4],
 		height: [15, 28],
 		colour: 0x48603a,
-		niche: (g) => 0.8 * band(g.t, -3, 0, 12, 18) * (1 - 0.6 * smooth((g.rain - 900) / 600))
+		niche: (g) => 0.8 * band(g.t, 0.5, 3.5, 12, 18) * (1 - 0.6 * smooth((g.rain - 900) / 600))
 	},
 	{
 		shape: Shape.lacy,
 		radius: [1.6, 2.8],
 		height: [12, 22],
 		colour: 0x6f8443,
-		niche: (g) => 0.3 * band(g.t, -3, -1, 9, 13)
+		niche: (g) => 0.3 * band(g.t, 0.5, 2.5, 9, 13)
 	},
 	// Krummholz: stunted conifers at the treeline.
 	{
@@ -144,7 +144,7 @@ const species: Species[] = [
 		radius: [0.7, 1.4],
 		height: [1.5, 4],
 		colour: 0x2f4634,
-		niche: (g) => 3 * band(g.t, -3.5, -2.8, -2.2, -1.5)
+		niche: (g) => 3 * band(g.t, 0, 0.7, 1.3, 2)
 	},
 	// Temperate broadleaves: oak, beech, maple.
 	{
@@ -174,14 +174,14 @@ const species: Species[] = [
 		radius: [2.5, 4.5],
 		height: [8, 16],
 		colour: 0x83936a,
-		niche: (g) => 2.5 * riparian(g) * band(g.t, -3, 0, 22, 27)
+		niche: (g) => 2.5 * riparian(g) * band(g.t, 0.5, 3.5, 22, 27)
 	},
 	{
 		shape: Shape.lobed,
 		radius: [2, 3.5],
 		height: [12, 20],
 		colour: 0x3b5632,
-		niche: (g) => 1.5 * riparian(g) * band(g.t, -2, 1, 14, 18)
+		niche: (g) => 1.5 * riparian(g) * band(g.t, 1.5, 4, 14, 18)
 	},
 	{
 		shape: Shape.column,
@@ -299,6 +299,12 @@ function noise(x: number, y: number, salt: number): number {
 	return (top + (c + (hash(i + 1, j + 1, salt) - c) * u - top) * v) / 4294967296;
 }
 
+/**
+ * Mean annual temperature (°C) at the treeline (RENDER-012): about 1,300 m below the snowline, with an alpine belt of
+ * meadow, then scree, between them.
+ */
+const TREELINE = 2.5;
+
 /** Mean annual temperature (°C) at `metres` above sea level where the snowline stands at `line` (D-020). */
 const temperature = (line: number, metres: number) =>
 	-6 + (6.5 * (line - Math.max(0, metres))) / 1000;
@@ -376,7 +382,10 @@ export function canopy(g: Ground): number {
 	c = Math.max(c, 0.85 * riparian(g), mangal);
 	c *= 1 - 0.6 * marsh(g) * (1 - mangal);
 	return (
-		c * smooth((g.t + 2.5) / 3) * (1 - smooth((g.slope - 0.7) / 0.7)) * (1 - smooth(g.snow / 0.3))
+		c *
+		smooth((g.t - TREELINE + 1.5) / 3) *
+		(1 - smooth((g.slope - 0.7) / 0.7)) *
+		(1 - smooth(g.snow / 0.3))
 	);
 }
 
@@ -466,7 +475,7 @@ export function plantTrees(
 
 			// Stunted towards the treeline; tall trees have the wide crowns.
 			const h4 = hash(h1, 3, seed);
-			const vigour = 0.35 + 0.65 * smooth((g.t + 2.5) / 1.5);
+			const vigour = 0.35 + 0.65 * smooth((g.t - TREELINE + 1.5) / 4);
 			const grow = u(h3, 1);
 			const radius = (sp.radius[0] + (sp.radius[1] - sp.radius[0]) * grow) * vigour;
 			const height =

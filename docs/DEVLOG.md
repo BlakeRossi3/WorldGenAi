@@ -498,3 +498,24 @@ long tasks up to ~0.2 s at z12–13 (CPU tree planting, ZOOM-019).
   agree within a few levels. Bench at tree zooms: 29–37 fps (17–30 with planting on the main thread).
 
 **Next**: Phase C: RENDER-011 multi-scale relief, RENDER-012 treeline and altitude belts.
+
+## 2026-12-13 (session 5, cont.) — Phase C: mountains (WG-020, RENDER-011, RENDER-012)
+**Why**: mountains were smooth domes (~550 m of local relief) over the mesh's 12 km triangles.
+- WG-020 (D-027), **engine 0.21.0 → 0.22.0**: the drainage relief grid (2 km, stream power, rivers as outlets) gives
+  branching valleys and sharp ridgelines; river valleys widen with the height of their walls; detail noise is
+  erosion-damped (each octave weakened by the slope of the ones before, `SimplexNoise.SampleWithGradient`) and ridged
+  only below 3 km. Tried and dropped: valleys along every drainage link (straight canals between cells) and stronger
+  ridged noise (a maze of worms). New test: median local relief in mountain cells ≥ 800 m within 2.5 km on seeds 1,
+  7, 42, 1337 (was 509–601 m). Tile and world goldens updated deliberately. Mountain tiles 17–40 ms end to end.
+- RENDER-011: hillshade exaggeration 1× to 30 m/px, at most 6× (was 12×), contrast growing with height.
+- RENDER-012: treeline at +2.5 °C, ~1,300 m below the snowline (was ~540 m); cold species' bands moved up with it and
+  trees stunt over the last few degrees; alpine meadow then scree above; rock sooner on steep high faces; snow patchy
+  at its line and blue-grey in shadow. Tests: nothing grows above the treeline; trees just below it are < 0.6 as tall.
+
+Seen at 700, 100 and 25 m/px on seeds 1, 7, 42, 1337: ranges read as real at 700 and 100; at 25 m/px slopes are
+still soft (WG-021).
+
+**Smart App Control** is enforcing on this PC: freshly built engine DLLs in the repo's `bin` folders are blocked for
+anything I start, so tests and my API copy ran from builds in a scratch folder (same code; Blake's own runs work).
+
+**Next**: WG-021 crags close up, HYD-010, RENDER-013.

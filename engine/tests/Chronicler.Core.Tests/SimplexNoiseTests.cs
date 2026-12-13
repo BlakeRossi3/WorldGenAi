@@ -38,6 +38,23 @@ public class SimplexNoiseTests
     }
 
     [Fact]
+    public void Gradient_matches_finite_differences()
+    {
+        var noise = new SimplexNoise(new Pcg32(3, 3));
+        const double H = 1e-6;
+        for (double x = 0.1; x < 8; x += 0.53)
+        {
+            for (double y = 0.2; y < 8; y += 0.71)
+            {
+                (double n, double dx, double dy) = noise.SampleWithGradient(x, y);
+                Assert.Equal(noise.Sample(x, y), n);
+                Assert.Equal((noise.Sample(x + H, y) - noise.Sample(x - H, y)) / (2 * H), dx, 4);
+                Assert.Equal((noise.Sample(x, y + H) - noise.Sample(x, y - H)) / (2 * H), dy, 4);
+            }
+        }
+    }
+
+    [Fact]
     public void Different_seeds_differ()
         => Assert.NotEqual(new SimplexNoise(new Pcg32(1, 1)).Sample(0.5, 0.5), new SimplexNoise(new Pcg32(2, 1)).Sample(0.5, 0.5));
 }

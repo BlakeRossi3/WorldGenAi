@@ -35,7 +35,11 @@ Self-hosted through Fontsource npm packages (no third-party font CDN at runtime)
 ## Map rendering rules
 - Layers bottom → top: terrain (land, rivers, water, trees), borders, icons, labels. Labels never under icons.
 - One picture at every zoom: no switch between a drawn map and a close-up. Detail grows in smoothly as you zoom.
-- Relief by hillshade from the north-west, exaggerated as the view widens (1× at 15 m per pixel, at most 12×).
+- Relief by hillshade from the north-west, exaggerated as the view widens (1× up to 30 m per pixel, at most 6×), with
+  more contrast the higher the ground.
+- Altitude belts: forest up to the treeline (~1,300 m below the snowline, trees stunted towards it), alpine meadow,
+  scree, then snow. Bare rock on steep faces, sooner up high; snow patchy near its line, absent on slopes over ~40°,
+  blue-grey in shadow.
 - Rivers: true width close up, never thinner than about 1.4 screen pixels.
 - Labels: serif, curved along features, letter-spaced for large regions, zoom-dependent detail, collision-free.
 - Restraint: when in doubt, remove.

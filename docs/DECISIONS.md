@@ -255,3 +255,10 @@ Tiles of zooms 11 and 12 plant one lattice point in 16 and in 4 (chosen by the p
 afar is the same tree close up and every tile costs about the same to plant; their trees cast no shadows (alone on
 the canopy, shadows streak it). Each tree fades in as its crown passes ~2 screen pixels. Planting runs in one Web
 Worker (`plant.worker.ts`), the first piece of ZOOM-013; decoding and texture data stay on the main thread for now.
+
+## D-027: Mountain relief from steady-state stream power on a 2 km grid (2026-12-13)
+Noise alone drew mazes (ridged noise) or domes over the mesh's 12 km facets, and valleys cut along drainage links
+ran straight between cells. Instead, once per world, a grid of Spacing/6 floods from the range's edges and the rivers
+(priority flood: no pits) and rebuilds heights as slope ∝ 1/√(area drained), four times; the relief is that surface
+minus its blur, so a range keeps its mean height. ~0.2 s per world; tiles just read the grid. Ridged noise is kept
+for wavelengths ≤ 3 km only.

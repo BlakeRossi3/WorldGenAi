@@ -135,8 +135,9 @@ Ground ground() {
 	g.rain = wet.a * 255.0 * 16.0;
 	g.hand = near.r > 254.9 ? 1e9 : near.r;
 	g.bank = near.g > 254.9 ? 1e9 : near.g / 10.0;
-	// Snow lies up to 500 m lower on shaded north faces, and not on cliffs.
-	g.snow = sat((g.metres - g.line + 150.0 + 500.0 * sat(g.grad.y)) / 300.0) * (1.0 - sat((g.slope - 0.9) / 0.5));
+	// Snow lies up to 500 m lower on shaded north faces, in patches near its line, and not on slopes over ~40 degrees.
+	float patches = 300.0 * (vnoise(g.m / 700.0, 14) - 0.5) + 120.0 * (vnoise(g.m / 90.0, 15) - 0.5);
+	g.snow = sat((g.metres - g.line + 150.0 + 500.0 * sat(g.grad.y) + patches) / 300.0) * (1.0 - sat((g.slope - 0.9) / 0.5));
 	g.water = smoothstep(0.3, 0.7, wet.r + wet.g);
 	g.lake = wet.g / max(wet.r + wet.g, 0.001);
 	g.depth = wet.b * wet.b * 1250.0;
@@ -167,7 +168,7 @@ float canopy(Ground g, bool beach, float mangal) {
 		: open + (1.0 - open) * sm((g.rain - grass) / (0.4 * grass));
 	c = max(max(c, 0.85 * riparian(g)), mangal);
 	c *= 1.0 - 0.6 * marsh(g) * (1.0 - mangal);
-	return c * sm((g.t + 2.5) / 3.0) * (1.0 - sm((g.slope - 0.7) / 0.7)) * (1.0 - sm(g.snow / 0.3));
+	return c * sm((g.t - 1.0) / 3.0) * (1.0 - sm((g.slope - 0.7) / 0.7)) * (1.0 - sm(g.snow / 0.3));
 }
 
 // Tree cover at the spot: vegetation.ts cover(), its groves and clearings fading out on coarse pixels.
@@ -191,7 +192,8 @@ vec3 grassland(Ground g) {
 		: mix(straw, mix(LUSH0, LUSH1, warm), pow(sat((g.rain - dry) / (1.6 * grass - dry)), 1.5));
 	c = mix(c, LUSH1, 0.4 * riparian(g));
 	c = mix(c, FEN, marsh(g));
-	c = mix(TUNDRA, c, sat((g.t + 3.0) / 4.0));
+	// Above the treeline (RENDER-012): alpine meadow, then scree towards the snowline.
+	c = mix(TUNDRA, c, sat((g.t - 0.5) / 3.0));
 	return mix(c, SCREE, sat((-3.0 - g.t) / 3.0));
 }
 
@@ -218,7 +220,7 @@ vec3 landColour(Ground g, out float shade) {
 	// Close up, grass grows in patches, greener and drier.
 	c = mix(c, STRAW1, 0.3 * fine * vnoise(g.m / 12.0, 11));
 	c = mix(c, MUD, mangal);
-	c = mix(c, ROCK, sat((g.slope - 0.6) / 0.6));
+	c = mix(c, ROCK, sat((g.slope - 0.6 + 0.25 * sat((1.0 - g.t) / 4.0)) / 0.6)); // bare rock on steep faces, sooner up high
 	float wood = cover(g, canopy(g, beach, mangal), max(uMpp, uPixel));
 	bool trees = uTrees > 0.5;
 	// From afar, crowns fill more of the ground than their share of it (they are wider than their spacing).
@@ -246,11 +248,13 @@ vec3 bedColour(Ground g) {
 	return mix(c, LAKEBED, g.lake);
 }
 
-// Sunlight from the north-west, 45 degrees up. Relief is exaggerated as the view widens (1x at 15 m per pixel, 6x
-// at 540, at most 12x), smoothly, so ranges read from afar without the small hills turning to crumpled paper.
+// Sunlight from the north-west, 45 degrees up. Relief is exaggerated as the view widens (1x at 15 m per pixel, at
+// most 6x from 540), smoothly, so ranges read from afar without the small hills turning to crumpled paper; the
+// contrast grows with height (RENDER-011), soft on the plains and crisp on the peaks.
 float light(Ground g) {
-	vec3 n = normalize(vec3(-g.grad * clamp(sqrt(uMpp / 15.0), 1.0, 12.0), 1.0));
-	return 0.35 + 0.85 * max(0.0, dot(n, SUN));
+	vec3 n = normalize(vec3(-g.grad * clamp(sqrt(uMpp / 30.0), 1.0, 6.0), 1.0));
+	float l = 0.35 + 0.85 * max(0.0, dot(n, SUN));
+	return 0.95 + (l - 0.95) * (0.8 + 0.5 * sat(g.metres / 2500.0));
 }
 
 // Aerial perspective (RENDER-010): from afar the ground is seen through more air, lighter and softer.
@@ -262,7 +266,10 @@ vec3 colourAt(Ground g) {
 	float shade = 1.0;
 	vec3 land = g.water < 0.999 ? landColour(g, shade) : vec3(0.0);
 	vec3 c = g.water > 0.001 ? mix(land, bedColour(g), g.water) : land;
-	return c * mix(shade, 1.0, g.water) * light(g);
+	float l = light(g);
+	// Snow in shadow takes the blue of the sky.
+	c = mix(c, c * vec3(0.82, 0.9, 1.08), g.snow * sat((1.0 - l) / 0.5));
+	return c * mix(shade, 1.0, g.water) * l;
 }
 `;
 

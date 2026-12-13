@@ -49,7 +49,7 @@ describe('canopy', () => {
 		const forest = { t: 10, rain: 1500 };
 		expect(canopy(at({ ...forest, water: 2 }))).toBe(0);
 		expect(canopy(at({ ...forest, bank: 0.5 }))).toBe(0);
-		expect(canopy(at({ t: -4, rain: 1500 }))).toBe(0);
+		expect(canopy(at({ t: 0.5, rain: 1500 }))).toBe(0);
 		expect(canopy(at({ ...forest, snow: 1 }))).toBe(0);
 		expect(canopy(at({ ...forest, slope: 2 }))).toBe(0);
 	});
@@ -71,7 +71,7 @@ describe('plantTrees', () => {
 	});
 
 	it('grows tall conifers in the cold, palms on warm beaches and date palms at desert water', () => {
-		const cold = plant(0, 1200);
+		const cold = plant(4, 1200);
 		expect(share(cold, [Shape.conifer, Shape.pine])).toBeGreaterThan(0.6);
 		expect(cold.filter((t) => t[4] === Shape.conifer && t[3] > 20).length).toBeGreaterThan(10);
 		const beach = plant(26, 2000, 2);
@@ -79,7 +79,17 @@ describe('plantTrees', () => {
 		expect(share(beach, [Shape.palm])).toBe(1);
 		expect(share(plant(26, 2000), [Shape.palm, Shape.datePalm])).toBeLessThan(0.5);
 		expect(share(plant(26, 250, 100, 0), [Shape.datePalm])).toBeGreaterThan(0.3);
-		expect(plant(0, 1200).some((t) => t[4] === Shape.palm || t[4] === Shape.datePalm)).toBe(false);
+		expect(cold.some((t) => t[4] === Shape.palm || t[4] === Shape.datePalm)).toBe(false);
+	});
+
+	it('stops at the treeline, ~1,300 m below the snowline, with stunted trees just below it', () => {
+		// t °C at 100 m: the snowline is (t + 6) / 6.5 km higher (D-020).
+		expect(plant(0.9, 1500)).toHaveLength(0);
+		const high = plant(2.5, 1500);
+		const low = plant(8, 1500);
+		expect(high.length).toBeGreaterThan(0);
+		const tallest = (trees: Float32Array[]) => Math.max(...trees.map((t) => t[3]));
+		expect(tallest(high)).toBeLessThan(0.6 * tallest(low));
 	});
 
 	it('is the same for the same world and differs between worlds', () => {

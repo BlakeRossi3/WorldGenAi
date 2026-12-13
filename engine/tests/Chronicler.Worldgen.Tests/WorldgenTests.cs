@@ -412,6 +412,46 @@ public class TerrainDetailTests
     }
 }
 
+public class MountainReliefTests
+{
+    [Theory]
+    [InlineData(1)]
+    [InlineData(7)]
+    [InlineData(42)]
+    [InlineData(1337)]
+    public void Mountains_have_at_least_800_m_of_local_relief(uint seed)
+    {
+        // Local relief: the highest minus the lowest ground within 2.5 km of a point, at 122 m pixels (zoom 6), around
+        // up to 40 mountain cells spread through the list. The median must reach 800 m (WG-020: ranges, not domes).
+        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
+        GeneratedWorld world = detail.World;
+        const int Z = 6, N = TerrainDetail.TileSize + 2, Reach = 20;
+        double size = world.Settings.Width / (1 << Z), pixel = size / TerrainDetail.TileSize;
+        int[] mountains = [.. Enumerable.Range(0, world.Mesh.SolidRegionCount).Where(r => world.Land.Landforms[r] == Landform.Mountains)];
+        var reliefs = new List<double>();
+        for (int k = 0; k < mountains.Length; k += Math.Max(1, mountains.Length / 40))
+        {
+            Vec2 p = world.Mesh.RegionPosition(mountains[k]);
+            int tx = (int)(p.X / size), ty = (int)(p.Y / size);
+            TerrainTile tile = detail.Tile(Z, tx, ty);
+            int ci = (int)((p.X - (tx * size)) / pixel) + 1, cj = (int)((p.Y - (ty * size)) / pixel) + 1;
+            double high = double.MinValue, low = double.MaxValue;
+            for (int j = Math.Max(0, cj - Reach); j <= Math.Min(N - 1, cj + Reach); j++)
+            {
+                for (int i = Math.Max(0, ci - Reach); i <= Math.Min(N - 1, ci + Reach); i++)
+                {
+                    high = Math.Max(high, tile.Elevation[(j * N) + i]);
+                    low = Math.Min(low, tile.Elevation[(j * N) + i]);
+                }
+            }
+            reliefs.Add((high - low) * TerrainDetail.MetresPerElevation);
+        }
+        reliefs.Sort();
+        double median = reliefs[reliefs.Count / 2];
+        Assert.True(median >= 800, $"median local relief {median:F0} m over {reliefs.Count} mountain cells");
+    }
+}
+
 public class RiverValleyTests
 {
     [Theory]

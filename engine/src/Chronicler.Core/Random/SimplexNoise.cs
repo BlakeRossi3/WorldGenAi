@@ -24,7 +24,10 @@ public sealed class SimplexNoise
     }
 
     /// <summary>Noise at a point, in [-1, 1]; features are about one unit across.</summary>
-    public double Sample(double x, double y)
+    public double Sample(double x, double y) => SampleWithGradient(x, y).N;
+
+    /// <summary>Noise at a point, as <see cref="Sample"/>, and its gradient (per unit of x and y, before clamping).</summary>
+    public (double N, double Dx, double Dy) SampleWithGradient(double x, double y)
     {
         double skew = (x + y) * F2;
         int i = (int)Math.Floor(x + skew);
@@ -33,10 +36,10 @@ public sealed class SimplexNoise
         double x0 = x - (i - unskew), y0 = y - (j - unskew);
         (int i1, int j1) = x0 > y0 ? (1, 0) : (0, 1);
         int ii = i & 255, jj = j & 255;
-        double n = Corner(x0, y0, _perm[ii + _perm[jj]])
-            + Corner(x0 - i1 + G2, y0 - j1 + G2, _perm[ii + i1 + _perm[jj + j1]])
-            + Corner(x0 - 1 + (2 * G2), y0 - 1 + (2 * G2), _perm[ii + 1 + _perm[jj + 1]]);
-        return Math.Clamp(70.0 * n, -1.0, 1.0);
+        (double n0, double dx0, double dy0) = Corner(x0, y0, _perm[ii + _perm[jj]]);
+        (double n1, double dx1, double dy1) = Corner(x0 - i1 + G2, y0 - j1 + G2, _perm[ii + i1 + _perm[jj + j1]]);
+        (double n2, double dx2, double dy2) = Corner(x0 - 1 + (2 * G2), y0 - 1 + (2 * G2), _perm[ii + 1 + _perm[jj + 1]]);
+        return (Math.Clamp(70.0 * (n0 + n1 + n2), -1.0, 1.0), 70.0 * (dx0 + dx1 + dx2), 70.0 * (dy0 + dy1 + dy2));
     }
 
     /// <summary>Sum of <paramref name="octaves"/> layers, each at double frequency and half amplitude; in [-1, 1].</summary>
@@ -53,15 +56,16 @@ public sealed class SimplexNoise
         return sum / total;
     }
 
-    private static double Corner(double x, double y, int hash)
+    // A corner's kernel t⁴ (g · d), t = 0.5 − |d|², and its gradient t⁴ g − 8 t³ (g · d) d.
+    private static (double N, double Dx, double Dy) Corner(double x, double y, int hash)
     {
         double t = 0.5 - (x * x) - (y * y);
         if (t < 0)
         {
-            return 0;
+            return (0, 0, 0);
         }
         (double gx, double gy) = Gradients[hash & 7];
-        t *= t;
-        return t * t * ((gx * x) + (gy * y));
+        double dot = (gx * x) + (gy * y), t2 = t * t, t4 = t2 * t2, slope = 8 * t2 * t * dot;
+        return (t4 * dot, (t4 * gx) - (slope * x), (t4 * gy) - (slope * y));
     }
 }
