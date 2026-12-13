@@ -6,6 +6,9 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 
 ## M1 — Terrain that looks authored
 
+> **2026-12-13: zoom speed and look come first.** [PLAN-seamless-zoom.md](PLAN-seamless-zoom.md) replaces the order
+> below until its Phase A–C items are added here (after Blake's decisions in its §7). RENDER-003 is parked (plan §10).
+
 ### Mesh
 - [x] GEO-001 Boundary points + Lloyd relaxation — AC: optional ring of evenly spaced points just outside the map so edge cells are bounded; `relaxIterations` setting (default 1) moves interior points to Voronoi centroids; property test: min spacing ≥ 0.5r after relaxation; goldens deliberately updated (engine 0.2.0). *Done 2026-12-12 (built after GEO-002, which it depends on).*
 - [x] GEO-002 Dual mesh on Delaunator — AC: add `Delaunator` NuGet; `DualMesh` exposes regions (cells), triangles, half-edges, `Neighbors(cell)`, `IsBoundary(cell)`, triangle circumcenters/centroids, all as arrays; invariant tests (each half-edge's opposite points back; neighbor relation is symmetric; Euler characteristic); THIRD_PARTY_NOTICES updated.

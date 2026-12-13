@@ -429,3 +429,20 @@ each letter claims its own box and summit names try below, east, then west.
 
 **Next**: RENDER-003 atlas styling (paper texture, coast ripples), region and sea names (needs the M3 cultures for
 realms; seas and lakes could be named now), CLIM-003 seasonal weather.
+
+## 2026-12-13 (session 4) — Plan: seamless zoom and natural terrain
+Blake, testing on his phone: zooming is too laggy, the far and close views look so different it feels like
+teleporting, rivers have semicircles around them, elevation and mountains don't show, trees grow too high. He asked
+for a researched plan instead of more features.
+
+**Shipped**: [PLAN-seamless-zoom.md](PLAN-seamless-zoom.md) (measurements, causes, how map apps stay seamless, a
+four-phase plan, decisions for Blake, targets) and two benchmark scripts in `tools/perf/` (`zoom.js`, `profile.js`).
+
+**Measured** (seed 1, phone-size window): one zoom-in fetches 633–805 tiles, aborts 346–584, downloads 69–83 MB;
+10.4 s of a 19 s zoom is main-thread script, 6.2 s of it colouring tiles pixel by pixel; 2.6 s waiting for shaders
+to link; 5–16 fps with the CPU slowed 4×.
+
+**Parked**: RENDER-003 atlas styling (coast ripples, shelf tint, paper grain, browned edges) as a git stash on
+Blake's computer, pending decisions 1 and 5 of the plan. Not committed.
+
+**Next**: Blake's decisions (plan §7), then Phase A: ZOOM-010 tile choice, ZOOM-012 shaders, ZOOM-011 tile cache.
