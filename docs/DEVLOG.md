@@ -552,3 +552,16 @@ anything I start, so tests and my API copy ran from builds in a scratch folder (
 - Production preview served at :4173 for the phone test (Phase D).
 
 **Next**: land the RENDER-013 engine half; rock strata, scree and beach marks; Phase D phone test and QA-TRIM.
+
+## 2026-12-13 (session 5, cont.) — RENDER-013, part two; Phase D review
+- Rain dithering committed unverified at Blake's request (engine 0.25.0); **the tile golden is stale** until
+  regenerated on a machine where the golden-test DLL may run.
+- Shader: rock in strata (bands by height, wavering, from ~8 m/px), speckled scree on steep cold slopes below the
+  crags, wet sand below a wavering waterline and a faint wrack line on beaches. Seen on seeds 42, 7, 1337 (old tiles).
+- Gradient noise turned forest clearings into evenly spaced polka dots at 6 m/px: clearings now mix two octaves and
+  are rarer (planter and shader alike); they read as scattered glades.
+- QA-TRIM pass on the web: every export is used; `shadeTile`, `closeUpFade` and the atlas layers were already gone.
+- RENDER-003 stash reviewed: it edits `biomes.ts` (deleted) and the old `MapRenderer`; its sea tint and ripples are
+  superseded by the water shader. Paper grain and vignette could return as an overlay — Blake's call; stash kept.
+
+**Next**: regenerate the tile golden; Blake's phone test on the production build; decide the RENDER-003 stash.

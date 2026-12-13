@@ -39,7 +39,8 @@ Self-hosted through Fontsource npm packages (no third-party font CDN at runtime)
   more contrast the higher the ground.
 - Altitude belts: forest up to the treeline (~1,300 m below the snowline, trees stunted towards it), alpine meadow,
   scree, then snow. Bare rock on steep faces, sooner up high; snow patchy near its line, absent on slopes over ~40°,
-  blue-grey in shadow.
+  blue-grey in shadow. Close up: rock in wavering strata, speckled scree below crags on cold slopes, wet sand and a
+  faint wrack line on beaches.
 - Rivers: true width close up, never thinner than about 1.4 screen pixels.
 - Labels: serif, curved along features, letter-spaced for large regions, zoom-dependent detail, collision-free.
 - Restraint: when in doubt, remove.

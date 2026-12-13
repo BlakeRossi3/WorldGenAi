@@ -180,8 +180,8 @@ float canopy(Ground g, bool beach, float mangal) {
 float cover(Ground g, float c, float pixel) {
 	float detail = 1.0 - sm((pixel - 8.0) / 40.0);
 	if (c == 0.0 || detail == 0.0) return c;
-	float n = 0.65 * vnoise(g.m / 140.0, 1) + 0.35 * vnoise(g.m / 35.0, 2) - 0.5;
-	float clearing = sm((0.2 - vnoise(g.m / 260.0, 3)) / 0.06);
+	float n = 1.3 * (0.5 * vnoise(g.m / 140.0, 1) + 0.3 * vnoise(g.m / 55.0, 2) + 0.2 * vnoise(g.m / 19.0, 20) - 0.5);
+	float clearing = sm((0.17 - 0.6 * vnoise(g.m / 260.0, 3) - 0.4 * vnoise(g.m / 90.0, 21)) / 0.06);
 	float local = sat(c + (0.25 + 1.2 * c * (1.0 - c)) * 2.0 * n) * (1.0 - 0.85 * clearing);
 	return c + (local - c) * detail;
 }
@@ -225,7 +225,17 @@ vec3 landColour(Ground g, out float shade) {
 	// Close up, grass grows in patches, greener and drier.
 	c = mix(c, STRAW1, 0.3 * fine * vnoise(g.m / 12.0, 11));
 	c = mix(c, MUD, mangal);
-	c = mix(c, ROCK, sat((g.slope - 0.6 + 0.25 * sat((1.0 - g.t) / 4.0)) / 0.6)); // bare rock on steep faces, sooner up high
+	// Beaches: wet sand below a wavering waterline, and a faint line of wrack where the high tide left it.
+	float lapped = 1.0 - sm((g.metres - 0.5 - 0.4 * vnoise(g.m / 30.0, 16)) / 0.3);
+	float wrack = 1.0 - sat(abs(g.metres - 1.7 - 0.5 * vnoise(g.m / 60.0, 17)) / 0.12);
+	if (beach) c *= 1.0 - 0.2 * lapped - 0.12 * wrack * sat(1.0 - uMpp / 3.0);
+	// Scree below the crags on cold slopes, speckled.
+	float rock = sat((g.slope - 0.6 + 0.25 * sat((1.0 - g.t) / 4.0)) / 0.6); // bare rock on steep faces, sooner up high
+	float scree = sm((g.slope - 0.35) / 0.25) * (1.0 - rock) * sat((6.0 - g.t) / 6.0);
+	c = mix(c, SCREE * (0.9 + 0.2 * fine * vnoise(g.m / 4.0, 18)), scree);
+	// Rock in strata: bands by height, wavering, that show from ~8 m per pixel.
+	float strata = sin(g.metres / 18.0 + 5.0 * vnoise(g.m / 500.0, 19)) * sat(1.0 - uMpp / 8.0);
+	c = mix(c, ROCK * (1.0 + 0.1 * strata), rock);
 	float wood = cover(g, canopy(g, beach, mangal), max(uMpp, uPixel));
 	bool trees = uTrees > 0.5;
 	// From afar, crowns fill more of the ground than their share of it (they are wider than their spacing).

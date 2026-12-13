@@ -407,8 +407,15 @@ function cover(g: Ground, pixel: number): number {
 	const c = canopy(g);
 	const detail = 1 - smooth((pixel - 8) / 40);
 	if (c === 0 || detail === 0) return c;
-	const n = 0.65 * noise(g.x / 140, g.y / 140, 1) + 0.35 * noise(g.x / 35, g.y / 35, 2) - 0.5;
-	const clearing = smooth((0.2 - noise(g.x / 260, g.y / 260, 3)) / 0.06);
+	const n =
+		1.3 *
+		(0.5 * noise(g.x / 140, g.y / 140, 1) +
+			0.3 * noise(g.x / 55, g.y / 55, 2) +
+			0.2 * noise(g.x / 19, g.y / 19, 20) -
+			0.5);
+	const clearing = smooth(
+		(0.17 - 0.6 * noise(g.x / 260, g.y / 260, 3) - 0.4 * noise(g.x / 90, g.y / 90, 21)) / 0.06
+	);
 	const local = clamp(c + (0.25 + 1.2 * c * (1 - c)) * 2 * n) * (1 - 0.85 * clearing);
 	return c + (local - c) * detail;
 }
