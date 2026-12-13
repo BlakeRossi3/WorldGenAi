@@ -539,3 +539,16 @@ anything I start, so tests and my API copy ran from builds in a scratch folder (
   land (was 52–58%; bar 2%).
 - Corners: channels follow a Catmull-Rom curve through the course points, four pieces a step.
 - Not done: gravel bars and the far-zoom meander drop (part 3 of the plan's item); no visible need yet.
+
+## 2026-12-13 (session 5, cont.) — RENDER-013, part one
+- Blocky grass patches: the shader's `vnoise` and the planter's `noise` (kept identical) are now gradient noise with
+  a quintic fade instead of value noise. Seen at 3–300 m/px on four seeds: patches are organic blotches.
+- Colour bands at 30–300 m/px came from rain stored in 16 mm steps. The tile encoder now dithers rain over 2×2
+  blocks and the shader reads it at block corners, where linear filtering averages the block back to 4 mm: bands
+  gone (seen on seed 1 at 40 m/px). The shader half is committed (harmless on undithered tiles); the encoder half
+  and engine 0.25.0 are **uncommitted**: Smart App Control now blocks the freshly built golden-test DLL, so the tile
+  goldens can't be regenerated here. Blake: `CHRONICLER_UPDATE_GOLDENS=1 dotnet test tests/Chronicler.Golden.Tests`
+  from `engine/`, then commit.
+- Production preview served at :4173 for the phone test (Phase D).
+
+**Next**: land the RENDER-013 engine half; rock strata, scree and beach marks; Phase D phone test and QA-TRIM.
