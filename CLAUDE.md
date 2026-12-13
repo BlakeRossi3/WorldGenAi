@@ -6,7 +6,7 @@ Owner: Blake Rossi. Portfolio-grade: clean architecture, real tests, every world
 
 Docs: [KICKOFF](docs/KICKOFF.md) (vision, full spec) · [ROADMAP](docs/ROADMAP.md) · [BACKLOG](docs/BACKLOG.md) ·
 [DECISIONS](docs/DECISIONS.md) · [DEVLOG](docs/DEVLOG.md) · [QUALITY](docs/QUALITY.md) ·
-[STYLE_GUIDE](docs/STYLE_GUIDE.md) · [WORLD_BIBLE](docs/WORLD_BIBLE.md)
+[STYLE_GUIDE](docs/STYLE_GUIDE.md) · [WORLD_BIBLE](docs/WORLD_BIBLE.md) · [HANDOFF](docs/HANDOFF.md)
 
 ## Commands
 ```bash
@@ -53,7 +53,8 @@ We tend to over-engineer and to write simple things in too many lines. Push agai
 4. Run all engine tests and web checks. When visuals change, regenerate the gallery (QA-004; until then screenshot
    seeds 1, 7, 42, 1337) and actually look at it.
 5. Update DEVLOG (what, why, next); new non-obvious decision → DECISIONS (2–5 lines); tick BACKLOG.
-6. Commit with Conventional Commits, e.g. `feat(worldgen): add Range primitive`.
+6. Commit with Conventional Commits, e.g. `feat(worldgen): add Range primitive`, and push to `main` (Blake tests every
+   push on his phone).
 7. Propose the next 2–3 backlog items.
 
 Ask Blake about product/design choices; decide technical details yourself and record them.
