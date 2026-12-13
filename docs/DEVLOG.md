@@ -232,3 +232,25 @@ where the detail noise was low; star creases at confluences; rivers continued ou
 still straight between cells (ZOOM-008); riffle white water is a texture, not physics.
 
 **Next**: ZOOM-008 meanders, CLIM-001 temperature, WG-012 reefs.
+
+## 2026-12-13 (session 7, cont.) — Meanders (ZOOM-008)
+**Shipped**
+- Engine **0.12.0** (D-018 amendment): `Rivers.Trace` walks each Catmull-Rom course and swings it into meanders from a
+  new `"meanders"` stream: bends ~12 river widths apart (≥ 875 m), irregular in size and spacing with near-straight
+  reaches, rounded and leaning downstream (third harmonic), on a belt that wanders over several bends. Ends taper, and
+  a tributary ends exactly on the meandering river it joins.
+- Valleys are carved along the course with its bends averaged out, flat across the meander belt: a floodplain the
+  river winds over, with smooth walls (carving along the bends themselves scalloped the walls).
+- Export: 1,375 → 17,800 river points on seed 1; strength rounded to 0.01, so the world JSON is 1.40 MB (< 1.5 MB).
+  The atlas strokes one point per bend. Tile times unchanged on the same tiles (z13 median 51 ms).
+- Tests: 88 engine (new: courses wind, never cross themselves, tributaries end on their river; the valley test checks
+  against the bed two bends downstream), 22 web.
+
+**Goldens**: engine **0.11.0 → 0.12.0** (meandering courses and valleys).
+
+**Review** (`docs/devlog/2026-12-13-zoom008-meanders.jpg`: seed 1 confluence at three zooms). First pass was an even
+sine wiggle in scalloped valleys; now irregular runs of bends on flat floodplains. Weak: floodplains are perfectly flat
+(no texture), and land tiles near rivers take 50–100 ms, slower than the 23–32 ms noted in ZOOM-006 (that figure was
+for cheaper tiles); worth a profiling pass.
+
+**Next**: CLIM-001 temperature, WG-012 reefs, a tile performance pass.

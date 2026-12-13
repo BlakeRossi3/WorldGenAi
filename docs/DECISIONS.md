@@ -164,6 +164,11 @@ exported (contract v8), instead of being traced by the web from `downstream`. Ti
 these courses, so the drawn river always lies in its valley. Each course point also carries its water surface,
 interpolated linearly between cells so it never rises downstream; the detail noise fades into a smooth valley floor
 that meets that surface at the banks.
+*Amended 2026-12-13 (ZOOM-008):* courses meander in the engine (stream `"meanders"`): the Catmull-Rom curve is swung
+along its normal by a polynomial wave (no Sin, D-012), about 12 widths per bend and never under 875 m, six points a
+bend, positions rounded to 0.001. Bend size and spacing wander, with straight reaches. Valleys follow the course with
+its bends averaged out and are flat across the meander belt, so the walls stay smooth while the river winds over the
+floor. Tributaries end exactly on the meandering river they join.
 
 ## D-019: Water is shaded on the GPU, periodic, and drawn over what runs into it (2026-12-12)
 Sea, lakes and rivers share one GLSL library (wave sum, Beer–Lambert colour through the depth, Fresnel sky, Beckmann

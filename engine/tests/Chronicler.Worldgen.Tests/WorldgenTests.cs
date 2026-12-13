@@ -350,7 +350,7 @@ public class TerrainDetailTests
             int tx = (int)(x / size), ty = (int)(y / size);
             int i = (int)((x - (tx * size)) / pixel) + 1, j = (int)((y - (ty * size)) / pixel) + 1;
             float bed = Detail.Tile(Z, tx, ty).Elevation[(j * N) + i];
-            Assert.True(bed <= river.Points[k + 3], $"bed {bed} above the surface {river.Points[k + 3]} at ({x}, {y})");
+            Assert.True(bed <= (float)river.Points[k + 3], $"bed {bed} above the surface {river.Points[k + 3]} at ({x}, {y})");
         }
     }
 }
@@ -362,9 +362,9 @@ public class RiverValleyTests
     [InlineData(42)]
     public void Rivers_are_the_lowest_line_of_their_valleys(uint seed)
     {
-        // Across each course, the valley walls 375 m to either side stand above the river bed (within 2.5 m: floodplains
-        // are flat), unless they are the sea, lake or coastal flats the river runs into. Near its end a river meets the lower water it
-        // joins, so the last stretch is left out.
+        // Across each course, the valley walls 375 m to either side stand above the river's bed two bends downstream (the
+        // lowest the meander belt there can be; within 2.5 m, as floodplains are flat), unless they are the sea, lake or
+        // coastal flats the river runs into. Near its end a river meets the lower water it joins, so that is left out.
         var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
         const int Z = 10, N = TerrainDetail.TileSize + 2;
         double size = detail.World.Settings.Width / (1 << Z), pixel = size / TerrainDetail.TileSize, offset = 0.3;
@@ -383,7 +383,7 @@ public class RiverValleyTests
         foreach (River river in detail.World.Rivers)
         {
             double[] p = river.Points;
-            for (int k = Rivers.Stride; k + Rivers.Stride < p.Length; k += 15 * Rivers.Stride)
+            for (int k = Rivers.Stride; k + (12 * Rivers.Stride) < p.Length; k += 120 * Rivers.Stride)
             {
                 double dx = p[k + Rivers.Stride] - p[k - Rivers.Stride], dy = p[k + Rivers.Stride + 1] - p[k - Rivers.Stride + 1];
                 double length = Math.Sqrt((dx * dx) + (dy * dy));
@@ -392,7 +392,7 @@ public class RiverValleyTests
                     continue;
                 }
                 (double nx, double ny) = (-dy / length * offset, dx / length * offset);
-                float bed = At(p[k], p[k + 1]).Elevation;
+                float bed = At(p[k + (12 * Rivers.Stride)], p[k + (12 * Rivers.Stride) + 1]).Elevation;
                 bool Above((float Elevation, Water Cover) side) => side.Cover != Water.Land || side.Elevation <= Heightmap.SeaLevel || side.Elevation >= bed - 0.0005;
                 checkedPoints++;
                 lowest += Above(At(p[k] + nx, p[k + 1] + ny)) && Above(At(p[k] - nx, p[k + 1] - ny)) ? 1 : 0;
@@ -423,6 +423,68 @@ public class RiverTests
                 }
             }
         }
+    }
+}
+
+public class MeanderTests
+{
+    [Theory]
+    [InlineData(1)]
+    [InlineData(42)]
+    public void Courses_wind_without_crossing_themselves_and_tributaries_end_on_the_river_they_join(uint seed)
+    {
+        IReadOnlyList<River> rivers = WorldGenerator.Generate(new WorldSeed(seed)).Rivers;
+        int joined = 0;
+        foreach (River river in rivers)
+        {
+            double[] p = river.Points;
+            int n = p.Length / Rivers.Stride;
+            double X(int i) => p[i * Rivers.Stride];
+            double Y(int i) => p[(i * Rivers.Stride) + 1];
+
+            // Over each two bends (a dozen points) a long course runs, on the whole, a tenth longer than straight.
+            double Distance(int a, int b) => Math.Sqrt(((X(b) - X(a)) * (X(b) - X(a))) + ((Y(b) - Y(a)) * (Y(b) - Y(a))));
+            double along = 0, straight = 0;
+            for (int i = 0; n > 36 && i + 12 < n; i += 12)
+            {
+                straight += Distance(i, i + 12);
+                for (int j = i; j < i + 12; j++)
+                {
+                    along += Distance(j, j + 1);
+                }
+            }
+            Assert.True(n <= 36 || along > 1.1 * straight, $"seed {seed}: a long course barely winds");
+
+            for (int i = 0; i + 1 < n; i++)
+            {
+                for (int j = i + 2; j + 1 < n; j++)
+                {
+                    Assert.False(Cross(X(i), Y(i), X(i + 1), Y(i + 1), X(j), Y(j), X(j + 1), Y(j + 1)), $"seed {seed}: a course crosses itself");
+                }
+            }
+
+            // The end is either exactly on another course or clear of every other course (on a shore).
+            double ex = X(n - 1), ey = Y(n - 1), nearest = double.MaxValue;
+            bool on = false;
+            foreach (River other in rivers)
+            {
+                for (int k = 0; other != river && k < other.Points.Length; k += Rivers.Stride)
+                {
+                    double d = Math.Abs(other.Points[k] - ex) + Math.Abs(other.Points[k + 1] - ey);
+                    on |= d == 0;
+                    nearest = Math.Min(nearest, d);
+                }
+            }
+            joined += on ? 1 : 0;
+            Assert.True(on || nearest > 0.05, $"seed {seed}: a course ends {nearest} short of another");
+        }
+        Assert.True(joined > 0);
+    }
+
+    private static bool Cross(double ax, double ay, double bx, double by, double cx, double cy, double dx, double dy)
+    {
+        double Side(double px, double py, double qx, double qy, double rx, double ry) => ((qx - px) * (ry - py)) - ((qy - py) * (rx - px));
+        return Side(ax, ay, bx, by, cx, cy) * Side(ax, ay, bx, by, dx, dy) < 0 && Side(cx, cy, dx, dy, ax, ay) * Side(cx, cy, dx, dy, bx, by) < 0;
     }
 }
 

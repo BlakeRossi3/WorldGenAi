@@ -1,11 +1,13 @@
+using Chronicler.Core.Random;
 using Chronicler.Geometry;
 
 namespace Chronicler.Worldgen;
 
 /// <summary>
-/// A river's course as a smooth polyline of <see cref="Rivers.Stride"/> values per point: x, y, strength
+/// A river's course as a polyline of <see cref="Rivers.Stride"/> values per point: x, y, strength
 /// (√(flux / <see cref="Hydrology.RiverFlux"/>): 1 at a source, growing downstream) and the water surface height,
-/// which never rises downstream. Positions are rounded to 0.01 so the exported course is exactly the carved one.
+/// which never rises downstream. Positions are rounded to 0.001 and strength to 0.01, so the exported course is exactly
+/// the carved one.
 /// </summary>
 /// <param name="Points">Flat point values, source first.</param>
 public sealed record River(double[] Points);
@@ -16,21 +18,25 @@ public static class Rivers
     /// <summary>Values per point in <see cref="River.Points"/>.</summary>
     public const int Stride = 4;
 
-    // Catmull-Rom points per cell-to-cell step.
-    private const int Steps = 8;
+    // Bends: about twelve river widths from one to the next of the same side, never under MinWavelength map units
+    // (875 m: finer bends would cost more points than they show), swinging up to Swing wavelengths to either side.
+    // Six points a wavelength keep the export small; the renderer curves through them.
+    private const double Wavelength = 12, MinWavelength = 0.7, Swing = 0.22, PointsPerWavelength = 6;
 
     /// <summary>
     /// One course per source (a river region nothing drains into), following <see cref="Hydrology.Downstream"/> to
-    /// the shore of the sea or a lake (halfway to the water region), or to the river it joins.
+    /// the shore of the sea or a lake (halfway to the water region), or onto the river it joins. Courses are smooth
+    /// curves through the cells that meander, with bends of irregular size from <paramref name="rng"/>.
     /// </summary>
-    public static IReadOnlyList<River> Trace(DualMesh mesh, Hydrology water)
+    public static IReadOnlyList<River> Trace(DualMesh mesh, Hydrology water, Pcg32 rng)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(water);
         int count = mesh.SolidRegionCount;
+        var noise = new SimplexNoise(rng);
         bool IsRiver(int r) => water.Cover[r] == Water.Land && water.Flux[r] >= Hydrology.RiverFlux && water.Downstream[r] >= 0;
         double Strength(int r) => Math.Sqrt((double)water.Flux[r] / Hydrology.RiverFlux);
-        bool[] fed = new bool[count], traced = new bool[count];
+        bool[] fed = new bool[count];
         for (int r = 0; r < count; r++)
         {
             if (IsRiver(r))
@@ -39,8 +45,11 @@ public static class Rivers
             }
         }
 
+        // Where each traced region's course passes, so a tributary ends on the meandering river it joins.
+        var passes = new Vec2?[count];
         var rivers = new List<River>();
         var path = new List<double>();
+        var regions = new List<int>();
         for (int source = 0; source < count; source++)
         {
             if (!IsRiver(source) || fed[source])
@@ -48,56 +57,117 @@ public static class Rivers
                 continue;
             }
             path.Clear();
+            regions.Clear();
             for (int r = source; ; r = water.Downstream[r])
             {
-                Vec2 p = mesh.RegionPosition(r);
+                Vec2 p = passes[r] ?? mesh.RegionPosition(r);
                 path.AddRange([p.X, p.Y, Strength(r), water.Level[r]]);
-                if (traced[r] || !IsRiver(r))
+                regions.Add(r);
+                if (passes[r] is not null || !IsRiver(r))
                 {
+                    regions[^1] = -1; // joined: the course there is already drawn
                     break;
                 }
-                traced[r] = true;
                 int d = water.Downstream[r];
                 if (water.Cover[d] != Water.Land)
                 {
                     Vec2 q = mesh.RegionPosition(d);
                     path.AddRange([(p.X + q.X) / 2, (p.Y + q.Y) / 2, Strength(r), water.Level[d]]);
+                    regions.Add(-1);
                     break;
                 }
             }
             if (path.Count >= 2 * Stride)
             {
-                rivers.Add(new River(Smooth(path)));
+                rivers.Add(new River(Meander(path, regions, noise, rivers.Count, passes)));
             }
         }
         return rivers;
     }
 
-    // Catmull-Rom through every point for position and strength; linear for the level, so it never rises.
-    private static double[] Smooth(List<double> path)
+    // Walks the Catmull-Rom curve through the path and swings it to either side along its normal, a smooth periodic
+    // wave whose phase advances one per wavelength; size and spacing of the bends wander with the noise, and the
+    // bends fade in from the source and out towards the end, which stays on the shore or the river joined. Strength
+    // and level are linear along each step, so the level never rises. Records where each region's point lands.
+    private static double[] Meander(List<double> path, List<int> regions, SimplexNoise noise, int river, Vec2?[] passes)
     {
         int n = path.Count / Stride;
         double At(int i, int k) => path[(Math.Clamp(i, 0, n - 1) * Stride) + k];
-        double[] output = new double[(((n - 1) * Steps) + 1) * Stride];
-        int o = 0;
+        double WavelengthAt(double strength) => Math.Max(MinWavelength, Wavelength * Math.Min(300, 15 * strength) / 1250);
+
+        // The curve's samples (position, tangent, strength, level, distance along it), a dozen per wavelength.
+        var samples = new List<(double X, double Y, double Tx, double Ty, double Strength, double Level, double S)>();
+        double s = 0;
         for (int i = 0; i < n - 1; i++)
         {
-            for (int step = 0; step < Steps; step++)
+            double chord = Math.Sqrt(Square(At(i + 1, 0) - At(i, 0)) + Square(At(i + 1, 1) - At(i, 1)));
+            int steps = Math.Max(1, (int)Math.Ceiling(chord * PointsPerWavelength / WavelengthAt(At(i, 2))));
+            for (int step = 0; step < steps || (i == n - 2 && step == steps); step++)
             {
-                double t = (double)step / Steps;
-                for (int k = 0; k < 3; k++)
+                double t = (double)step / steps;
+                (double x, double dx) = CatmullRom(At(i - 1, 0), At(i, 0), At(i + 1, 0), At(i + 2, 0), t);
+                (double y, double dy) = CatmullRom(At(i - 1, 1), At(i, 1), At(i + 1, 1), At(i + 2, 1), t);
+                double speed = Math.Max(Math.Sqrt((dx * dx) + (dy * dy)), 1e-9);
+                if (samples.Count > 0)
                 {
-                    double p0 = At(i - 1, k), p1 = At(i, k), p2 = At(i + 1, k), p3 = At(i + 2, k);
-                    double v = 0.5 * ((2 * p1) + ((p2 - p0) * t) + (((2 * p0) - (5 * p1) + (4 * p2) - p3) * t * t) + (((3 * p1) - p0 - (3 * p2) + p3) * t * t * t));
-                    output[o++] = Math.Round(v, 2, MidpointRounding.ToEven);
+                    s += Math.Sqrt(Square(x - samples[^1].X) + Square(y - samples[^1].Y));
                 }
-                output[o++] = At(i, 3) + ((At(i + 1, 3) - At(i, 3)) * t);
+                samples.Add((x, y, dx / speed, dy / speed, At(i, 2) + ((At(i + 1, 2) - At(i, 2)) * t), At(i, 3) + ((At(i + 1, 3) - At(i, 3)) * t), s));
             }
         }
-        for (int k = 0; k < Stride; k++)
+
+        double[] output = new double[samples.Count * Stride];
+        double phase = 0, length = s;
+        int node = 0;
+        for (int k = 0; k < samples.Count; k++)
         {
-            output[o++] = k < 3 ? Math.Round(At(n - 1, k), 2, MidpointRounding.ToEven) : At(n - 1, k);
+            var (x, y, tx, ty, strength, level, at) = samples[k];
+            double wavelength = WavelengthAt(strength);
+            if (k > 0)
+            {
+                phase += (at - samples[k - 1].S) / wavelength * Math.Clamp(1 + (0.9 * noise.Sample((phase / 2) + 100, river * 17.1)), 0.5, 1.6);
+            }
+            // Bends come in runs: tight loops, lazy swings and nearly straight reaches. A third harmonic rounds the loops
+            // and leans them downstream, and the whole belt wanders over several bends.
+            double size = Math.Clamp(0.7 + (1.6 * noise.Sample(phase / 3, river * 17.1)), 0.1, 1.4);
+            double lean = 0.25 * noise.Sample((phase / 4) + 50, river * 17.1);
+            double fade = SmoothStep(at / wavelength) * SmoothStep((length - at) / wavelength);
+            double bend = Wave(phase) + (0.15 * Wave(3 * phase)) + (lean * Wave((3 * phase) + 0.25));
+            double wander = 1.2 * noise.Sample(phase / 5, (river * 17.1) + 300);
+            double offset = Swing * wavelength * fade * ((size * bend) + wander);
+            double px = Math.Round(x - (ty * offset), 3, MidpointRounding.ToEven), py = Math.Round(y + (tx * offset), 3, MidpointRounding.ToEven);
+            (output[k * Stride], output[(k * Stride) + 1], output[(k * Stride) + 2], output[(k * Stride) + 3]) = (px, py, Math.Round(strength, 2, MidpointRounding.ToEven), level);
+            if (node < n && x == At(node, 0) && y == At(node, 1))
+            {
+                if (regions[node] >= 0)
+                {
+                    passes[regions[node]] = new Vec2(px, py);
+                }
+                node++;
+            }
         }
         return output;
     }
+
+    // Value and derivative of the Catmull-Rom segment from p1 to p2 at t.
+    private static (double Value, double Slope) CatmullRom(double p0, double p1, double p2, double p3, double t)
+    {
+        double a = (2 * p0) - (5 * p1) + (4 * p2) - p3, b = (3 * p1) - p0 - (3 * p2) + p3;
+        return (0.5 * ((2 * p1) + ((p2 - p0) * t) + (a * t * t) + (b * t * t * t)), 0.5 * ((p2 - p0) + (2 * a * t) + (3 * b * t * t)));
+    }
+
+    // A sine-like wave of period 1 from parabolic halves (exact, unlike Sin): 0 at whole and half periods, ±1 between.
+    private static double Wave(double phase)
+    {
+        double x = 2 * (phase - Math.Floor(phase)), half = x < 1 ? x : x - 1;
+        return (x < 1 ? 4 : -4) * half * (1 - half);
+    }
+
+    private static double SmoothStep(double x)
+    {
+        x = Math.Clamp(x, 0, 1);
+        return x * x * (3 - (2 * x));
+    }
+
+    private static double Square(double v) => v * v;
 }

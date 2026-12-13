@@ -196,10 +196,13 @@ function strokeRivers(
 	width: (strength: number) => number,
 	color: number
 ): void {
+	// One point a bend (six per wavelength in the export): meanders are under a pixel at atlas scale.
+	const step = 6 * 3;
 	for (const { points: p } of world.rivers) {
-		for (let i = 0; i + 3 < p.length; i += 3) {
-			g.moveTo(p[i], p[i + 1]).lineTo(p[i + 3], p[i + 4]);
-			g.stroke({ width: width((p[i + 2] + p[i + 5]) / 2), color, cap: 'round' });
+		for (let i = 0; i + 3 < p.length; i += step) {
+			const j = Math.min(i + step, p.length - 3);
+			g.moveTo(p[i], p[i + 1]).lineTo(p[j], p[j + 1]);
+			g.stroke({ width: width((p[i + 2] + p[j + 2]) / 2), color, cap: 'round' });
 		}
 	}
 }

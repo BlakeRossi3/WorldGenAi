@@ -38,10 +38,12 @@ public sealed class TerrainDetail
     private readonly int _columns, _rows;
     private readonly float[] _coarse, _lake; // per grid node: elevation; lake surface nearby, or -1
     private readonly bool[] _sea; // per grid node: next to the ocean
-    private readonly double[] _segments; // river segments: ax, ay, bx, by, strength a, b, level a, b
-    private readonly List<int>[] _buckets; // river segments near each bucket of BucketNodes² grid nodes
+    private readonly double[] _segments; // valley segments: ax, ay, bx, by, floor and valley half-widths, level a, b, box x0, y0, x1, y1
+    private readonly List<int>[] _buckets; // river segments whose valley reaches each BucketSize square
+    private readonly int _bucketColumns, _bucketRows;
 
-    private const int SegmentStride = 8, BucketNodes = 8;
+    private const int SegmentStride = 12;
+    private const double BucketSize = 1; // map units: a few meander bends
     private const double SurfaceDetail = 0.05; // finest detail (map units, ~60 m) a river's surface is kept beneath
     private const double MetresPerUnit = KilometresPerUnit * 1000;
 
@@ -87,39 +89,54 @@ public sealed class TerrainDetail
             }
         }
 
-        // River segments, bucketed by the grid area their valley can reach.
+        // River segments, bucketed by the squares their valley can reach.
         var segments = new List<double>();
-        int bucketColumns = (_columns / BucketNodes) + 1;
-        _buckets = new List<int>[bucketColumns * ((_rows / BucketNodes) + 1)];
+        _bucketColumns = Bucket(world.Settings.Width) + 1;
+        _bucketRows = Bucket(world.Settings.Height) + 1;
+        _buckets = new List<int>[_bucketColumns * _bucketRows];
         foreach (River river in world.Rivers)
         {
+            // The valley follows the course with its bends averaged out, and its flat floor spans the meander belt: as
+            // far as the course strays from that line within two bends.
+            double[] p = river.Points;
+            int n = p.Length / Rivers.Stride;
+            double[] cx = Mean(Mean(p, 0, n), 0, n), cy = Mean(Mean(p, 1, n), 0, n), belt = new double[n], surface = new double[n];
+            for (int k = 0; k < n; k++)
+            {
+                for (int j = Math.Max(0, k - 12); j <= Math.Min(n - 1, k + 12); j++)
+                {
+                    belt[k] = Math.Max(belt[k], Math.Sqrt(Square(p[j * Rivers.Stride] - cx[k]) + Square(p[(j * Rivers.Stride) + 1] - cy[k])));
+                }
+            }
+
             // The water surface may not stand above the ground anywhere across its valley, nor rise downstream, nor sink
             // below the sea.
-            double[] p = river.Points, surface = new double[p.Length / Rivers.Stride];
-            for (int k = 0; k < surface.Length; k++)
+            for (int k = 0; k < n; k++)
             {
-                int i = k * Rivers.Stride, a = Math.Max(0, i - Rivers.Stride), b = Math.Min(p.Length - Rivers.Stride, i + Rivers.Stride);
-                double dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], length = Math.Sqrt((dx * dx) + (dy * dy));
-                double reach = ValleyHalfWidth(p[i + 2]) / Math.Max(length, 1e-9), level = Math.Min(p[i + 3], k > 0 ? surface[k - 1] : double.MaxValue);
+                int a = Math.Max(0, k - 1), b = Math.Min(n - 1, k + 1);
+                double dx = cx[b] - cx[a], dy = cy[b] - cy[a], length = Math.Max(Math.Sqrt((dx * dx) + (dy * dy)), 1e-9);
+                double reach = (belt[k] + ValleyHalfWidth(p[(k * Rivers.Stride) + 2])) / length;
+                double level = Math.Min(p[(k * Rivers.Stride) + 3], k > 0 ? surface[k - 1] : double.MaxValue);
                 for (int side = -2; side <= 2; side++)
                 {
-                    level = Math.Min(level, Ground(p[i] - (dy * reach * side / 2), p[i + 1] + (dx * reach * side / 2), SurfaceDetail, out _));
+                    level = Math.Min(level, Ground(cx[k] - (dy * reach * side / 2), cy[k] + (dx * reach * side / 2), SurfaceDetail, out _));
                 }
                 surface[k] = Math.Max(level, Heightmap.SeaLevel);
             }
-            for (int k = 0; k + Rivers.Stride < p.Length; k += Rivers.Stride)
+            for (int k = 0; k + 1 < n; k++)
             {
                 int id = segments.Count / SegmentStride;
-                double from = surface[k / Rivers.Stride], to = surface[(k / Rivers.Stride) + 1];
-                segments.AddRange([p[k], p[k + 1], p[k + 4], p[k + 5], p[k + 2], p[k + 6], from, to]);
-                double reach = ValleyHalfWidth(Math.Max(p[k + 2], p[k + 6]));
-                int x0 = Bucket(Math.Min(p[k], p[k + 4]) - reach), x1 = Bucket(Math.Max(p[k], p[k + 4]) + reach);
-                int y0 = Bucket(Math.Min(p[k + 1], p[k + 5]) - reach), y1 = Bucket(Math.Max(p[k + 1], p[k + 5]) + reach);
-                for (int by = Math.Max(0, y0); by <= Math.Min(_rows / BucketNodes, y1); by++)
+                double strength = Math.Max(p[(k * Rivers.Stride) + 2], p[((k + 1) * Rivers.Stride) + 2]);
+                double floor = Math.Max(belt[k], belt[k + 1]) + RiverHalfWidth(strength), reach = floor + ValleyHalfWidth(strength);
+                double left = Math.Min(cx[k], cx[k + 1]) - reach, right = Math.Max(cx[k], cx[k + 1]) + reach;
+                double top = Math.Min(cy[k], cy[k + 1]) - reach, bottom = Math.Max(cy[k], cy[k + 1]) + reach;
+                segments.AddRange([cx[k], cy[k], cx[k + 1], cy[k + 1], floor, reach, surface[k], surface[k + 1], left, top, right, bottom]);
+                int x0 = Bucket(left), x1 = Bucket(right), y0 = Bucket(top), y1 = Bucket(bottom);
+                for (int by = Math.Max(0, y0); by <= Math.Min(_bucketRows - 1, y1); by++)
                 {
-                    for (int bx = Math.Max(0, x0); bx <= Math.Min(bucketColumns - 1, x1); bx++)
+                    for (int bx = Math.Max(0, x0); bx <= Math.Min(_bucketColumns - 1, x1); bx++)
                     {
-                        (_buckets[(by * bucketColumns) + bx] ??= []).Add(id);
+                        (_buckets[(by * _bucketColumns) + bx] ??= []).Add(id);
                     }
                 }
             }
@@ -166,7 +183,8 @@ public sealed class TerrainDetail
 
     private double TileWidth(int z) => World.Settings.Width / (1 << z);
 
-    private int Bucket(double position) => (int)Math.Floor((position - _origin) / (_step * BucketNodes));
+    private static int Bucket(double position) => (int)Math.Floor(position / BucketSize);
+
 
     // The world's shape at (x, y): Catmull-Rom over the 4×4 grid nodes around the point, smooth slopes that pass
     // through every node. `node` is the grid node at or before the point.
@@ -220,14 +238,12 @@ public sealed class TerrainDetail
         return coarse + (detail * relief);
     }
 
-    // The ground carved by the rivers near (x, y): each eases it, from both sides, onto a smooth valley floor that meets
-    // the river's surface at its banks (smoothstep from the bank to the valley's edge), so a river is the lowest line of
-    // its valley. Where valleys meet the lowest wins, which keeps the ground continuous; no river raises it.
+    // The ground carved by the rivers near (x, y): each valley is flat at the river's surface across its meander belt and
+    // eases up to the ground beyond (smoothstep to the valley's edge), so a river is the lowest line of its valley. Where valleys meet the lowest wins, which keeps the ground continuous; no river raises it.
     private double Carve(double x, double y, double ground)
     {
-        int bucketColumns = (_columns / BucketNodes) + 1;
         int bx = Bucket(x), by = Bucket(y);
-        if (bx < 0 || by < 0 || bx >= bucketColumns || by > _rows / BucketNodes || _buckets[(by * bucketColumns) + bx] is not { } nearby)
+        if (bx < 0 || by < 0 || bx >= _bucketColumns || by >= _bucketRows || _buckets[(by * _bucketColumns) + bx] is not { } nearby)
         {
             return ground;
         }
@@ -235,17 +251,20 @@ public sealed class TerrainDetail
         foreach (int id in nearby)
         {
             int s = id * SegmentStride;
+            if (x < _segments[s + 8] || y < _segments[s + 9] || x > _segments[s + 10] || y > _segments[s + 11])
+            {
+                continue;
+            }
             double ax = _segments[s], ay = _segments[s + 1], dx = _segments[s + 2] - ax, dy = _segments[s + 3] - ay;
             double length2 = (dx * dx) + (dy * dy);
             double t = length2 > 0 ? Math.Clamp((((x - ax) * dx) + ((y - ay) * dy)) / length2, 0, 1) : 0;
             double ox = x - (ax + (t * dx)), oy = y - (ay + (t * dy));
-            double strength = _segments[s + 4] + (t * (_segments[s + 5] - _segments[s + 4]));
-            double reach = ValleyHalfWidth(strength), distance2 = (ox * ox) + (oy * oy);
+            double floor = _segments[s + 4], reach = _segments[s + 5], distance2 = (ox * ox) + (oy * oy);
             if (distance2 >= reach * reach)
             {
                 continue;
             }
-            double bank = RiverHalfWidth(strength), u = Math.Clamp((Math.Sqrt(distance2) - bank) / (reach - bank), 0, 1);
+            double u = Math.Clamp((Math.Sqrt(distance2) - floor) / (reach - floor), 0, 1);
             double surface = _segments[s + 6] + (t * (_segments[s + 7] - _segments[s + 6]));
             e = Math.Min(e, surface + ((ground - surface) * u * u * (3 - (2 * u))));
         }
@@ -254,6 +273,24 @@ public sealed class TerrainDetail
 
     // River width grows with strength: 15 m at a source, at most 300 m (the web draws the same widths).
     private static double RiverHalfWidth(double strength) => Math.Min(300, 15 * strength) / 2 / MetresPerUnit;
+
+    // Mean of each window of seven values (offset k of each stride-sized group in `values`), clamped at the ends: a
+    // bend is about six points, so two passes cancel the meanders and keep the course's large-scale line.
+    private static double[] Mean(double[] values, int k, int n)
+    {
+        int stride = values.Length / n;
+        double[] mean = new double[n];
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = i - 3; j <= i + 3; j++)
+            {
+                mean[i] += values[(Math.Clamp(j, 0, n - 1) * stride) + k] / 7;
+            }
+        }
+        return mean;
+    }
+
+    private static double Square(double v) => v * v;
 
     private static double ValleyHalfWidth(double strength) => RiverHalfWidth(strength) + 0.3 + (0.15 * strength);
 
