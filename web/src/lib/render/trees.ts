@@ -258,8 +258,11 @@ void main() {
 			if (along <= 0.0 || along >= 1.0) continue;
 			float w = (date ? 0.13 : 0.2) * pow(sin(3.14159 * min(along * 1.15, 1.0)), 0.6);
 			float rib = abs(across);
-			float leaflets = fract(along * len * (date ? 22.0 : 15.0) - rib * 7.0);
-			float leaf = smoothstep(w + px, w - px, rib) * mix(1.0, smoothstep(0.25, 0.4, leaflets), detail);
+			// Leaflets angled back from the rib, fading once they are under a few pixels apart.
+			float pairs = date ? 16.0 : 11.0;
+			float leaflets = fract(along * len * pairs - rib * 7.0);
+			float sharp = smoothstep(2.0, 4.0, len / pairs / px);
+			float leaf = smoothstep(w + px, w - px, rib) * mix(1.0, smoothstep(0.2, 0.4, leaflets), sharp);
 			float cover = max(leaf, smoothstep(0.02 + px, 0.02, rib));
 			float z = (1.0 - 0.35 * lower) * sin(3.14159 * along) - 0.2 * lower;
 			if (cover > 0.3 && z > best) {
@@ -267,7 +270,7 @@ void main() {
 				vec2 dir = vec2(cos(phi + bend * r), sin(phi + bend * r));
 				vec2 side = vec2(-dir.y, dir.x) * sign(across);
 				n = normalize(vec3(-dir * cos(3.14159 * along) * 0.9 + side * 0.45, 1.0));
-				tone = (1.0 - 0.25 * lower) * mix(1.0, 0.8 + 0.3 * leaflets, detail);
+				tone = (1.0 - 0.25 * lower) * mix(1.0, 0.8 + 0.3 * leaflets, sharp);
 				colour = mix(vColour, vec3(0.55, 0.47, 0.25), (date ? 0.35 : 0.2) * lower * smoothstep(0.6, 1.0, along));
 				h = z;
 			}

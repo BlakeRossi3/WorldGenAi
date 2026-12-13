@@ -41,7 +41,7 @@ const fen = 0x5b6a42;
 const sand = [0xb8ae96, 0xd6c79c, 0xe7dcb8]; // cold gravel, temperate, tropical
 const mud = 0x5f5a45;
 const floor = 0x232c1d; // the shaded ground between trees, on tiles that draw them
-const forest = [0x24392b, 0x2f4a27, 0x2a4b22, 0x4b5434]; // canopy from afar: conifer, broadleaf, tropical, dry
+const forest = [0x203020, 0x2a3f1d, 0x26401a, 0x444727]; // canopy from afar (matched to z13 trees): conifer, broadleaf, tropical, dry
 const coral = [0x8d7b5b, 0x5f8a7d, 0xb08a7e];
 
 /** Trees are drawn on tiles with pixels finer than this (metres): zoom 13. Coarser tiles paint forest as canopy. */

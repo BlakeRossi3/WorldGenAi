@@ -386,6 +386,14 @@ for the version).
 coast with palms and coral lagoon (42), savanna, a steppe river with its gallery woods (1). First pass: stunted
 krummholz filled the whole boreal belt and shadows (45°, full height) streaked everything; krummholz now only within a
 degree of the treeline, shadows 0.7 of the height and lighter, spruce less spiky, a 3.2 m lattice and denser packing of
-big crowns so temperate and tropical canopies close. Tree planting takes ~6–13 ms a tile.
+big crowns so temperate and tropical canopies close. Tree planting takes ~6–13 ms a tile. Second pass (rainforest,
+Mediterranean, treeline, river mouth, the z12→z13 step): the far canopy palette was ~10% lighter and greener than the
+trees it hands over to, so it popped at 1.9 m/px; it is now matched (46,66,31 vs 45,63,30 measured). Palm leaflets
+fade out once they are under 2–4 px apart instead of shimmering.
+
+![Palms on a beach, 0.2 m/px](devlog/2026-12-13-zoom004-palms.jpg)
+![Palm coast against rainforest, 1 m/px](devlog/2026-12-13-zoom004-palm-coast.jpg)
+![Rainforest with flowering emergents, 0.3 m/px](devlog/2026-12-13-zoom004-rainforest.jpg)
+![Temperate forest and clearings, 1.8 m/px](devlog/2026-12-13-zoom004-temperate.jpg)
 
 **Next**: mountain icons and labels on the atlas; ZOOM-006 close-up polish (ground detail past z13).
