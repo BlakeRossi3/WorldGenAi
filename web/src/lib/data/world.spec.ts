@@ -70,7 +70,8 @@ describe('loadWorld', () => {
 			downstream: [],
 			flux: [],
 			landform: [],
-			temperature: []
+			temperature: [],
+			rainfall: []
 		},
 		volcanoes: [],
 		reefs: [],

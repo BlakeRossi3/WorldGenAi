@@ -187,4 +187,10 @@ stream in [10°, 55°] (the map spans ~11°), so some worlds are tropical and so
 temperature is 27 − 0.0072·φ² °C (a quadratic fit of Earth's zonal mean, no trig, D-012), blended linearly between the
 map's edges, minus 6.5 °C/km of surface height. The permanent snowline is where that reaches −6 °C, so it is linear
 too and exported as two numbers; the web draws snow above it, lower on shaded north faces, never on cliffs.
+*Amended 2026-12-13 (HYD-002):* rain comes from the sea on one prevailing wind per world: trades from the east-north-east
+below 30°, westerlies from the west-south-west above, turned up to ~25° by the `"wind"` stream. Regions are visited
+upwind to downwind; each takes the mean moisture of its upwind neighbours, the ocean fills it to a capacity that grows
+with temperature, and land rains 5% of it plus 30% of whatever exceeds the capacity at that height (rain shadows), with
+65% of rain on land evaporating back. River flux sums rainfall in regions' worth of 1,000 mm a year, so the river
+threshold keeps its meaning and dry land grows fewer, smaller rivers.
 

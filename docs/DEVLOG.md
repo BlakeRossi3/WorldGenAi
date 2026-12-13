@@ -311,3 +311,23 @@ reef colour yet, and river mouths (fresh water, silt) still grow coral.
 
 **Next**: HYD-002 rainfall (wind, rain shadow), CLIM-002 biomes, then reefs in the close-up water.
 
+## 2026-12-13 (session 7, cont.) — Rainfall and rain shadows (HYD-002)
+**Shipped**
+- Engine **0.16.0**, contract **v11** (D-020 amendment): a prevailing wind per world (trades or westerlies by latitude,
+  turned by the new `"wind"` stream) carries moisture from the sea; windward slopes are wet, the land behind mountains
+  dry. Rainfall exported per cell (mm a year); flux is now rain-weighted (`Hydrology.Rain`) and fractional.
+- Gallery seeds: land median 740–1,085 mm, 5th to 95th percentile ~270 to ~2,000 mm. River counts stay close to before
+  (seed 7 gains rivers on its wet slopes, seed 1 loses some in its rain shadow); seed 42's export is 1.37 MB.
+- Tests: 95 engine (wind follows latitude; mountains are ≥ 1.5× wetter 50 km upwind than downwind on seeds 1 and
+  1337; every drop of rain on land reaches the sea through the drainage), 23 web.
+
+**Goldens**: engine **0.15.0 → 0.16.0** (rivers follow the rain, so courses, valleys and tiles change).
+
+**Review** (`docs/devlog/2026-12-13-hyd002-rainfall.jpg`: rainfall, yellow dry to green wet, with rivers and mountain
+dots, on the four gallery seeds). The first calibration dried every interior to semi-arid within ~400 km; letting the
+land return 65% of its rain to the air keeps interiors temperate except behind ranges. Seed 42 now has no confluences
+(short island rivers), so the meander test checks seed 1337 instead. Weak: the atlas doesn't show rainfall yet (that
+comes with biomes); no subtropical desert belt beyond rain shadows.
+
+**Next**: CLIM-002 biomes (temperature × rainfall), then ZOOM-004 ground cover so the close-up shows them.
+

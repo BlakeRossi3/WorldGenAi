@@ -16,12 +16,15 @@ public enum Water : byte
 /// <summary>Water cover and drainage, one entry per mesh region.</summary>
 /// <param name="Cover">Land, ocean or lake.</param>
 /// <param name="Downstream">Region each region drains into (-1 for ocean).</param>
-/// <param name="Flux">Number of regions draining through each region, itself included (uniform rainfall for now).</param>
+/// <param name="Flux">Rain draining through each region, itself included, in regions' worth of <see cref="ReferenceRain"/>.</param>
 /// <param name="Level">Surface height: sea level for ocean, the spill level for lakes, the ground for land.</param>
-public sealed record Hydrology(Water[] Cover, int[] Downstream, int[] Flux, float[] Level)
+public sealed record Hydrology(Water[] Cover, int[] Downstream, float[] Flux, float[] Level)
 {
     /// <summary>Land regions with at least this much flux carry a river.</summary>
     public const int RiverFlux = 30;
+
+    /// <summary>Rainfall (mm a year) that adds one to <see cref="Flux"/> per region.</summary>
+    public const float ReferenceRain = 1000;
 
     // A depression this deep (after filling) holds a lake; shallower ones are just flat ground.
     private const float LakeDepth = 0.015f;
@@ -32,8 +35,8 @@ public sealed record Hydrology(Water[] Cover, int[] Downstream, int[] Flux, floa
     /// <summary>
     /// Classifies water and routes drainage. Ocean is flood-filled from the map edge; then a priority flood
     /// (Barnes et al. 2014) climbs from the ocean, so every land region gets a downstream neighbor and depressions are
-    /// filled up to their spill level. Deep enough fills become lakes. Flux accumulates in reverse flood order, which
-    /// is a topological order: everything upstream of a region is processed before it.
+    /// filled up to their spill level. Deep enough fills become lakes. Flux assumes <see cref="ReferenceRain"/> everywhere
+    /// until <see cref="Rain"/> weights it.
     /// </summary>
     /// <remarks>
     /// Water always flows downhill: shallow depressions that don't become lakes are filled in
@@ -103,14 +106,10 @@ public sealed record Hydrology(Water[] Cover, int[] Downstream, int[] Flux, floa
             }
         }
 
-        int[] flux = new int[count];
-        for (int i = landOrder.Count - 1; i >= 0; i--)
+        foreach (int r in landOrder)
         {
-            int r = landOrder[i];
             bool lake = elevation[r] <= Heightmap.SeaLevel || filled[r] - elevation[r] > LakeDepth;
             cover[r] = lake ? Water.Lake : Water.Land;
-            flux[r]++;
-            flux[downstream[r]] += flux[r];
         }
         DropSmallLakes(mesh, cover);
         for (int r = 0; r < count; r++)
@@ -121,7 +120,23 @@ public sealed record Hydrology(Water[] Cover, int[] Downstream, int[] Flux, floa
             }
         }
         float[] level = [.. Enumerable.Range(0, count).Select(r => cover[r] == Water.Ocean ? Heightmap.SeaLevel : filled[r])];
-        return new Hydrology(cover, downstream, flux, level);
+        return new Hydrology(cover, downstream, [], level).Rain([.. Enumerable.Repeat(ReferenceRain, count)]);
+    }
+
+    /// <summary>
+    /// This drainage with flux accumulated from <paramref name="rainfall"/> (mm a year per region). Every surface is
+    /// strictly above the one it drains into (see <see cref="Compute"/>), so the highest-first order visits everything
+    /// upstream of a region before the region itself.
+    /// </summary>
+    public Hydrology Rain(float[] rainfall)
+    {
+        float[] flux = new float[Cover.Length];
+        foreach (int r in Enumerable.Range(0, Cover.Length).Where(r => Cover[r] != Water.Ocean).OrderByDescending(r => Level[r]).ThenBy(r => r))
+        {
+            flux[r] += rainfall[r] / ReferenceRain;
+            flux[Downstream[r]] += flux[r];
+        }
+        return this with { Flux = flux };
     }
 
     private static void DropSmallLakes(DualMesh mesh, Water[] cover)

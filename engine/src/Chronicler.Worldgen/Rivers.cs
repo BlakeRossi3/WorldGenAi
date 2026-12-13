@@ -35,7 +35,7 @@ public static class Rivers
         int count = mesh.SolidRegionCount;
         var noise = new SimplexNoise(rng);
         bool IsRiver(int r) => water.Cover[r] == Water.Land && water.Flux[r] >= Hydrology.RiverFlux && water.Downstream[r] >= 0;
-        double Strength(int r) => Math.Sqrt((double)water.Flux[r] / Hydrology.RiverFlux);
+        double Strength(int r) => Math.Sqrt(water.Flux[r] / Hydrology.RiverFlux);
         bool[] fed = new bool[count];
         for (int r = 0; r < count; r++)
         {

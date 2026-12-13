@@ -430,7 +430,7 @@ public class MeanderTests
 {
     [Theory]
     [InlineData(1)]
-    [InlineData(42)]
+    [InlineData(1337)] // seed 42's island rivers all reach the sea alone, so it has no confluence to check
     public void Courses_wind_without_crossing_themselves_and_tributaries_end_on_the_river_they_join(uint seed)
     {
         IReadOnlyList<River> rivers = WorldGenerator.Generate(new WorldSeed(seed)).Rivers;
@@ -616,5 +616,43 @@ public class ReefTests
         float[] chilled = [.. warm.Climate.Temperature.Select(t => t - 10)];
         Assert.Empty(warm.Land.Reefs(warm.Mesh, warm.Elevation, warm.Water.Cover, chilled));
         Assert.Empty(WorldGenerator.Generate(new WorldSeed(1)).Reefs);
+    }
+}
+
+public class RainfallTests
+{
+    [Theory]
+    [InlineData(1u)]
+    [InlineData(1337u)]
+    public void Mountains_are_wet_on_the_windward_side_and_dry_behind(uint seed)
+    {
+        GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed));
+        DualMesh mesh = world.Mesh;
+        Climate climate = world.Climate;
+        bool westerlies = (climate.North + climate.South) / 2 >= 30;
+        Assert.Equal(westerlies, climate.Wind.X > 0);
+
+        int[] land = [.. Enumerable.Range(mesh.BoundaryRegionCount, world.CellCount).Where(r => world.Water.Cover[r] == Water.Land)];
+        int Near(double x, double y) => land.MinBy(r => mesh.RegionPosition(r).DistanceSquaredTo(new Vec2(x, y)));
+        double windward = 0, leeward = 0;
+        foreach (int r in land.Where(r => world.Elevation[r] >= Geography.MountainLevel))
+        {
+            Vec2 p = mesh.RegionPosition(r);
+            windward += climate.Rainfall[Near(p.X - (40 * climate.Wind.X), p.Y - (40 * climate.Wind.Y))];
+            leeward += climate.Rainfall[Near(p.X + (40 * climate.Wind.X), p.Y + (40 * climate.Wind.Y))];
+        }
+        Assert.True(windward > 1.5 * leeward, $"windward {windward:F0}, leeward {leeward:F0}");
+    }
+
+    [Fact]
+    public void All_the_rain_on_land_reaches_the_sea_through_the_rivers()
+    {
+        GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(42));
+        Hydrology water = world.Water;
+        int[] inland = [.. Enumerable.Range(0, water.Cover.Length).Where(r => water.Cover[r] != Water.Ocean)];
+        double fallen = inland.Sum(r => (double)world.Climate.Rainfall[r]) / Hydrology.ReferenceRain;
+        double mouths = inland.Where(r => water.Cover[water.Downstream[r]] == Water.Ocean).Sum(r => (double)water.Flux[r]);
+        Assert.Equal(fallen, mouths, fallen * 1e-4);
+        Assert.All(inland, r => Assert.True(world.Climate.Rainfall[r] > 0));
     }
 }

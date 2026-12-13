@@ -27,7 +27,8 @@ public static class WorldGenerator
         Geography.CleanCoast(mesh, elevation);
         Hydrology water = Hydrology.Compute(mesh, elevation);
         Geography land = Geography.Compute(mesh, elevation, water.Cover);
-        Climate climate = Climate.Compute(mesh, water, settings.Height, WorldRng.Derive(seed.Key, "climate"));
+        Climate climate = Climate.Compute(mesh, water, settings.Height, WorldRng.Derive(seed.Key, "climate"), WorldRng.Derive(seed.Key, "wind"));
+        water = water.Rain(climate.Rainfall);
         return new GeneratedWorld(seed, settings, mesh, template.Archetype, elevation, water, land, volcanoes,
             Rivers.Trace(mesh, water, WorldRng.Derive(seed.Key, "meanders")), climate, land.Reefs(mesh, elevation, water.Cover, climate.Temperature));
     }
