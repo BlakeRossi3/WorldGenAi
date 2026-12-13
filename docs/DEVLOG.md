@@ -529,3 +529,13 @@ anything I start, so tests and my API copy ran from builds in a scratch folder (
   z9–z10 tiles ~20 ms for detail of a few pixels: dropped.
 - Test: the median across-slope / down-slope curvature at 7.6 m pixels is ≥ 1.33 in mountain cells (1.50–1.54 now,
   0.96–1.05 without gullies). Warm mountain tiles 26–42 ms end to end. Goldens updated deliberately.
+
+## 2026-12-13 (session 5, cont.) — HYD-010: rivers without discs or corners (engine 0.23.0 → 0.24.0)
+- Discs (D-028): the plan blamed valley pieces of jumping width. Tapering them and smoothing the widths changed
+  nothing on screen, so that was reverted. The real cause: height above drainage was measured from the *highest*
+  river surface reaching a point, so a tributary's valley end made a disc of 'river level' ground at every confluence,
+  drawn as fen and riverside forest. Now the lowest river counts (in a river's own water, that river).
+  Test: within 40 pixels of the eight longest rivers, land at river level yet over 150 m from water is 0.5–0.6% of
+  land (was 52–58%; bar 2%).
+- Corners: channels follow a Catmull-Rom curve through the course points, four pieces a step.
+- Not done: gravel bars and the far-zoom meander drop (part 3 of the plan's item); no visible need yet.

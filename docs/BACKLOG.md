@@ -27,7 +27,7 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 - [x] RENDER-012 Altitude belts and the treeline.
 - [x] WG-020 Mountains with ridges and valleys — D-027. Close up (≤ 25 m/px) mountains are still soft: see WG-021.
 - [x] WG-021 Crags close up: gullies that run downhill below the 2 km relief grid.
-- [ ] HYD-010 Rivers without discs or corners.
+- [x] HYD-010 Rivers without discs or corners — D-028. Gravel bars and the far-zoom meander drop not done (not needed so far).
 - [ ] RENDER-013 Natural ground texture.
 - [ ] Phase D: phone test on the production build, QA-TRIM, docs; RENDER-003 stash reviewed for the far view.
 

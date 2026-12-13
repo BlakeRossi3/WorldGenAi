@@ -57,6 +57,7 @@ public sealed class TerrainDetail
     private readonly int _bucketColumns, _bucketRows;
 
     private const int SegmentStride = 12, ValleyStep = 6; // ValleyStep: course points between valley segments
+    private const int ChannelPieces = 4; // channel pieces per step of a course
     private const int Lattice = 8; // pixels between the nodes of the smooth-detail lattice
     private const double FloorRelief = 0.45; // share of the relief kept on valley floors...
     private const double FloodplainHeight = 8 / MetresPerElevation; // ...easing off towards at most this above the river
@@ -173,11 +174,24 @@ public sealed class TerrainDetail
                 double sides = ValleyHalfWidth(strength) + (ValleyWidening * Math.Max(wall[k], wall[e]));
                 AddSegment(segments, cx[k], cy[k], cx[e], cy[e], floor, floor + sides, surface[k], surface[e], channel: false);
             }
+            // The channel follows a Catmull-Rom curve through the course points, ChannelPieces straight pieces a step, so
+            // it has no corners close up (HYD-010).
+            double px = p[0], py = p[1];
             for (int k = 0; k + 1 < n; k++)
             {
-                int a = k * Rivers.Stride, b = a + Rivers.Stride;
-                double bank = RiverHalfWidth(Math.Max(p[a + 2], p[b + 2]));
-                AddSegment(segments, p[a], p[a + 1], p[b], p[b + 1], bank, bank + ChannelBank, surface[k], surface[k + 1], channel: true);
+                double bank = RiverHalfWidth(Math.Max(p[(k * Rivers.Stride) + 2], p[((k + 1) * Rivers.Stride) + 2]));
+                for (int piece = 1; piece <= ChannelPieces; piece++)
+                {
+                    double along = (double)piece / ChannelPieces, qx = 0, qy = 0;
+                    for (int c = -1; c <= 2; c++)
+                    {
+                        int at = Math.Clamp(k + c, 0, n - 1) * Rivers.Stride;
+                        (qx, qy) = (qx + (CatmullRom(along, c) * p[at]), qy + (CatmullRom(along, c) * p[at + 1]));
+                    }
+                    double from = surface[k] + ((along - (1.0 / ChannelPieces)) * (surface[k + 1] - surface[k])), to = surface[k] + (along * (surface[k + 1] - surface[k]));
+                    AddSegment(segments, px, py, qx, qy, bank, bank + ChannelBank, from, to, channel: true);
+                    (px, py) = (qx, qy);
+                }
             }
         }
         _segments = [.. segments];
@@ -465,7 +479,7 @@ public sealed class TerrainDetail
     }
 
     // Elevation, depth and cover at (x, y), given the detail sums (see Detail) at that point, with the surface of the
-    // highest drainage there (a lake nearby or a river whose valley reaches the point; -1 if none) and the distance from
+    // drainage there (a lake nearby, else the lowest river whose valley reaches the point; -1 if none) and the distance from
     // a river's water (map units).
     private (float Elevation, float Depth, Water Cover, double Drain, double Bank) Sample(double x, double y, double detailA, double detailB)
     {
@@ -565,12 +579,12 @@ public sealed class TerrainDetail
     // textured yet low enough to flood and to grow riverside woods) and eases up to the ground beyond
     // (smoothstep to the valley's edge); the channel along the course itself is cut down to the surface, so a river is
     // the lowest line of its valley. Where valleys meet the lowest wins, which keeps the ground continuous; no river raises it.
-    // Also returns the highest river surface whose valley reaches the point (-1 if none) and the distance from the
+    // Also returns the lowest river surface whose valley reaches the point (-1 if none) and the distance from the
     // nearest channel's water (PositiveInfinity beyond its banks).
     private (double Elevation, double Drain, double Bank) Carve(double x, double y, double ground)
     {
         int bx = Bucket(x), by = Bucket(y);
-        double e = ground, drain = -1, bank = double.PositiveInfinity;
+        double e = ground, drain = -1, bank = double.PositiveInfinity, water = double.MaxValue;
         if (bx < 0 || by < 0 || bx >= _bucketColumns || by >= _bucketRows || _buckets[(by * _bucketColumns) + bx] is not { } valleys)
         {
             return (e, drain, bank);
@@ -582,7 +596,7 @@ public sealed class TerrainDetail
                 double relief = ground - surface, floor = FloorRelief * relief;
                 floor *= FloodplainHeight / (FloodplainHeight + Math.Abs(floor));
                 e = Math.Min(e, surface + floor + ((relief - floor) * rise));
-                drain = Math.Max(drain, surface);
+                drain = drain < 0 ? surface : Math.Min(drain, surface); // water runs to the lowest river that drains here (HYD-010)
             }
         }
         if (_channels.TryGetValue((Cell(y) << 32) + Cell(x), out List<int>? channels))
@@ -593,10 +607,11 @@ public sealed class TerrainDetail
                 {
                     e = Math.Min(e, surface + ((ground - surface) * rise));
                     bank = Math.Min(bank, beyond);
+                    water = beyond > 0 ? water : Math.Min(water, surface);
                 }
             }
         }
-        return (e, drain, bank);
+        return (e, water < double.MaxValue ? water : drain, bank); // in a river's water, that river drains it
     }
 
     // For a segment that reaches (x, y): how far up its side the point is (0 on its floor, smoothstep to 1 at its

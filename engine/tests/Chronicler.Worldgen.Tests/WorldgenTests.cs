@@ -534,6 +534,47 @@ public class RiverValleyTests
         }
         Assert.Equal(checkedPoints, lowest);
     }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(42)]
+    public void Ground_level_with_a_river_lies_beside_its_water(uint seed)
+    {
+        // Around every twelfth point of the eight longest courses, 40 pixels either way at 30 m pixels (zoom 8): under
+        // 2% of the land lies within 1 m of a river's surface yet over 150 m from its water (HYD-010: where valleys met,
+        // the higher tributary's surface made discs of 'river level' ground that drew as fen; that was over half).
+        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
+        const int Z = 8, Reach = 40;
+        double size = detail.World.Settings.Width / (1 << Z), pixel = size / TerrainDetail.TileSize;
+        var tiles = new Dictionary<(int, int), TerrainTile>();
+        int land = 0, stray = 0;
+        foreach (River river in detail.World.Rivers.OrderByDescending(r => r.Points.Length).Take(8))
+        {
+            for (int k = 0; k < river.Points.Length; k += 12 * Rivers.Stride)
+            {
+                for (int j = -Reach; j <= Reach; j += 2)
+                {
+                    for (int i = -Reach; i <= Reach; i += 2)
+                    {
+                        double x = river.Points[k] + (i * pixel), y = river.Points[k + 1] + (j * pixel);
+                        int tx = (int)(x / size), ty = (int)(y / size);
+                        if (x < 0 || y < 0 || tx >= 1 << Z || ty >= detail.Rows(Z))
+                        {
+                            continue;
+                        }
+                        if (!tiles.TryGetValue((tx, ty), out TerrainTile? tile))
+                        {
+                            tiles[(tx, ty)] = tile = detail.Tile(Z, tx, ty);
+                        }
+                        int p = ((int)((y - (ty * size)) / pixel) * TerrainDetail.TileSize) + (int)((x - (tx * size)) / pixel);
+                        land += tile.Cover[p] == Water.Land ? 1 : 0;
+                        stray += tile.Cover[p] == Water.Land && tile.Hand[p] < 1 && tile.Bank[p] > 150 ? 1 : 0;
+                    }
+                }
+            }
+        }
+        Assert.True(stray < 0.02 * land, $"{stray} of {land} land pixels are at river level over 150 m from the water");
+    }
 }
 
 public class RiverTests

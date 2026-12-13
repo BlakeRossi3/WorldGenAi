@@ -262,3 +262,9 @@ ran straight between cells. Instead, once per world, a grid of Spacing/6 floods 
 (priority flood: no pits) and rebuilds heights as slope ∝ 1/√(area drained), four times; the relief is that surface
 minus its blur, so a range keeps its mean height. ~0.2 s per world; tiles just read the grid. Ridged noise is kept
 for wavelengths ≤ 3 km only.
+
+## D-028: Height above drainage is measured to the lowest river that reaches a point (2026-12-13)
+Where valleys meet, a point is reached by several rivers' valleys. Measuring from the highest surface (as before) put
+the ground of a tributary's last valley piece at 'river level' in a disc around the confluence, and the shader drew
+those discs as fen and riverside forest. Water runs to the lowest river, so that is the drainage; in a river's own
+water, that river is.
