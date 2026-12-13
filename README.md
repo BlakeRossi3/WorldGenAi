@@ -32,12 +32,13 @@ pixi-viewport · GitHub Actions.
 ## Run it
 Prerequisites: .NET SDK 10, Node 22.
 ```bash
-# terminal 1: engine API
-cd engine && dotnet run --project src/Chronicler.Api
+# terminal 1: engine API on :5080 (Release: Debug builds make close-up tiles 2–4× slower)
+cd engine && dotnet run -c Release --project src/Chronicler.Api
 
-# terminal 2: web
+# terminal 2: web on :5173 (proxies /api to the engine)
 cd web && npm install && npm run dev     # open http://localhost:5173
 ```
+Scroll to zoom from the continent down to close-up terrain, drag to pan; `/w/<seed>` opens a world directly.
 CLI: `cd engine && dotnet run --project src/Chronicler.Cli -- gen --seed 42 --out world.json`
 
 ## Repository
