@@ -219,3 +219,16 @@ They draw as instanced quads with ten procedural crown forms in GLSL (spire, pin
 column, umbrella, coconut and date palm, shrub), lit like the hillshade, and a shadow pass casting each silhouette
 south-east. Coarser tiles paint the same cover as canopy colour, so the forest doesn't change when trees appear. The
 view now zooms to 15 cm a pixel. Floodplains rise at most ~8 m above their river, so banks are not walls.
+
+## D-023: Place names come from a naming language per world; the atlas names ranges after Imhof (Blake, 2026-12-13)
+Mountain ranges are connected areas of at least 12 mountain cells (Worldgen); naming them is the first Peoples code.
+Each world invents one naming language on its own stream `names` after [O'Leary](https://www.mewo2.com/notes/naming-language/):
+a sound inventory, one syllable shape, a spelling, a pool of morphemes that names reuse, and keyed morphemes ("mountain",
+"fire") so related places share a root. Added rules keep names readable (no doubled morpheme, a sibilant only before a
+voiceless stop, nasal or liquid, no three consonants in a row, 4–10 letters) and a short list blocks names of
+well-known fictional places. English generic terms frame the names ("Saktim Peaks", "Mount Tromnum"); some stand bare
+("Likpulnum"). In M3 each culture gets its own language and features are named in the tongue of who lives there. On
+the atlas, ranges are side-view peaks lit from the north-west, and range names follow Imhof
+([via Red Blob](https://www.redblobgames.com/blog/2024-08-20-labels-on-maps/)): spaced capitals along the range's
+principal axis, at most 40° steep, on an arc turning through at most 30° (Imhof: under 60°), at a constant size on
+screen, shown only where they fit and miss higher-ranked names, so detail grows with zoom.

@@ -278,6 +278,33 @@ public class GeographyTests
             Assert.All(Landmasses(world.Mesh, clean), size => Assert.True(size >= Geography.MinIslandCells));
         }
     }
+
+    [Theory]
+    [InlineData(1u)]
+    [InlineData(7u)]
+    [InlineData(42u)]
+    [InlineData(1337u)]
+    public void Ranges_are_whole_mountain_areas_largest_first_and_peak_at_their_highest(uint seed)
+    {
+        GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed));
+        Landform[] form = world.Land.Landforms;
+        IReadOnlyList<MountainRange> ranges = world.Land.Ranges;
+        Assert.NotEmpty(ranges);
+        Assert.Equal(ranges.OrderByDescending(r => r.Regions.Length), ranges);
+        var neighbors = new List<int>();
+        foreach (MountainRange range in ranges)
+        {
+            Assert.InRange(range.Regions.Length, Geography.MinRangeCells, int.MaxValue);
+            Assert.Equal(range.Regions.Max(r => world.Elevation[r]), world.Elevation[range.Peak]);
+            foreach (int r in range.Regions)
+            {
+                Assert.Equal(Landform.Mountains, form[r]);
+                neighbors.Clear();
+                world.Mesh.RegionsAroundRegion(r, neighbors);
+                Assert.All(neighbors.Where(n => n < form.Length && form[n] == Landform.Mountains), n => Assert.True(Array.BinarySearch(range.Regions, n) >= 0));
+            }
+        }
+    }
 }
 
 public class TerrainDetailTests

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Chronicler.Core;
 using Chronicler.Export.Contract;
 using Chronicler.Geometry;
+using Chronicler.Peoples;
 using Chronicler.Worldgen;
 
 namespace Chronicler.Export;
@@ -9,10 +10,12 @@ namespace Chronicler.Export;
 /// <summary>Maps generated worlds to the versioned JSON contract.</summary>
 public static class WorldExporter
 {
-    /// <summary>Builds the contract document for a world.</summary>
+    /// <summary>Builds the contract document for a world, naming its features (<see cref="Placenames"/>).</summary>
     public static WorldDocument ToDocument(GeneratedWorld world)
     {
         ArgumentNullException.ThrowIfNull(world);
+        Placenames names = Placenames.Name(world);
+        int boundary = world.Mesh.BoundaryRegionCount;
         return new WorldDocument(
             ContractInfo.SchemaVersion,
             EngineInfo.EngineVersion,
@@ -20,8 +23,9 @@ public static class WorldExporter
             new MapInfo(world.Settings.Width, world.Settings.Height, world.Settings.Spacing, Heightmap.SeaLevel, Hydrology.RiverFlux, world.Archetype,
                 TerrainDetail.KilometresPerUnit, TerrainDetail.MetresPerElevation, TerrainDetail.TileSize, TerrainDetail.MaxZoom, Math.Round(world.Climate.Snowline(0)), Math.Round(world.Climate.Snowline(1))),
             ToCellMesh(world),
-            [.. world.Volcanoes.Select(v => new VolcanoInfo(v.Region - world.Mesh.BoundaryRegionCount, v.Active))],
-            [.. world.Reefs.Select(r => r - world.Mesh.BoundaryRegionCount)],
+            [.. world.Land.Ranges.Select((r, i) => new RangeInfo(names.Ranges[i], [.. r.Regions.Select(c => c - boundary)], r.Peak - boundary, names.Peaks[i]))],
+            [.. world.Volcanoes.Select((v, i) => new VolcanoInfo(names.Volcanoes[i], v.Region - boundary, v.Active))],
+            [.. world.Reefs.Select(r => r - boundary)],
             [.. world.Rivers.Select(r => new RiverInfo([.. r.Points.Where((_, i) => i % Rivers.Stride != 3)]))]);
     }
 

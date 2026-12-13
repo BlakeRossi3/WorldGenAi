@@ -397,3 +397,35 @@ fade out once they are under 2–4 px apart instead of shimmering.
 ![Temperate forest and clearings, 1.8 m/px](devlog/2026-12-13-zoom004-temperate.jpg)
 
 **Next**: mountain icons and labels on the atlas; ZOOM-006 close-up polish (ground detail past z13).
+
+## 2026-12-13 (session 7, cont.) — Mountain icons and range names (RENDER-006)
+**Shipped**
+- The atlas draws relief the way an engraver would: side-view peaks over every mountain cell, lit from the north-west
+  with the south-east faces shaded and hatched, taller where the land is higher, snow-capped above the snowline;
+  low mounds over hills; one great peak at each range's summit and a drawn volcano (crater, lava and smoke when
+  active), each with clear ground before it. Forest symbols leave the mountains to the peaks.
+- Engine **0.19.0**, contract **v13**: `ranges` (name, cells, summit cell and name) and a `name` for each volcano.
+  Ranges are connected areas of ≥ 12 mountain cells. Names come from a naming language invented per world (D-023):
+  e.g. seed 42 "Likpulnum", "Saktim Peaks", "Leskutlom Range"; seed 7 "Plit Mountains", "Mount Liplam"; seed 5
+  "Sniwhûk Mountains". A first draft gave "Punpun", "Lô''a'", "Xorxorfzir"; the rules in D-023 fixed those.
+- Names on the map: range names in spaced capitals on a gentle arc along the range, constant size on screen, shrinking
+  to fit at the continent view and shown only where they fit and miss each other; summits and volcanoes in italics
+  with their height in metres below the peak, or beside it. Names fade out with the atlas.
+- Tests: engine 105 (ranges are whole mountain areas, largest first, peaking at their highest cell; names are new,
+  4–10 letters, fully spelled, different per world, deterministic); web 39 (relief marks only on hills and mountains,
+  north to south, summit tallest with a clearing, snow only above the snowline; arcs follow axes, clamp at 40°, bend
+  with the range but ease to 30°; letters centred and spaced).
+
+**Goldens**: engine **0.18.0 → 0.19.0** (world export gains ranges and names; tiles unchanged but for the header).
+
+**Review**: seeds 1, 7, 42 and 1337 at the continent view and zoomed to ~1 km and ~430 m a pixel. First pass:
+peaks every 6.5 units read as texture and hill marks as birds, so peaks are now 10 units apart and up to twice the
+size, hills sparser; range names at 50° and 60° of bend were hard to read, now 40° and 30°; a thick halo made a
+ribbon, now thinner and translucent; summit names lost every collision to the range name's whole bounding box, now
+each letter claims its own box and summit names try below, east, then west.
+
+![Seed 7 at the continent view](devlog/2026-12-13-relief-atlas.jpg)
+![Seed 1, the summit of the Sazh Mountains and the volcano Zuducsab, ~430 m/px](devlog/2026-12-13-relief-summit.jpg)
+
+**Next**: RENDER-003 atlas styling (paper texture, coast ripples), region and sea names (needs the M3 cultures for
+realms; seas and lakes could be named now), CLIM-003 seasonal weather.

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Chronicler.Peoples/Chronicler.Peoples.csproj" />
+  </ItemGroup>
+</Project>

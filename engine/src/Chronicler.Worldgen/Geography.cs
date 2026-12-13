@@ -17,6 +17,11 @@ public enum Landform : byte
     Plateau,
 }
 
+/// <summary>A mountain range: a connected area of mountains.</summary>
+/// <param name="Regions">Its regions, ascending.</param>
+/// <param name="Peak">Its highest region.</param>
+public sealed record MountainRange(int[] Regions, int Peak);
+
 /// <summary>Landmasses and distance to the coast, one entry per solid mesh region.</summary>
 /// <param name="Landmass">Landmass id per region, or -1 for ocean. Lakes belong to the land around them.
 /// Ids are ordered by size, so 0 is the largest landmass.</param>
@@ -24,7 +29,8 @@ public enum Landform : byte
 /// <param name="CoastDistance">Steps to the other side of the coastline: for land (and lakes) to the nearest ocean,
 /// for ocean to the nearest land. 1 means on the coast.</param>
 /// <param name="Landforms">Plains, hills, mountains or plateau for land; water otherwise.</param>
-public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes, int[] CoastDistance, Landform[] Landforms)
+/// <param name="Ranges">Mountain ranges, largest first.</param>
+public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes, int[] CoastDistance, Landform[] Landforms, IReadOnlyList<MountainRange> Ranges)
 {
     /// <summary>Islands smaller than this are sunk by <see cref="CleanCoast"/>.</summary>
     public const int MinIslandCells = 5;
@@ -38,6 +44,9 @@ public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes,
     // Raised land whose neighbors all lie within this much of it is flat; flat areas under MinPlateauCells are hills.
     private const float FlatRelief = 0.02f;
     private const int MinPlateauCells = 12;
+
+    /// <summary>Connected mountains of fewer regions than this are peaks, not a range.</summary>
+    public const int MinRangeCells = 12;
 
     /// <summary>Coral grows in ocean at most this many metres deep...</summary>
     public const double ReefDepth = 60;
@@ -72,7 +81,18 @@ public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes,
         int[] toOcean = Distances(mesh, r => cover[r] == Water.Ocean);
         int[] toLand = Distances(mesh, r => cover[r] != Water.Ocean);
         int[] coast = [.. Enumerable.Range(0, cover.Length).Select(r => cover[r] == Water.Ocean ? toLand[r] : toOcean[r])];
-        return new Geography(landmass, [.. bySize.Select(i => sizes[i])], coast, Classify(mesh, elevation, cover));
+        Landform[] forms = Classify(mesh, elevation, cover);
+        return new Geography(landmass, [.. bySize.Select(i => sizes[i])], coast, forms, FindRanges(mesh, elevation, forms));
+    }
+
+    private static MountainRange[] FindRanges(DualMesh mesh, float[] elevation, Landform[] forms)
+    {
+        int[] range = Label(mesh, r => forms[r] == Landform.Mountains, out List<int> sizes);
+        return [.. Enumerable.Range(0, sizes.Count).Where(i => sizes[i] >= MinRangeCells).OrderByDescending(i => sizes[i]).Select(i =>
+        {
+            int[] regions = [.. Enumerable.Range(0, range.Length).Where(r => range[r] == i)];
+            return new MountainRange(regions, regions.MaxBy(r => elevation[r]));
+        })];
     }
 
     private static Landform[] Classify(DualMesh mesh, float[] elevation, Water[] cover)

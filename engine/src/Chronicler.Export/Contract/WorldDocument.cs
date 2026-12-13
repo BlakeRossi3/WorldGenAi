@@ -14,6 +14,7 @@ public sealed record WorldDocument(
     [property: Description("World seed (unsigned 32-bit integer).")] uint Seed,
     [property: Description("Map dimensions and resolution.")] MapInfo Map,
     [property: Description("Voronoi cells of the map.")] CellMesh Mesh,
+    [property: Description("Mountain ranges, largest first.")] RangeInfo[] Ranges,
     [property: Description("Volcanoes, by cell.")] VolcanoInfo[] Volcanoes,
     [property: Description("Cells holding coral reefs (warm, shallow sea near land), ascending.")] int[] Reefs,
     [property: Description("River courses, source first.")] RiverInfo[] Rivers);
@@ -23,9 +24,18 @@ public sealed record WorldDocument(
 public sealed record RiverInfo(
     [property: Description("Flat [x, y, strength] triples. Strength is √(flux / riverFlux): 1 at a source, growing downstream; the river is min(300, 15 × strength) metres wide.")] double[] Points);
 
+/// <summary>A mountain range.</summary>
+[Description("A mountain range: a connected area of mountain cells.")]
+public sealed record RangeInfo(
+    [property: Description("Its name, e.g. \"Ossakar Mountains\".")] string Name,
+    [property: Description("Its cells, ascending.")] int[] Cells,
+    [property: Description("Cell of its summit, the highest of its cells.")] int Peak,
+    [property: Description("Name of its summit.")] string PeakName);
+
 /// <summary>A volcano.</summary>
 [Description("A volcano.")]
 public sealed record VolcanoInfo(
+    [property: Description("Its name.")] string Name,
     [property: Description("Cell of its peak.")] int Cell,
     [property: Description("Whether it can still erupt.")] bool Active);
 
@@ -67,5 +77,5 @@ public sealed record CellMesh(
 public static class ContractInfo
 {
     /// <summary>Current version of the JSON shape. Bump on any breaking or additive change to the records.</summary>
-    public const int SchemaVersion = 12;
+    public const int SchemaVersion = 13;
 }

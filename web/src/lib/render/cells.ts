@@ -148,6 +148,19 @@ export function stipple(mesh: CellMesh, cells: number[], spacing: number): numbe
 	return dots;
 }
 
+/** 1 for each land cell touching water (a polygon corner shared with a water cell), else 0. */
+export function coastalCells(mesh: CellMesh): Uint8Array {
+	const corners = (cell: number) =>
+		mesh.cellVertices.slice(mesh.cellOffsets[cell], mesh.cellOffsets[cell + 1]);
+	const wet = new Uint8Array(mesh.vertexCount);
+	for (let cell = 0; cell < mesh.cellCount; cell++)
+		if (mesh.water[cell]) for (const v of corners(cell)) wet[v] = 1;
+	const coastal = new Uint8Array(mesh.cellCount);
+	for (let cell = 0; cell < mesh.cellCount; cell++)
+		coastal[cell] = !mesh.water[cell] && corners(cell).some((v) => wet[v]) ? 1 : 0;
+	return coastal;
+}
+
 /** A well-mixed unsigned 32-bit hash of up to three integers. */
 export function hash(a: number, b: number, c = 0): number {
 	let h = Math.imul(a, 0x27d4eb2d) ^ Math.imul(b, 0x165667b1) ^ Math.imul(c, 0x9e3779b1);

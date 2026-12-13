@@ -1,6 +1,6 @@
 import { Geometry, Graphics, Mesh, Shader } from 'pixi.js';
 import type { CellMesh } from '#lib/data/contract.ts';
-import { stipple } from './cells.ts';
+import { coastalCells, stipple } from './cells.ts';
 import { atlas } from './palette.ts';
 
 /** Biome ids of the contract. */
@@ -13,6 +13,8 @@ const enum B {
 	Rain = 11,
 	Marsh = 12
 }
+
+const mountains = (mesh: CellMesh, cell: number) => mesh.landform[cell] === 3;
 
 const rgb = (c: number) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
 
@@ -111,17 +113,10 @@ export function washMesh(mesh: CellMesh): Mesh<Geometry, Shader> {
  * Atlas symbols for biomes, drawn in ink like an engraver's: clustered trees in forests (conifers in boreal and
  * temperate rain forest), lone trees on savanna, tufts in marsh. Points come from one jittered lattice per kind
  * (stipple), sorted north to south so nearer trees overlap farther ones; on coastal cells only near the site, so no
- * symbol hangs over the noisy shore.
+ * symbol hangs over the noisy shore. Mountains carry relief symbols instead (relief.ts).
  */
 export function biomeSymbols(mesh: CellMesh): Graphics {
-	const coastal = new Uint8Array(mesh.cellCount);
-	const wet = new Uint8Array(mesh.vertexCount);
-	const corners = (cell: number) =>
-		mesh.cellVertices.slice(mesh.cellOffsets[cell], mesh.cellOffsets[cell + 1]);
-	for (let cell = 0; cell < mesh.cellCount; cell++)
-		if (mesh.water[cell]) for (const v of corners(cell)) wet[v] = 1;
-	for (let cell = 0; cell < mesh.cellCount; cell++)
-		coastal[cell] = corners(cell).some((v) => wet[v]) ? 1 : 0;
+	const coastal = coastalCells(mesh);
 
 	const kinds: [number[], number, 'conifer' | 'tree' | 'tuft'][] = [
 		[[B.Boreal, B.TemperateRain], 6, 'conifer'],
@@ -132,7 +127,7 @@ export function biomeSymbols(mesh: CellMesh): Graphics {
 	const symbols: [number, number, 'conifer' | 'tree' | 'tuft'][] = [];
 	for (const [biomes, spacing, kind] of kinds) {
 		for (let cell = 0; cell < mesh.cellCount; cell++) {
-			if (mesh.water[cell] || !biomes.includes(mesh.biome[cell])) continue;
+			if (mesh.water[cell] || mountains(mesh, cell) || !biomes.includes(mesh.biome[cell])) continue;
 			const dots = stipple(mesh, [cell], spacing);
 			const [sx, sy] = [mesh.sites[cell * 2], mesh.sites[cell * 2 + 1]];
 			for (let i = 0; i < dots.length; i += 2)

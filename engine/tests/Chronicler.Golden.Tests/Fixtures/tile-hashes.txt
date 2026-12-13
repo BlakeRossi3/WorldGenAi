@@ -1,4 +1,4 @@
-# z x y sha256(tile) for seed 42 — engine 0.18.0
+# z x y sha256(tile) for seed 42 — engine 0.19.0
 0 0 0 5d0dc52d5efff16a6f54e9e670fdc79ba4e2bcb492632e9b574fa0041decaccc
 4 7 4 e7efa44f12f54c6ee4aa586b1ff680ce21606405cd7a6b0e3db9fd1a36116130
 9 260 160 f00ee18ff9b2263b125ad8d6feca14b0cde5040b62371fc1d03006abfc5e9da4

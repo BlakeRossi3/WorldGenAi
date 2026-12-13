@@ -3,6 +3,8 @@ import { Viewport } from 'pixi-viewport';
 import type { WorldDocument } from '#lib/data/contract.ts';
 import { atlas } from './palette.ts';
 import { biomeSymbols, washMesh } from './biomes.ts';
+import { MapLabels } from './labels.ts';
+import { reliefSymbols } from './relief.ts';
 import { cellEdges, cellPolygon, edgeKey, noisyShores, stipple } from './cells.ts';
 import { closeUpFade, TileLayer, tileZoom } from './TileLayer.ts';
 import { riverGeometry, riverMeshes, riverStrips, WaterClock } from './water.ts';
@@ -48,7 +50,13 @@ export class MapRenderer {
 		viewport.clampZoom({ minScale: 0.2, maxScale: (map.kilometresPerUnit * 1000) / 0.15 });
 		const atlasTerrain = this.terrain(world, showMesh);
 		const closeUp = this.closeUp(world);
-		viewport.addChild(atlasTerrain, closeUp, frame(width, height));
+		// Pixi draws text with whatever font is ready; wait for the map faces so names aren't set in a fallback.
+		await Promise.all(
+			['17px "EB Garamond"', 'italic 15px "EB Garamond"'].map((f) => document.fonts.load(f))
+		);
+		if (this.destroyed) return this.app.destroy(true);
+		const labels = new MapLabels(world);
+		viewport.addChild(atlasTerrain, closeUp, labels.container, frame(width, height));
 		this.app.stage.addChild(viewport);
 		this.viewport = viewport;
 		this.fit();
@@ -71,6 +79,9 @@ export class MapRenderer {
 			const fade = closeUpFade((map.kilometresPerUnit * 1000) / viewport.scale.x);
 			closeUp.alpha = fade;
 			closeUp.visible = fade > 0;
+			labels.container.alpha = 1 - fade;
+			labels.container.visible = fade < 1;
+			if (labels.container.visible) labels.update(viewport.scale.x);
 			if (!closeUp.visible) return;
 			this.tiles?.update(viewport.getVisibleBounds(), scale);
 			const z = tileZoom(map, scale);
@@ -157,18 +168,17 @@ export class MapRenderer {
 
 		const mask = new Graphics().rect(0, 0, map.width, map.height).fill(0xffffff);
 		const terrain = new Container();
-		// Placeholder volcano marks until the M2 icon set: an inked cone, glowing at the top when active.
-		const volcanoes = new Graphics();
-		for (const { cell, active } of world.volcanoes) {
-			const [x, y] = [mesh.sites[cell * 2], mesh.sites[cell * 2 + 1]];
-			volcanoes
-				.poly([x - 7, y + 5, x - 2, y - 5, x + 2, y - 5, x + 7, y + 5])
-				.fill(atlas.landform[3])
-				.stroke({ width: 1.2, color: atlas.ink });
-			if (active) volcanoes.circle(x, y - 7, 2).fill(atlas.lava);
-		}
-
-		terrain.addChild(reefs, wash, land, biomeSymbols(mesh), rivers, shore, volcanoes, lines, mask);
+		terrain.addChild(
+			reefs,
+			wash,
+			land,
+			biomeSymbols(mesh),
+			rivers,
+			shore,
+			reliefSymbols(world),
+			lines,
+			mask
+		);
 		terrain.mask = mask;
 		return terrain;
 	}
