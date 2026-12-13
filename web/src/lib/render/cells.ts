@@ -148,8 +148,9 @@ export function stipple(mesh: CellMesh, cells: number[], spacing: number): numbe
 	return dots;
 }
 
-function hash(a: number, b: number): number {
-	let h = Math.imul(a, 0x27d4eb2d) ^ Math.imul(b, 0x165667b1);
+/** A well-mixed unsigned 32-bit hash of up to three integers. */
+export function hash(a: number, b: number, c = 0): number {
+	let h = Math.imul(a, 0x27d4eb2d) ^ Math.imul(b, 0x165667b1) ^ Math.imul(c, 0x9e3779b1);
 	h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
 	return (h ^ (h >>> 13)) >>> 0;
 }

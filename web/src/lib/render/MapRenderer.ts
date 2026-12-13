@@ -43,9 +43,9 @@ export class MapRenderer {
 			events: this.app.renderer.events
 		});
 		viewport.drag().pinch().wheel({ smooth: 4 }).decelerate({ friction: 0.92 });
-		// Down to under a metre per screen pixel: houses-size detail.
+		// Down to 15 cm per screen pixel, past the finest tiles: close enough to see each tree's form.
 		const map = world.map;
-		viewport.clampZoom({ minScale: 0.2, maxScale: (map.kilometresPerUnit * 1000) / 0.8 });
+		viewport.clampZoom({ minScale: 0.2, maxScale: (map.kilometresPerUnit * 1000) / 0.15 });
 		const atlasTerrain = this.terrain(world, showMesh);
 		const closeUp = this.closeUp(world);
 		viewport.addChild(atlasTerrain, closeUp, frame(width, height));

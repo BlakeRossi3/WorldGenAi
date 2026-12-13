@@ -349,9 +349,39 @@ public class TerrainDetailTests
             double x = river.Points[k], y = river.Points[k + 1];
             int tx = (int)(x / size), ty = (int)(y / size);
             int i = (int)((x - (tx * size)) / pixel) + 1, j = (int)((y - (ty * size)) / pixel) + 1;
-            float bed = Detail.Tile(Z, tx, ty).Elevation[(j * N) + i];
+            TerrainTile tile = Detail.Tile(Z, tx, ty);
+            float bed = tile.Elevation[(j * N) + i];
             Assert.True(bed <= (float)river.Points[k + 3], $"bed {bed} above the surface {river.Points[k + 3]} at ({x}, {y})");
+
+            // The river is the drainage there: in its water, at most a metre above it.
+            int p = ((j - 1) * TerrainDetail.TileSize) + i - 1;
+            Assert.Equal(0, tile.Bank[p]);
+            Assert.InRange(tile.Hand[p], 0, 1);
         }
+    }
+
+    [Fact]
+    public void Rain_follows_the_climate_and_banks_end_at_their_reach()
+    {
+        GeneratedWorld world = Detail.World;
+        const int Z = 3;
+        double pixel = world.Settings.Width / (1 << Z) / TerrainDetail.TileSize;
+        var errors = new List<double>();
+        for (int r = world.Mesh.BoundaryRegionCount; r < world.Mesh.SolidRegionCount; r += 7)
+        {
+            Vec2 site = world.Mesh.RegionPosition(r);
+            int px = (int)(site.X / pixel), py = (int)(site.Y / pixel);
+            if (py / TerrainDetail.TileSize != 1 || px / TerrainDetail.TileSize > 2)
+            {
+                continue;
+            }
+            TerrainTile tile = Detail.Tile(Z, px / TerrainDetail.TileSize, 1);
+            int p = ((py % TerrainDetail.TileSize) * TerrainDetail.TileSize) + (px % TerrainDetail.TileSize);
+            errors.Add(Math.Abs(tile.Rain[p] - world.Climate.Rainfall[r]) / Math.Max(100, world.Climate.Rainfall[r]));
+            Assert.True(tile.Bank[p] <= TerrainTile.BankReach || double.IsPositiveInfinity(tile.Bank[p]));
+        }
+        errors.Sort();
+        Assert.True(errors.Count > 100 && errors[errors.Count / 2] < 0.1, $"median rain error {errors[errors.Count / 2]:P0}");
     }
 }
 

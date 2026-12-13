@@ -10,11 +10,15 @@ import {
 import type { MapInfo } from '#lib/data/contract.ts';
 import { fetchTile } from '#lib/data/tiles.ts';
 import { shadeTile, waterData } from './terrainShade.ts';
+import { treeMeshes } from './trees.ts';
+import { plantTrees } from './vegetation.ts';
 import { tileMesh, type WaterClock } from './water.ts';
 
 interface Tile {
 	land: Sprite;
 	water: Mesh<Geometry, Shader>;
+	/** Shadows and crowns, on the finest tiles. */
+	trees: Mesh<Geometry, Shader>[];
 	z: number;
 	x: number;
 	y: number;
@@ -37,7 +41,8 @@ export function closeUpFade(metresPerPixel: number): number {
  * requests that scroll away; keeps coarser tiles underneath as placeholders until the detail arrives.
  *
  * Each tile draws its land, then (above anything at zIndex 3z + 1, such as rivers) its animated sea and lakes, so the
- * sea covers whatever runs into it: zIndex 3z and 3z + 2 for tile zoom z keep finer tiles above coarser ones.
+ * sea covers whatever runs into it: zIndex 3z and 3z + 2 for tile zoom z keep finer tiles above coarser ones. Tiles at
+ * the deepest zoom also grow trees (D-022): every tile's shadows, then every tile's crowns, above everything else.
  */
 export class TileLayer {
 	readonly container = new Container({ sortableChildren: true });
@@ -108,13 +113,13 @@ export class TileLayer {
 				const metresPerUnit = this.map.kilometresPerUnit * 1000;
 				const { height, snowlineNorth: north, snowlineSouth: south } = this.map;
 				const snowline = (mapY: number) => north + ((south - north) * mapY) / height;
-				const land = texture(
-					shadeTile(tile, this.map, (size / this.map.tileSize) * metresPerUnit, [
-						snowline(y * size),
-						snowline((y + 1) * size)
-					]),
-					this.map.tileSize
-				);
+				const lines: [number, number] = [snowline(y * size), snowline((y + 1) * size)];
+				const [x0, y0, pixel] = [
+					x * size * metresPerUnit,
+					y * size * metresPerUnit,
+					(size / this.map.tileSize) * metresPerUnit
+				];
+				const land = texture(shadeTile(tile, this.map, x0, y0, pixel, lines), this.map.tileSize);
 				const water = texture(waterData(tile, this.map), this.map.tileSize);
 				const sprite = new Sprite({
 					texture: land,
@@ -127,7 +132,26 @@ export class TileLayer {
 				sprite.zIndex = 3 * z;
 				mesh.zIndex = 3 * z + 2;
 				this.container.addChild(sprite, mesh);
-				this.tiles.set(key, { land: sprite, water: mesh, z, x: x * size, y: y * size, size });
+				const planted =
+					z === this.map.maxZoom
+						? plantTrees(tile, this.map, x0, y0, pixel, lines, this.seed)
+						: null;
+				const trees = planted?.length
+					? treeMeshes(this.clock, planted, x * size, y * size, metresPerUnit)
+					: [];
+				trees.forEach((m, k) => {
+					m.zIndex = 3 * z + 3 + k;
+					this.container.addChild(m);
+				});
+				this.tiles.set(key, {
+					land: sprite,
+					water: mesh,
+					trees,
+					z,
+					x: x * size,
+					y: y * size,
+					size
+				});
 			})
 			.catch(() => {
 				if (this.pending.get(key) === request) this.pending.delete(key);
@@ -137,8 +161,13 @@ export class TileLayer {
 	private remove(key: string): void {
 		const tile = this.tiles.get(key);
 		if (!tile) return;
-		const { land, water } = tile;
+		const { land, water, trees } = tile;
 		const textures = [land.texture.source, water.shader?.resources.uWater as { destroy(): void }];
+		trees[0]?.geometry.destroy();
+		for (const m of trees) {
+			m.shader?.destroy();
+			m.destroy();
+		}
 		land.destroy();
 		water.shader?.destroy();
 		water.geometry.destroy();

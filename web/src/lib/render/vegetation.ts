@@ -1,0 +1,500 @@
+import type { MapInfo } from '#lib/data/contract.ts';
+import type { TerrainTile } from '#lib/data/tiles.ts';
+import { hash } from './cells.ts';
+
+/**
+ * What grows where at close zoom (D-022). The engine's climate decides the mean tree cover a spot allows (the same
+ * limits as its biomes); stands, groves and clearings break it up; each tree on a global lattice picks a species by
+ * how well its niche fits (temperature, rainfall, how close it stands to water) and grows its own crown from a hash.
+ * Everything is a pure function of position, so tiles agree along their edges and a world always grows the same
+ * forest.
+ */
+
+/** Conditions at one spot of ground. */
+export interface Ground {
+	/** Position on the map, metres. */
+	x: number;
+	y: number;
+	/** 0 land, 1 ocean, 2 lake. */
+	water: number;
+	/** Mean annual temperature, °C. */
+	t: number;
+	/** Annual rainfall, mm. */
+	rain: number;
+	/** Height above the nearest river or lake, metres (Infinity if none is near). */
+	hand: number;
+	/** Distance from a river's water, metres (Infinity beyond 25 m). */
+	bank: number;
+	/** Height above sea level, metres. */
+	metres: number;
+	/** Rise over run. */
+	slope: number;
+	/** Snow cover, 0–1. */
+	snow: number;
+}
+
+/** Crown forms the tree shader draws (trees.ts). */
+export const Shape = {
+	conifer: 0, // spire: a star of branch tips around a bright apex
+	pine: 1, // open tufts of needles with branches between
+	lobed: 2, // a dome of leafy lobes
+	lacy: 3, // small lobes with sky between
+	willow: 4, // soft, streaked with drooping twigs
+	column: 5, // narrow and tall: cypress, poplar
+	umbrella: 6, // flat-topped and wide: acacia, stone pine
+	palm: 7, // feathered fronds that arch and droop
+	shrub: 8,
+	datePalm: 9 // many stiff fronds
+} as const;
+
+interface Species {
+	shape: number;
+	/** Crown radius range, metres. */
+	radius: [number, number];
+	/** Height range, metres. */
+	height: [number, number];
+	/** Sunlit foliage, 0xRRGGBB. */
+	colour: number;
+	/** Chance (0–1) a tree is in flower. */
+	bloom?: number;
+	/** How well the spot suits it; weights between species. */
+	niche: (g: Ground) => number;
+}
+
+export const clamp = (t: number) => Math.min(1, Math.max(0, t));
+const smooth = (t: number) => {
+	const u = clamp(t);
+	return u * u * (3 - 2 * u);
+};
+// 1 within [b, c], 0 outside [a, d], smooth between.
+const band = (v: number, a: number, b: number, c: number, d: number) =>
+	smooth((v - a) / (b - a)) * (1 - smooth((v - c) / (d - c)));
+
+/** Rainfall (mm) below which land is desert, and below which it is grassland or savanna, at `t` °C: Biomes.cs. */
+export const dryLimit = (t: number) => 250 + 12 * Math.max(0, t);
+export const grassLimit = (t: number) => 500 + 25 * Math.max(0, t);
+
+/** Ground a river or lake keeps wet: up to a metre above it, or a few metres from a river's edge; none from 6 m
+ * above or 20 m away. */
+export const riparian = (g: Ground) =>
+	Math.max(1 - smooth((g.hand - 1) / 5), 1 - smooth((g.bank - 4) / 16));
+
+/** Marsh: flat ground barely above the water in a wet climate. */
+export const marsh = (g: Ground) =>
+	(1 - smooth((g.hand - 0.5) / 1.5)) *
+	(1 - smooth((g.slope - 0.02) / 0.04)) *
+	smooth((g.rain - 500) / 300);
+
+/** Mangrove: tropical tidal flats with plenty of rain, on some stretches of coast and not others. */
+export function mangrove(g: Ground): number {
+	const m =
+		smooth((g.t - 22) / 2) *
+		smooth((g.rain - 1300) / 400) *
+		(1 - smooth((g.metres - 1.5) / 1.5)) *
+		(1 - smooth((g.slope - 0.03) / 0.05));
+	return m && m * smooth((noise(g.x / 900, g.y / 900, 7) - 0.45) / 0.15);
+}
+
+/** Sand at the water's edge (not where mangroves grow). */
+export const beach = (g: Ground) => g.water === 0 && g.metres < 4 && mangrove(g) < 0.5;
+
+// Species by region, from forestry and ecology references (D-022): tall dark spires in the cold north, broad domes in
+// temperate forest, cypress, olive and stone pine where it is warm and dry, palms on warm coasts and at desert water,
+// acacias on the savanna, layered rainforest with rare giant emergents, willows and poplars along rivers.
+const species: Species[] = [
+	// Boreal and mountain conifers.
+	{
+		shape: Shape.conifer,
+		radius: [1.4, 2.5],
+		height: [16, 32],
+		colour: 0x2b4636,
+		niche: (g) => band(g.t, -4, -1, 4, 9) * smooth((g.rain - 300) / 200)
+	},
+	{
+		shape: Shape.conifer,
+		radius: [1.6, 2.8],
+		height: [22, 38],
+		colour: 0x284a3e,
+		niche: (g) => band(g.t, -2, 2, 9, 14) * smooth((g.rain - 800) / 500)
+	},
+	{
+		shape: Shape.conifer,
+		radius: [1.4, 2.3],
+		height: [14, 26],
+		colour: 0x6c8044,
+		niche: (g) => 0.35 * band(g.t, -4, -2, 2, 6)
+	},
+	{
+		shape: Shape.pine,
+		radius: [2, 3.4],
+		height: [15, 28],
+		colour: 0x48603a,
+		niche: (g) => 0.8 * band(g.t, -3, 0, 12, 18) * (1 - 0.6 * smooth((g.rain - 900) / 600))
+	},
+	{
+		shape: Shape.lacy,
+		radius: [1.6, 2.8],
+		height: [12, 22],
+		colour: 0x6f8443,
+		niche: (g) => 0.3 * band(g.t, -3, -1, 9, 13)
+	},
+	// Krummholz: stunted conifers at the treeline.
+	{
+		shape: Shape.conifer,
+		radius: [0.7, 1.4],
+		height: [1.5, 4],
+		colour: 0x2f4634,
+		niche: (g) => 3 * band(g.t, -3.5, -2.8, -2.2, -1.5)
+	},
+	// Temperate broadleaves: oak, beech, maple.
+	{
+		shape: Shape.lobed,
+		radius: [3.5, 6.5],
+		height: [16, 28],
+		colour: 0x3e5c2b,
+		niche: (g) => band(g.t, 5, 8, 15, 19) * band(g.rain, 450, 650, 1500, 2200)
+	},
+	{
+		shape: Shape.lobed,
+		radius: [3.5, 6],
+		height: [22, 35],
+		colour: 0x4c6c2e,
+		niche: (g) => band(g.t, 4, 7, 12, 15) * smooth((g.rain - 700) / 400)
+	},
+	{
+		shape: Shape.lobed,
+		radius: [3, 5],
+		height: [16, 26],
+		colour: 0x587530,
+		niche: (g) => 0.6 * band(g.t, 3, 6, 14, 18)
+	},
+	// Along rivers and lakes: willow, alder, poplar.
+	{
+		shape: Shape.willow,
+		radius: [2.5, 4.5],
+		height: [8, 16],
+		colour: 0x83936a,
+		niche: (g) => 2.5 * riparian(g) * band(g.t, -3, 0, 22, 27)
+	},
+	{
+		shape: Shape.lobed,
+		radius: [2, 3.5],
+		height: [12, 20],
+		colour: 0x3b5632,
+		niche: (g) => 1.5 * riparian(g) * band(g.t, -2, 1, 14, 18)
+	},
+	{
+		shape: Shape.column,
+		radius: [1.4, 2.2],
+		height: [20, 30],
+		colour: 0x5d7c3a,
+		niche: (g) => 1.2 * riparian(g) * band(g.t, 4, 8, 18, 23)
+	},
+	// Warm and dry: cypress, holm oak, olive, stone pine.
+	{
+		shape: Shape.column,
+		radius: [0.9, 1.5],
+		height: [10, 20],
+		colour: 0x2a3b2b,
+		niche: (g) => 0.8 * band(g.t, 11, 14, 20, 23) * band(g.rain, 250, 400, 900, 1200)
+	},
+	{
+		shape: Shape.lobed,
+		radius: [2.5, 4.5],
+		height: [8, 16],
+		colour: 0x3e4c2e,
+		niche: (g) => band(g.t, 11, 13, 19, 22) * band(g.rain, 350, 500, 1000, 1300)
+	},
+	{
+		shape: Shape.lacy,
+		radius: [2, 3.5],
+		height: [5, 9],
+		colour: 0x7c8466,
+		niche: (g) => 0.9 * band(g.t, 13, 15, 21, 24) * band(g.rain, 250, 350, 800, 1100)
+	},
+	{
+		shape: Shape.umbrella,
+		radius: [3.5, 6],
+		height: [12, 20],
+		colour: 0x475a30,
+		niche: (g) => 0.5 * band(g.t, 12, 14, 19, 22) * band(g.rain, 300, 450, 900, 1200)
+	},
+	// Tropical forest, flowering now and then; giant emergents over the rainforest; palms in its understorey.
+	{
+		shape: Shape.lobed,
+		radius: [4, 8],
+		height: [25, 40],
+		colour: 0x2f5b28,
+		bloom: 0.015,
+		niche: (g) => band(g.t, 16, 20, 40, 45) * smooth((g.rain - 800) / 400)
+	},
+	{
+		shape: Shape.lobed,
+		radius: [9, 14],
+		height: [45, 60],
+		colour: 0x3e6d2f,
+		bloom: 0.04,
+		niche: (g) => 0.06 * band(g.t, 19, 22, 40, 45) * smooth((g.rain - 1600) / 400)
+	},
+	{
+		shape: Shape.palm,
+		radius: [2.5, 4],
+		height: [8, 16],
+		colour: 0x4c7b2f,
+		niche: (g) => 0.25 * band(g.t, 19, 22, 40, 45) * smooth((g.rain - 1400) / 400)
+	},
+	{
+		shape: Shape.lobed,
+		radius: [2, 3.5],
+		height: [6, 12],
+		colour: 0x2f4c27,
+		niche: (g) => 30 * mangrove(g)
+	},
+	// Savanna: umbrella acacias.
+	{
+		shape: Shape.umbrella,
+		radius: [3, 6.5],
+		height: [5, 11],
+		colour: 0x6d723b,
+		niche: (g) => band(g.t, 15, 19, 40, 45) * band(g.rain, 200, 350, 1000, 1400)
+	},
+	// Coconut palms on warm coasts; date palms where water crosses hot dry land.
+	{
+		shape: Shape.palm,
+		radius: [3.5, 5],
+		height: [15, 25],
+		colour: 0x6f8c2e,
+		niche: (g) =>
+			4 * smooth((g.t - 20) / 3) * smooth((g.rain - 700) / 500) * (1 - smooth((g.metres - 4) / 14))
+	},
+	{
+		shape: Shape.datePalm,
+		radius: [3, 4.5],
+		height: [10, 20],
+		colour: 0x6f7651,
+		niche: (g) => 3 * smooth((g.t - 16) / 4) * (1 - smooth((g.rain - 500) / 300)) * riparian(g)
+	},
+	// Scrub: desert bushes and maquis.
+	{
+		shape: Shape.shrub,
+		radius: [0.7, 1.8],
+		height: [1, 3],
+		colour: 0x4f5733,
+		niche: (g) =>
+			(0.03 + 2 * (1 - smooth((g.rain - dryLimit(g.t)) / (grassLimit(g.t) - dryLimit(g.t))))) *
+			(1 - 0.8 * riparian(g))
+	}
+];
+
+/** Smooth value noise in [0, 1) on a unit lattice, one pattern per `salt`. */
+export function noise(x: number, y: number, salt: number): number {
+	const i = Math.floor(x);
+	const j = Math.floor(y);
+	const u = smooth(x - i);
+	const v = smooth(y - j);
+	const a = hash(i, j, salt);
+	const b = hash(i + 1, j, salt);
+	const c = hash(i, j + 1, salt);
+	const top = a + (b - a) * u;
+	return (top + (c + (hash(i + 1, j + 1, salt) - c) * u - top) * v) / 4294967296;
+}
+
+/** Mean annual temperature (°C) at `metres` above sea level where the snowline stands at `line` (D-020). */
+export const temperature = (line: number, metres: number) =>
+	-6 + (6.5 * (line - Math.max(0, metres))) / 1000;
+
+/**
+ * Reads interior pixel (i, j) of a tile into `g`: `x0`, `y0` is the tile's corner and `pixel` its pixel size, in
+ * metres; `line` is the snowline at that row.
+ */
+export function readGround(
+	tile: TerrainTile,
+	map: MapInfo,
+	x0: number,
+	y0: number,
+	pixel: number,
+	line: number,
+	i: number,
+	j: number,
+	g: Ground
+): Ground {
+	const size = map.tileSize;
+	const n = size + 2;
+	const c = (j + 1) * n + i + 1;
+	const p = j * size + i;
+	const e = tile.elevation;
+	const k = map.metresPerElevation / (2 * pixel);
+	const dx = (e[c + 1] - e[c - 1]) * k;
+	const dy = (e[c + n] - e[c - n]) * k;
+	g.x = x0 + (i + 0.5) * pixel;
+	g.y = y0 + (j + 0.5) * pixel;
+	g.water = tile.cover[p];
+	g.metres = (e[c] - map.seaLevel) * map.metresPerElevation;
+	g.slope = Math.sqrt(dx * dx + dy * dy);
+	g.t = temperature(line, g.metres);
+	g.rain = tile.rain[p] * 16;
+	g.hand = tile.hand[p] === 255 ? Infinity : tile.hand[p];
+	g.bank = tile.bank[p] === 255 ? Infinity : tile.bank[p] / 10;
+	// Snow lies up to 500 m lower on shaded north faces, and not on cliffs.
+	g.snow =
+		clamp((g.metres - line + 150 + 500 * clamp(dy)) / 300) * (1 - clamp((g.slope - 0.9) / 0.5));
+	return g;
+}
+
+/** An empty Ground to read into. */
+export const ground = (): Ground => ({
+	x: 0,
+	y: 0,
+	water: 0,
+	t: 0,
+	rain: 0,
+	hand: 0,
+	bank: 0,
+	metres: 0,
+	slope: 0,
+	snow: 0
+});
+
+/**
+ * Mean tree cover (0–1) the climate and the ground allow: desert scrub, scattered trees on grassland, savanna
+ * woodland, closed forest once rain passes the grassland limit; galleries along rivers, fewer trees in marshes, none
+ * above the treeline, on cliffs, under snow, in water or on beaches (except palms on warm ones).
+ */
+export function canopy(g: Ground): number {
+	if (g.water !== 0 || g.bank < 1.5) return 0;
+	if (beach(g)) return 0.3 * smooth((g.t - 20) / 3) * smooth((g.rain - 700) / 500);
+	const dry = dryLimit(g.t);
+	const grass = grassLimit(g.t);
+	const open = g.t < 18 ? 0.06 : 0.22;
+	let c =
+		g.rain < dry
+			? (0.05 * g.rain) / dry
+			: g.rain < grass
+				? open * (0.4 + (0.6 * (g.rain - dry)) / (grass - dry))
+				: open + (1 - open) * smooth((g.rain - grass) / (0.4 * grass));
+	const mangal = mangrove(g);
+	c = Math.max(c, 0.85 * riparian(g), mangal);
+	c *= 1 - 0.6 * marsh(g) * (1 - mangal);
+	return (
+		c * smooth((g.t + 2.5) / 3) * (1 - smooth((g.slope - 0.7) / 0.7)) * (1 - smooth(g.snow / 0.3))
+	);
+}
+
+/**
+ * Tree cover at the spot: `canopy` scattered into denser and thinner patches (groves on grassland and savanna, thickets
+ * and thinner stands in forest) and opened by occasional clearings, a pattern that fades back to the mean on pixels
+ * coarser than a few tens of metres (`pixel`, metres), where it could only alias.
+ */
+export function cover(g: Ground, pixel: number): number {
+	const c = canopy(g);
+	const detail = 1 - smooth((pixel - 8) / 40);
+	if (c === 0 || detail === 0) return c;
+	const n = 0.65 * noise(g.x / 140, g.y / 140, 1) + 0.35 * noise(g.x / 35, g.y / 35, 2) - 0.5;
+	const clearing = smooth((0.2 - noise(g.x / 260, g.y / 260, 3)) / 0.06);
+	const local = clamp(c + (0.25 + 1.2 * c * (1 - c)) * 2 * n) * (1 - 0.85 * clearing);
+	return c + (local - c) * detail;
+}
+
+/** Metres between neighbouring points of the lattice trees grow on. */
+export const SPACING = 3.2;
+
+/** Floats per tree in plantTrees' output. */
+export const TREE_STRIDE = 12;
+
+/**
+ * The trees on a tile: a candidate on every point of one global hex lattice (SPACING metres, jittered), kept with the
+ * tile's cover there (thinned for big crowns, so they don't pile up), choosing a species by niche × a grove pattern
+ * per species, and its size, lean, colour and form from a hash of the point and the world `seed`. `x0`, `y0` is the
+ * tile's corner and `pixel` its pixel size in metres; `snowline` as for shadeTile.
+ *
+ * Returns TREE_STRIDE floats a tree, shortest first (so taller crowns draw over lower ones): x, y (metres from the
+ * tile's corner), crown radius, height, shape, form seed (0–1), lean x, y (metres the crown stands off its trunk's
+ * base), r, g, b (0–1), bloom (0 none, else 1–4 a flower colour).
+ */
+export function plantTrees(
+	tile: TerrainTile,
+	map: MapInfo,
+	x0: number,
+	y0: number,
+	pixel: number,
+	snowline: [number, number],
+	seed: number
+): Float32Array {
+	const size = map.tileSize;
+	const width = size * pixel;
+	const row = SPACING * 0.866;
+	const cell = SPACING * row;
+	const g = ground();
+	const weights = new Float64Array(species.length);
+	const trees: number[][] = [];
+	for (let r = Math.floor(y0 / row) - 1; r * row < y0 + width + row; r++) {
+		for (let q = Math.floor(x0 / SPACING) - 1; q * SPACING < x0 + width + SPACING; q++) {
+			const h1 = hash(q, r, seed);
+			const h2 = hash(h1, 1, seed);
+			const h3 = hash(h1, 2, seed);
+			const u = (h: number, k: number) => ((h >>> (16 * k)) & 0xffff) / 65536;
+			const x = (q + (r & 1) * 0.5 + (u(h1, 0) - 0.5) * 0.7) * SPACING;
+			const y = (r + (u(h1, 1) - 0.5) * 0.7) * row;
+			const [i, j] = [Math.floor((x - x0) / pixel), Math.floor((y - y0) / pixel)];
+			if (i < 0 || j < 0 || i >= size || j >= size) continue;
+			const line = snowline[0] + ((snowline[1] - snowline[0]) * (j + 0.5)) / size;
+			readGround(tile, map, x0, y0, pixel, line, i, j, g);
+			const c = cover(g, pixel);
+			if (c <= 0 || u(h2, 0) >= c) continue;
+
+			// Species: niche weights, gathered into groves by a pattern of its own each.
+			const sand = beach(g);
+			let total = 0;
+			for (let s = 0; s < species.length; s++) {
+				const fit = sand && species[s].shape !== Shape.palm ? 0 : Math.max(0, species[s].niche(g));
+				weights[s] = fit && fit * (0.25 + 1.5 * noise(g.x / 110, g.y / 110, 10 + s));
+				total += weights[s];
+			}
+			if (total <= 0) continue;
+			let pick = u(h2, 1) * total;
+			let s = 0;
+			while (s < species.length - 1 && (pick -= weights[s]) >= 0) s++;
+			const sp = species[s];
+
+			// Big crowns claim several lattice points.
+			const mean = (sp.radius[0] + sp.radius[1]) / 2;
+			if (u(h3, 0) * Math.PI * mean * mean > 2.6 * cell) continue;
+
+			// Stunted towards the treeline; tall trees have the wide crowns.
+			const h4 = hash(h1, 3, seed);
+			const vigour = 0.35 + 0.65 * smooth((g.t + 2.5) / 1.5);
+			const grow = u(h3, 1);
+			const radius = (sp.radius[0] + (sp.radius[1] - sp.radius[0]) * grow) * vigour;
+			const height =
+				(sp.height[0] + (sp.height[1] - sp.height[0]) * (0.6 * grow + 0.4 * u(h4, 1))) * vigour;
+			const palm = sp.shape === Shape.palm || sp.shape === Shape.datePalm;
+			const lean = (palm ? 0.5 + 2.5 * u(h4, 0) : 0.3 * u(h4, 0)) * (radius / 4);
+			const angle = u(hash(h1, 8, seed), 0) * 2 * Math.PI;
+			// Each tree a little lighter or darker, yellower or bluer; neighbours in a stand alike.
+			const h5 = hash(h1, 4, seed);
+			const light = 0.82 + 0.3 * u(h5, 0) + 0.16 * (noise(g.x / 60, g.y / 60, 4) - 0.5);
+			const hue = u(h5, 1) - 0.5;
+			const rgb = [16, 8, 0].map((shift, k) =>
+				clamp((((sp.colour >> shift) & 255) / 255) * light * (1 + hue * [0.18, 0.1, -0.22][k]))
+			);
+			const bloom =
+				sp.bloom && u(hash(h1, 5, seed), 0) < sp.bloom ? 1 + (hash(h1, 6, seed) % 4) : 0;
+			trees.push([
+				x - x0,
+				y - y0,
+				radius,
+				height,
+				sp.shape,
+				u(hash(h1, 7, seed), 0),
+				lean * Math.cos(angle),
+				lean * Math.sin(angle),
+				rgb[0],
+				rgb[1],
+				rgb[2],
+				bloom
+			]);
+		}
+	}
+	trees.sort((a, b) => a[3] - b[3]);
+	return Float32Array.from(trees.flat());
+}

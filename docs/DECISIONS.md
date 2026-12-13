@@ -203,3 +203,19 @@ symbols, if not too chaotic": the atlas land is a wash blended between cell site
 darkened by landform, so no polygon steps show), with inked trees on a sparse jittered lattice in forests, lone trees
 on savanna and tufts in marsh; nothing on grass, desert, tundra or ice.
 
+
+## D-022: Close up, forests are individual procedural trees grown from the climate (Blake, 2026-12-13)
+Blake: "dense forests… no two trees should be the same… palm trees by the water down south, taller pine trees up
+north." The engine adds per-pixel physics to every tile (rainfall, height above the nearest river or lake, distance from
+a river's water; temperature follows from elevation and the snowline, D-020), and the web decides what grows: mean tree
+cover from the biome thresholds (D-021), galleries along rivers, mangroves on wet tropical flats, palms on warm beaches,
+nothing above the treeline (−2.5 °C), on cliffs or under snow, all broken into stands, groves and clearings by value
+noise. On the finest tiles (z13, ~1 m) each point of a global 3.2 m hex lattice may hold a tree: 24 species, each a
+niche over temperature, rain and wetness ([Körner & Paulsen 2014](https://pmc.ncbi.nlm.nih.gov/articles/PMC3535059)
+treeline; [Crowther 2015](https://www.nature.com/articles/nature14967) densities; HAND for riparian ground, [NOAA](https://www.weather.gov/media/owp/operations/HAND_factsheet.pdf);
+coconut and Mediterranean ranges from [USDA](https://research.fs.usda.gov/download/treesearch/45147.pdf) and
+[FAO](https://www.fao.org/4/X5593E/x5593e02.htm)), with groves per species and size, lean and colour from a hash.
+They draw as instanced quads with ten procedural crown forms in GLSL (spire, pine tufts, leafy lobes, lacy, willow,
+column, umbrella, coconut and date palm, shrub), lit like the hillshade, and a shadow pass casting each silhouette
+south-east. Coarser tiles paint the same cover as canopy colour, so the forest doesn't change when trees appear. The
+view now zooms to 15 cm a pixel. Floodplains rise at most ~8 m above their river, so banks are not walls.

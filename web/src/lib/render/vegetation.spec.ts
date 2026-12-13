@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import type { MapInfo } from '#lib/data/contract.ts';
+import { canopy, ground, plantTrees, Shape, TREE_STRIDE, type Ground } from './vegetation.ts';
+
+const map = { seaLevel: 0.2, metresPerElevation: 5000, tileSize: 64 } as MapInfo;
+
+/** A flat tile of 1 m pixels `metres` above the sea, `t` °C there, with the given rain (mm) and height above water. */
+function flat(t: number, rain: number, metres = 100, hand = 255, size = map.tileSize) {
+	const tile = {
+		elevation: new Float32Array((size + 2) ** 2).fill(
+			map.seaLevel + metres / map.metresPerElevation
+		),
+		depth: new Float32Array((size + 2) ** 2),
+		cover: new Uint8Array(size * size),
+		rain: new Uint8Array(size * size).fill(rain / 16),
+		hand: new Uint8Array(size * size).fill(hand),
+		bank: new Uint8Array(size * size).fill(255)
+	};
+	const line = ((t + 6) / 6.5) * 1000 + metres; // the snowline that makes it t °C here (D-020)
+	return { tile, snowline: [line, line] as [number, number] };
+}
+
+function plant(t: number, rain: number, metres?: number, hand?: number, seed = 7, x0 = 0) {
+	const { tile, snowline } = flat(t, rain, metres, hand);
+	const trees = plantTrees(tile, map, x0, 0, 1, snowline, seed);
+	return Array.from({ length: trees.length / TREE_STRIDE }, (_, i) =>
+		trees.subarray(i * TREE_STRIDE, (i + 1) * TREE_STRIDE)
+	);
+}
+
+const at = (g: Partial<Ground>): Ground => ({
+	...ground(),
+	hand: Infinity,
+	bank: Infinity,
+	metres: 100,
+	...g
+});
+const share = (trees: Float32Array[], shapes: number[]) =>
+	trees.filter((t) => shapes.includes(t[4])).length / trees.length;
+
+describe('canopy', () => {
+	it('closes in wet forest climates and opens towards grassland and desert', () => {
+		expect(canopy(at({ t: 10, rain: 1500 }))).toBeGreaterThan(0.95);
+		expect(canopy(at({ t: 10, rain: 600 }))).toBeLessThan(0.15);
+		expect(canopy(at({ t: 25, rain: 300 }))).toBeLessThan(0.05);
+	});
+
+	it('grows nothing in water, in a river, above the treeline, under snow or on cliffs', () => {
+		const forest = { t: 10, rain: 1500 };
+		expect(canopy(at({ ...forest, water: 2 }))).toBe(0);
+		expect(canopy(at({ ...forest, bank: 0.5 }))).toBe(0);
+		expect(canopy(at({ t: -4, rain: 1500 }))).toBe(0);
+		expect(canopy(at({ ...forest, snow: 1 }))).toBe(0);
+		expect(canopy(at({ ...forest, slope: 2 }))).toBe(0);
+	});
+
+	it('lines dry country rivers with woods', () => {
+		expect(canopy(at({ t: 12, rain: 400, bank: 3 }))).toBeGreaterThan(0.8);
+		expect(canopy(at({ t: 12, rain: 400, hand: 1 }))).toBeGreaterThan(0.8);
+	});
+});
+
+describe('plantTrees', () => {
+	it('fills a closed forest with hundreds of different trees a hectare, shortest first', () => {
+		const trees = plant(10, 1500);
+		expect(trees.length / 0.4096).toBeGreaterThan(150); // per hectare
+		expect(new Set(trees.map((t) => `${t[2].toFixed(3)} ${t[5].toFixed(4)}`)).size).toBe(
+			trees.length
+		);
+		expect(trees.every((t, i) => i === 0 || t[3] >= trees[i - 1][3])).toBe(true);
+	});
+
+	it('grows tall conifers in the cold, palms on warm beaches and date palms at desert water', () => {
+		const cold = plant(0, 1200);
+		expect(share(cold, [Shape.conifer, Shape.pine])).toBeGreaterThan(0.6);
+		expect(cold.filter((t) => t[4] === Shape.conifer && t[3] > 20).length).toBeGreaterThan(10);
+		const beach = plant(26, 2000, 2);
+		expect(beach.length).toBeGreaterThan(5);
+		expect(share(beach, [Shape.palm])).toBe(1);
+		expect(share(plant(26, 2000), [Shape.palm, Shape.datePalm])).toBeLessThan(0.5);
+		expect(share(plant(26, 250, 100, 0), [Shape.datePalm])).toBeGreaterThan(0.3);
+		expect(plant(0, 1200).some((t) => t[4] === Shape.palm || t[4] === Shape.datePalm)).toBe(false);
+	});
+
+	it('is the same for the same world and differs between worlds', () => {
+		expect(plant(10, 1500)).toEqual(plant(10, 1500));
+		expect(plant(10, 1500, 100, 255, 8)).not.toEqual(plant(10, 1500));
+	});
+
+	it('plants each lattice point on exactly one of two neighbouring tiles', () => {
+		const pair = [
+			...plant(10, 1500, 100, 255, 7, 0),
+			...plant(10, 1500, 100, 255, 7, 64).map((t) => t.map((v, k) => (k === 0 ? v + 64 : v)))
+		];
+		const { tile, snowline } = flat(10, 1500, 100, 255, 128);
+		const whole = plantTrees(tile, { ...map, tileSize: 128 }, 0, 0, 1, snowline, 7);
+		const top: string[] = [];
+		for (let i = 0; i < whole.length; i += TREE_STRIDE)
+			if (whole[i + 1] < 64) top.push(`${whole[i].toFixed(2)} ${whole[i + 1].toFixed(2)}`);
+		expect(pair.map((t) => `${t[0].toFixed(2)} ${t[1].toFixed(2)}`).sort()).toEqual(top.sort());
+	});
+});

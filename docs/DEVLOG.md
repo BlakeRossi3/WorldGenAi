@@ -353,3 +353,39 @@ follow cell boundaries.
 
 **Next**: ZOOM-004 ground cover (forests, grass, rock, snow, beaches, reef shallows close up), mountain icons.
 
+
+## 2026-12-13 (session 7, cont.) — Forests of individual trees (ZOOM-004)
+**Shipped**
+- Blake: "dense forests… no two trees should be the same… palm trees by the water down south, taller pine trees up
+  north." Close up, every forest is now individual procedural trees (D-022): 24 species with niches over temperature,
+  rainfall and wetness (spruce, fir, larch, Scots pine and birch in the north; krummholz at the treeline; oak, beech
+  and maple; willow, alder and poplar along water; cypress, holm oak, olive and stone pine where it is warm and dry;
+  tropical broadleaves that sometimes flower, rare giant emergents and understorey palms in rainforest; mangroves on
+  wet tropical flats; acacias on savanna; coconut palms on warm beaches; date palms at desert water; scrub).
+- Each tree is a hash of its lattice point and the world: species (niche × a grove pattern per species), size, height,
+  lean, colour, form. Ten crown forms are drawn procedurally on the GPU (spire with whorls of branch tips, open pine
+  tufts with branches between, leafy lobes with leaf clumps, lacy crowns with sky through them, streaked willows,
+  flame-textured columns, flat umbrellas, feathered palm fronds that arch and droop), lit like the hillshade, and each
+  casts its silhouette (trunk, crown, palm star) to the south-east with a penumbra that widens with height.
+- Ground cover by climate on every tile: desert sand and stony ground, straw to lush grass with rain, fen, tundra,
+  scree, green floodplains, beach sand from grey gravel to white tropical sand, mangrove mud, coral heads in warm
+  shallow seas; from afar, forests are canopy of the same cover and colour, so the forest doesn't change when trees
+  appear. The view zooms on to 15 cm a pixel.
+- Engine **0.18.0**: tiles carry rainfall, height above the nearest river or lake (HAND) and distance from a river's
+  water per pixel. Floodplains rise at most ~8 m above their river (they were up to 45% of the local relief, so rivers
+  on plains ran in 20 m trenches with rock-wall banks).
+- Tests: engine (river pixels are their own drainage, bank 0; tile rain follows the climate within 10% median; banks
+  end at 25 m), web 32 (cover limits: none in water, rivers, above the treeline, under snow or on cliffs; galleries in
+  dry country; hundreds of distinct trees a hectare; conifers in the cold, only palms on warm beaches, date palms at
+  desert water; deterministic per world; each lattice point on exactly one of two neighbouring tiles).
+
+**Goldens**: engine **0.17.0 → 0.18.0** (tile format gains three planes; floodplains lower; world export unchanged but
+for the version).
+
+**Review**: screenshots at 4 m to 0.15 m a pixel of boreal forest (seed 1), temperate broadleaf (1337), tropical
+coast with palms and coral lagoon (42), savanna, a steppe river with its gallery woods (1). First pass: stunted
+krummholz filled the whole boreal belt and shadows (45°, full height) streaked everything; krummholz now only within a
+degree of the treeline, shadows 0.7 of the height and lighter, spruce less spiky, a 3.2 m lattice and denser packing of
+big crowns so temperate and tropical canopies close. Tree planting takes ~6–13 ms a tile.
+
+**Next**: mountain icons and labels on the atlas; ZOOM-006 close-up polish (ground detail past z13).

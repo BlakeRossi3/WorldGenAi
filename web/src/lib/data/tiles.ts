@@ -6,11 +6,17 @@ export interface TerrainTile {
 	depth: Float32Array;
 	/** size² water codes (0 land, 1 ocean, 2 lake), row-major. */
 	cover: Uint8Array;
+	/** size² annual rainfall in 16 mm steps. */
+	rain: Uint8Array;
+	/** size² heights above the nearest river or lake, metres (255: none near, or higher). */
+	hand: Uint8Array;
+	/** size² distances from a river's water, decimetres (255: beyond 25 m). */
+	bank: Uint8Array;
 }
 
 /**
  * Decodes the engine's binary tile format (TileExporter): float32 lowest and highest elevation and deepest water, then
- * (size + 2)² uint16 LE elevations and as many depths, each scaled over that range, then size² cover bytes.
+ * (size + 2)² uint16 LE elevations and as many depths, each scaled over that range, then size² bytes each of cover, rain, hand and bank.
  */
 export function decodeTile(buffer: ArrayBuffer, size: number): TerrainTile {
 	const n = (size + 2) ** 2;
@@ -22,7 +28,8 @@ export function decodeTile(buffer: ArrayBuffer, size: number): TerrainTile {
 		elevation[i] = low + (view.getUint16(12 + i * 2, true) / 65535) * (high - low);
 		depth[i] = (view.getUint16(12 + (n + i) * 2, true) / 65535) * deepest;
 	}
-	return { elevation, depth, cover: new Uint8Array(buffer, 12 + n * 4, size * size) };
+	const plane = (k: number) => new Uint8Array(buffer, 12 + n * 4 + k * size * size, size * size);
+	return { elevation, depth, cover: plane(0), rain: plane(1), hand: plane(2), bank: plane(3) };
 }
 
 /** Fetches tile (z, x, y) of a world from the engine API. */

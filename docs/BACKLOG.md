@@ -32,7 +32,7 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 - [x] ZOOM-006 Close-up polish — tiles 23–32 ms (Release); no creases (bicubic coarse grid, rounded ridge crests); rivers traced in the engine (contract v8) and carved as valleys the drawn rivers follow; shore foam.
 - [x] ZOOM-007 Animated water (Blake, 2026-12-12: "high quality, different but same style for ocean, lake and river") — AC: GPU-shaded moving water in the close-up: ocean swell, surf and glints; calmer lakes with wind ripples; rivers flowing downstream at a speed set by their size; shared lighting; seamless across tiles; 60 fps.
 - [x] ZOOM-008 Meanders — AC: rivers wind at sub-cell scale (engine-side, so courses and carved valleys stay one source).
-- [ ] ZOOM-004 Ground cover — AC (after CLIM-002): forests as individual trees, grassland, rock, snow, beaches, reef shallows, drawn from biomes at close zoom.
+- [x] ZOOM-004 Ground cover — AC (after CLIM-002): forests as individual trees, grassland, rock, snow, beaches, reef shallows, drawn from biomes at close zoom.
 - [ ] ZOOM-005 Settlements and homes — AC (after M3 places settlements): roads, fields, town and village layouts, castles and individual building footprints with realistic roofs at the closest zoom.
 
 ### Landforms (Blake, 2026-12-12: mountains, plateaus, volcanoes and reefs must all exist)
