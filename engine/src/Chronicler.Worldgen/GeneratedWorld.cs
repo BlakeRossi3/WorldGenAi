@@ -16,7 +16,8 @@ namespace Chronicler.Worldgen;
 /// <param name="Rivers">River courses, traced from <paramref name="Water"/>.</param>
 /// <param name="Climate">Latitude and temperature.</param>
 /// <param name="Reefs">Regions holding coral reefs.</param>
-public sealed record GeneratedWorld(WorldSeed Seed, WorldGenSettings Settings, DualMesh Mesh, string Archetype, float[] Elevation, Hydrology Water, Geography Land, IReadOnlyList<Volcano> Volcanoes, IReadOnlyList<River> Rivers, Climate Climate, int[] Reefs)
+/// <param name="Biomes">Biome per solid mesh region.</param>
+public sealed record GeneratedWorld(WorldSeed Seed, WorldGenSettings Settings, DualMesh Mesh, string Archetype, float[] Elevation, Hydrology Water, Geography Land, IReadOnlyList<Volcano> Volcanoes, IReadOnlyList<River> Rivers, Climate Climate, int[] Reefs, Biome[] Biomes)
 {
     /// <summary>Number of real map cells (interior regions).</summary>
     public int CellCount => Mesh.SolidRegionCount - Mesh.BoundaryRegionCount;

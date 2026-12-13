@@ -331,3 +331,25 @@ comes with biomes); no subtropical desert belt beyond rain shadows.
 
 **Next**: CLIM-002 biomes (temperature × rainfall), then ZOOM-004 ground cover so the close-up shows them.
 
+## 2026-12-13 (session 7, cont.) — Biomes (CLIM-002)
+**Shipped**
+- Engine **0.17.0**, contract **v12** (D-021): twelve land biomes from temperature, rainfall and terrain, exported per
+  cell, with a traits table (food, timber, game, stone, ore, fish, movement, defense, concealment) for the sim.
+  Gallery mixes: seed 1 temperate forest and grassland with an ice cap, seed 42 tropical forest and savanna, seed 1337
+  forested windward coasts and dry grass and desert behind its ranges.
+- Web (Blake: "soft tints and symbols, if not too chaotic"): the atlas land is now a smooth GPU wash of biome tints
+  darkened by landform, clipped to the noisy shore, so polygon steps are gone from the elevation shading too. Inked
+  trees (round crowns, conifers in boreal and temperate rain forest) on a sparse jittered lattice, lone savanna trees,
+  marsh tufts; none hang over the shore.
+- Tests: 97 engine (tropical biomes only where warm, ice only above the snowline, alpine only on mountains, deserts
+  drier than grassland drier than forest, one traits row per biome), 25 web (wash blending).
+
+**Goldens**: engine **0.16.0 → 0.17.0** (new export field; terrain and tiles unchanged).
+
+**Review** (`docs/devlog/2026-12-13-clim002-biomes.jpg`: seeds 1337 and 42 at fit). The first pass drew trees twice as
+dense and read as a dark scribble at fit; half the density with bigger, fainter trees reads as texture far out and as
+trees close up. Weak: the close-up terrain still ignores biomes (ZOOM-004); mountains have no icons yet; forest edges
+follow cell boundaries.
+
+**Next**: ZOOM-004 ground cover (forests, grass, rock, snow, beaches, reef shallows close up), mountain icons.
+

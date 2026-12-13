@@ -194,3 +194,12 @@ with temperature, and land rains 5% of it plus 30% of whatever exceeds the capac
 65% of rain on land evaporating back. River flux sums rainfall in regions' worth of 1,000 mm a year, so the river
 threshold keeps its meaning and dry land grows fewer, smaller rivers.
 
+## D-021: Biomes from climate; the atlas shows them as a soft wash and sparse symbols (Blake, 2026-12-13)
+Twelve land biomes (`Biomes.Classify`): Whittaker-style from mean temperature and rainfall, with the dry thresholds
+rising with warmth (desert below 250 + 12·T mm, grass or savanna below 500 + 25·T), plus ice above the snowline,
+alpine on mountains under 3 °C, tundra under −2 °C and marsh on flat river or lakeside land under 80 m. Traits
+(yields 0–5, movement, defense, concealment) are one data table the sim reads (D-015). Blake chose "soft tints and
+symbols, if not too chaotic": the atlas land is a wash blended between cell sites and corners on the GPU (biome tint
+darkened by landform, so no polygon steps show), with inked trees on a sparse jittered lattice in forests, lone trees
+on savanna and tufts in marsh; nothing on grass, desert, tundra or ice.
+

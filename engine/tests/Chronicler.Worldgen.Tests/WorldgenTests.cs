@@ -656,3 +656,27 @@ public class RainfallTests
         Assert.All(inland, r => Assert.True(world.Climate.Rainfall[r] > 0));
     }
 }
+
+public class BiomeTests
+{
+    [Theory]
+    [InlineData(1u)]
+    [InlineData(42u)]
+    public void Biomes_follow_climate(uint seed)
+    {
+        GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed));
+        Climate c = world.Climate;
+        var cells = Enumerable.Range(world.Mesh.BoundaryRegionCount, world.CellCount).ToList();
+        Assert.All(cells, r => Assert.Equal(world.Water.Cover[r] != Water.Land, world.Biomes[r] == Biome.Water));
+        Assert.All(cells.Where(r => world.Biomes[r] is Biome.Savanna or Biome.TropicalForest or Biome.Rainforest), r => Assert.True(c.Temperature[r] >= 18));
+        Assert.All(cells.Where(r => world.Biomes[r] is Biome.Ice), r => Assert.True(c.Temperature[r] <= Climate.SnowTemperature));
+        Assert.All(cells.Where(r => world.Biomes[r] is Biome.Alpine), r => Assert.Equal(Landform.Mountains, world.Land.Landforms[r]));
+
+        // Deserts are the driest land and forests the wettest; a world has at least four kinds of land.
+        double Rain(params Biome[] kinds) => cells.Where(r => kinds.Contains(world.Biomes[r])).Average(r => c.Rainfall[r]);
+        Assert.True(Rain(Biome.Desert) < Rain(Biome.Grassland, Biome.Savanna));
+        Assert.True(Rain(Biome.Grassland, Biome.Savanna) < Rain(Biome.TemperateForest, Biome.TropicalForest));
+        Assert.True(cells.Select(r => world.Biomes[r]).Distinct().Count() >= 5);
+        Assert.Equal(Enum.GetValues<Biome>().Length, Biomes.Traits.Count);
+    }
+}

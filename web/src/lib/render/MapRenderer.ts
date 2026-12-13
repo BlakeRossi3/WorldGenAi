@@ -2,6 +2,7 @@ import { Application, Container, Graphics, type Mesh } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import type { WorldDocument } from '#lib/data/contract.ts';
 import { atlas } from './palette.ts';
+import { biomeSymbols, washMesh } from './biomes.ts';
 import { cellEdges, cellPolygon, edgeKey, noisyShores, stipple } from './cells.ts';
 import { closeUpFade, TileLayer, tileZoom } from './TileLayer.ts';
 import { riverGeometry, riverMeshes, riverStrips, WaterClock } from './water.ts';
@@ -118,11 +119,13 @@ export class MapRenderer {
 		const v = mesh.vertices;
 		const edges = cellEdges(mesh);
 		const shores = noisyShores(mesh, edges);
+		// Land: a smooth wash of biome tints, clipped to the noisy shore.
 		const land = new Graphics();
 		for (let cell = 0; cell < mesh.cellCount; cell++) {
-			if (mesh.water[cell] === 0)
-				land.poly(cellPolygon(mesh, cell, shores)).fill(atlas.landform[mesh.landform[cell]]);
+			if (mesh.water[cell] === 0) land.poly(cellPolygon(mesh, cell, shores)).fill(0xffffff);
 		}
+		const wash = washMesh(mesh);
+		wash.mask = land;
 
 		// Shorelines (land next to ocean or lake) follow the same noisy lines as the land fill.
 		const shore = new Graphics();
@@ -165,7 +168,7 @@ export class MapRenderer {
 			if (active) volcanoes.circle(x, y - 7, 2).fill(atlas.lava);
 		}
 
-		terrain.addChild(reefs, land, rivers, shore, volcanoes, lines, mask);
+		terrain.addChild(reefs, wash, land, biomeSymbols(mesh), rivers, shore, volcanoes, lines, mask);
 		terrain.mask = mask;
 		return terrain;
 	}

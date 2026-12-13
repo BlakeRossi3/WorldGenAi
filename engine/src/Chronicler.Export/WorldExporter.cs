@@ -40,7 +40,7 @@ public static class WorldExporter
 
         double[] sites = new double[cells * 2];
         double[] elevation = new double[cells];
-        int[] water = new int[cells], downstream = new int[cells], landform = new int[cells], rainfall = new int[cells];
+        int[] water = new int[cells], downstream = new int[cells], landform = new int[cells], rainfall = new int[cells], biome = new int[cells];
         double[] flux = new double[cells];
         double[] temperature = new double[cells];
         Hydrology hydrology = world.Water;
@@ -58,6 +58,7 @@ public static class WorldExporter
             flux[cell] = Math.Round(hydrology.Flux[region], 1, MidpointRounding.ToEven);
             rainfall[cell] = (int)Math.Round(world.Climate.Rainfall[region], MidpointRounding.ToEven);
             landform[cell] = (int)world.Land.Landforms[region];
+            biome[cell] = (int)world.Biomes[region];
             temperature[cell] = Math.Round(world.Climate.Temperature[region], 1, MidpointRounding.ToEven);
             int down = hydrology.Downstream[region];
             downstream[cell] = down < mesh.BoundaryRegionCount ? -1 : down - mesh.BoundaryRegionCount;
@@ -80,7 +81,7 @@ public static class WorldExporter
             vertices[(2 * t) + 1] = Round(v.Y);
         }
 
-        return new CellMesh(cells, sites, vertexCount, vertices, offsets, [.. cellVertices], elevation, water, downstream, flux, landform, temperature, rainfall);
+        return new CellMesh(cells, sites, vertexCount, vertices, offsets, [.. cellVertices], elevation, water, downstream, flux, landform, temperature, rainfall, biome);
     }
 
     // Rounding keeps files small; Math.Round is exact IEEE arithmetic, so it is deterministic.

@@ -60,11 +60,12 @@ public sealed record CellMesh(
     [property: Description("Rain draining through each cell, itself included, in cells' worth of 1,000 mm a year; rounded to 0.1.")] double[] Flux,
     [property: Description("Landform per cell: 0 water, 1 plains, 2 hills, 3 mountains, 4 plateau.")] int[] Landform,
     [property: Description("Mean annual temperature per cell at its surface (water or ground), °C, rounded to 0.1.")] double[] Temperature,
-    [property: Description("Mean annual rainfall per cell, mm.")] int[] Rainfall);
+    [property: Description("Mean annual rainfall per cell, mm.")] int[] Rainfall,
+    [property: Description("Biome per cell: 0 water, 1 ice, 2 tundra, 3 alpine, 4 boreal forest, 5 temperate forest, 6 temperate rainforest, 7 grassland, 8 desert, 9 savanna, 10 tropical forest, 11 rainforest, 12 marsh.")] int[] Biome);
 
 /// <summary>Contract-level constants.</summary>
 public static class ContractInfo
 {
     /// <summary>Current version of the JSON shape. Bump on any breaking or additive change to the records.</summary>
-    public const int SchemaVersion = 11;
+    public const int SchemaVersion = 12;
 }

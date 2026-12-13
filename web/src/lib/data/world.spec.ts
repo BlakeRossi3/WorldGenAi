@@ -71,7 +71,8 @@ describe('loadWorld', () => {
 			flux: [],
 			landform: [],
 			temperature: [],
-			rainfall: []
+			rainfall: [],
+			biome: []
 		},
 		volcanoes: [],
 		reefs: [],

@@ -30,6 +30,7 @@ public static class WorldGenerator
         Climate climate = Climate.Compute(mesh, water, settings.Height, WorldRng.Derive(seed.Key, "climate"), WorldRng.Derive(seed.Key, "wind"));
         water = water.Rain(climate.Rainfall);
         return new GeneratedWorld(seed, settings, mesh, template.Archetype, elevation, water, land, volcanoes,
-            Rivers.Trace(mesh, water, WorldRng.Derive(seed.Key, "meanders")), climate, land.Reefs(mesh, elevation, water.Cover, climate.Temperature));
+            Rivers.Trace(mesh, water, WorldRng.Derive(seed.Key, "meanders")), climate, land.Reefs(mesh, elevation, water.Cover, climate.Temperature),
+            Biomes.Classify(mesh, elevation, water, land, climate));
     }
 }

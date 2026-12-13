@@ -19,7 +19,8 @@ const mesh: CellMesh = {
 	flux: [30, 31, 32],
 	landform: [1, 1, 0],
 	temperature: [8, 10, 14],
-	rainfall: [900, 700, 400]
+	rainfall: [900, 700, 400],
+	biome: [5, 7, 0]
 };
 
 describe('cellPolygon', () => {
