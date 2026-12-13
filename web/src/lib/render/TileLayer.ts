@@ -1,5 +1,5 @@
 import { Container, type Geometry, type Mesh, type Rectangle, type Shader } from 'pixi.js';
-import type { MapInfo } from '#lib/data/contract.ts';
+import type { MapInfo, WorldDocument } from '#lib/data/contract.ts';
 import { fetchTile } from '#lib/data/tiles.ts';
 import { destroyTile, tileData, tileMeshes } from './terrain.ts';
 import { treeMeshes } from './trees.ts';
@@ -93,12 +93,15 @@ export class TileLayer {
 	private timer = 0;
 
 	/** `replan` asks for another update() soon: when the zoom settles, a tile arrives, or a fade runs. */
+	private readonly map: MapInfo;
+
 	constructor(
-		private readonly seed: number,
-		private readonly map: MapInfo,
+		private readonly world: WorldDocument,
 		private readonly clock: WaterClock,
 		private readonly replan: () => void
-	) {}
+	) {
+		this.map = world.map;
+	}
 
 	/** Shows and requests the tiles `view` needs at `scale` (device pixels per map unit). */
 	update(view: Rectangle, scale: number): void {
@@ -169,7 +172,7 @@ export class TileLayer {
 		const k = key(z, x, y);
 		const request = new AbortController();
 		this.pending.set(k, request);
-		fetchTile(this.seed, z, x, y, this.map.tileSize, request.signal)
+		fetchTile(this.world.seed, this.world.engineVersion, z, x, y, this.map.tileSize, request.signal)
 			.then((tile) => {
 				if (this.pending.get(k) !== request) return;
 				this.pending.delete(k);
@@ -190,7 +193,7 @@ export class TileLayer {
 				});
 				const planted =
 					z === this.map.maxZoom
-						? plantTrees(tile, this.map, x0, y0, pixel, lines, this.seed)
+						? plantTrees(tile, this.map, x0, y0, pixel, lines, this.world.seed)
 						: null;
 				const trees = planted?.length
 					? treeMeshes(this.clock, planted, x * size, y * size, metresPerUnit)

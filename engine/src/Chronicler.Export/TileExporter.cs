@@ -4,44 +4,53 @@ using Chronicler.Worldgen;
 namespace Chronicler.Export;
 
 /// <summary>
-/// Binary terrain tile format (D-017), little-endian: three float32 (lowest and highest elevation, deepest water), then
-/// <c>(TileSize + 2)²</c> uint16 elevations and as many uint16 water depths, each scaled over the tile's own range
-/// (row-major, one-pixel border included), then four planes of <c>TileSize²</c> bytes: water cover (0 land, 1 ocean,
-/// 2 lake), rainfall in 16 mm steps, height above the nearest drainage in metres, and distance from a river's water in
-/// decimetres (255 beyond 25 m), each capped at 255 (D-022). Scaling per tile keeps steps far below a pixel: close up
-/// a tile spans metres, not the whole 5 km relief.
+/// Binary terrain tile format (D-017, D-025), little-endian: two float32 (lowest and highest elevation), then the
+/// <c>(TileSize + 2)²</c> elevations (row-major, one-pixel border included) as 12-bit levels over the tile's own range,
+/// each stored as its difference from the prediction left + up − up-left (left on the top row, up in the left column,
+/// 0 first), an int16 split into a plane of low bytes and then one of high bytes; then five planes of
+/// <c>TileSize²</c> bytes: water cover (0 land, 1 ocean, 2 lake), √(water depth / 1,250 m) × 255, rainfall in 16 mm
+/// steps, height above the nearest drainage in metres, and distance from a river's water in decimetres (255 beyond
+/// 25 m), each capped at 255 (D-022). Scaling per tile keeps steps far below a pixel: close up a tile spans metres,
+/// not the whole 5 km relief; 12 bits are what the client's half-float textures keep, and the predicted differences
+/// compress to under half the size of the raw levels.
 /// </summary>
 public static class TileExporter
 {
+    /// <summary>Elevation levels: 12 bits.</summary>
+    public const int Levels = 4095;
+
     /// <summary>Encodes a tile.</summary>
     public static byte[] ToBytes(TerrainTile tile)
     {
         ArgumentNullException.ThrowIfNull(tile);
-        int n = tile.Elevation.Length;
-        float low = tile.Elevation.Min(), high = tile.Elevation.Max(), deepest = tile.Depth.Max();
-        int plane = tile.Cover.Length;
-        byte[] bytes = new byte[12 + (n * 4) + (4 * plane)];
+        int n = tile.Elevation.Length, side = (int)Math.Sqrt(n), size = side - 2, plane = tile.Cover.Length;
+        float low = tile.Elevation.Min(), high = tile.Elevation.Max();
+        byte[] bytes = new byte[8 + (n * 2) + (5 * plane)];
         BinaryPrimitives.WriteSingleLittleEndian(bytes, low);
         BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), high);
-        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(8), deepest);
+        int[] level = new int[n];
         for (int i = 0; i < n; i++)
         {
-            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(12 + (i * 2)), Quantize(tile.Elevation[i] - low, high - low));
-            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(12 + ((n + i) * 2)), Quantize(tile.Depth[i], deepest));
+            level[i] = high > low ? (int)Math.Round((tile.Elevation[i] - low) / (high - low) * (double)Levels, MidpointRounding.ToEven) : 0;
+            int row = i / side, column = i % side;
+            int predicted = row > 0 && column > 0 ? level[i - 1] + level[i - side] - level[i - side - 1]
+                : column > 0 ? level[i - 1] : row > 0 ? level[i - side] : 0;
+            int residual = level[i] - predicted;
+            bytes[8 + i] = (byte)(residual & 0xff);
+            bytes[8 + n + i] = (byte)((residual >> 8) & 0xff);
         }
-        int offset = 12 + (n * 4);
+        int offset = 8 + (n * 2);
         for (int i = 0; i < plane; i++)
         {
+            double depth = tile.Depth[((i / size) + 1) * side + (i % size) + 1] * TerrainDetail.MetresPerElevation;
             bytes[offset + i] = (byte)tile.Cover[i];
-            bytes[offset + plane + i] = Byte(tile.Rain[i] / 16);
-            bytes[offset + (2 * plane) + i] = Byte(tile.Hand[i]);
-            bytes[offset + (3 * plane) + i] = Byte(tile.Bank[i] * 10);
+            bytes[offset + plane + i] = Byte(Math.Sqrt(Math.Min(depth, 1250) / 1250) * 255);
+            bytes[offset + (2 * plane) + i] = Byte(tile.Rain[i] / 16);
+            bytes[offset + (3 * plane) + i] = Byte(tile.Hand[i]);
+            bytes[offset + (4 * plane) + i] = Byte(tile.Bank[i] * 10);
         }
         return bytes;
     }
 
     private static byte Byte(double value) => (byte)Math.Round(Math.Min(value, 255), MidpointRounding.ToEven);
-
-    private static ushort Quantize(float value, float range) =>
-        range > 0 ? (ushort)Math.Round(Math.Clamp(value / range, 0f, 1f) * 65535.0, MidpointRounding.ToEven) : (ushort)0;
 }

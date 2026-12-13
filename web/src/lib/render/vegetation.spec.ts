@@ -10,7 +10,7 @@ function flat(t: number, rain: number, metres = 100, hand = 255, size = map.tile
 		elevation: new Float32Array((size + 2) ** 2).fill(
 			map.seaLevel + metres / map.metresPerElevation
 		),
-		depth: new Float32Array((size + 2) ** 2),
+		depth: new Uint8Array(size * size),
 		cover: new Uint8Array(size * size),
 		rain: new Uint8Array(size * size).fill(rain / 16),
 		hand: new Uint8Array(size * size).fill(hand),

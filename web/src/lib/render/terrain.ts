@@ -381,10 +381,9 @@ export function tileData(tile: TerrainTile, map: MapInfo): TileData {
 	for (let j = 0; j < size; j++)
 		for (let i = 0; i < size; i++) {
 			const p = j * size + i;
-			const depth = tile.depth[(j + 1) * (size + 2) + i + 1] * map.metresPerElevation;
 			wet[p * 4] = tile.cover[p] === 1 ? 255 : 0;
 			wet[p * 4 + 1] = tile.cover[p] === 2 ? 255 : 0;
-			wet[p * 4 + 2] = Math.round(Math.sqrt(Math.min(depth, 1250) / 1250) * 255);
+			wet[p * 4 + 2] = tile.depth[p];
 			wet[p * 4 + 3] = tile.rain[p];
 			near[p * 2] = tile.hand[p];
 			near[p * 2 + 1] = tile.bank[p];

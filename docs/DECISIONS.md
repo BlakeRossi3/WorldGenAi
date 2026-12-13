@@ -241,3 +241,11 @@ screen pixel, not on the tile level, so zooming changes the picture continuously
 compiled into the shader (no palette texture: nothing needs it to be data yet). The shaders are GLSL ES 3.00 for
 integer hashing, ported bit-exactly from `cells.ts`/`vegetation.ts` so the forest floor matches the planted trees;
 WebGL 2 is in every browser Blake targets. Per-pixel colouring on the CPU (`terrainShade.ts`) is gone.
+
+## D-025: Tile format v2: 12-bit predicted elevation; engine version in tile URLs (2026-12-13)
+Elevation was 16 bits a sample, nearly all of a tile and nearly incompressible (the finest noise octave). The GPU
+keeps only ~11 bits (half floats, D-024), so tiles now carry 12-bit levels over the tile's range, each as its
+difference from the prediction left + up − up-left, split into low- and high-byte planes: tiles go from ~135 KB to
+56–75 KB on the wire (Brotli). Depth is sent as the byte the shader uses (√(depth / 1,250 m) × 255). Tile URLs carry
+`?v=<engineVersion>` and are then served `immutable` for a year: a new engine can never meet an old cached tile.
+No server-side tile cache: tiles take ~30 ms to make and browsers now keep them.

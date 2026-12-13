@@ -41,6 +41,11 @@ app.MapGet("/api/worlds/{seed}/tiles/{z:int}/{x:int}/{y:int}", (string seed, int
         return Results.NotFound();
     }
     Cacheable(http, $"{worldSeed}-{z}-{x}-{y}");
+    // A URL naming this engine version (?v=) can never change: let browsers keep it for good (ZOOM-015).
+    if (http.Request.Query["v"] == EngineInfo.EngineVersion)
+    {
+        http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+    }
     return Results.Bytes(TileExporter.ToBytes(detail.Tile(z, x, y)), "application/octet-stream");
 });
 

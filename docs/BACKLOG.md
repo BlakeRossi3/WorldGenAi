@@ -17,7 +17,7 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 - [~] ZOOM-013 Tile work off the main thread — deferred: after 012/014/016 and no hit-testing, a zoom-in has no long
   task over 50 ms and 1.7 s of script (AC 1.5 s) without workers. Revisit if the phone test shows jank on tile arrival.
 - [x] ZOOM-014 Rivers built once.
-- [ ] ZOOM-015 Faster, smaller tiles from the server.
+- [x] ZOOM-015 Faster, smaller tiles from the server — D-025; no server cache (browsers keep tiles immutably).
 - [x] ZOOM-016 Colour terrain on the GPU.
 - [ ] ZOOM-017 A coarse world that is always there.
 - [ ] RENDER-010 The far view is the same picture.

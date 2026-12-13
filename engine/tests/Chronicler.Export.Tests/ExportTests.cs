@@ -41,6 +41,34 @@ public class ExportTests
     }
 
     [Fact]
+    public void Tiles_decode_to_their_elevations_within_one_level_and_carry_depth_and_planes()
+    {
+        const int size = 2, side = size + 2;
+        float[] elevation = Enumerable.Range(0, side * side).Select(i => 0.3f + (0.01f * (i % side)) - (0.003f * (i / side * i % 3))).ToArray();
+        float[] depth = new float[side * side];
+        depth[side + 1] = 1250 / (float)TerrainDetail.MetresPerElevation; // 1,250 m under the first pixel
+        var tile = new TerrainTile(elevation, depth, [Water.Ocean, Water.Land, Water.Land, Water.Lake], [160, 0, 0, 0], [3, 0, 0, 0], [0.5f, 0, 0, 0]);
+        byte[] bytes = TileExporter.ToBytes(tile);
+
+        // Reference decoder: undo the prediction, then scale the levels back over the tile's range.
+        float low = BitConverter.ToSingle(bytes, 0), high = BitConverter.ToSingle(bytes, 4);
+        int n = side * side;
+        int[] level = new int[n];
+        for (int i = 0; i < n; i++)
+        {
+            int row = i / side, column = i % side;
+            int predicted = row > 0 && column > 0 ? level[i - 1] + level[i - side] - level[i - side - 1]
+                : column > 0 ? level[i - 1] : row > 0 ? level[i - side] : 0;
+            level[i] = predicted + (short)(bytes[8 + i] | (bytes[8 + n + i] << 8));
+            Assert.Equal(elevation[i], low + (level[i] / (float)TileExporter.Levels * (high - low)), (high - low) / TileExporter.Levels);
+        }
+        int planes = 8 + (2 * n);
+        Assert.Equal([1, 0, 0, 2], bytes[planes..(planes + 4)]);
+        Assert.Equal(255, bytes[planes + 4]); // depth
+        Assert.Equal([10, 3, 5], new[] { bytes[planes + 8], bytes[planes + 12], bytes[planes + 16] }); // rain, hand, bank
+    }
+
+    [Fact]
     public void TypeScript_module_declares_every_contract_type()
     {
         string ts = ContractTypeScript.Generate();

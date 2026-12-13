@@ -460,9 +460,13 @@ Blake said yes to all five plan decisions and "go ahead and execute".
   exact sources Pixi will link, so the browser's program cache already holds them on the first zoom-in (link time
   300–750 ms each → 1–8 ms). All shaders are GLSL ES 3.00: ANGLE blocks twice per link on WebGL 1 shaders.
 - ZOOM-014: rivers built once; the minimum on-screen width moved into the vertex shader.
+- No hit-testing under the viewport (Pixi tested every shape on each pointer move): pan 40 → 60 fps.
+- ZOOM-015 (D-025): tile format v2, 12-bit predicted elevation, half the bytes; immutable versioned tile URLs.
+  **Engine 0.19.0 → 0.20.0**: tile bytes changed (world and tile goldens updated deliberately; worlds themselves
+  are unchanged apart from the version string). ZOOM-013 (workers) deferred: not needed for now.
 
 **Measured** (seed 1, phone-size window, CPU slowed 4×; before → after): 633 → 264 tiles fetched, 584 → 28 aborted,
-69 → 33 MB; zoom steps 5–16 → 27–58 fps, long tasks 1.2–2.9 s → ≤ 0.12 s per step; zoom out 11 → 39 fps. Main-thread
+69 → 15 MB; zoom steps 5–16 → 27–58 fps, long tasks 1.2–2.9 s → ≤ 0.12 s per step; zoom out 11 → 39 fps. Main-thread
 script for a zoom-in 10.4 → ~2 s.
 
 **Next**: ZOOM-013 workers (tileData and decoding off the main thread), ZOOM-015 server tile cache, ZOOM-017 the

@@ -1,11 +1,11 @@
-/** A terrain tile: elevation and water depth with a one-pixel border, and water cover for the pixels inside. */
+/** A terrain tile: elevation with a one-pixel border, and per pixel inside it water, rainfall and nearness to water. */
 export interface TerrainTile {
 	/** (size + 2)² elevations in [0, 1], row-major, border included. */
 	elevation: Float32Array;
-	/** (size + 2)² water depths below the sea or lake surface, in elevation units (0 on land). */
-	depth: Float32Array;
 	/** size² water codes (0 land, 1 ocean, 2 lake), row-major. */
 	cover: Uint8Array;
+	/** size² water depths as √(depth / 1,250 m) × 255 (0 on land). */
+	depth: Uint8Array;
 	/** size² annual rainfall in 16 mm steps. */
 	rain: Uint8Array;
 	/** size² heights above the nearest river or lake, metres (255: none near, or higher). */
@@ -15,26 +15,47 @@ export interface TerrainTile {
 }
 
 /**
- * Decodes the engine's binary tile format (TileExporter): float32 lowest and highest elevation and deepest water, then
- * (size + 2)² uint16 LE elevations and as many depths, each scaled over that range, then size² bytes each of cover, rain, hand and bank.
+ * Decodes the engine's binary tile format (TileExporter): float32 lowest and highest elevation, then (size + 2)²
+ * 12-bit elevation levels stored as int16 differences from the prediction left + up − up-left (a plane of low bytes,
+ * then one of high bytes), then size² bytes each of cover, depth, rain, hand and bank.
  */
 export function decodeTile(buffer: ArrayBuffer, size: number): TerrainTile {
-	const n = (size + 2) ** 2;
+	const side = size + 2;
+	const n = side * side;
 	const view = new DataView(buffer);
-	const [low, high, deepest] = [0, 4, 8].map((at) => view.getFloat32(at, true));
+	const [low, high] = [view.getFloat32(0, true), view.getFloat32(4, true)];
+	const bytes = new Uint8Array(buffer);
+	const level = new Int32Array(n);
 	const elevation = new Float32Array(n);
-	const depth = new Float32Array(n);
+	const step = (high - low) / 4095;
 	for (let i = 0; i < n; i++) {
-		elevation[i] = low + (view.getUint16(12 + i * 2, true) / 65535) * (high - low);
-		depth[i] = (view.getUint16(12 + (n + i) * 2, true) / 65535) * deepest;
+		const [row, column] = [Math.floor(i / side), i % side];
+		const predicted =
+			row && column
+				? level[i - 1] + level[i - side] - level[i - side - 1]
+				: column
+					? level[i - 1]
+					: row
+						? level[i - side]
+						: 0;
+		level[i] = predicted + (((bytes[8 + i] | (bytes[8 + n + i] << 8)) << 16) >> 16);
+		elevation[i] = low + level[i] * step;
 	}
-	const plane = (k: number) => new Uint8Array(buffer, 12 + n * 4 + k * size * size, size * size);
-	return { elevation, depth, cover: plane(0), rain: plane(1), hand: plane(2), bank: plane(3) };
+	const plane = (k: number) => new Uint8Array(buffer, 8 + n * 2 + k * size * size, size * size);
+	return {
+		elevation,
+		cover: plane(0),
+		depth: plane(1),
+		rain: plane(2),
+		hand: plane(3),
+		bank: plane(4)
+	};
 }
 
 /** Fetches tile (z, x, y) of a world from the engine API. */
 export async function fetchTile(
 	seed: number,
+	engineVersion: string,
 	z: number,
 	x: number,
 	y: number,
@@ -42,7 +63,9 @@ export async function fetchTile(
 	signal?: AbortSignal,
 	fetchFn: typeof fetch = fetch
 ): Promise<TerrainTile> {
-	const response = await fetchFn(`/api/worlds/${seed}/tiles/${z}/${x}/${y}`, { signal });
+	// The engine version makes the URL immutable: a new engine's tiles never come from an old cache.
+	const url = `/api/worlds/${seed}/tiles/${z}/${x}/${y}?v=${engineVersion}`;
+	const response = await fetchFn(url, { signal });
 	if (!response.ok) throw new Error(`Tile ${z}/${x}/${y}: HTTP ${response.status}`);
 	return decodeTile(await response.arrayBuffer(), size);
 }

@@ -187,7 +187,7 @@ export class MapRenderer {
 
 	/** Streamed terrain tiles under true-width rivers, clipped to the map. */
 	private closeUp(world: WorldDocument): Container {
-		this.tiles = new TileLayer(world.seed, world.map, this.clock, this.schedule);
+		this.tiles = new TileLayer(world, this.clock, this.schedule);
 		const closeUp = new Container();
 		const mask = new Graphics().rect(0, 0, world.map.width, world.map.height).fill(0xffffff);
 		// Rivers: animated strips at true width (never thinner than a few pixels), built once.
