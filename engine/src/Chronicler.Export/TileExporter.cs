@@ -45,7 +45,9 @@ public static class TileExporter
             double depth = tile.Depth[((i / size) + 1) * side + (i % size) + 1] * TerrainDetail.MetresPerElevation;
             bytes[offset + i] = (byte)tile.Cover[i];
             bytes[offset + plane + i] = Byte(Math.Sqrt(Math.Min(depth, 1250) / 1250) * 255);
-            bytes[offset + (2 * plane) + i] = Byte(tile.Rain[i] / 16);
+            // Rain in 16 mm steps, dithered over each 2×2 block, so the block's mean keeps 4 mm (the shader reads it there).
+            double dither = ((i / size) % 2 == 0 ? (i % 2 == 0 ? 0.125 : 0.625) : (i % 2 == 0 ? 0.875 : 0.375)) - 0.5;
+            bytes[offset + (2 * plane) + i] = Byte(Math.Max(0, (tile.Rain[i] / 16) + dither));
             bytes[offset + (3 * plane) + i] = Byte(tile.Hand[i]);
             bytes[offset + (4 * plane) + i] = Byte(tile.Bank[i] * 10);
         }
