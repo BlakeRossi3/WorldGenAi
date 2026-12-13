@@ -335,6 +335,8 @@ const program = (fragment: string) => ({
 });
 const landProgram = program(landFragment);
 const waterProgram = program(waterFragment);
+/** The terrain shaders, for warming up (MapRenderer). */
+export const terrainPrograms = [landProgram, waterProgram];
 
 /** A tile's fields as texture data: see tileMeshes. Pure, so it can run in a worker. */
 export interface TileData {

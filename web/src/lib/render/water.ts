@@ -177,22 +177,27 @@ ${calls.join('\n')}
 export const RIVER_MARGIN = 1.4;
 
 const riverVertex = /* glsl */ `
-in vec2 aPosition;
-in vec3 aFlow;    // metres downstream from the source, across (±1 at the banks, ±RIVER_MARGIN at the strip's edge), width m
-in vec2 aTangent; // downstream direction
-in vec2 aEdge;    // drawn width in metres (never under a pixel or so), metres left to the mouth
+in vec2 aPosition; // on the course
+in vec3 aFlow;     // metres downstream from the source, across (±RIVER_MARGIN: the strip's edge), width m
+in vec2 aTangent;  // downstream direction
+in float aMouth;   // metres left to the mouth
 out vec3 vFlow;
 out vec2 vTangent;
 out vec2 vEdge;
 uniform mat3 uProjectionMatrix;
 uniform mat3 uWorldTransformMatrix;
 uniform mat3 uTransformMatrix;
+uniform float uMpp;
+uniform float uMpu; // metres per map unit
 void main() {
+	// Drawn at true width, but never under about three device pixels, so rivers stay visible when zoomed out.
+	float halfWidth = max(0.5 * aFlow.z, 1.4 * uMpp);
+	vec2 p = aPosition + vec2(-aTangent.y, aTangent.x) * aFlow.y * halfWidth / uMpu;
 	mat3 mvp = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix;
-	gl_Position = vec4((mvp * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
+	gl_Position = vec4((mvp * vec3(p, 1.0)).xy, 0.0, 1.0);
 	vFlow = aFlow;
 	vTangent = aTangent;
-	vEdge = aEdge;
+	vEdge = vec2(2.0 * halfWidth, aMouth); // drawn width, metres to the mouth
 }
 `;
 
@@ -321,9 +326,10 @@ void main() {
 }
 `;
 
+// GLSL ES 3.00 (WebGL 2): Pixi compiles shaders without a version line as WebGL 1's, which links slower.
 const gl = (vertexSrc: string, fragment: string) => ({
-	vertex: vertexSrc,
-	fragment,
+	vertex: `#version 300 es\n${vertexSrc}`,
+	fragment: `#version 300 es\n${fragment}`,
 	preferredFragmentPrecision: 'highp' as const
 });
 
@@ -346,38 +352,39 @@ export class WaterClock {
 	}
 }
 
-const riverPrograms = [gl(riverVertex, marginFragment), gl(riverVertex, riverFragment)];
+export const riverPrograms = [gl(riverVertex, marginFragment), gl(riverVertex, riverFragment)];
 
 /** Rivers as two animated meshes on one geometry (see riverGeometry): the wet banks, then the water over them. */
-export function riverMeshes(clock: WaterClock, geometry: Geometry): Mesh<Geometry, Shader>[] {
+export function riverMeshes(
+	clock: WaterClock,
+	geometry: Geometry,
+	metresPerUnit: number
+): Mesh<Geometry, Shader>[] {
+	const river = new UniformGroup({ uMpu: { value: metresPerUnit, type: 'f32' } });
 	return riverPrograms.map(
 		(program) =>
 			new Mesh({
 				geometry,
-				shader: Shader.from({ gl: program, resources: { water: clock.uniforms } })
+				shader: Shader.from({ gl: program, resources: { water: clock.uniforms, river } })
 			})
 	);
 }
 
-/** River strips as flat vertex arrays (two vertices per course point, RIVER_MARGIN half-widths to its left then right). */
+/**
+ * River strips as flat vertex arrays: two vertices per course point, on the course; the vertex shader moves them
+ * RIVER_MARGIN half-widths to its left, then right.
+ */
 export interface RiverStrips {
 	position: number[];
 	flow: number[];
 	tangent: number[];
-	edge: number[];
+	mouth: number[];
 	index: number[];
 }
 
-/**
- * Builds strips along river courses ([x, y, strength] points in map units). Rivers are min(300, 15 × strength) m wide,
- * drawn at least `minHalfWidth` map units to each side so they never vanish when zoomed out.
- */
-export function riverStrips(
-	rivers: { points: number[] }[],
-	metresPerUnit: number,
-	minHalfWidth: number
-): RiverStrips {
-	const out: RiverStrips = { position: [], flow: [], tangent: [], edge: [], index: [] };
+/** Builds strips along river courses ([x, y, strength] points in map units). Rivers are min(300, 15 × strength) m wide. */
+export function riverStrips(rivers: { points: number[] }[], metresPerUnit: number): RiverStrips {
+	const out: RiverStrips = { position: [], flow: [], tangent: [], mouth: [], index: [] };
 	for (const river of rivers) {
 		const p = subdivide(river.points, 4);
 		const n = p.length / 3;
@@ -395,12 +402,11 @@ export function riverStrips(
 			const length = Math.hypot(dx, dy) || 1;
 			const [tx, ty] = [dx / length, dy / length];
 			const width = Math.min(300, 15 * p[k * 3 + 2]);
-			const half = Math.max(width / 2 / metresPerUnit, minHalfWidth);
 			for (const side of [RIVER_MARGIN, -RIVER_MARGIN]) {
-				out.position.push(p[k * 3] - ty * half * side, p[k * 3 + 1] + tx * half * side);
+				out.position.push(p[k * 3], p[k * 3 + 1]);
 				out.flow.push(lengths[k], side, width);
 				out.tangent.push(tx, ty);
-				out.edge.push(2 * half * metresPerUnit, along - lengths[k]);
+				out.mouth.push(along - lengths[k]);
 			}
 			if (k > 0) {
 				const v = first + 2 * k;
@@ -418,7 +424,7 @@ export function riverGeometry(strips: RiverStrips): Geometry {
 			aPosition: { buffer: new Float32Array(strips.position), format: 'float32x2' },
 			aFlow: { buffer: new Float32Array(strips.flow), format: 'float32x3' },
 			aTangent: { buffer: new Float32Array(strips.tangent), format: 'float32x2' },
-			aEdge: { buffer: new Float32Array(strips.edge), format: 'float32x2' }
+			aMouth: { buffer: new Float32Array(strips.mouth), format: 'float32' }
 		},
 		indexBuffer: new Uint32Array(strips.index)
 	});

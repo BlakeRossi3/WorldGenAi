@@ -16,30 +16,23 @@ describe('waveTable', () => {
 
 describe('riverStrips', () => {
 	// A straight river running east, 2 units (2.5 km) long, widening downstream.
-	const strips = riverStrips([{ points: [0, 0, 1, 1, 0, 4, 2, 0, 9] }], 1250, 0.001);
+	const strips = riverStrips([{ points: [0, 0, 1, 1, 0, 4, 2, 0, 9] }], 1250);
 
-	it('puts a vertex past each bank at every (subdivided) point, the margin beyond true width', () => {
+	it('puts two vertices, for the left and right edge, at every (subdivided) point', () => {
 		expect(strips.position.length).toBe(9 * 4);
-		// 15 m wide at the source: banks ±7.5 m north and south of the course, the strip a margin beyond.
-		const edge = 7.5 * RIVER_MARGIN;
-		const banks = strips.position.slice(0, 4).map((v) => v * 1250);
-		[0, edge, 0, -edge].forEach((v, i) => expect(banks[i]).toBeCloseTo(v, 9));
+		expect(strips.position.slice(0, 4)).toEqual([0, 0, 0, 0]);
 		expect(strips.index.slice(0, 6)).toEqual([0, 1, 2, 1, 3, 2]);
 		expect(strips.index).toHaveLength(8 * 6);
 	});
 
 	it('carries distance downstream, side, width and the distance left to the mouth', () => {
 		const last = strips.flow.length - 6;
-		expect(strips.flow.slice(0, 3)).toEqual([0, RIVER_MARGIN, 15]);
+		// 15 m wide at the source.
+		expect(strips.flow.slice(0, 6)).toEqual([0, RIVER_MARGIN, 15, 0, -RIVER_MARGIN, 15]);
 		expect(strips.flow[last]).toBeCloseTo(2500, 6);
 		expect(strips.flow.slice(last + 1, last + 3)).toEqual([RIVER_MARGIN, 135]);
-		expect(strips.edge.slice(0, 2)).toEqual([15, 2500]);
+		expect(strips.mouth.slice(0, 2)).toEqual([2500, 2500]);
 		expect(strips.tangent.slice(0, 2)).toEqual([1, 0]);
-	});
-
-	it('never draws a river narrower than the minimum', () => {
-		const wide = riverStrips([{ points: [0, 0, 1, 1, 0, 1] }], 1250, 0.5);
-		expect(wide.position[1]).toBeCloseTo(0.5 * RIVER_MARGIN, 9);
 	});
 });
 

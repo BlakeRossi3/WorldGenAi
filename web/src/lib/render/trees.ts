@@ -378,10 +378,16 @@ void main() {
 `;
 
 const program = (vertex: string, fragment: string) => ({
-	gl: { vertex, fragment, preferredFragmentPrecision: 'highp' as const }
+	gl: {
+		vertex: `#version 300 es\n${vertex}`,
+		fragment: `#version 300 es\n${fragment}`,
+		preferredFragmentPrecision: 'highp' as const
+	}
 });
 const crownProgram = program(crownVertex, crownFragment);
 const shadowProgram = program(shadowVertex, shadowFragment);
+/** The tree shaders, for warming up (MapRenderer). */
+export const treePrograms = [shadowProgram.gl, crownProgram.gl];
 
 /**
  * A tile's trees as two meshes on one instanced geometry, its shadows and its crowns (draw every tile's shadows

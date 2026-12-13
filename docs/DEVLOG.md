@@ -446,3 +446,24 @@ to link; 5–16 fps with the CPU slowed 4×.
 Blake's computer, pending decisions 1 and 5 of the plan. Not committed.
 
 **Next**: Blake's decisions (plan §7), then Phase A: ZOOM-010 tile choice, ZOOM-012 shaders, ZOOM-011 tile cache.
+
+## 2026-12-13 (session 5) — Seamless zoom, Phase A and the GPU terrain
+Blake said yes to all five plan decisions and "go ahead and execute".
+
+**Shipped**
+- ZOOM-010/011: tile level by rounding, requests once the zoom has held still 150 ms (6 in flight, centre first), an
+  LRU cache of ready tiles (96 on touch devices, 256 elsewhere), parent and child tiles standing in until a tile is
+  ready, which then fades in over 180 ms.
+- ZOOM-016 (D-024): terrain coloured on the GPU from per-tile data textures; the per-pixel JavaScript is gone. The
+  climate rules, hash and value noise are ported exactly; side-by-side screenshots at 8 views match the old render.
+- ZOOM-012: the close-up's shaders are linked in the background at start (`KHR_parallel_shader_compile`) from the
+  exact sources Pixi will link, so the browser's program cache already holds them on the first zoom-in (link time
+  300–750 ms each → 1–8 ms). All shaders are GLSL ES 3.00: ANGLE blocks twice per link on WebGL 1 shaders.
+- ZOOM-014: rivers built once; the minimum on-screen width moved into the vertex shader.
+
+**Measured** (seed 1, phone-size window, CPU slowed 4×; before → after): 633 → 264 tiles fetched, 584 → 28 aborted,
+69 → 33 MB; zoom steps 5–16 → 27–58 fps, long tasks 1.2–2.9 s → ≤ 0.12 s per step; zoom out 11 → 39 fps. Main-thread
+script for a zoom-in 10.4 → ~2 s.
+
+**Next**: ZOOM-013 workers (tileData and decoding off the main thread), ZOOM-015 server tile cache, ZOOM-017 the
+always-loaded coarse levels, then RENDER-010 (the far view becomes the same terrain).

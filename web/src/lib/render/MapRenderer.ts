@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, type Mesh } from 'pixi.js';
+import { Application, Container, GlProgram, Graphics, type WebGLRenderer } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import type { WorldDocument } from '#lib/data/contract.ts';
 import { atlas } from './palette.ts';
@@ -7,7 +7,9 @@ import { MapLabels } from './labels.ts';
 import { reliefSymbols } from './relief.ts';
 import { cellEdges, cellPolygon, edgeKey, noisyShores, stipple } from './cells.ts';
 import { closeUpFade, TileLayer, tileZoom } from './TileLayer.ts';
-import { riverGeometry, riverMeshes, riverStrips, WaterClock } from './water.ts';
+import { terrainPrograms } from './terrain.ts';
+import { treePrograms } from './trees.ts';
+import { riverGeometry, riverMeshes, riverPrograms, riverStrips, WaterClock } from './water.ts';
 
 /**
  * Owns the PixiJS canvas for one world: pan/zoom viewport, the atlas terrain, the realistic close-up that fades in as
@@ -39,6 +41,7 @@ export class MapRenderer {
 		// The component may have unmounted while Pixi was initializing.
 		if (this.destroyed) return this.app.destroy(true);
 		host.appendChild(this.app.canvas);
+		warmShaders((this.app.renderer as WebGLRenderer).gl);
 
 		const { width, height } = world.map;
 		const viewport = new Viewport({
@@ -54,6 +57,7 @@ export class MapRenderer {
 		viewport.clampZoom({ minScale: 0.2, maxScale: (map.kilometresPerUnit * 1000) / 0.15 });
 		const atlasTerrain = this.terrain(world, showMesh);
 		const closeUp = this.closeUp(world);
+		const rivers = closeUp.getChildByLabel('rivers', true) as Container;
 		// Pixi draws text with whatever font is ready; wait for the map faces so names aren't set in a fallback.
 		await Promise.all(
 			['17px "EB Garamond"', 'italic 15px "EB Garamond"'].map((f) => document.fonts.load(f))
@@ -75,7 +79,6 @@ export class MapRenderer {
 				);
 		});
 
-		let riverZoom = -1;
 		this.refresh = () => {
 			this.frameRequest = 0;
 			const scale = viewport.scale.x * this.app.renderer.resolution;
@@ -88,13 +91,7 @@ export class MapRenderer {
 			if (labels.container.visible) labels.update(viewport.scale.x);
 			if (!closeUp.visible) return;
 			this.tiles?.update(viewport.getVisibleBounds(), scale);
-			const z = tileZoom(map, scale);
-			if (z !== riverZoom) {
-				riverZoom = z;
-				const rivers = closeUp.getChildByLabel('rivers', true) as Container;
-				rivers.zIndex = 3 * z + 1; // over this zoom's land, under its water
-				this.drawRivers(rivers, world, viewport.scale.x);
-			}
+			rivers.zIndex = 3 * tileZoom(map, scale) + 1; // over this zoom's land, under its water
 		};
 		viewport.on('moved', this.schedule).on('zoomed', this.schedule);
 		this.schedule();
@@ -186,28 +183,45 @@ export class MapRenderer {
 		return terrain;
 	}
 
-	/** Close-up rivers: animated strips at true width, never thinner than a screen pixel (rebuilt per tile zoom). */
-	private drawRivers(layer: Container, world: WorldDocument, scale: number): void {
-		const old = layer.removeChildren() as Mesh[];
-		const geometry = old[0]?.geometry;
-		for (const mesh of old) {
-			mesh.shader?.destroy();
-			mesh.destroy();
-		}
-		geometry?.destroy();
-		const strips = riverStrips(world.rivers, world.map.kilometresPerUnit * 1000, 0.8 / scale);
-		layer.addChild(...riverMeshes(this.clock, riverGeometry(strips)));
-	}
-
 	/** Streamed terrain tiles under true-width rivers, clipped to the map. */
 	private closeUp(world: WorldDocument): Container {
 		this.tiles = new TileLayer(world.seed, world.map, this.clock, this.schedule);
 		const closeUp = new Container();
 		const mask = new Graphics().rect(0, 0, world.map.width, world.map.height).fill(0xffffff);
-		this.tiles.container.addChild(new Container({ label: 'rivers' }));
+		// Rivers: animated strips at true width (never thinner than a few pixels), built once.
+		const metresPerUnit = world.map.kilometresPerUnit * 1000;
+		const strips = riverGeometry(riverStrips(world.rivers, metresPerUnit));
+		const rivers = new Container({ label: 'rivers' });
+		rivers.addChild(...riverMeshes(this.clock, strips, metresPerUnit));
+		this.tiles.container.addChild(rivers);
 		closeUp.addChild(this.tiles.container, mask);
 		closeUp.mask = mask;
 		return closeUp;
+	}
+}
+
+/**
+ * Starts linking the close-up's shaders in the background (KHR_parallel_shader_compile), from the very sources Pixi
+ * will link, so the browser's program cache holds them by the first zoom-in and Pixi's own (blocking) link takes
+ * milliseconds instead of a frozen second (ZOOM-012). Never waits; does nothing where the extension is missing.
+ */
+function warmShaders(gl: WebGL2RenderingContext): void {
+	if (!gl.getExtension('KHR_parallel_shader_compile')) return;
+	// In the order the close-up first needs them.
+	const [land, water] = terrainPrograms;
+	for (const options of [land, ...riverPrograms, water, ...treePrograms]) {
+		const { vertex, fragment } = GlProgram.from(options);
+		const program = gl.createProgram();
+		for (const [type, source] of [
+			[gl.VERTEX_SHADER, vertex],
+			[gl.FRAGMENT_SHADER, fragment]
+		] as const) {
+			const shader = gl.createShader(type)!;
+			gl.shaderSource(shader, source!);
+			gl.compileShader(shader);
+			gl.attachShader(program, shader);
+		}
+		gl.linkProgram(program);
 	}
 }
 

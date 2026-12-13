@@ -13,9 +13,9 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 ### Seamless zoom (PLAN-seamless-zoom)
 - [x] ZOOM-010 Ask for the right tiles — rounded level, request once the zoom settles, 6 in flight.
 - [x] ZOOM-011 Keep tiles — LRU cache, parent/child stand-ins, fade-in.
-- [ ] ZOOM-012 Shaders ready before they are needed (dry tiles get no water mesh: done).
+- [x] ZOOM-012 Shaders ready before they are needed.
 - [ ] ZOOM-013 Tile work off the main thread.
-- [ ] ZOOM-014 Rivers built once.
+- [x] ZOOM-014 Rivers built once.
 - [ ] ZOOM-015 Faster, smaller tiles from the server.
 - [x] ZOOM-016 Colour terrain on the GPU.
 - [ ] ZOOM-017 A coarse world that is always there.
