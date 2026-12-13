@@ -23,6 +23,11 @@ CHRONICLER_UPDATE_GOLDENS=1 dotnet test        # ONLY for deliberate output chan
 npm install
 npm run dev            # http://localhost:5173, proxies /api -> :5080
 npm run lint && npm run check && npm test && npm run build
+npm run build && npm run preview -- --host   # phone speed checks: production build on :4173 (decision 3)
+
+# Zoom benchmark and profile (both servers running; Playwright installed in a scratch folder, NODE_PATH at it)
+node tools/perf/zoom.js 1 365.76 470 4         # phone-like: 390x780 at DPR 2, CPU slowed 4x
+node tools/perf/profile.js 1 624.465 853.619
 ```
 
 ## Determinism rules (sacred)
