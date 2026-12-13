@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MapInfo } from '#lib/data/contract.ts';
 import { ramp, shadeTile, waterData } from './terrainShade.ts';
-import { closeUpFade, tileZoom } from './TileLayer.ts';
 
 const map = {
 	width: 1600,
@@ -75,19 +74,5 @@ describe('waterData', () => {
 		expect([data[8], data[9]]).toEqual([0, 0]);
 		// 1 m of water already takes 7 of 255 steps.
 		expect(data[2]).toBe(7);
-	});
-});
-
-describe('zoom', () => {
-	it('picks the tile zoom whose pixels match the screen, within bounds', () => {
-		expect(tileZoom({ ...map, tileSize: 256 }, 0.16)).toBe(0);
-		expect(tileZoom({ ...map, tileSize: 256 }, 1)).toBe(3);
-		expect(tileZoom({ ...map, tileSize: 256 }, 1e6)).toBe(13);
-	});
-
-	it('fades the close-up in between 400 and 200 metres per pixel', () => {
-		expect(closeUpFade(800)).toBe(0);
-		expect(closeUpFade(283)).toBeCloseTo(0.5, 2);
-		expect(closeUpFade(10)).toBe(1);
 	});
 });

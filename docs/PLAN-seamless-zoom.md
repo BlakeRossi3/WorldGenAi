@@ -308,6 +308,10 @@ carry the CPU shader.
 
 ## 7. Decisions for Blake
 
+**Answered 2026-12-13: yes to all five.** 1 A (the far view is the same natural terrain; drawn symbols retire,
+names stay); 2 altitude (a real treeline); 3 production build for speed checks; 4 the engine terrain may change;
+5 keep coast ripples and paper grain, on the far view only.
+
 1. **What should the far view be?**
    - **A (recommended): the same natural, shaded terrain as the close view**, lighter and softer when far out, with
      the names, frame and an optional ink coastline on top. The drawn mountain, hill and tree symbols go (they are

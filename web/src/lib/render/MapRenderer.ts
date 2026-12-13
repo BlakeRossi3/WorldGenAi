@@ -20,6 +20,10 @@ export class MapRenderer {
 	private tiles?: TileLayer;
 	private readonly clock = new WaterClock();
 	private frameRequest = 0;
+	private refresh = () => {};
+	/** Re-plans the view at most once per frame. */
+	private readonly schedule = () =>
+		(this.frameRequest ||= requestAnimationFrame(() => this.refresh()));
 	private observer?: ResizeObserver;
 	private destroyed = false;
 
@@ -71,14 +75,14 @@ export class MapRenderer {
 				);
 		});
 
-		// Re-plan tiles at most once per frame while the view moves.
 		let riverZoom = -1;
-		const refresh = () => {
+		this.refresh = () => {
 			this.frameRequest = 0;
 			const scale = viewport.scale.x * this.app.renderer.resolution;
 			const fade = closeUpFade((map.kilometresPerUnit * 1000) / viewport.scale.x);
 			closeUp.alpha = fade;
 			closeUp.visible = fade > 0;
+			atlasTerrain.visible = fade < 1;
 			labels.container.alpha = 1 - fade;
 			labels.container.visible = fade < 1;
 			if (labels.container.visible) labels.update(viewport.scale.x);
@@ -92,9 +96,8 @@ export class MapRenderer {
 				this.drawRivers(rivers, world, viewport.scale.x);
 			}
 		};
-		const schedule = () => (this.frameRequest ||= requestAnimationFrame(refresh));
-		viewport.on('moved', schedule).on('zoomed', schedule);
-		schedule();
+		viewport.on('moved', this.schedule).on('zoomed', this.schedule);
+		this.schedule();
 
 		this.observer = new ResizeObserver(() =>
 			viewport.resize(host.clientWidth, host.clientHeight, width, height)
@@ -198,7 +201,7 @@ export class MapRenderer {
 
 	/** Streamed terrain tiles under true-width rivers, clipped to the map. */
 	private closeUp(world: WorldDocument): Container {
-		this.tiles = new TileLayer(world.seed, world.map, this.clock);
+		this.tiles = new TileLayer(world.seed, world.map, this.clock, this.schedule);
 		const closeUp = new Container();
 		const mask = new Graphics().rect(0, 0, world.map.width, world.map.height).fill(0xffffff);
 		this.tiles.container.addChild(new Container({ label: 'rivers' }));
