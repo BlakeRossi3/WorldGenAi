@@ -169,6 +169,9 @@ along its normal by a polynomial wave (no Sin, D-012), about 12 widths per bend 
 bend, positions rounded to 0.001. Bend size and spacing wander, with straight reaches. Valleys follow the course with
 its bends averaged out and are flat across the meander belt, so the walls stay smooth while the river winds over the
 floor. Tributaries end exactly on the meandering river they join.
+*Amended 2026-12-13 (performance pass):* valley floors keep 45% of the local relief (gently textured floodplains, not
+flat) and only a channel along the course itself, with 25 m banks, is cut down to the water surface, which keeps the
+river the lowest line of its valley. Valleys are carved per bend (every 6 points), channels per point from a fine grid.
 
 ## D-019: Water is shaded on the GPU, periodic, and drawn over what runs into it (2026-12-12)
 Sea, lakes and rivers share one GLSL library (wave sum, Beer–Lambert colour through the depth, Fresnel sky, Beckmann

@@ -254,3 +254,22 @@ sine wiggle in scalloped valleys; now irregular runs of bends on flat floodplain
 for cheaper tiles); worth a profiling pass.
 
 **Next**: CLIM-001 temperature, WG-012 reefs, a tile performance pass.
+
+## 2026-12-13 (session 7, cont.) — Weak spots: tile speed, floodplain texture
+**Shipped**
+- Engine **0.13.0**. Tile time near rivers 42–61 ms → ~29 ms median (best-of-5 on tiles along seed 1's first 12 rivers,
+  z8/z10/z13). Profiled first: carving was 20–35 ms, noise 10–20 ms. Fixes: one valley segment per bend instead of per
+  point (the averaged course is smooth at that scale); channel segments looked up in a fine grid; octaves longer than
+  64 pixels summed on a lattice every 8 pixels (aligned to the zoom's global pixel index, so tiles still join) and read
+  back bicubically.
+- Floodplains keep 45% of the relief instead of being dead flat; a 25 m-banked channel cut to the surface keeps the
+  river lowest (D-018 amendment).
+- Tests: 88 engine, 22 web; the valley test still holds on seeds 1 and 42.
+
+**Goldens**: engine **0.12.0 → 0.13.0** (lattice detail sums round differently; textured floors; channel carve).
+
+**Review** (`docs/devlog/2026-12-13-tiles-floodplains.jpg`: seed 1 confluence at z10 and z12). At 12% the floors still
+read as flat at z10–12; 45% shows texture while the valley stays legible. Weak: course polylines look faceted at
+z12+ (points every ~150 m); z8 tiles are still ~35 ms.
+
+**Next**: CLIM-001 temperature, WG-012 reefs.
