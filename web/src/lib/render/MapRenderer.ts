@@ -65,6 +65,8 @@ export class MapRenderer {
 		if (this.destroyed) return this.app.destroy(true);
 		const labels = new MapLabels(world);
 		viewport.addChild(atlasTerrain, closeUp, labels.container, frame(width, height));
+		// Only the viewport takes input: no hit-testing of the thousands of shapes and tiles under the pointer.
+		viewport.interactiveChildren = false;
 		this.app.stage.addChild(viewport);
 		this.viewport = viewport;
 		this.fit();

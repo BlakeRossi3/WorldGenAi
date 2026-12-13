@@ -14,7 +14,8 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 - [x] ZOOM-010 Ask for the right tiles — rounded level, request once the zoom settles, 6 in flight.
 - [x] ZOOM-011 Keep tiles — LRU cache, parent/child stand-ins, fade-in.
 - [x] ZOOM-012 Shaders ready before they are needed.
-- [ ] ZOOM-013 Tile work off the main thread.
+- [~] ZOOM-013 Tile work off the main thread — deferred: after 012/014/016 and no hit-testing, a zoom-in has no long
+  task over 50 ms and 1.7 s of script (AC 1.5 s) without workers. Revisit if the phone test shows jank on tile arrival.
 - [x] ZOOM-014 Rivers built once.
 - [ ] ZOOM-015 Faster, smaller tiles from the server.
 - [x] ZOOM-016 Colour terrain on the GPU.

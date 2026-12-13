@@ -366,11 +366,15 @@ export function toHalf(v: number): number {
 /** The textures' data for a decoded tile. */
 export function tileData(tile: TerrainTile, map: MapInfo): TileData {
 	const size = map.tileSize;
-	let [low, high] = [Infinity, -Infinity];
-	for (const e of tile.elevation) [low, high] = [Math.min(low, e), Math.max(high, e)];
-	const range = high - low || 1;
+	let low = Infinity;
+	let high = -Infinity;
+	for (const e of tile.elevation) {
+		if (e < low) low = e;
+		if (e > high) high = e;
+	}
+	const scale = 1 / (high - low || 1);
 	const elev = new Uint16Array(tile.elevation.length);
-	for (let i = 0; i < elev.length; i++) elev[i] = toHalf((tile.elevation[i] - low) / range);
+	for (let i = 0; i < elev.length; i++) elev[i] = toHalf((tile.elevation[i] - low) * scale);
 	const wet = new Uint8Array(size * size * 4);
 	const near = new Uint8Array(size * size * 2);
 	let water = false;
