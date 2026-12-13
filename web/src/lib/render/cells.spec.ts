@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CellMesh } from '#lib/data/contract.ts';
-import { cellEdges, cellPolygon, edgeKey, noisyShores, stipple } from './cells.ts';
+import { cellEdges } from './cells.ts';
 
 // Three unit squares in a row; A drains into B, B into the sea C.
 //  0 --- 1 --- 2 --- 3
@@ -23,12 +23,6 @@ const mesh: CellMesh = {
 	biome: [5, 7, 0]
 };
 
-describe('cellPolygon', () => {
-	it('expands vertex indices into coordinates', () => {
-		expect(cellPolygon(mesh, 1)).toEqual([1, 0, 2, 0, 2, 1, 1, 1]);
-	});
-});
-
 describe('cellEdges', () => {
 	it('lists shared edges once with both cells', () => {
 		const edges = cellEdges(mesh);
@@ -40,46 +34,5 @@ describe('cellEdges', () => {
 			[0, 1],
 			[1, 2]
 		]);
-	});
-});
-
-describe('noisyShores', () => {
-	const shores = noisyShores(mesh, cellEdges(mesh), 0.1);
-	const wiggle = shores.get(edgeKey(mesh, 2, 6)) ?? [];
-
-	it('wiggles only land/water edges, inside the edge-and-sites quadrilateral', () => {
-		expect([...shores.keys()]).toEqual([edgeKey(mesh, 2, 6)]);
-		expect(wiggle.length).toBeGreaterThan(4);
-		for (let i = 0; i < wiggle.length; i += 2) {
-			expect(wiggle[i]).toBeGreaterThanOrEqual(1.5);
-			expect(wiggle[i]).toBeLessThanOrEqual(2.5);
-			expect(wiggle[i + 1]).toBeGreaterThanOrEqual(0);
-			expect(wiggle[i + 1]).toBeLessThanOrEqual(1);
-		}
-	});
-
-	it('is stable and shared by both cells along the shore', () => {
-		expect(noisyShores(mesh, cellEdges(mesh), 0.1).get(edgeKey(mesh, 2, 6))).toEqual(wiggle);
-		// Land cell B walks 2 → 6; sea cell C closes with 6 → 2: the same points, reversed.
-		const b = cellPolygon(mesh, 1, shores);
-		const c = cellPolygon(mesh, 2, shores);
-		expect(b.slice(4, 4 + wiggle.length)).toEqual(wiggle);
-		const reversed: number[] = [];
-		for (let j = wiggle.length - 2; j >= 0; j -= 2) reversed.push(wiggle[j], wiggle[j + 1]);
-		expect(c.slice(-wiggle.length)).toEqual(reversed);
-	});
-});
-
-describe('stipple', () => {
-	it('dots only the given cells, from one lattice, each dot once', () => {
-		const one = stipple(mesh, [2], 0.25);
-		const two = stipple(mesh, [1, 2], 0.25);
-		expect(one.length).toBeGreaterThan(20);
-		for (let i = 0; i < one.length; i += 2) expect(one[i]).toBeGreaterThanOrEqual(2);
-		expect(stipple(mesh, [2], 0.25)).toEqual(one);
-		const keys = new Set<string>();
-		for (let i = 0; i < two.length; i += 2) keys.add(`${two[i]},${two[i + 1]}`);
-		expect(keys.size).toBe(two.length / 2);
-		expect(two.length).toBeGreaterThan(one.length * 1.5);
 	});
 });

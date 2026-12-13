@@ -49,7 +49,8 @@ const colours = Object.entries({
 	BED8: 0xc8b68c,
 	BED40: 0x9a9474,
 	BED200: 0x5f6656,
-	LAKEBED: 0x7d7458
+	LAKEBED: 0x7d7458,
+	HAZE: 0xc9d1d0 // the air the far view is seen through
 })
 	.map(([name, c]) => `const vec3 ${name} = ${vec3(c)};`)
 	.join('\n');
@@ -244,11 +245,16 @@ vec3 bedColour(Ground g) {
 	return mix(c, LAKEBED, g.lake);
 }
 
-// Sunlight from the north-west, 45 degrees up. Relief is exaggerated by metres per screen pixel (up to 30x), so ranges
-// still read from afar and the shading changes smoothly with zoom.
+// Sunlight from the north-west, 45 degrees up. Relief is exaggerated as the view widens (1x at 15 m per pixel, 6x
+// at 540, at most 12x), smoothly, so ranges read from afar without the small hills turning to crumpled paper.
 float light(Ground g) {
-	vec3 n = normalize(vec3(-g.grad * clamp(uMpp / 60.0, 1.0, 30.0), 1.0));
+	vec3 n = normalize(vec3(-g.grad * clamp(sqrt(uMpp / 15.0), 1.0, 12.0), 1.0));
 	return 0.35 + 0.85 * max(0.0, dot(n, SUN));
+}
+
+// Aerial perspective (RENDER-010): from afar the ground is seen through more air, lighter and softer.
+vec3 aerial(vec3 c) {
+	return mix(c, HAZE, 0.18 * smoothstep(30.0, 800.0, uMpp));
 }
 
 vec3 colourAt(Ground g) {
@@ -278,7 +284,7 @@ out vec4 finalColor;
 ${library}
 ${groundLibrary}
 void main() {
-	finalColor = vec4(min(colourAt(ground()), 1.0), 1.0) * uColor.a;
+	finalColor = vec4(aerial(min(colourAt(ground()), 1.0)), 1.0) * uColor.a;
 }
 `;
 
@@ -323,7 +329,7 @@ void main() {
 	float foam = clamp((swash + surf + whitecap) * foamTexture(m), 0.0, 1.0);
 	colour = mix(colour, FOAM, foam * 0.9);
 
-	finalColor = vec4(colour, 1.0) * g.water * uColor.a;
+	finalColor = vec4(aerial(colour), 1.0) * g.water * uColor.a;
 }
 `;
 

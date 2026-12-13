@@ -268,12 +268,13 @@ public sealed class TerrainDetail
 
 
     // A grid field (the world's shape, its rainfall) at (x, y): Catmull-Rom over the 4×4 grid nodes around the point,
-    // smooth slopes that pass through every node. `node` is the grid node at or before the point.
+    // smooth slopes that pass through every node. `node` is the grid node at or before the point. Past the grid's edge
+    // (tiles reach beyond the map) the field holds its edge value instead of shooting off.
     private double Smooth(float[] grid, double x, double y, out int node)
     {
         double fx = (x - _origin) / _step, fy = (y - _origin) / _step;
         int i = Math.Clamp((int)Math.Floor(fx), 1, _columns - 3), j = Math.Clamp((int)Math.Floor(fy), 1, _rows - 3);
-        double tx = fx - i, ty = fy - j, coarse = 0;
+        double tx = Math.Clamp(fx - i, 0, 1), ty = Math.Clamp(fy - j, 0, 1), coarse = 0; // beyond the grid: its edge, not an extrapolation
         for (int row = -1; row <= 2; row++)
         {
             int n = ((j + row) * _columns) + i;

@@ -1,7 +1,7 @@
 import { Rectangle } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import type { MapInfo } from '#lib/data/contract.ts';
-import { closeUpFade, covering, standIns, tileZoom } from './TileLayer.ts';
+import { covering, standIns, tileZoom } from './TileLayer.ts';
 
 const map = { width: 1600, height: 1000, tileSize: 256, maxZoom: 13 } as MapInfo;
 
@@ -29,11 +29,5 @@ describe('tile choice', () => {
 		// Up to the root for an ancestor; descendants two zooms down only (8/160/160 is three).
 		expect(standIns(5, 20, 20, has)).toEqual(['0/0/0', '6/40/40', '6/41/40', '7/80/80']);
 		expect(standIns(0, 0, 0, () => false)).toEqual([]);
-	});
-
-	it('fades the close-up in between 400 and 200 metres per pixel', () => {
-		expect(closeUpFade(800)).toBe(0);
-		expect(closeUpFade(283)).toBeCloseTo(0.5, 2);
-		expect(closeUpFade(10)).toBe(1);
 	});
 });

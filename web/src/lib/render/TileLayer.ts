@@ -1,4 +1,4 @@
-import { Container, type Geometry, type Mesh, type Rectangle, type Shader } from 'pixi.js';
+import { Container, Rectangle, type Geometry, type Mesh, type Shader } from 'pixi.js';
 import type { MapInfo, WorldDocument } from '#lib/data/contract.ts';
 import { fetchTile } from '#lib/data/tiles.ts';
 import { destroyTile, tileData, tileMeshes } from './terrain.ts';
@@ -21,11 +21,6 @@ interface Tile {
 export function tileZoom(map: MapInfo, scale: number): number {
 	const z = Math.round(Math.log2((map.width * scale) / map.tileSize));
 	return Math.min(map.maxZoom, Math.max(0, z));
-}
-
-/** How much the realistic close-up shows over the atlas: none above 400 m per screen pixel, fully from 200 m. */
-export function closeUpFade(metresPerPixel: number): number {
-	return Math.min(1, Math.max(0, Math.log2(400 / metresPerPixel)));
 }
 
 const key = (z: number, x: number, y: number) => `${z}/${x}/${y}`;
@@ -72,13 +67,16 @@ const FADE = 180;
 const SETTLE = 150;
 /** Requests in flight at once, so the tiles wanted most aren't queued behind ones that will scroll away. */
 const IN_FLIGHT = 6;
-/** Ready tiles kept for going back, more on desktops than phones (each holds up to 0.5 MB of textures). */
+/** Zooms 0 to BASE (57 tiles) load first and stay: there is always real terrain under the view (ZOOM-017). */
+const BASE = 3;
+/** Other ready tiles kept for going back, more on desktops than phones (each holds 0.5 MB of textures). */
 const CACHE = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 ? 96 : 256;
 
 /**
  * Streams terrain tiles for the visible area, as map apps do: tiles of the zoom nearest the screen's resolution,
  * requested centre first once the zoom holds still, a few at a time; ready tiles kept in a cache; until a tile is
- * ready its nearest ready ancestor or descendants stand in, and it fades in over them.
+ * ready its nearest ready ancestor or descendants stand in, and it fades in over them. Zooms 0 to BASE load as soon as
+ * the world opens and are never evicted, so some terrain is always there.
  *
  * Each tile draws its land, then (above anything at zIndex 3z + 1, such as rivers) its animated sea and lakes, so the
  * sea covers whatever runs into it: zIndex 3z and 3z + 2 for tile zoom z keep finer tiles above coarser ones. Tiles at
@@ -88,6 +86,8 @@ export class TileLayer {
 	readonly container = new Container({ sortableChildren: true });
 	private readonly tiles = new Map<string, Tile>();
 	private readonly pending = new Map<string, AbortController>();
+	/** Tiles of zooms 0 to BASE, coarsest first. */
+	private readonly base: [number, number, number][] = [];
 	private level = NaN;
 	private movedAt = 0;
 	private timer = 0;
@@ -101,6 +101,8 @@ export class TileLayer {
 		private readonly replan: () => void
 	) {
 		this.map = world.map;
+		const whole = new Rectangle(0, 0, this.map.width, this.map.height);
+		for (let z = 0; z <= BASE; z++) this.base.push(...covering(this.map, whole, z));
 	}
 
 	/** Shows and requests the tiles `view` needs at `scale` (device pixels per map unit). */
@@ -136,13 +138,14 @@ export class TileLayer {
 		}
 
 		if (settled) {
-			const keys = new Set(wanted.map(([tz, x, y]) => key(tz, x, y)));
+			const needed = [...wanted, ...this.base];
+			const keys = new Set(needed.map(([tz, x, y]) => key(tz, x, y)));
 			for (const [k, request] of this.pending)
 				if (!keys.has(k)) {
 					request.abort();
 					this.pending.delete(k);
 				}
-			for (const [tz, x, y] of wanted) {
+			for (const [tz, x, y] of needed) {
 				if (this.pending.size >= IN_FLIGHT) break;
 				if (!this.tiles.has(key(tz, x, y)) && !this.pending.has(key(tz, x, y))) this.load(tz, x, y);
 			}
@@ -152,12 +155,12 @@ export class TileLayer {
 		}
 		if (fading) this.replan();
 
-		// Evict the tiles shown longest ago beyond the cache size.
-		if (this.tiles.size > CACHE)
-			[...this.tiles]
-				.filter(([k]) => !show.has(k))
+		// Evict the tiles shown longest ago beyond the cache size; never the base.
+		const spare = [...this.tiles].filter(([k, tile]) => tile.z > BASE && !show.has(k));
+		if (this.tiles.size > CACHE + this.base.length)
+			spare
 				.sort((a, b) => a[1].shown - b[1].shown)
-				.slice(0, this.tiles.size - CACHE)
+				.slice(0, this.tiles.size - CACHE - this.base.length)
 				.forEach(([k]) => this.remove(k));
 	}
 

@@ -469,5 +469,22 @@ Blake said yes to all five plan decisions and "go ahead and execute".
 69 → 15 MB; zoom steps 5–16 → 27–58 fps, long tasks 1.2–2.9 s → ≤ 0.12 s per step; zoom out 11 → 39 fps. Main-thread
 script for a zoom-in 10.4 → ~2 s.
 
-**Next**: ZOOM-013 workers (tileData and decoding off the main thread), ZOOM-015 server tile cache, ZOOM-017 the
-always-loaded coarse levels, then RENDER-010 (the far view becomes the same terrain).
+**Next**: Phase B: ZOOM-017 the always-loaded coarse levels, then RENDER-010 (the far view becomes the same terrain).
+
+## 2026-12-13 (session 5, cont.) — Phase B: one picture at every zoom (ZOOM-017, RENDER-010)
+**Shipped**
+- RENDER-010 (decision 1): the atlas layer is gone (biome wash, relief and forest symbols, inked shores, river
+  strokes, the close-up fade and its modules `biomes.ts`, `relief.ts`, and most of `cells.ts`). The shaded terrain
+  is the map from the whole-continent view down to trees; names, the cell overlay and the frame sit on top. Far
+  zooms are seen through a light haze (aerial perspective, up to 18%), and relief is exaggerated by at most 12×
+  (was 30×, which crumpled the far view); RENDER-011 replaces this with multi-scale relief. STYLE_GUIDE updated.
+- ZOOM-017: zooms 0–3 (57 tiles) load when the world opens and are never evicted.
+- Engine fix, **0.20.0 → 0.21.0**: past the map's edge the coarse fields extrapolated (Catmull-Rom beyond the grid),
+  so bottom-row tiles at zooms 1–3 had elevation ranges up to 63,000 units and the 12-bit levels crushed their
+  on-map part into flat bands. The grid now holds its edge value. Only pixels outside the map change; tile goldens
+  and the version string in world goldens updated deliberately.
+
+**Measured** (same bench): 379 tiles, 25 MB (the base and the now-visible far zooms add ~110 tiles); 27–59 fps;
+long tasks up to ~0.2 s at z12–13 (CPU tree planting, ZOOM-019).
+
+**Next**: ZOOM-018 prefetch, ZOOM-019 trees that grow in.

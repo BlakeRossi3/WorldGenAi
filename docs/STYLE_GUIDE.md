@@ -3,20 +3,24 @@
 The bar: Watabou's generators. Restrained, elegant, hand-drawn, never noisy.
 
 ## Styles
-- **Atlas** (default): antique hand-drawn map on warm parchment.
-- **Political** (M3+): Atlas base + muted region tints, dashed borders, heraldic shields at capitals.
+- **Atlas** (default): one natural, shaded terrain at every zoom, from the whole continent down to single trees
+  (RENDER-010), with names and a frame inked over it in the atlas style.
+- **Political** (M3+): the terrain + muted region tints, dashed borders, heraldic shields at capitals.
 - **Night Atlas** (later): dark theme.
 
-## Palette — Atlas
-Source of truth in code: `web/src/app.css` (CSS variables) and `web/src/lib/render/palette.ts`.
+## Palette
+Overlay (names, frame, page): `web/src/app.css` and `web/src/lib/render/palette.ts`.
 | Token | Hex | Use |
 |---|---|---|
-| parchment | `#efe3c8` | land, page background |
-| ink | `#3b2f24` | coastlines, text, icons |
-| ink-faded | `#8a7558` | secondary text, ripples, frames |
-| sea | `#c9d3c4` | ocean and lakes |
-| river | `#6d8584` | rivers (a darker sage so they read as water, not roads) |
+| parchment | `#efe3c8` | page background, label halos |
+| ink | `#3b2f24` | text, frame |
+| ink-faded | `#8a7558` | secondary text, frames, cell outlines |
+| sea | `#c9d3c4` | the canvas around the map |
 | accent | `#7a2e1f` | interactive emphasis (sealing-wax red), used sparingly |
+
+Terrain: the `colours` table in `web/src/lib/render/terrain.ts` (ground led by climate, forest, rock, snow, sea and
+lake beds), plus `haze` `#c9d1d0`, which the far view is seen through (aerial perspective: up to 18% from 30 to
+800 m per pixel).
 
 Rule: colors are hand-tuned and stored as data. Never random.
 
@@ -29,13 +33,15 @@ Rule: colors are hand-tuned and stored as data. Never random.
 Self-hosted through Fontsource npm packages (no third-party font CDN at runtime).
 
 ## Map rendering rules
-- Layers bottom → top: terrain (baked), borders, icons, labels. Labels never under icons.
-- Hide polygon structure with noisy edges. Coastlines: ink line + 2–3 fading offset ripples in the water.
-- Mountains and forests are drawn icons, not shaded relief; forests placed by Poisson sampling.
-- Rivers: tapered ink lines widening downstream.
+- Layers bottom → top: terrain (land, rivers, water, trees), borders, icons, labels. Labels never under icons.
+- One picture at every zoom: no switch between a drawn map and a close-up. Detail grows in smoothly as you zoom.
+- Relief by hillshade from the north-west, exaggerated as the view widens (1× at 15 m per pixel, at most 12×).
+- Rivers: true width close up, never thinner than about 1.4 screen pixels.
 - Labels: serif, curved along features, letter-spaced for large regions, zoom-dependent detail, collision-free.
 - Restraint: when in doubt, remove.
 
 ## Resolved with Blake
 - 2026-12-12 — **Sea color: muted sage** (`#c9d3c4`), not pale blue-grey or hatched parchment.
 - 2026-12-12 — **Map frame: simple double rule** (heavy inner ink rule + thin faded outer rule), not ornamental.
+- 2026-12-13 — **The far view is the same natural terrain** (PLAN-seamless-zoom decision 1): drawn mountain and forest
+  symbols retire; names stay.

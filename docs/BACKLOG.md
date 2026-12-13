@@ -19,8 +19,8 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 - [x] ZOOM-014 Rivers built once.
 - [x] ZOOM-015 Faster, smaller tiles from the server — D-025; no server cache (browsers keep tiles immutably).
 - [x] ZOOM-016 Colour terrain on the GPU.
-- [ ] ZOOM-017 A coarse world that is always there.
-- [ ] RENDER-010 The far view is the same picture.
+- [x] ZOOM-017 A coarse world that is always there.
+- [x] RENDER-010 The far view is the same picture (relief capped at 12x for now; RENDER-011 brings it to 1–6x).
 - [ ] ZOOM-018 Prefetch.
 - [ ] ZOOM-019 Detail that grows in.
 - [ ] RENDER-011 Relief you can read at every scale.
