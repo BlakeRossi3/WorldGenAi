@@ -487,4 +487,9 @@ script for a zoom-in 10.4 → ~2 s.
 **Measured** (same bench): 379 tiles, 25 MB (the base and the now-visible far zooms add ~110 tiles); 27–59 fps;
 long tasks up to ~0.2 s at z12–13 (CPU tree planting, ZOOM-019).
 
-**Next**: ZOOM-018 prefetch, ZOOM-019 trees that grow in.
+- ZOOM-018: once the view has held still 200 ms, the next zoom down is fetched for the middle half of the view.
+  On arriving at each new level in the bench, 40–53% of its tiles are ready (was ~0; target 50%); zooming back
+  out finds every level ready. Cost: 470 tiles, 28 MB (from 379, 25 MB). A one-tile ring around the view as well
+  reached ~40% for 643 tiles and 40 MB and slowed frames: dropped.
+
+**Next**: ZOOM-019 trees that grow in.

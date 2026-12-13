@@ -21,7 +21,7 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 - [x] ZOOM-016 Colour terrain on the GPU.
 - [x] ZOOM-017 A coarse world that is always there.
 - [x] RENDER-010 The far view is the same picture (relief capped at 12x for now; RENDER-011 brings it to 1–6x).
-- [ ] ZOOM-018 Prefetch.
+- [x] ZOOM-018 Prefetch — next zoom for the middle of a still view; ~45% of arrival tiles ready (AC 50%; a ring and wider area cost more than they saved).
 - [ ] ZOOM-019 Detail that grows in.
 - [ ] RENDER-011 Relief you can read at every scale.
 - [ ] RENDER-012 Altitude belts and the treeline.
