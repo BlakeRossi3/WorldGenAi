@@ -286,17 +286,26 @@ const species: Species[] = [
 	}
 ];
 
-/** Smooth value noise in [0, 1) on a unit lattice, one pattern per `salt`. */
+/** Gradient noise around 0.5, roughly in [0, 1], on a unit lattice, one pattern per `salt` (RENDER-013: value noise
+ * looked blocky). The shader's `vnoise` is the same function. */
 function noise(x: number, y: number, salt: number): number {
 	const i = Math.floor(x);
 	const j = Math.floor(y);
-	const u = smooth(x - i);
-	const v = smooth(y - j);
-	const a = hash(i, j, salt);
-	const b = hash(i + 1, j, salt);
-	const c = hash(i, j + 1, salt);
+	const fx = x - i;
+	const fy = y - j;
+	const corner = (a: number, b: number, dx: number, dy: number) => {
+		const angle = (2 * Math.PI * hash(a, b, salt)) / 4294967296;
+		return Math.cos(angle) * dx + Math.sin(angle) * dy;
+	};
+	const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+	const u = fade(fx);
+	const v = fade(fy);
+	const a = corner(i, j, fx, fy);
+	const b = corner(i + 1, j, fx - 1, fy);
+	const c = corner(i, j + 1, fx, fy - 1);
 	const top = a + (b - a) * u;
-	return (top + (c + (hash(i + 1, j + 1, salt) - c) * u - top) * v) / 4294967296;
+	const n = top + (c + (corner(i + 1, j + 1, fx - 1, fy - 1) - c) * u - top) * v;
+	return Math.min(1, Math.max(0, 0.5 + 1.4 * n));
 }
 
 /**

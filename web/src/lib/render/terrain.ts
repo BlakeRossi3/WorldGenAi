@@ -83,18 +83,22 @@ float hash(int a, int b, int c) {
 	return float(h ^ (h >> 13u)) / 4294967296.0;
 }
 
-// vegetation.ts noise(): value noise in [0, 1) on a unit lattice.
+// vegetation.ts noise(): gradient noise around 0.5, roughly in [0, 1], on a unit lattice.
+float corner(int x, int y, int salt, vec2 d) {
+	float a = 6.2831853 * hash(x, y, salt);
+	return cos(a) * d.x + sin(a) * d.y;
+}
 float vnoise(vec2 p, int salt) {
 	vec2 i = floor(p);
-	vec2 u = p - i;
-	u = u * u * (3.0 - 2.0 * u);
+	vec2 f = p - i;
+	vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
 	int x = int(i.x);
 	int y = int(i.y);
-	float a = hash(x, y, salt);
-	float b = hash(x + 1, y, salt);
-	float c = hash(x, y + 1, salt);
+	float a = corner(x, y, salt, f);
+	float b = corner(x + 1, y, salt, f - vec2(1.0, 0.0));
+	float c = corner(x, y + 1, salt, f - vec2(0.0, 1.0));
 	float top = a + (b - a) * u.x;
-	return top + (c + (hash(x + 1, y + 1, salt) - c) * u.x - top) * u.y;
+	return clamp(0.5 + 1.4 * (top + (c + (corner(x + 1, y + 1, salt, f - 1.0) - c) * u.x - top) * u.y), 0.0, 1.0);
 }
 
 // vegetation.ts Ground, plus what the sea needs.
@@ -132,7 +136,8 @@ Ground ground() {
 	g.t = -6.0 + 6.5 * (g.line - max(0.0, g.metres)) / 1000.0;
 	vec4 wet = texture(uWet, vUV);
 	vec2 near = texture(uNear, vUV).rg * 255.0;
-	g.rain = wet.a * 255.0 * 16.0;
+	// Rain is dithered over 2×2 blocks (TileExporter): read at a block's middle, the filter averages it back to 4 mm.
+	g.rain = texture(uWet, (floor(vUV * 128.0) * 2.0 + 1.0) / 256.0).a * 255.0 * 16.0;
 	g.hand = near.r > 254.9 ? 1e9 : near.r;
 	g.bank = near.g > 254.9 ? 1e9 : near.g / 10.0;
 	// Snow lies up to 500 m lower on shaded north faces, in patches near its line, and not on slopes over ~40 degrees.
