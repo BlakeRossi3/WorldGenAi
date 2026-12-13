@@ -61,7 +61,7 @@ interface Species {
 	niche: (g: Ground) => number;
 }
 
-export const clamp = (t: number) => Math.min(1, Math.max(0, t));
+const clamp = (t: number) => Math.min(1, Math.max(0, t));
 const smooth = (t: number) => {
 	const u = clamp(t);
 	return u * u * (3 - 2 * u);
@@ -71,22 +71,22 @@ const band = (v: number, a: number, b: number, c: number, d: number) =>
 	smooth((v - a) / (b - a)) * (1 - smooth((v - c) / (d - c)));
 
 /** Rainfall (mm) below which land is desert, and below which it is grassland or savanna, at `t` °C: Biomes.cs. */
-export const dryLimit = (t: number) => 250 + 12 * Math.max(0, t);
-export const grassLimit = (t: number) => 500 + 25 * Math.max(0, t);
+const dryLimit = (t: number) => 250 + 12 * Math.max(0, t);
+const grassLimit = (t: number) => 500 + 25 * Math.max(0, t);
 
 /** Ground a river or lake keeps wet: up to a metre above it, or a few metres from a river's edge; none from 6 m
  * above or 20 m away. */
-export const riparian = (g: Ground) =>
+const riparian = (g: Ground) =>
 	Math.max(1 - smooth((g.hand - 1) / 5), 1 - smooth((g.bank - 4) / 16));
 
 /** Marsh: flat ground barely above the water in a wet climate. */
-export const marsh = (g: Ground) =>
+const marsh = (g: Ground) =>
 	(1 - smooth((g.hand - 0.5) / 1.5)) *
 	(1 - smooth((g.slope - 0.02) / 0.04)) *
 	smooth((g.rain - 500) / 300);
 
 /** Mangrove: tropical tidal flats with plenty of rain, on some stretches of coast and not others. */
-export function mangrove(g: Ground): number {
+function mangrove(g: Ground): number {
 	const m =
 		smooth((g.t - 22) / 2) *
 		smooth((g.rain - 1300) / 400) *
@@ -96,7 +96,7 @@ export function mangrove(g: Ground): number {
 }
 
 /** Sand at the water's edge (not where mangroves grow). */
-export const beach = (g: Ground) => g.water === 0 && g.metres < 4 && mangrove(g) < 0.5;
+const beach = (g: Ground) => g.water === 0 && g.metres < 4 && mangrove(g) < 0.5;
 
 // Species by region, from forestry and ecology references (D-022): tall dark spires in the cold north, broad domes in
 // temperate forest, cypress, olive and stone pine where it is warm and dry, palms on warm coasts and at desert water,
@@ -287,7 +287,7 @@ const species: Species[] = [
 ];
 
 /** Smooth value noise in [0, 1) on a unit lattice, one pattern per `salt`. */
-export function noise(x: number, y: number, salt: number): number {
+function noise(x: number, y: number, salt: number): number {
 	const i = Math.floor(x);
 	const j = Math.floor(y);
 	const u = smooth(x - i);
@@ -300,14 +300,14 @@ export function noise(x: number, y: number, salt: number): number {
 }
 
 /** Mean annual temperature (°C) at `metres` above sea level where the snowline stands at `line` (D-020). */
-export const temperature = (line: number, metres: number) =>
+const temperature = (line: number, metres: number) =>
 	-6 + (6.5 * (line - Math.max(0, metres))) / 1000;
 
 /**
  * Reads interior pixel (i, j) of a tile into `g`: `x0`, `y0` is the tile's corner and `pixel` its pixel size, in
  * metres; `line` is the snowline at that row.
  */
-export function readGround(
+function readGround(
 	tile: TerrainTile,
 	map: MapInfo,
 	x0: number,
@@ -385,7 +385,7 @@ export function canopy(g: Ground): number {
  * and thinner stands in forest) and opened by occasional clearings, a pattern that fades back to the mean on pixels
  * coarser than a few tens of metres (`pixel`, metres), where it could only alias.
  */
-export function cover(g: Ground, pixel: number): number {
+function cover(g: Ground, pixel: number): number {
 	const c = canopy(g);
 	const detail = 1 - smooth((pixel - 8) / 40);
 	if (c === 0 || detail === 0) return c;
@@ -396,7 +396,7 @@ export function cover(g: Ground, pixel: number): number {
 }
 
 /** Metres between neighbouring points of the lattice trees grow on. */
-export const SPACING = 3.2;
+const SPACING = 3.2;
 
 /** Floats per tree in plantTrees' output. */
 export const TREE_STRIDE = 12;
@@ -405,7 +405,7 @@ export const TREE_STRIDE = 12;
  * The trees on a tile: a candidate on every point of one global hex lattice (SPACING metres, jittered), kept with the
  * tile's cover there (thinned for big crowns, so they don't pile up), choosing a species by niche × a grove pattern
  * per species, and its size, lean, colour and form from a hash of the point and the world `seed`. `x0`, `y0` is the
- * tile's corner and `pixel` its pixel size in metres; `snowline` as for shadeTile.
+ * tile's corner and `pixel` its pixel size in metres; `snowline` the snowline (m) at its top and bottom edge.
  *
  * Returns TREE_STRIDE floats a tree, shortest first (so taller crowns draw over lower ones): x, y (metres from the
  * tile's corner), crown radius, height, shape, form seed (0–1), lean x, y (metres the crown stands off its trunk's

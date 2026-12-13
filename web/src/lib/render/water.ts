@@ -1,4 +1,4 @@
-import { Geometry, Mesh, Shader, UniformGroup, type Texture } from 'pixi.js';
+import { Geometry, Mesh, Shader, UniformGroup } from 'pixi.js';
 
 /**
  * Animated water for the close-up (ZOOM-007): one GLSL library shared by the ocean, lake and river shaders, so they
@@ -68,7 +68,8 @@ export function waveTable(): Wave[] {
 
 const glslFloat = (v: number) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
 
-const library = /* glsl */ `
+/** GLSL shared by every water shader (and the terrain's): noise, resolution fades, and how water is lit. */
+export const library = /* glsl */ `
 const float TAU = 6.28318530718;
 const float PERIOD = ${glslFloat(PERIOD)};
 const vec3 SUN = vec3(-0.5, -0.5, 0.70710678); // north-west, 45 degrees up: the same light as the hillshade
@@ -145,25 +146,8 @@ float foamTexture(vec2 m) {
 const vec3 FOAM = vec3(0.94, 0.96, 0.95);
 `;
 
-const vertex = /* glsl */ `
-in vec2 aPosition;
-in vec2 aUV;
-in vec2 aWave;
-out vec2 vUV;
-out vec2 vWave;
-uniform mat3 uProjectionMatrix;
-uniform mat3 uWorldTransformMatrix;
-uniform mat3 uTransformMatrix;
-void main() {
-	mat3 mvp = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix;
-	gl_Position = vec4((mvp * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
-	vUV = aUV;
-	vWave = aWave;
-}
-`;
-
 // The wave sum, unrolled with the table baked in as constants.
-function waveSum(waves: Wave[]): string {
+export function waveSum(waves: Wave[]): string {
 	const calls = waves.map(
 		(w) =>
 			`\twave(m, vec2(${glslFloat(w.a)}, ${glslFloat(w.b)}), ${w.hertz.toFixed(6)}, ${w.wavelength.toFixed(4)}, mix(${glslFloat(w.oceanSlope)} * ${w.wavelength > 30 ? 'swell' : 'chop'}, ${glslFloat(w.lakeSlope)} * gust, lake), g, hidden);`
@@ -188,56 +172,6 @@ ${calls.join('\n')}
 }
 `;
 }
-
-const tileFragment = (waves: Wave[]) => /* glsl */ `
-in vec2 vUV;
-in vec2 vWave;
-out vec4 finalColor;
-uniform sampler2D uLand;  // terrain colour; the bed under water
-uniform sampler2D uWater; // r ocean, g lake, b sqrt(depth / 1250 m)
-${library}
-${waveSum(waves)}
-
-void main() {
-	vec4 land = texture(uLand, vUV);
-	vec4 data = texture(uWater, vUV);
-	float water = smoothstep(0.3, 0.7, data.r + data.g);
-	if (water < 0.004) discard;
-	float lake = data.g / max(data.r + data.g, 0.001);
-	float depth = data.b * data.b * 1250.0;
-	vec2 m = vWave;
-
-	// Wind: drifting slicks on the sea, gusts (cat's paws) sweeping across lakes.
-	float slick = noiseAt(m + WIND * uDrift, 8192.0) + 0.5 * noiseAt(m + WIND * uDrift * 1.4, 4096.0);
-	float gust = 0.3 + 1.1 * clamp(noiseAt(m - WIND * uTime * 5.0, 512.0) + noiseAt(m - WIND * uDrift, 4096.0) + 0.5, 0.0, 1.0);
-	float hidden;
-	vec2 g = waveSlope(m, lake, gust, hidden);
-	vec3 n = normalize(vec3(-g, 1.0));
-	float roughness = 0.0012 + hidden * (1.0 + 0.5 * slick * (1.0 - lake));
-
-	vec3 bed = land.rgb * (1.0 + 0.9 * caustics(m) * exp(-depth / 3.0) * (1.0 - 0.6 * lake));
-	vec3 extinction = mix(vec3(2.5, 9.0, 18.0), vec3(1.6, 4.0, 5.5), lake);
-	vec3 deep = mix(vec3(0.07, 0.22, 0.34), vec3(0.1, 0.25, 0.28), lake);
-	vec3 colour = shadeWater(bed, depth, extinction, deep, n, roughness) * (1.0 + 0.05 * slick * (1.0 - lake));
-	// Water roughened by waves too small to draw reflects more sky: gusts read as drifting lighter patches.
-	colour = mix(colour, SKY, clamp(hidden * 6.0, 0.0, 0.14));
-
-	// Shore: the water's edge laps up and down the beach; on the sea, breaking waves roll in over the shallows.
-	// Both scale with the pixel size (up to 8x) so they stay visible and moving when zoomed out.
-	float grow = clamp(uMpp / 1.5, 1.0, 8.0);
-	float lap = (0.2 + 0.14 * sin(uTime * 0.9 + noiseAt(m, 64.0) * 7.0)) * (1.0 - 0.55 * lake) * grow;
-	float swash = smoothstep(lap, 0.0, depth) * (1.0 - 0.4 * lake);
-	float b = fract(depth / (1.1 * grow) + uTime / 6.0 + noiseAt(m, 128.0) * 1.5);
-	float tail = clamp(1.0 - (b - 0.7) / 0.3, 0.0, 1.0);
-	float surf = smoothstep(0.64, 0.7, b) * tail * tail * smoothstep(3.5 * grow, 0.4, depth) * (1.0 - lake);
-	// Whitecaps where the waves steepen enough to break (open sea only).
-	float whitecap = smoothstep(0.25, 0.36, length(g)) * (1.0 - lake);
-	float foam = clamp((swash + surf + whitecap) * foamTexture(m), 0.0, 1.0);
-	colour = mix(colour, FOAM, foam * 0.9);
-
-	finalColor = vec4(colour, 1.0) * water; // over the tile's land sprite (and the rivers running into the water)
-}
-`;
 
 /** How far past each bank the river strip reaches, in half-widths, to darken the wet ground along it. */
 export const RIVER_MARGIN = 1.4;
@@ -412,40 +346,7 @@ export class WaterClock {
 	}
 }
 
-const tileProgram = { gl: gl(vertex, tileFragment(waveTable())) };
 const riverPrograms = [gl(riverVertex, marginFragment), gl(riverVertex, riverFragment)];
-
-/**
- * A terrain tile's animated sea and lakes: a quad over the tile's square of the map (`x`, `y`, `size` in map units),
- * drawn where `water` says so, over the bed in `land`, and transparent elsewhere.
- */
-export function tileMesh(
-	clock: WaterClock,
-	land: Texture,
-	water: Texture,
-	x: number,
-	y: number,
-	size: number,
-	metresPerUnit: number
-): Mesh<Geometry, Shader> {
-	// Wave coordinates: the tile's corner reduced modulo PERIOD in double precision, plus its extent.
-	const wx = (x * metresPerUnit) % PERIOD;
-	const wy = (y * metresPerUnit) % PERIOD;
-	const w = size * metresPerUnit;
-	const geometry = new Geometry({
-		attributes: {
-			aPosition: [x, y, x + size, y, x + size, y + size, x, y + size],
-			aUV: [0, 0, 1, 0, 1, 1, 0, 1],
-			aWave: [wx, wy, wx + w, wy, wx + w, wy + w, wx, wy + w]
-		},
-		indexBuffer: [0, 1, 2, 0, 2, 3]
-	});
-	const shader = Shader.from({
-		gl: tileProgram.gl,
-		resources: { uLand: land.source, uWater: water.source, water: clock.uniforms }
-	});
-	return new Mesh({ geometry, shader });
-}
 
 /** Rivers as two animated meshes on one geometry (see riverGeometry): the wet banks, then the water over them. */
 export function riverMeshes(clock: WaterClock, geometry: Geometry): Mesh<Geometry, Shader>[] {

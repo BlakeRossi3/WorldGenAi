@@ -1,23 +1,14 @@
-import {
-	Container,
-	Sprite,
-	Texture,
-	type Geometry,
-	type Mesh,
-	type Rectangle,
-	type Shader
-} from 'pixi.js';
+import { Container, type Geometry, type Mesh, type Rectangle, type Shader } from 'pixi.js';
 import type { MapInfo } from '#lib/data/contract.ts';
 import { fetchTile } from '#lib/data/tiles.ts';
-import { shadeTile, waterData } from './terrainShade.ts';
+import { destroyTile, tileData, tileMeshes } from './terrain.ts';
 import { treeMeshes } from './trees.ts';
 import { plantTrees } from './vegetation.ts';
-import { tileMesh, type WaterClock } from './water.ts';
+import type { WaterClock } from './water.ts';
 
 interface Tile {
-	land: Sprite;
-	/** Animated sea and lakes; none on dry tiles. */
-	water?: Mesh<Geometry, Shader>;
+	/** Land, then (on tiles with any) the animated sea and lakes. */
+	ground: Mesh<Geometry, Shader>[];
 	/** Shadows and crowns, on the finest tiles. */
 	trees: Mesh<Geometry, Shader>[];
 	z: number;
@@ -134,8 +125,7 @@ export class TileLayer {
 			const visible = show.has(k);
 			const alpha = Math.min(1, (now - tile.born) / FADE);
 			fading ||= visible && alpha < 1;
-			for (const part of [tile.land, tile.water, ...tile.trees]) {
-				if (!part) continue;
+			for (const part of [...tile.ground, ...tile.trees]) {
 				part.visible = visible;
 				part.alpha = alpha;
 			}
@@ -193,24 +183,11 @@ export class TileLayer {
 					y * size * metresPerUnit,
 					(size / this.map.tileSize) * metresPerUnit
 				];
-				const land = texture(shadeTile(tile, this.map, x0, y0, pixel, lines), this.map.tileSize);
-				const sprite = new Sprite({
-					texture: land,
-					x: x * size,
-					y: y * size,
-					width: size,
-					height: size
+				const ground = tileMeshes(this.clock, tileData(tile, this.map), this.map, z, x, y);
+				ground.forEach((m, n) => {
+					m.zIndex = 3 * z + 2 * n;
+					this.container.addChild(m);
 				});
-				sprite.zIndex = 3 * z;
-				this.container.addChild(sprite);
-				// Only tiles with sea or lake get the animated water.
-				let water: Mesh<Geometry, Shader> | undefined;
-				if (tile.cover.some((c) => c !== 0)) {
-					const data = texture(waterData(tile, this.map), this.map.tileSize);
-					water = tileMesh(this.clock, land, data, x * size, y * size, size, metresPerUnit);
-					water.zIndex = 3 * z + 2;
-					this.container.addChild(water);
-				}
 				const planted =
 					z === this.map.maxZoom
 						? plantTrees(tile, this.map, x0, y0, pixel, lines, this.seed)
@@ -223,7 +200,7 @@ export class TileLayer {
 					this.container.addChild(m);
 				});
 				const now = performance.now();
-				this.tiles.set(k, { land: sprite, water, trees, z, born: now, shown: now });
+				this.tiles.set(k, { ground, trees, z, born: now, shown: now });
 				this.replan();
 			})
 			.catch(() => {
@@ -236,28 +213,13 @@ export class TileLayer {
 	private remove(k: string): void {
 		const tile = this.tiles.get(k);
 		if (!tile) return;
-		const { land, water, trees } = tile;
+		const { ground, trees } = tile;
 		trees[0]?.geometry.destroy();
 		for (const m of trees) {
 			m.shader?.destroy();
 			m.destroy();
 		}
-		if (water) {
-			(water.shader?.resources.uWater as { destroy(): void }).destroy();
-			water.shader?.destroy();
-			water.geometry.destroy();
-			water.destroy();
-		}
-		land.texture.source.destroy();
-		land.destroy();
+		destroyTile(ground);
 		this.tiles.delete(k);
 	}
-}
-
-/** RGBA pixels as a texture (through a canvas, which keeps the bytes as they are when alpha is opaque). */
-function texture(pixels: Uint8ClampedArray, size: number): Texture {
-	const canvas = document.createElement('canvas');
-	canvas.width = canvas.height = size;
-	canvas.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(pixels), size), 0, 0);
-	return Texture.from(canvas);
 }

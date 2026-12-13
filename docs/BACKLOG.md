@@ -6,8 +6,28 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 
 ## M1 — Terrain that looks authored
 
-> **2026-12-13: zoom speed and look come first.** [PLAN-seamless-zoom.md](PLAN-seamless-zoom.md) replaces the order
-> below until its Phase A–C items are added here (after Blake's decisions in its §7). RENDER-003 is parked (plan §10).
+> **2026-12-13: zoom speed and look come first.** Blake answered the plan's decisions (yes to all five); its items
+> come before everything below. Full ACs in [PLAN-seamless-zoom.md](PLAN-seamless-zoom.md) §6. RENDER-003 is parked
+> (plan §10).
+
+### Seamless zoom (PLAN-seamless-zoom)
+- [x] ZOOM-010 Ask for the right tiles — rounded level, request once the zoom settles, 6 in flight.
+- [x] ZOOM-011 Keep tiles — LRU cache, parent/child stand-ins, fade-in.
+- [ ] ZOOM-012 Shaders ready before they are needed (dry tiles get no water mesh: done).
+- [ ] ZOOM-013 Tile work off the main thread.
+- [ ] ZOOM-014 Rivers built once.
+- [ ] ZOOM-015 Faster, smaller tiles from the server.
+- [x] ZOOM-016 Colour terrain on the GPU.
+- [ ] ZOOM-017 A coarse world that is always there.
+- [ ] RENDER-010 The far view is the same picture.
+- [ ] ZOOM-018 Prefetch.
+- [ ] ZOOM-019 Detail that grows in.
+- [ ] RENDER-011 Relief you can read at every scale.
+- [ ] RENDER-012 Altitude belts and the treeline.
+- [ ] WG-020 Mountains with ridges and valleys.
+- [ ] HYD-010 Rivers without discs or corners.
+- [ ] RENDER-013 Natural ground texture.
+- [ ] Phase D: phone test on the production build, QA-TRIM, docs; RENDER-003 stash reviewed for the far view.
 
 ### Mesh
 - [x] GEO-001 Boundary points + Lloyd relaxation — AC: optional ring of evenly spaced points just outside the map so edge cells are bounded; `relaxIterations` setting (default 1) moves interior points to Voronoi centroids; property test: min spacing ≥ 0.5r after relaxation; goldens deliberately updated (engine 0.2.0). *Done 2026-12-12 (built after GEO-002, which it depends on).*

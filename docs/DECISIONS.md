@@ -232,3 +232,12 @@ the atlas, ranges are side-view peaks lit from the north-west, and range names f
 ([via Red Blob](https://www.redblobgames.com/blog/2024-08-20-labels-on-maps/)): spaced capitals along the range's
 principal axis, at most 40° steep, on an arc turning through at most 30° (Imhof: under 60°), at a constant size on
 screen, shown only where they fit and miss higher-ranked names, so detail grows with zoom.
+
+## D-024: Terrain is coloured on the GPU from per-tile data textures; WebGL 2 is required (2026-12-13)
+Each tile uploads its fields as textures: elevation as half floats normalised over the tile's own range (precision
+~0.05% of the range, finer than any tile needs), water/depth/rain as RGBA8 and nearness to water as RG8, all linearly
+filtered. One land shader and one sea shader colour every tile; detail and relief exaggeration depend on metres per
+screen pixel, not on the tile level, so zooming changes the picture continuously. The palette stays one TS object
+compiled into the shader (no palette texture: nothing needs it to be data yet). The shaders are GLSL ES 3.00 for
+integer hashing, ported bit-exactly from `cells.ts`/`vegetation.ts` so the forest floor matches the planted trees;
+WebGL 2 is in every browser Blake targets. Per-pixel colouring on the CPU (`terrainShade.ts`) is gone.
