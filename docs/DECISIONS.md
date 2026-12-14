@@ -268,3 +268,9 @@ Where valleys meet, a point is reached by several rivers' valleys. Measuring fro
 the ground of a tributary's last valley piece at 'river level' in a disc around the confluence, and the shader drew
 those discs as fen and riverside forest. Water runs to the lowest river, so that is the drainage; in a river's own
 water, that river is.
+
+## D-029: Playwright for web smoke tests, with the engine stubbed (2026-12-13)
+`@playwright/test` (Apache-2.0, dev only, not shipped) runs `web/e2e` against the static build. Each test stubs
+`/api` with `page.route`, so CI's web job needs no engine: it covers the loading, error and 404 states and the phone
+header, not the map itself (QA-005 adds screenshot tests with a real engine). Pinned to the version whose Chromium
+the perf scripts already use.

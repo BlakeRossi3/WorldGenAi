@@ -83,7 +83,7 @@ Gallery seeds referenced below are the fixed set defined in QA-004 (until then: 
 - [x] RENDER-006 Relief icons and range names (Blake, 2026-12-13) — AC: hand-drawn peaks over mountains (sized by height, snow-capped above the snowline), mounds over hills, a drawn volcano; mountain ranges found and named in a per-world naming language; names curved along their range, constant size on screen, collision-free, more appearing as you zoom; summits and volcanoes named with their height.
 - [ ] RENDER-003 Atlas styling — AC: parchment texture + vignette, ink coastline, 2–3 fading coast ripple lines, sea tint; follows STYLE_GUIDE; screenshot pair before/after.
 - [ ] RENDER-004 Bake static terrain — AC: terrain layer rendered once to a RenderTexture (with LOD re-bake on deep zoom); frame time measured before/after in DEVLOG.
-- [ ] WEB-001 World page states — AC: loading state (ink-drawn spinner), friendly error for unreachable API/bad seed, mobile-friendly header; Playwright smoke test.
+- [x] WEB-001 World page states — AC: loading state (ink-drawn spinner), friendly error for unreachable API/bad seed, mobile-friendly header; Playwright smoke test.
 
 ### Quality
 - [ ] QA-001 Terrain metrics — AC: `Chronicler.Quality` computes land ratio, landmass count/size distribution, sliver count (cells with ≤1 land neighbor), edge contact (% border cells that are land), coastline complexity; unit tests; QUALITY.md table filled in.

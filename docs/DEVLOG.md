@@ -565,3 +565,11 @@ anything I start, so tests and my API copy ran from builds in a scratch folder (
   superseded by the water shader. Paper grain and vignette could return as an overlay — Blake's call; stash kept.
 
 **Next**: regenerate the tile golden; Blake's phone test on the production build; decide the RENDER-003 stash.
+
+## 2026-12-13 (session 5, cont.) — WEB-001 world page states
+- The world page renders at once and loads the world itself: an ink ring drawn and redrawn while the engine works,
+  then the map, or a message in plain words (engine not answering, no such world, a different schema version) with a
+  Try again button. Loading moved out of `+page.ts`: SvelteKit 3 awaits promises a load returns, so the page could
+  never show a spinner. The header's own `{#await}` needs a `{:catch}`, or Svelte rethrows into the 500 page.
+- Phones (≤ 640 px): the header keeps name, seed and the two controls on one line, with 2 rem tap targets.
+- Smoke tests (D-029): `npm run test:e2e`, 4 tests in ~4 s, engine stubbed; added to CI after the build.

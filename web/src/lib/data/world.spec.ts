@@ -90,8 +90,12 @@ describe('loadWorld', () => {
 		expect(requested).toBe('/api/worlds/7');
 	});
 
-	it('reports HTTP errors', async () => {
-		const fake = (() => Promise.resolve(new Response('nope', { status: 500 }))) as typeof fetch;
-		await expect(loadWorld(7, fake)).rejects.toThrow(/500/);
+	it('words failures for the reader', async () => {
+		const answer = (status: number) =>
+			(() => Promise.resolve(new Response('nope', { status }))) as typeof fetch;
+		await expect(loadWorld(7, answer(404))).rejects.toThrow(/no world 7.*404/);
+		await expect(loadWorld(7, answer(502))).rejects.toThrow(/not answering/);
+		const offline = (() => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
+		await expect(loadWorld(7, offline)).rejects.toThrow(WorldLoadError);
 	});
 });

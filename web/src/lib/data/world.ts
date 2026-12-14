@@ -24,19 +24,24 @@ export function assertSupported(doc: unknown): asserts doc is WorldDocument {
 	const version = (doc as { schemaVersion?: unknown }).schemaVersion;
 	if (version !== SCHEMA_VERSION) {
 		throw new WorldLoadError(
-			`World schema v${String(version)} is not supported (this app reads v${SCHEMA_VERSION}).`
+			`This world comes from a different engine (schema v${String(version)}; this page reads ` +
+				`v${SCHEMA_VERSION}). Reload the page to update it.`
 		);
 	}
 }
 
-/** Fetches a generated world from the engine API. */
+/** Fetches a generated world from the engine API; failures are WorldLoadErrors worded for the reader. */
 export async function loadWorld(
 	seed: number,
 	fetchFn: typeof fetch = fetch
 ): Promise<WorldDocument> {
-	const response = await fetchFn(`/api/worlds/${seed}`);
-	if (!response.ok) {
-		throw new WorldLoadError(`The engine answered ${response.status} for seed ${seed}.`);
+	const response = await fetchFn(`/api/worlds/${seed}`).catch(() => null);
+	if (!response?.ok) {
+		throw new WorldLoadError(
+			response && response.status < 500
+				? `The engine has no world ${seed} (it answered ${response.status}).`
+				: 'The engine is not answering. Try again in a moment.'
+		);
 	}
 	const doc: unknown = await response.json();
 	assertSupported(doc);
