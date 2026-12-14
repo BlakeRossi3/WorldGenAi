@@ -7,6 +7,9 @@ namespace Chronicler.Worldgen;
 /// <summary>Runs the world-generation pipeline. Pure: same seed and settings give the same world.</summary>
 public static class WorldGenerator
 {
+    /// <summary>Most terrain rolls tried before the last one is kept anyway.</summary>
+    public const int MaxTerrainAttempts = 8;
+
     /// <summary>Generates a world.</summary>
     public static GeneratedWorld Generate(WorldSeed seed, WorldGenSettings? settings = null)
     {
@@ -23,13 +26,27 @@ public static class WorldGenerator
         TerrainTemplate template = settings.Archetype is { } archetype
             ? TerrainTemplate.Get(archetype)
             : WorldRng.Derive(seed.Key, "archetype").Pick(TerrainTemplate.All);
-        (float[] elevation, List<Volcano> volcanoes) = template.Apply(mesh, WorldRng.Derive(seed.Key, "terrain"), settings.Width, settings.Height);
-        Geography.CleanCoast(mesh, elevation);
-        Hydrology water = Hydrology.Compute(mesh, elevation);
-        Geography land = Geography.Compute(mesh, elevation, water.Cover);
+        // Terrain is rerolled from its attempt streams until it passes the gate (QA-002); attempt 0 is the plain
+        // "terrain" stream. After MaxTerrainAttempts the last attempt stands.
+        float[] elevation;
+        List<Volcano> volcanoes;
+        Hydrology water;
+        Geography land;
+        int attempt = 0;
+        while (true)
+        {
+            (elevation, volcanoes) = template.Apply(mesh, WorldRng.DeriveAttempt(seed.Key, "terrain", attempt++), settings.Width, settings.Height);
+            Geography.CleanCoast(mesh, elevation);
+            water = Hydrology.Compute(mesh, elevation);
+            land = Geography.Compute(mesh, elevation, water.Cover);
+            if (attempt == MaxTerrainAttempts || TerrainMetrics.Measure(mesh, water.Cover, land.LandmassSizes).Passes(template.Archetype))
+            {
+                break;
+            }
+        }
         Climate climate = Climate.Compute(mesh, water, settings.Height, WorldRng.Derive(seed.Key, "climate"), WorldRng.Derive(seed.Key, "wind"));
         water = water.Rain(climate.Rainfall);
-        return new GeneratedWorld(seed, settings, mesh, template.Archetype, elevation, water, land, volcanoes,
+        return new GeneratedWorld(seed, settings, mesh, template.Archetype, attempt, elevation, water, land, volcanoes,
             Rivers.Trace(mesh, water, WorldRng.Derive(seed.Key, "meanders")), climate, land.Reefs(mesh, elevation, water.Cover, climate.Temperature),
             Biomes.Classify(mesh, elevation, water, land, climate));
     }

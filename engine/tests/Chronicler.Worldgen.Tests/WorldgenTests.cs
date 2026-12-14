@@ -861,3 +861,38 @@ public class BiomeTests
         Assert.Equal(Enum.GetValues<Biome>().Length, Biomes.Traits.Count);
     }
 }
+
+public class TerrainMetricsTests
+{
+    private static readonly GeneratedWorld World = WorldGenerator.Generate(new WorldSeed(42));
+
+    private static TerrainMetrics Covered(Water water)
+    {
+        Water[] cover = [.. World.Water.Cover.Select((_, r) => World.Mesh.IsBoundaryRegion(r) ? Water.Ocean : water)];
+        return TerrainMetrics.Measure(World.Mesh, cover, Geography.Compute(World.Mesh, World.Elevation, cover).LandmassSizes);
+    }
+
+    [Fact]
+    public void Measures_the_extremes_exactly()
+    {
+        Assert.Equal(new TerrainMetrics(0, 0, 0, 0, 0, 0), Covered(Water.Ocean));
+        TerrainMetrics land = Covered(Water.Land);
+        Assert.Equal((1.0, 1, 1.0, 0, 1.0, 0.0), (land.LandRatio, land.Landmasses, land.LargestShare, land.Slivers, land.EdgeContact, land.CoastComplexity));
+    }
+
+    [Theory]
+    [InlineData(1u)]
+    [InlineData(42u)]
+    [InlineData(1337u)]
+    [InlineData(126u)] // its first roll is cut by the map edge (edge contact 0.13), so it is rerolled
+    public void Worlds_pass_the_terrain_gate_and_reroll_the_same_way(uint seed)
+    {
+        GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed)), again = WorldGenerator.Generate(new WorldSeed(seed));
+        TerrainMetrics m = TerrainMetrics.Measure(world.Mesh, world.Water.Cover, world.Land.LandmassSizes);
+        Assert.True(m.Passes(world.Archetype), $"{m}");
+        Assert.True(m.CoastComplexity > 2 * Math.Sqrt(Math.PI), $"{m}"); // no coast is smoother than a disc
+        Assert.Equal(world.TerrainAttempts, again.TerrainAttempts);
+        Assert.Equal(world.Elevation, again.Elevation);
+        Assert.Equal(seed == 126, world.TerrainAttempts > 1);
+    }
+}

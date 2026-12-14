@@ -10,6 +10,5 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Chronicler.Export/Chronicler.Export.csproj" />
-    <ProjectReference Include="../Chronicler.Quality/Chronicler.Quality.csproj" />
   </ItemGroup>
 </Project>

@@ -280,3 +280,10 @@ A seed is a number or a word (1–64 letters, digits, spaces, hyphens, apostroph
 A–Z to lower case and become `WorldSeed` by 64-bit FNV-1a folded to 32 bits; the value for "dragonfall" is pinned in
 a test because shared URLs depend on it. The web app only validates and passes the word to the API, so there is one
 hash; the document's `seed` is the number, which tiles use. M8 (generation in the browser) will need a TS twin.
+
+## D-031: Terrain gates run inside the generator; metrics live in Worldgen (2026-12-13)
+A seed must name one world for every caller (API, CLI, tests), so the gate is part of `WorldGenerator`: the terrain
+stage rerolls from `DeriveAttempt(seed, "terrain", n)` (attempt 0 is the old stream, so passing worlds are unchanged)
+until `TerrainMetrics.Passes(archetype)`, at most 8 times, and the last roll stands. Worldgen cannot depend on
+`Chronicler.Quality`, so `TerrainMetrics` moved into Worldgen and the empty Quality project was deleted; reports stay
+in the CLI (`chronicler batch`). The document carries `map.terrainAttempts` (schema 14).

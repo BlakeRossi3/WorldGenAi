@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Globalization;
 using Chronicler.Core;
 using Chronicler.Export;
-using Chronicler.Quality;
 using Chronicler.Worldgen;
 
 var seedOption = new Option<WorldSeed>("--seed", "-s")
@@ -53,14 +52,14 @@ var csvOption = new Option<FileInfo>("--out", "-o") { Description = "CSV path fo
 var batch = new Command("batch", "Generate many worlds and write their terrain metrics as CSV (QA-003).") { countOption, csvOption };
 batch.SetAction(parse =>
 {
-    var rows = new List<string> { "seed,archetype,landRatio,landmasses,largestShare,slivers,edgeContact,coastComplexity,ms" };
+    var rows = new List<string> { "seed,archetype,attempts,landRatio,landmasses,largestShare,slivers,edgeContact,coastComplexity,ms" };
     for (uint seed = 1; seed <= parse.GetValue(countOption); seed++)
     {
         long start = Stopwatch.GetTimestamp();
         GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed));
-        TerrainMetrics m = TerrainMetrics.Measure(world);
+        TerrainMetrics m = TerrainMetrics.Measure(world.Mesh, world.Water.Cover, world.Land.LandmassSizes);
         rows.Add(string.Create(CultureInfo.InvariantCulture,
-            $"{seed},{world.Archetype},{m.LandRatio:F4},{m.Landmasses},{m.LargestShare:F4},{m.Slivers},{m.EdgeContact:F4},{m.CoastComplexity:F3},{Stopwatch.GetElapsedTime(start).TotalMilliseconds:F0}"));
+            $"{seed},{world.Archetype},{world.TerrainAttempts},{m.LandRatio:F4},{m.Landmasses},{m.LargestShare:F4},{m.Slivers},{m.EdgeContact:F4},{m.CoastComplexity:F3},{Stopwatch.GetElapsedTime(start).TotalMilliseconds:F0}"));
     }
     FileInfo file = parse.GetValue(csvOption)!;
     file.Directory?.Create();

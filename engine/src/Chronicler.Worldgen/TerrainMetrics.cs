@@ -1,6 +1,6 @@
-using Chronicler.Worldgen;
+using Chronicler.Geometry;
 
-namespace Chronicler.Quality;
+namespace Chronicler.Worldgen;
 
 /// <summary>
 /// Measures of a world's terrain that the quality gates judge (QA-001, docs/QUALITY.md). "Land" is everything that
@@ -15,12 +15,12 @@ namespace Chronicler.Quality;
 /// hex island, higher the more ragged or broken the coast.</param>
 public sealed record TerrainMetrics(double LandRatio, int Landmasses, double LargestShare, int Slivers, double EdgeContact, double CoastComplexity)
 {
-    /// <summary>Measures <paramref name="world"/>.</summary>
-    public static TerrainMetrics Measure(GeneratedWorld world)
+    /// <summary>Measures terrain: water cover and landmass sizes per <see cref="Geography"/>, largest first.</summary>
+    public static TerrainMetrics Measure(DualMesh mesh, Water[] cover, IReadOnlyList<int> sizes)
     {
-        ArgumentNullException.ThrowIfNull(world);
-        var mesh = world.Mesh;
-        Water[] cover = world.Water.Cover;
+        ArgumentNullException.ThrowIfNull(mesh);
+        ArgumentNullException.ThrowIfNull(cover);
+        ArgumentNullException.ThrowIfNull(sizes);
         bool Land(int r) => r < cover.Length && !mesh.IsBoundaryRegion(r) && cover[r] != Water.Ocean;
         int land = 0, slivers = 0, edge = 0, edgeLand = 0;
         var around = new List<int>(8);
@@ -42,13 +42,24 @@ public sealed record TerrainMetrics(double LandRatio, int Landmasses, double Lar
             int end = mesh.EndRegion(s);
             coast += Land(mesh.BeginRegion(s)) && end < cover.Length && !mesh.IsBoundaryRegion(end) && cover[end] == Water.Ocean ? 1 : 0;
         }
-        IReadOnlyList<int> sizes = world.Land.LandmassSizes;
         return new TerrainMetrics(
-            (double)land / world.CellCount,
+            (double)land / (mesh.SolidRegionCount - mesh.BoundaryRegionCount),
             sizes.Count,
             land == 0 ? 0 : (double)sizes[0] / land,
             slivers,
             edge == 0 ? 0 : (double)edgeLand / edge,
             land == 0 ? 0 : coast / Math.Sqrt(land));
     }
+
+    /// <summary>
+    /// The terrain gate (QA-002, bands in QUALITY.md): enough land, little of it cut by the map edge, no slivers, and
+    /// the archetype's shape (twin kingdoms are two lands of similar size, a great continent is one).
+    /// </summary>
+    public bool Passes(string archetype) =>
+        LandRatio >= 0.15 && EdgeContact <= 0.05 && Slivers == 0 && archetype switch
+        {
+            "twin-kingdoms" => Landmasses >= 2 && LargestShare <= 0.7,
+            "great-continent" => LargestShare >= 0.9,
+            _ => true,
+        };
 }

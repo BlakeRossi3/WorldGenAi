@@ -1,7 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <!-- Metrics, quality gates, batch evaluation. -->
-  <ItemGroup>
-    <ProjectReference Include="../Chronicler.Core/Chronicler.Core.csproj" />
-    <ProjectReference Include="../Chronicler.Worldgen/Chronicler.Worldgen.csproj" />
-  </ItemGroup>
-</Project>

@@ -7,7 +7,6 @@
     <Project Path="src/Chronicler.Geometry/Chronicler.Geometry.csproj" />
     <Project Path="src/Chronicler.Narrative/Chronicler.Narrative.csproj" />
     <Project Path="src/Chronicler.Peoples/Chronicler.Peoples.csproj" />
-    <Project Path="src/Chronicler.Quality/Chronicler.Quality.csproj" />
     <Project Path="src/Chronicler.Sim/Chronicler.Sim.csproj" />
     <Project Path="src/Chronicler.Worldgen/Chronicler.Worldgen.csproj" />
   </Folder>
@@ -17,7 +16,6 @@
     <Project Path="tests/Chronicler.Geometry.Tests/Chronicler.Geometry.Tests.csproj" />
     <Project Path="tests/Chronicler.Golden.Tests/Chronicler.Golden.Tests.csproj" />
     <Project Path="tests/Chronicler.Peoples.Tests/Chronicler.Peoples.Tests.csproj" />
-    <Project Path="tests/Chronicler.Quality.Tests/Chronicler.Quality.Tests.csproj" />
     <Project Path="tests/Chronicler.Worldgen.Tests/Chronicler.Worldgen.Tests.csproj" />
   </Folder>
 </Solution>

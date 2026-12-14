@@ -14,10 +14,10 @@ for the philosophy (Kate Compton's *10,000 bowls of oatmeal*).
 ## Gates (bands are filled in as generators land)
 | Stage | Metric | Definition | Band | Status |
 |---|---|---|---|---|
-| Terrain | Land ratio | land cells / all cells | ≥ 0.2 | measured; gate in QA-002 |
-| Terrain | Slivers | land cells with ≤ 1 land neighbor | 0 | measured (0 in 300 worlds) |
-| Terrain | Edge contact | share of cells along the map edge that are land | ≤ 0.05 | measured; gate in QA-002 |
-| Terrain | Landmasses | count and largest share | twin kingdoms: ≥ 2, largest ≤ 0.7; great continent: largest ≥ 0.9 | measured; gate in QA-002 |
+| Terrain | Land ratio | land cells / all cells | ≥ 0.15 | gated (QA-002) |
+| Terrain | Slivers | land cells with ≤ 1 land neighbor | 0 | gated (0 in 300 worlds anyway) |
+| Terrain | Edge contact | share of cells along the map edge that are land | ≤ 0.05 | gated (QA-002) |
+| Terrain | Landmasses | count and largest share | twin kingdoms: ≥ 2, largest ≤ 0.7; great continent: largest ≥ 0.9 | gated (QA-002) |
 | Terrain | Coastline complexity | coast edges / √(land cells); a round hex island is 3.5 | none yet (see below) | measured |
 | Hydrology | Major rivers | rivers with flux ≥ threshold | ≥ N | M2 |
 | Political | Region size spread | max/median region area | ≤ ? | M3 |
@@ -27,7 +27,8 @@ for the philosophy (Kate Compton's *10,000 bowls of oatmeal*).
 | Render | Label collisions | overlapping label boxes at default zoom | ≤ ? | M2+ |
 
 ## Terrain, measured (QA-001)
-`chronicler batch --count 300 --out reports/terrain.csv`, seeds 1–300, engine 0.26.0. p5–p50–p95 (min–max):
+`chronicler batch --count 300 --out reports/terrain.csv`, seeds 1–300, engine 0.26.0 (before the gates). p5–p50–p95
+(min–max):
 
 | Metric | Archipelago (101) | Great continent (99) | Twin kingdoms (100) |
 |---|---|---|---|
@@ -41,8 +42,11 @@ for the philosophy (Kate Compton's *10,000 bowls of oatmeal*).
 
 What the outliers look like: seeds 126 and 166 (edge contact 0.13) are land cut off by the map edge, a fragment of
 a bigger continent; 172 (0.09) grazes the edge and reads fine. Hence ≤ 0.05, which ~5% of seeds fail. The sparsest
-archipelago (108, land 0.17) is fine. Half the archipelagos are one big island with islets (largest share > 0.9):
+archipelago (108, land 0.17) is fine, hence a land floor of 0.15. Half the archipelagos are one big island with islets (largest share > 0.9):
 a product question (should an archipelago be several islands of similar size?) before it becomes a gate.
+
+With the gates (engine 0.27.0), the same 300 seeds: 284 pass on the first roll, 15 on the second, 1 on the fourth;
+none uses all 8. Edge contact is now at most 0.049; generation p50 71 ms, p95 101 ms.
 
 ## Daily review
 - Look at the gallery every session that changes visuals. If it got worse, it doesn't ship.

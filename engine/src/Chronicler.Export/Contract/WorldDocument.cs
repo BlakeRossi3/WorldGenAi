@@ -53,7 +53,8 @@ public sealed record MapInfo(
     [property: Description("Terrain tile width and height in pixels (GET /api/worlds/{seed}/tiles/{z}/{x}/{y}).")] int TileSize,
     [property: Description("Deepest tile zoom; zoom z has 2^z tiles across the map width.")] int MaxZoom,
     [property: Description("Height of the permanent snowline at the map's top edge, metres; it changes linearly to snowlineSouth.")] double SnowlineNorth,
-    [property: Description("Height of the permanent snowline at the map's bottom edge, metres.")] double SnowlineSouth);
+    [property: Description("Height of the permanent snowline at the map's bottom edge, metres.")] double SnowlineSouth,
+    [property: Description("Terrain rolls until one passed the quality gates (1 = the first); see docs/QUALITY.md.")] int TerrainAttempts);
 
 /// <summary>The map's Voronoi cells in compressed-sparse-row form.</summary>
 [Description("The map's Voronoi cells in compressed-sparse-row form. Cell i's polygon is vertices[cellVertices[cellOffsets[i] .. cellOffsets[i+1]-1]]. Cells along the map edge extend slightly past it; clip to the map rectangle when drawing.")]
@@ -77,5 +78,5 @@ public sealed record CellMesh(
 public static class ContractInfo
 {
     /// <summary>Current version of the JSON shape. Bump on any breaking or additive change to the records.</summary>
-    public const int SchemaVersion = 13;
+    public const int SchemaVersion = 14;
 }

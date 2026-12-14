@@ -21,7 +21,7 @@ public static class WorldExporter
             EngineInfo.EngineVersion,
             world.Seed.Value,
             new MapInfo(world.Settings.Width, world.Settings.Height, world.Settings.Spacing, Heightmap.SeaLevel, Hydrology.RiverFlux, world.Archetype,
-                TerrainDetail.KilometresPerUnit, TerrainDetail.MetresPerElevation, TerrainDetail.TileSize, TerrainDetail.MaxZoom, Math.Round(world.Climate.Snowline(0)), Math.Round(world.Climate.Snowline(1))),
+                TerrainDetail.KilometresPerUnit, TerrainDetail.MetresPerElevation, TerrainDetail.TileSize, TerrainDetail.MaxZoom, Math.Round(world.Climate.Snowline(0)), Math.Round(world.Climate.Snowline(1)), world.TerrainAttempts),
             ToCellMesh(world),
             [.. world.Land.Ranges.Select((r, i) => new RangeInfo(names.Ranges[i], [.. r.Regions.Select(c => c - boundary)], r.Peak - boundary, names.Peaks[i]))],
             [.. world.Volcanoes.Select((v, i) => new VolcanoInfo(names.Volcanoes[i], v.Region - boundary, v.Active))],
