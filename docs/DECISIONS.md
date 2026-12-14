@@ -274,3 +274,9 @@ water, that river is.
 `/api` with `page.route`, so CI's web job needs no engine: it covers the loading, error and 404 states and the phone
 header, not the map itself (QA-005 adds screenshot tests with a real engine). Pinned to the version whose Chromium
 the perf scripts already use.
+
+## D-030: Word seeds are hashed in the engine only (2026-12-13)
+A seed is a number or a word (1–64 letters, digits, spaces, hyphens, apostrophes; starts with a letter). Words fold
+A–Z to lower case and become `WorldSeed` by 64-bit FNV-1a folded to 32 bits; the value for "dragonfall" is pinned in
+a test because shared URLs depend on it. The web app only validates and passes the word to the API, so there is one
+hash; the document's `seed` is the number, which tiles use. M8 (generation in the browser) will need a TS twin.

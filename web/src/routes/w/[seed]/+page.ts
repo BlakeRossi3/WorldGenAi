@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { parseSeed } from '#lib/data/world.ts';
+import { parseSeed, SEED_RULE } from '#lib/data/world.ts';
 import type { PageLoad } from './$types';
 
 // The map is a client-only canvas, and worlds come from the engine API at runtime.
@@ -8,6 +8,6 @@ export const prerender = false;
 
 export const load: PageLoad = ({ params }) => {
 	const seed = parseSeed(params.seed);
-	if (seed === null) error(404, 'A seed is a whole number from 0 to 4294967295.');
+	if (seed === null) error(404, SEED_RULE);
 	return { seed };
 };

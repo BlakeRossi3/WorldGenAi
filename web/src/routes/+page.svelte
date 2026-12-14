@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { parseSeed, randomSeed } from '#lib/data/world.ts';
+	import { parseSeed, randomSeed, SEED_RULE } from '#lib/data/world.ts';
 
 	let seedText = $state('');
 	let invalid = $derived(seedText.trim() !== '' && parseSeed(seedText.trim()) === null);
@@ -9,8 +9,8 @@
 	function forge(event: SubmitEvent) {
 		event.preventDefault();
 		const text = seedText.trim();
-		const seed = text === '' ? randomSeed() : parseSeed(text);
-		if (seed !== null) void goto(resolve('/w/[seed]', { seed: String(seed) }));
+		const seed = text === '' ? String(randomSeed()) : parseSeed(text);
+		if (seed !== null) void goto(resolve('/w/[seed]', { seed: encodeURIComponent(seed) }));
 	}
 </script>
 
@@ -26,15 +26,9 @@
 		<button type="submit" class="forge">Forge a World</button>
 		<label>
 			<span>Seed (optional)</span>
-			<input
-				bind:value={seedText}
-				inputmode="numeric"
-				placeholder="random"
-				aria-invalid={invalid}
-				autocomplete="off"
-			/>
+			<input bind:value={seedText} placeholder="random" aria-invalid={invalid} autocomplete="off" />
 		</label>
-		{#if invalid}<p class="error">A seed is a whole number from 0 to 4294967295.</p>{/if}
+		{#if invalid}<p class="error">{SEED_RULE}</p>{/if}
 	</form>
 </main>
 

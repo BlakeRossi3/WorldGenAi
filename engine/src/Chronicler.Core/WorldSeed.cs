@@ -1,4 +1,5 @@
 using System.Globalization;
+using Chronicler.Core.Hashing;
 
 namespace Chronicler.Core;
 
@@ -12,10 +13,19 @@ namespace Chronicler.Core;
 /// <param name="Value">The raw seed value.</param>
 public readonly record struct WorldSeed(uint Value)
 {
-    /// <summary>Parses a decimal seed such as <c>"42"</c>.</summary>
+    /// <summary>
+    /// Parses a decimal seed such as <c>"42"</c>, or a word seed such as <c>"Dragonfall"</c>: 1–64 letters, digits,
+    /// spaces, hyphens and apostrophes, starting with a letter, A–Z folded to lower case, hashed (CORE-004).
+    /// </summary>
     public static bool TryParse(string? text, out WorldSeed seed)
     {
         bool ok = uint.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out uint value);
+        if (!ok && text is { Length: > 0 and <= 64 } && char.IsLetter(text[0])
+            && text.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '\''))
+        {
+            ulong hash = StableHash.Fnv1a64(string.Concat(text.Select(c => c is >= 'A' and <= 'Z' ? (char)(c + 32) : c)));
+            (ok, value) = (true, (uint)(hash ^ (hash >> 32)));
+        }
         seed = new WorldSeed(value);
         return ok;
     }

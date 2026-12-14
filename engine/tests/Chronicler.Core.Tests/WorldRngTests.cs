@@ -53,7 +53,7 @@ public class WorldRngTests
     }
 
     [Fact]
-    public void WorldSeed_parses_only_plain_unsigned_integers()
+    public void WorldSeed_parses_unsigned_integers_and_words()
     {
         Assert.True(WorldSeed.TryParse("42", out WorldSeed seed));
         Assert.Equal(42u, seed.Value);
@@ -62,5 +62,16 @@ public class WorldRngTests
         Assert.False(WorldSeed.TryParse("-1", out _));
         Assert.False(WorldSeed.TryParse(" 42", out _));
         Assert.False(WorldSeed.TryParse(null, out _));
+
+        // Word seeds are hashed; the value is pinned because it is public (URLs people share).
+        Assert.True(WorldSeed.TryParse("Dragonfall", out WorldSeed word));
+        Assert.Equal(2060782359u, word.Value);
+        Assert.True(WorldSeed.TryParse("dragonfall", out WorldSeed lower) && lower == word);
+        Assert.True(WorldSeed.TryParse("The Grey Marches", out _));
+        Assert.True(WorldSeed.TryParse("Ærø", out _));
+        foreach (string bad in new[] { "", "4dragons", "dragon!", "dragon/fall", new string('a', 65) })
+        {
+            Assert.False(WorldSeed.TryParse(bad, out _));
+        }
     }
 }

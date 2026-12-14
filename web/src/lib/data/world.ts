@@ -3,11 +3,17 @@ import { SCHEMA_VERSION, type WorldDocument } from './contract';
 /** Largest valid world seed (seeds are unsigned 32-bit integers, see engine WorldSeed). */
 export const MAX_SEED = 4_294_967_295;
 
-/** Parses a seed from a URL segment. Returns null unless it is a plain integer in [0, MAX_SEED]. */
-export function parseSeed(text: string): number | null {
-	if (!/^\d{1,10}$/.test(text)) return null;
-	const value = Number(text);
-	return value <= MAX_SEED ? value : null;
+/** What a seed may be, for messages. */
+export const SEED_RULE = 'A seed is a number from 0 to 4294967295 or a word such as dragonfall.';
+
+/**
+ * Checks a seed from a URL segment or the seed box: a plain integer in [0, MAX_SEED], or a word the engine hashes
+ * (WorldSeed.TryParse: 1–64 letters, digits, spaces, hyphens, apostrophes, starting with a letter). Returns the
+ * seed as the API takes it, or null.
+ */
+export function parseSeed(text: string): string | null {
+	if (/^\d{1,10}$/.test(text)) return Number(text) <= MAX_SEED ? text : null;
+	return /^\p{L}[\p{L}\p{Nd} '-]{0,63}$/u.test(text) ? text : null;
 }
 
 /** A random seed for the "Forge a World" button. UI randomness is fine; generation never uses it. */
@@ -32,10 +38,10 @@ export function assertSupported(doc: unknown): asserts doc is WorldDocument {
 
 /** Fetches a generated world from the engine API; failures are WorldLoadErrors worded for the reader. */
 export async function loadWorld(
-	seed: number,
+	seed: string,
 	fetchFn: typeof fetch = fetch
 ): Promise<WorldDocument> {
-	const response = await fetchFn(`/api/worlds/${seed}`).catch(() => null);
+	const response = await fetchFn(`/api/worlds/${encodeURIComponent(seed)}`).catch(() => null);
 	if (!response?.ok) {
 		throw new WorldLoadError(
 			response && response.status < 500

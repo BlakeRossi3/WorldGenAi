@@ -5,7 +5,12 @@ using Chronicler.Core;
 using Chronicler.Export;
 using Chronicler.Worldgen;
 
-var seedOption = new Option<uint>("--seed", "-s") { Description = "World seed (0 to 4294967295).", Required = true };
+var seedOption = new Option<WorldSeed>("--seed", "-s")
+{
+    Description = "World seed: 0 to 4294967295, or a word such as dragonfall.",
+    Required = true,
+    CustomParser = r => WorldSeed.TryParse(r.Tokens.Single().Value, out WorldSeed s) ? s : Fail(r),
+};
 var outOption = new Option<FileInfo?>("--out", "-o") { Description = "Output JSON path. Omit to write to stdout." };
 var widthOption = new Option<double>("--width") { Description = "Map width in map units.", DefaultValueFactory = _ => WorldGenSettings.Default.Width };
 var heightOption = new Option<double>("--height") { Description = "Map height in map units.", DefaultValueFactory = _ => WorldGenSettings.Default.Height };
@@ -20,7 +25,7 @@ var gen = new Command("gen", "Generate a world and write it as JSON.")
 gen.SetAction(parse =>
 {
     var settings = new WorldGenSettings(parse.GetValue(widthOption), parse.GetValue(heightOption), parse.GetValue(spacingOption), Archetype: parse.GetValue(archetypeOption));
-    var seed = new WorldSeed(parse.GetValue(seedOption));
+    WorldSeed seed = parse.GetValue(seedOption);
     long start = Stopwatch.GetTimestamp();
     GeneratedWorld world = WorldGenerator.Generate(seed, settings);
     byte[] json = WorldExporter.ToJsonBytes(WorldExporter.ToDocument(world));
@@ -78,3 +83,9 @@ var root = new RootCommand("Chronicler: generates fantasy worlds and their histo
     gen, types, new Command("templates", "Heightmap template tools.") { validate },
 };
 return root.Parse(args).Invoke();
+
+static WorldSeed Fail(System.CommandLine.Parsing.ArgumentResult result)
+{
+    result.AddError("A seed is a number from 0 to 4294967295 or a word such as dragonfall.");
+    return default;
+}

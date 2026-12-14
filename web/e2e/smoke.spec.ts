@@ -6,10 +6,10 @@ test('forging a world shows the spinner until the engine answers', async ({ page
 		answer = () => void route.abort();
 	});
 	await page.goto('/');
-	await page.getByRole('textbox').fill('42');
+	await page.getByRole('textbox').fill('The Grey Marches');
 	await page.getByRole('button', { name: 'Forge a World' }).click();
-	await expect(page).toHaveURL(/\/w\/42$/);
-	await expect(page.getByRole('status')).toContainText('Charting world 42');
+	await expect(page).toHaveURL(/\/w\/The%20Grey%20Marches$/);
+	await expect(page.getByRole('status')).toContainText('Charting world The Grey Marches');
 	answer();
 	await expect(page.getByRole('alert')).toContainText('not answering');
 });
@@ -23,9 +23,9 @@ test('an engine that is down gets a friendly error and a retry', async ({ page }
 });
 
 test('a bad seed is a 404 that explains seeds', async ({ page }) => {
-	await page.goto('/w/not-a-seed');
+	await page.goto('/w/not%20a%20seed!');
 	await expect(page.getByRole('heading', { name: '404' })).toBeVisible();
-	await expect(page.getByText('whole number')).toBeVisible();
+	await expect(page.getByText('or a word')).toBeVisible();
 });
 
 test('the header fits on a phone', async ({ page }) => {

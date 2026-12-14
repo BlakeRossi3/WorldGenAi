@@ -10,15 +10,35 @@ import {
 } from './world';
 
 describe('parseSeed', () => {
-	it('accepts plain unsigned 32-bit integers', () => {
-		expect(parseSeed('0')).toBe(0);
-		expect(parseSeed('42')).toBe(42);
-		expect(parseSeed('4294967295')).toBe(MAX_SEED);
+	it('accepts unsigned 32-bit integers and words', () => {
+		for (const good of [
+			'0',
+			'42',
+			String(MAX_SEED),
+			'dragonfall',
+			'The Grey Marches',
+			"Hal's-End",
+			'Ærø'
+		]) {
+			expect(parseSeed(good)).toBe(good);
+		}
 	});
 
 	it('rejects everything else', () => {
-		for (const bad of ['', '-1', '4294967296', '12.5', ' 42', '1e3', 'abc', '99999999999']) {
-			expect(parseSeed(bad)).toBeNull();
+		const bad = [
+			'',
+			'-1',
+			'4294967296',
+			'12.5',
+			' 42',
+			'1e3',
+			'99999999999',
+			'4dragons',
+			'dragon!',
+			'a/b'
+		];
+		for (const text of [...bad, 'a'.repeat(65)]) {
+			expect(parseSeed(text)).toBeNull();
 		}
 	});
 });
@@ -86,16 +106,18 @@ describe('loadWorld', () => {
 			requested = url;
 			return Promise.resolve(new Response(JSON.stringify(world)));
 		}) as typeof fetch;
-		await expect(loadWorld(7, fake)).resolves.toEqual(world);
+		await expect(loadWorld('7', fake)).resolves.toEqual(world);
 		expect(requested).toBe('/api/worlds/7');
+		await loadWorld('The Grey Marches', fake);
+		expect(requested).toBe('/api/worlds/The%20Grey%20Marches');
 	});
 
 	it('words failures for the reader', async () => {
 		const answer = (status: number) =>
 			(() => Promise.resolve(new Response('nope', { status }))) as typeof fetch;
-		await expect(loadWorld(7, answer(404))).rejects.toThrow(/no world 7.*404/);
-		await expect(loadWorld(7, answer(502))).rejects.toThrow(/not answering/);
+		await expect(loadWorld('7', answer(404))).rejects.toThrow(/no world 7.*404/);
+		await expect(loadWorld('7', answer(502))).rejects.toThrow(/not answering/);
 		const offline = (() => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
-		await expect(loadWorld(7, offline)).rejects.toThrow(WorldLoadError);
+		await expect(loadWorld('7', offline)).rejects.toThrow(WorldLoadError);
 	});
 });

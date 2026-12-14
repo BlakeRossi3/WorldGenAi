@@ -573,3 +573,9 @@ anything I start, so tests and my API copy ran from builds in a scratch folder (
   never show a spinner. The header's own `{#await}` needs a `{:catch}`, or Svelte rethrows into the 500 page.
 - Phones (≤ 640 px): the header keeps name, seed and the two controls on one line, with 2 rem tap targets.
 - Smoke tests (D-029): `npm run test:e2e`, 4 tests in ~4 s, engine stubbed; added to CI after the build.
+
+## 2026-12-13 (session 5, cont.) — CORE-004 word seeds
+- `/w/dragonfall`, the seed box and `chronicler gen --seed dragonfall` all take words (D-030). Numbers are unchanged,
+  so no world changed and no version bump. Checked: CLI (Dragonfall = dragonfall = 2060782359, `bad!` refused with
+  the rule), API (`The Grey Marches` served, `bad!` 400), smoke test forging "The Grey Marches" (URL encoded once).
+- The seed box no longer asks phones for a number keypad.

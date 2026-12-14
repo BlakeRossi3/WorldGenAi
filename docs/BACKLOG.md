@@ -106,4 +106,4 @@ see WORLD_BIBLE "Terrain shapes history" and D-015.
 ## Later (unsorted ideas)
 - [ ] OPS-002 Choose hosting (static web + API) and deploy a preview.
 - [ ] WEB-002 Share button + Open Graph image per world.
-- [ ] CORE-004 Text seeds ("dragonfall") hashed to `WorldSeed`.
+- [x] CORE-004 Text seeds ("dragonfall") hashed to `WorldSeed` — D-030.
