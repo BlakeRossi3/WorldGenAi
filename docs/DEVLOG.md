@@ -593,3 +593,19 @@ anything I start, so tests and my API copy ran from builds in a scratch folder (
   hashes change with every version (the document carries it); the tile change is the rain dither. All 67 Worldgen
   tests pass.
 - 46 of 48 worlds drew (the other two were the crash above); every one looks like a map, no empty or broken sheets.
+
+## 2026-12-13 (session 5, cont.) — QA-001 terrain metrics; coast cleanup converges (engine 0.26.0)
+- `TerrainMetrics.Measure(world)` in `Chronicler.Quality`: land ratio, landmasses, largest share, slivers, edge
+  contact, coast complexity. Tests: exact values for all-ocean and all-land variants of a world; generated worlds
+  have no slivers and coasts more complex than a disc. `chronicler batch` writes them as CSV for seeds 1..N (the
+  CSV half of QA-003): 300 worlds in 24 s. Table and proposed bands in QUALITY.md.
+- The metric found slivers (4 on seed 1): `CleanCoast` made one pass over a snapshot, and a sunk spike or filled
+  notch can leave a new one beside it. It now repeats until a pass changes nothing (≤ 8). 0 slivers in 300 worlds.
+  World output changes where that happened → 0.26.0, goldens updated (seed 42's tiles unchanged).
+- Edge contact correlates with the tile crash fixed earlier: 126 and 166, the two worlds most cut by the map edge,
+  are the ones whose rivers ran past the relief grid. Those maps look like fragments: QA-002 should reroll them.
+- Tests: Core, Geometry, Worldgen (67), Golden pass; Smart App Control blocked the Peoples, Export and Quality test
+  DLLs on the final build (Quality passed on the build before, which differs only in the version string).
+
+**Next**: QA-002 gates with deterministic retry (edge contact ≤ 0.05 first); Blake: should an archipelago be several
+similar islands?

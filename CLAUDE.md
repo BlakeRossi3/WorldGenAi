@@ -15,6 +15,7 @@ dotnet build                                   # warnings are errors
 dotnet test                                    # unit + property + golden tests
 dotnet run --project src/Chronicler.Cli -- gen --seed 42 --out ../artifacts/42.json
 dotnet run --project src/Chronicler.Cli -- types --out ../web/src/lib/data/contract.ts   # after contract changes
+dotnet run -c Release --project src/Chronicler.Cli -- batch --count 300 --out ../artifacts/terrain.csv  # QA metrics
 dotnet run --project src/Chronicler.Cli -- templates validate src/Chronicler.Worldgen/Templates/*.json
 dotnet run --project src/Chronicler.Api        # http://localhost:5080
 CHRONICLER_UPDATE_GOLDENS=1 dotnet test        # ONLY for deliberate output changes (see below)

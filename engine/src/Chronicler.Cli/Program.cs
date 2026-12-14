@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Chronicler.Core;
 using Chronicler.Export;
+using Chronicler.Quality;
 using Chronicler.Worldgen;
 
 var seedOption = new Option<WorldSeed>("--seed", "-s")
@@ -47,6 +48,27 @@ gen.SetAction(parse =>
     return 0;
 });
 
+var countOption = new Option<int>("--count", "-n") { Description = "Worlds to generate: seeds 1 to count.", DefaultValueFactory = _ => 100 };
+var csvOption = new Option<FileInfo>("--out", "-o") { Description = "CSV path for the metrics, one row per seed.", Required = true };
+var batch = new Command("batch", "Generate many worlds and write their terrain metrics as CSV (QA-003).") { countOption, csvOption };
+batch.SetAction(parse =>
+{
+    var rows = new List<string> { "seed,archetype,landRatio,landmasses,largestShare,slivers,edgeContact,coastComplexity,ms" };
+    for (uint seed = 1; seed <= parse.GetValue(countOption); seed++)
+    {
+        long start = Stopwatch.GetTimestamp();
+        GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed));
+        TerrainMetrics m = TerrainMetrics.Measure(world);
+        rows.Add(string.Create(CultureInfo.InvariantCulture,
+            $"{seed},{world.Archetype},{m.LandRatio:F4},{m.Landmasses},{m.LargestShare:F4},{m.Slivers},{m.EdgeContact:F4},{m.CoastComplexity:F3},{Stopwatch.GetElapsedTime(start).TotalMilliseconds:F0}"));
+    }
+    FileInfo file = parse.GetValue(csvOption)!;
+    file.Directory?.Create();
+    File.WriteAllLines(file.FullName, rows);
+    Console.Error.WriteLine($"wrote {rows.Count - 1} worlds to {file.FullName}");
+    return 0;
+});
+
 var typesOut = new Option<FileInfo>("--out", "-o") { Description = "Where to write the TypeScript module.", Required = true };
 var types = new Command("types", "Generate TypeScript types for the JSON contract.") { typesOut };
 types.SetAction(parse =>
@@ -80,7 +102,7 @@ validate.SetAction(parse =>
 
 var root = new RootCommand("Chronicler: generates fantasy worlds and their histories.")
 {
-    gen, types, new Command("templates", "Heightmap template tools.") { validate },
+    gen, batch, types, new Command("templates", "Heightmap template tools.") { validate },
 };
 return root.Parse(args).Invoke();
 

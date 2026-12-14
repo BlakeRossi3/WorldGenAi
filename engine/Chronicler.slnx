@@ -17,6 +17,7 @@
     <Project Path="tests/Chronicler.Geometry.Tests/Chronicler.Geometry.Tests.csproj" />
     <Project Path="tests/Chronicler.Golden.Tests/Chronicler.Golden.Tests.csproj" />
     <Project Path="tests/Chronicler.Peoples.Tests/Chronicler.Peoples.Tests.csproj" />
+    <Project Path="tests/Chronicler.Quality.Tests/Chronicler.Quality.Tests.csproj" />
     <Project Path="tests/Chronicler.Worldgen.Tests/Chronicler.Worldgen.Tests.csproj" />
   </Folder>
 </Solution>

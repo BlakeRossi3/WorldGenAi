@@ -86,9 +86,9 @@ Gallery seeds referenced below are the fixed set in `tools/gallery/gallery.cjs` 
 - [x] WEB-001 World page states — AC: loading state (ink-drawn spinner), friendly error for unreachable API/bad seed, mobile-friendly header; Playwright smoke test.
 
 ### Quality
-- [ ] QA-001 Terrain metrics — AC: `Chronicler.Quality` computes land ratio, landmass count/size distribution, sliver count (cells with ≤1 land neighbor), edge contact (% border cells that are land), coastline complexity; unit tests; QUALITY.md table filled in.
+- [x] QA-001 Terrain metrics — AC: `Chronicler.Quality` computes land ratio, landmass count/size distribution, sliver count (cells with ≤1 land neighbor), edge contact (% border cells that are land), coastline complexity; unit tests; QUALITY.md table filled in.
 - [ ] QA-002 Terrain gates with deterministic retry — AC: per-archetype bands; failed gate re-rolls with `WorldRng.DeriveAttempt(seed, "terrain", n)` up to 8 attempts; `attempts` exported in metadata; test proves retry is deterministic.
-- [ ] QA-003 `chronicler batch` — AC: `chronicler batch --count 500 --out reports/` writes metrics CSV + a self-contained HTML report (histograms, failure rate per gate, mean attempts); runs in < 60 s.
+- [ ] QA-003 `chronicler batch` (CSV done with QA-001; HTML report to do) — AC: `chronicler batch --count 500 --out reports/` writes metrics CSV + a self-contained HTML report (histograms, failure rate per gate, mean attempts); runs in < 60 s.
 - [x] QA-004 Gallery contact sheet — AC: `tools/gallery` renders 24 fixed + 24 random seeds via Playwright into a contact sheet PNG/HTML; CI uploads it as an artifact; instructions in CLAUDE.md.
 - [ ] QA-005 Visual regression — AC: Playwright screenshot tests for seeds 1, 42, 1337 (pinned Chromium, tolerance documented); runs in CI.
 - [ ] QA-TRIM Milestone trim pass — AC: whole-repo review for unused members, one-use helpers, speculative options and verbose code; net line count goes down; tests and goldens unchanged.

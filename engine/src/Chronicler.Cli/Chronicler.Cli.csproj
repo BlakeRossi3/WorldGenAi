@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Command-line front end: `chronicler gen`, `chronicler types`, later `chronicler batch`. -->
+  <!-- Command-line front end: `chronicler gen`, `chronicler types`, `chronicler batch`. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>chronicler</AssemblyName>
@@ -10,5 +10,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Chronicler.Export/Chronicler.Export.csproj" />
+    <ProjectReference Include="../Chronicler.Quality/Chronicler.Quality.csproj" />
   </ItemGroup>
 </Project>

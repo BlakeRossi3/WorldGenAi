@@ -131,16 +131,22 @@ public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes,
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(elevation);
         const float Nudge = 0.01f;
-        bool[] land = [.. elevation.Select(e => e > Heightmap.SeaLevel)];
         var neighbors = new List<int>(8);
-        for (int r = mesh.BoundaryRegionCount; r < mesh.SolidRegionCount; r++)
+        // Repeated: sinking a spike or filling a notch can leave a new one beside it (QA-001 found a few).
+        bool changed = true;
+        for (int pass = 0; pass < 8 && changed; pass++) // simultaneous flips could in theory oscillate: bounded
         {
-            neighbors.Clear();
-            mesh.RegionsAroundRegion(r, neighbors);
-            int same = neighbors.Count(n => n < mesh.SolidRegionCount && land[n] == land[r]);
-            if (same <= 1)
+            bool[] land = [.. elevation.Select(e => e > Heightmap.SeaLevel)];
+            changed = false;
+            for (int r = mesh.BoundaryRegionCount; r < mesh.SolidRegionCount; r++)
             {
-                elevation[r] = Heightmap.SeaLevel + (land[r] ? -Nudge : Nudge);
+                neighbors.Clear();
+                mesh.RegionsAroundRegion(r, neighbors);
+                if (neighbors.Count(n => n < mesh.SolidRegionCount && land[n] == land[r]) <= 1)
+                {
+                    elevation[r] = Heightmap.SeaLevel + (land[r] ? -Nudge : Nudge);
+                    changed = true;
+                }
             }
         }
         int[] island = Label(mesh, r => elevation[r] > Heightmap.SeaLevel, out List<int> sizes);
