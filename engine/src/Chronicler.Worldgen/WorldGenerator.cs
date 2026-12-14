@@ -32,21 +32,19 @@ public static class WorldGenerator
         List<Volcano> volcanoes;
         Hydrology water;
         Geography land;
-        int attempt = 0;
-        while (true)
+        var rolls = new List<TerrainMetrics>();
+        do
         {
-            (elevation, volcanoes) = template.Apply(mesh, WorldRng.DeriveAttempt(seed.Key, "terrain", attempt++), settings.Width, settings.Height);
+            (elevation, volcanoes) = template.Apply(mesh, WorldRng.DeriveAttempt(seed.Key, "terrain", rolls.Count), settings.Width, settings.Height);
             Geography.CleanCoast(mesh, elevation);
             water = Hydrology.Compute(mesh, elevation);
             land = Geography.Compute(mesh, elevation, water.Cover);
-            if (attempt == MaxTerrainAttempts || TerrainMetrics.Measure(mesh, water.Cover, land.LandmassSizes).Passes(template.Archetype))
-            {
-                break;
-            }
+            rolls.Add(TerrainMetrics.Measure(mesh, water.Cover, land.LandmassSizes));
         }
+        while (rolls.Count < MaxTerrainAttempts && rolls[^1].Failures(template.Archetype).Length > 0);
         Climate climate = Climate.Compute(mesh, water, settings.Height, WorldRng.Derive(seed.Key, "climate"), WorldRng.Derive(seed.Key, "wind"));
         water = water.Rain(climate.Rainfall);
-        return new GeneratedWorld(seed, settings, mesh, template.Archetype, attempt, elevation, water, land, volcanoes,
+        return new GeneratedWorld(seed, settings, mesh, template.Archetype, rolls, elevation, water, land, volcanoes,
             Rivers.Trace(mesh, water, WorldRng.Derive(seed.Key, "meanders")), climate, land.Reefs(mesh, elevation, water.Cover, climate.Temperature),
             Biomes.Classify(mesh, elevation, water, land, climate));
     }

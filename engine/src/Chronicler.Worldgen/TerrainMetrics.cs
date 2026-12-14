@@ -52,14 +52,22 @@ public sealed record TerrainMetrics(double LandRatio, int Landmasses, double Lar
     }
 
     /// <summary>
-    /// The terrain gate (QA-002, bands in QUALITY.md): enough land, little of it cut by the map edge, no slivers, and
+    /// The terrain gates this roll fails, none if it passes (QA-002, bands in QUALITY.md): enough land, little of it cut by the map edge, no slivers, and
     /// the archetype's shape (twin kingdoms are two lands of similar size, a great continent is one).
     /// </summary>
-    public bool Passes(string archetype) =>
-        LandRatio >= 0.15 && EdgeContact <= 0.05 && Slivers == 0 && archetype switch
+    public string[] Failures(string archetype) =>
+    [
+        .. LandRatio < 0.15 ? ["land"] : Array.Empty<string>(),
+        .. EdgeContact > 0.05 ? ["edge"] : Array.Empty<string>(),
+        .. Slivers > 0 ? ["slivers"] : Array.Empty<string>(),
+        .. archetype switch
         {
-            "twin-kingdoms" => Landmasses >= 2 && LargestShare <= 0.7,
-            "great-continent" => LargestShare >= 0.9,
-            _ => true,
-        };
+            "twin-kingdoms" => Landmasses < 2 || LargestShare > 0.7,
+            "great-continent" => LargestShare < 0.9,
+            _ => false,
+        } ? ["shape"] : Array.Empty<string>(),
+    ];
+
+    /// <summary>The names of every gate, as <see cref="Failures"/> reports them.</summary>
+    public static readonly string[] Gates = ["land", "edge", "slivers", "shape"];
 }

@@ -889,10 +889,11 @@ public class TerrainMetricsTests
     {
         GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed)), again = WorldGenerator.Generate(new WorldSeed(seed));
         TerrainMetrics m = TerrainMetrics.Measure(world.Mesh, world.Water.Cover, world.Land.LandmassSizes);
-        Assert.True(m.Passes(world.Archetype), $"{m}");
+        Assert.Equal(m, world.TerrainRolls[^1]);
+        Assert.Empty(m.Failures(world.Archetype));
         Assert.True(m.CoastComplexity > 2 * Math.Sqrt(Math.PI), $"{m}"); // no coast is smoother than a disc
         Assert.Equal(world.TerrainAttempts, again.TerrainAttempts);
         Assert.Equal(world.Elevation, again.Elevation);
-        Assert.Equal(seed == 126, world.TerrainAttempts > 1);
+        Assert.Equal(seed == 126 ? ["edge"] : [], world.TerrainRolls[0].Failures(world.Archetype));
     }
 }

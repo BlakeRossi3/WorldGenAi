@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Diagnostics;
 using System.Globalization;
+using Chronicler.Cli;
 using Chronicler.Core;
 using Chronicler.Export;
 using Chronicler.Worldgen;
@@ -47,24 +48,21 @@ gen.SetAction(parse =>
     return 0;
 });
 
-var countOption = new Option<int>("--count", "-n") { Description = "Worlds to generate: seeds 1 to count.", DefaultValueFactory = _ => 100 };
-var csvOption = new Option<FileInfo>("--out", "-o") { Description = "CSV path for the metrics, one row per seed.", Required = true };
-var batch = new Command("batch", "Generate many worlds and write their terrain metrics as CSV (QA-003).") { countOption, csvOption };
+var countOption = new Option<int>("--count", "-n") { Description = "Worlds to generate: seeds 1 to count.", DefaultValueFactory = _ => 500 };
+var reportOption = new Option<DirectoryInfo>("--out", "-o") { Description = "Folder for terrain.csv and terrain.html.", Required = true };
+var batch = new Command("batch", "Generate many worlds and report their terrain metrics and gates (QA-003).") { countOption, reportOption };
 batch.SetAction(parse =>
 {
-    var rows = new List<string> { "seed,archetype,attempts,landRatio,landmasses,largestShare,slivers,edgeContact,coastComplexity,ms" };
+    var rows = new List<BatchRow>();
     for (uint seed = 1; seed <= parse.GetValue(countOption); seed++)
     {
         long start = Stopwatch.GetTimestamp();
         GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed));
-        TerrainMetrics m = TerrainMetrics.Measure(world.Mesh, world.Water.Cover, world.Land.LandmassSizes);
-        rows.Add(string.Create(CultureInfo.InvariantCulture,
-            $"{seed},{world.Archetype},{world.TerrainAttempts},{m.LandRatio:F4},{m.Landmasses},{m.LargestShare:F4},{m.Slivers},{m.EdgeContact:F4},{m.CoastComplexity:F3},{Stopwatch.GetElapsedTime(start).TotalMilliseconds:F0}"));
+        rows.Add(new BatchRow(seed, world.Archetype, world.TerrainRolls, Stopwatch.GetElapsedTime(start).TotalMilliseconds));
     }
-    FileInfo file = parse.GetValue(csvOption)!;
-    file.Directory?.Create();
-    File.WriteAllLines(file.FullName, rows);
-    Console.Error.WriteLine($"wrote {rows.Count - 1} worlds to {file.FullName}");
+    DirectoryInfo dir = parse.GetValue(reportOption)!;
+    BatchReport.Write(dir, rows);
+    Console.Error.WriteLine($"wrote {rows.Count} worlds to {Path.Combine(dir.FullName, "terrain.html")} and terrain.csv");
     return 0;
 });
 

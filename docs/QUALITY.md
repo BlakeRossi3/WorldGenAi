@@ -27,7 +27,7 @@ for the philosophy (Kate Compton's *10,000 bowls of oatmeal*).
 | Render | Label collisions | overlapping label boxes at default zoom | ≤ ? | M2+ |
 
 ## Terrain, measured (QA-001)
-`chronicler batch --count 300 --out reports/terrain.csv`, seeds 1–300, engine 0.26.0 (before the gates). p5–p50–p95
+`chronicler batch --count 300`, seeds 1–300, engine 0.26.0 (before the gates). p5–p50–p95
 (min–max):
 
 | Metric | Archipelago (101) | Great continent (99) | Twin kingdoms (100) |

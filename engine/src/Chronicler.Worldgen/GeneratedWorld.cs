@@ -9,7 +9,7 @@ namespace Chronicler.Worldgen;
 /// <param name="Mesh">Dual mesh. Regions <c>[0, Mesh.BoundaryRegionCount)</c> are the boundary ring outside the map;
 /// the following <see cref="CellCount"/> regions are the map's cells.</param>
 /// <param name="Archetype">Terrain archetype the world was built from.</param>
-/// <param name="TerrainAttempts">Terrain rolls until one passed the gate (1 = the first); see <see cref="WorldGenerator"/>.</param>
+/// <param name="TerrainRolls">Metrics of each terrain roll until one passed the gates; the last is this world's (see <see cref="WorldGenerator"/>).</param>
 /// <param name="Elevation">Elevation per mesh region in [0, 1] (see <see cref="Heightmap.SeaLevel"/>).</param>
 /// <param name="Water">Ocean, lakes and drainage per solid mesh region.</param>
 /// <param name="Land">Landmasses, coast distance and landforms per solid mesh region.</param>
@@ -18,8 +18,11 @@ namespace Chronicler.Worldgen;
 /// <param name="Climate">Latitude and temperature.</param>
 /// <param name="Reefs">Regions holding coral reefs.</param>
 /// <param name="Biomes">Biome per solid mesh region.</param>
-public sealed record GeneratedWorld(WorldSeed Seed, WorldGenSettings Settings, DualMesh Mesh, string Archetype, int TerrainAttempts, float[] Elevation, Hydrology Water, Geography Land, IReadOnlyList<Volcano> Volcanoes, IReadOnlyList<River> Rivers, Climate Climate, int[] Reefs, Biome[] Biomes)
+public sealed record GeneratedWorld(WorldSeed Seed, WorldGenSettings Settings, DualMesh Mesh, string Archetype, IReadOnlyList<TerrainMetrics> TerrainRolls, float[] Elevation, Hydrology Water, Geography Land, IReadOnlyList<Volcano> Volcanoes, IReadOnlyList<River> Rivers, Climate Climate, int[] Reefs, Biome[] Biomes)
 {
+    /// <summary>Terrain rolls it took (1 = the first passed).</summary>
+    public int TerrainAttempts => TerrainRolls.Count;
+
     /// <summary>Number of real map cells (interior regions).</summary>
     public int CellCount => Mesh.SolidRegionCount - Mesh.BoundaryRegionCount;
 
