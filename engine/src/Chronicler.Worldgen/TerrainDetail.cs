@@ -214,7 +214,10 @@ public sealed class TerrainDetail
         {
             for (int k = 0; k < river.Points.Length; k += Rivers.Stride)
             {
-                outlet[((int)Math.Round((river.Points[k + 1] / step) + 2) * columns) + (int)Math.Round((river.Points[k] / step) + 2)] = true;
+                // Clamped: a river can end a little past the grid where it runs off the map edge.
+                int i = Math.Clamp((int)Math.Round((river.Points[k] / step) + 2), 0, columns - 1);
+                int j = Math.Clamp((int)Math.Round((river.Points[k + 1] / step) + 2), 0, rows - 1);
+                outlet[(j * columns) + i] = true;
             }
         }
         for (int j = 0; j < rows; j++)

@@ -60,3 +60,31 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+
+  gallery:
+    name: Gallery (QA-004)
+    needs: [engine, web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: engine/global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci && npm run build && npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Start the engine API and the built site
+        run: |
+          (cd engine && dotnet run -c Release --project src/Chronicler.Api --urls http://localhost:5080 &)
+          (cd web && npm run preview -- --port 4173 &)
+          for i in $(seq 1 120); do curl -sf http://localhost:5080/api/health >/dev/null && curl -sf http://localhost:4173 >/dev/null && break; sleep 2; done
+      - run: node tools/gallery/gallery.cjs http://localhost:4173
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gallery
+          path: artifacts/gallery/

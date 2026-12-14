@@ -579,3 +579,17 @@ anything I start, so tests and my API copy ran from builds in a scratch folder (
   so no world changed and no version bump. Checked: CLI (Dragonfall = dragonfall = 2060782359, `bad!` refused with
   the rule), API (`The Grey Marches` served, `bad!` 400), smoke test forging "The Grey Marches" (URL encoded once).
 - The seed box no longer asks phones for a number keypad.
+
+## 2026-12-13 (session 5, cont.) — QA-004 gallery; two seeds crashed the tile server
+- `node tools/gallery/gallery.cjs [webUrl]`: 24 fixed seeds (the M0 four, numbers spread over the range, four word
+  seeds) and 24 random ones, four pages at a time, into a self-contained `artifacts/gallery/gallery.html` and
+  `gallery.png`. Failed worlds are captioned in red and make it exit 1. ~4 minutes on fresh seeds. A CI job (after
+  the engine and web jobs) runs it against a real API with software WebGL and uploads the sheet; **not yet seen
+  running in CI** (no `gh` here).
+- Its first run found seeds 9999999 and 271828182 returning 500 for the world and every tile: a river point lay past
+  the relief grid (`TerrainDetail.Relief`, outlet marking). Clamped; regression test. Worlds that built before are
+  unchanged.
+- Tile goldens for 0.25.0 regenerated after all: a fresh Debug build of the golden tests was allowed to run. World
+  hashes change with every version (the document carries it); the tile change is the rain dither. All 67 Worldgen
+  tests pass.
+- 46 of 48 worlds drew (the other two were the crash above); every one looks like a map, no empty or broken sheets.

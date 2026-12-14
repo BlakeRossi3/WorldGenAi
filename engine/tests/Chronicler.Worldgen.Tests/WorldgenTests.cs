@@ -312,6 +312,12 @@ public class TerrainDetailTests
     private static readonly TerrainDetail Detail = new(WorldGenerator.Generate(new WorldSeed(42)));
     private const int N = TerrainDetail.TileSize + 2;
 
+    [Theory]
+    [InlineData(9999999u)]
+    [InlineData(271828182u)] // both have a river point past the relief grid (found by the QA-004 gallery)
+    public void Builds_for_worlds_whose_rivers_run_off_the_map(uint seed) =>
+        Assert.NotNull(new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed))).Tile(0, 0, 0));
+
     [Fact]
     public void Neighbouring_tiles_share_their_border()
     {

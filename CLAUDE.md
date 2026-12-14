@@ -29,6 +29,7 @@ npm run build && npm run preview -- --host   # phone speed checks: production bu
 # Zoom benchmark and profile (both servers running; Playwright installed in a scratch folder, NODE_PATH at it)
 node tools/perf/zoom.js 1 365.76 470 4         # phone-like: 390x780 at DPR 2, CPU slowed 4x
 node tools/perf/profile.js 1 624.465 853.619
+node tools/gallery/gallery.cjs http://localhost:5173   # QA-004 contact sheet of 48 seeds -> artifacts/gallery/
 ```
 
 ## Determinism rules (sacred)
@@ -56,8 +57,8 @@ We tend to over-engineer and to write simple things in too many lines. Push agai
 1. Read `docs/ROADMAP.md`, the top of `docs/BACKLOG.md`, and the last 3 entries of `docs/DEVLOG.md`.
 2. Pick the top unblocked backlog item (or the one Blake names). Restate goal + acceptance criteria before coding.
 3. Implement with tests. Keep the diff focused and small (see "Keep it lean").
-4. Run all engine tests and web checks. When visuals change, regenerate the gallery (QA-004; until then screenshot
-   seeds 1, 7, 42, 1337) and actually look at it.
+4. Run all engine tests and web checks. When visuals change, regenerate the gallery (QA-004, `tools/gallery`) and actually
+   look at it.
 5. Update DEVLOG (what, why, next); new non-obvious decision → DECISIONS (2–5 lines); tick BACKLOG.
 6. Commit with Conventional Commits, e.g. `feat(worldgen): add Range primitive`, and push to `main` (Blake tests every
    push on his phone).
