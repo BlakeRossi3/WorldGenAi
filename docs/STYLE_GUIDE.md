@@ -18,9 +18,15 @@ Overlay (names, frame, page): `web/src/app.css` and `web/src/lib/render/palette.
 | sea | `#c9d3c4` | the canvas around the map |
 | accent | `#7a2e1f` | interactive emphasis (sealing-wax red), used sparingly |
 
-Terrain: the `colours` table in `web/src/lib/render/terrain.ts` (ground led by climate, forest, rock, snow, sea and
-lake beds), plus `haze` `#c9d1d0`, which the far view is seen through (aerial perspective: up to 18% from 30 to
-800 m per pixel).
+Terrain: the `colours` table in `web/src/lib/render/terrain.ts` (ground led by climate, forest, rock, snow, water).
+Realism leads: no paper grain or vignette (Blake, 2026-12-25).
+
+Water (RENDER-020) goes from its bed through a shelf tint to a deep one, darker with each doubling of depth. Seas: grey-blue
+where cold, turquoise shelves where warm. Lakes take after their country: milky turquoise under the snows, peat brown in
+cold wet lowlands, green in the warm, else clear blue; never one colour for all.
+
+Air (RENDER-018): haze thickens with distance and over low country, cool blue-grey, warmer towards the sun in the
+north-west; fair-weather cloud shadows drift over views of 4 to 700 m per pixel; a blue sky from 70° of tilt.
 
 Rule: colors are hand-tuned and stored as data. Never random.
 

@@ -25,7 +25,7 @@ npm install
 npm run dev            # http://localhost:5173, proxies /api -> :5080
 npm run lint && npm run check && npm test && npm run build
 npm run test:e2e       # Playwright smoke tests of the build (engine stubbed; D-029)
-npm run build && npm run preview -- --host   # phone speed checks: production build on :4173 (decision 3)
+npm run build && npm run preview -- --host   # phone speed checks: production build on :4173; add ?fps for a meter
 
 # Zoom benchmark and profile (both servers running; Playwright installed in a scratch folder, NODE_PATH at it)
 node tools/perf/zoom.js 1 365.76 470 4         # phone-like: 390x780 at DPR 2, CPU slowed 4x

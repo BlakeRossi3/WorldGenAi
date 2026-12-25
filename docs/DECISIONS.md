@@ -317,3 +317,29 @@ every zoom has something to show and nothing pops in.
 A crown is a dome of 5 to 8 sides whose outline, leaves and light come from the shader that drew the flat crowns before,
 so from above nothing changed, and one draw call a tile grows whole forests. Far trees are simple tents; more rings come
 in as they near. Alpha drives coverage (MSAA), so crowns need no sorting. Boulders are the same shells in stone.
+
+## D-036: No game engine: three.js, WebGL 2 and our own shaders stay (2026-12-25)
+Blake asked whether a game engine would look or run better. Unity and Godot ship several megabytes of engine before the
+first tile, start slowly on phones, and Godot's C# cannot be exported to the web; neither brings what we lack, since our
+time goes into our own shaders, which would be the same there. WebGPU in three.js is still reported slower than WebGL for
+many-mesh scenes. We take game techniques instead: resolution that follows the frame rate, level of detail for ground and trees,
+work done once and cached, workers. Look again when WebGPU is the faster path on phones.
+
+## D-037: Land comes from plates, then erosion, then a set share of land (2026-12-25)
+Templates placed hills and ranges by hand-tuned rectangles, so ranges had no reason to be where they were. Now `plates`
+raises belts where drifting plates close and opens rifts where they part, `flood` sets the sea level that gives the
+wanted share of land exactly (so no roll fails for too little), and `erode` runs implicit stream-power erosion (after
+Cordonnier et al. 2016) with creep on the mesh: about a dozen passes, no time step to tune. Twin Kingdoms' strait is still cut by hand: the archetype
+promises it. Archipelagos mix island sizes, as real groups do (Korčák's law), instead of islands of one size.
+
+## D-038: Water is painted with the ground; only its surface moves (2026-12-25)
+Lakes were one flat colour because light fades within metres while our lakes are hundreds of metres deep. Depth now darkens
+by the doubling, and shallows widen with the size of a pixel, as relief is exaggerated, so shelves show at every zoom.
+Climate picks the lake's colour and slow warped noise draws its currents. All of it is still, so it is painted once per
+tile like the ground (D-034), and a frame adds only waves, glints, foam and cloud shadows.
+
+## D-039: Sharpness gives way before smoothness, and only while moving (2026-12-25)
+A moving view drops to as little as half resolution to hold 60 frames a second; a still one is always drawn in full, at 30
+frames a second, which is enough for water and keeps a phone from heating up and slowing down. Steps down are quick, steps up
+rare and rarer after each failure, so it doesn't swing. Where less resolution doesn't help (a browser held to 30 frames, a
+slow processor) it stays at full. Which tiles are drawn and where trees stand don't depend on it, so nothing pops.

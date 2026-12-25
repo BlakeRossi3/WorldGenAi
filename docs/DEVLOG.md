@@ -669,3 +669,55 @@ rate on a real GPU or phone (this session only had software WebGL).
 
 **Next**: Blake's phone test of speed and feel; QA-TRIM; RENDER-003 (grain and vignette: keep or drop?); archipelagos as
 several similar islands?
+
+## 2026-12-25 (cont.) — A living land: plates, erosion, water, air, speed (engine 0.29.1)
+Blake: "phenomenal"; archipelagos should mix island sizes, grain and vignette are dropped; make the world more realistic, run
+better, use game techniques, consider a game engine; and "lake coloring needs more detail".
+
+**Game engine?** No (D-036): Unity and Godot start slower on phones and would run the same shaders. We take the techniques.
+
+**World**
+- Plates drift; closing edges raise ranges and island arcs, parting ones open rifts (WG-026). Stream-power erosion then
+  carves the land, so ranges branch and valleys grade to the sea (WG-027). D-037.
+- Archipelagos: a main island, a few middling, many small, in clusters (WG-025). Cold coasts break into fjords and
+  skerries; low country is gentle (WG-028). Deltas are left as WG-029.
+- River valleys were trenches of one width that looked like roads at 100–300 m a pixel; low sides now spread over
+  kilometres and differ from bank to bank.
+
+**Look**
+- Lakes (RENDER-020, D-038): shelves, depths, weed, drifting currents, and a colour from their country. The sea gets the
+  same shelves.
+- Haze over low country, warm towards the sun; cloud shadows; a sky, and tilt up to 78° to see it (RENDER-018).
+- Trees shrink into painted woods by distance; there was a straight line at the tile's edge (RENDER-017).
+- Rock is measured along the slope, so cliffs aren't smeared (RENDER-019). Wave crests bend; they wove like cloth.
+- Bug: a dark ring round some crowns seen from above.
+
+**Speed** (software renderer at 390×780, ms a frame, so only the ratios mean anything)
+
+| View of seed 3 | Before | After | What did it |
+|---|---|---|---|
+| Whole map | 262 | 46 | rivers straight from point to point far out, no hidden ripples: 233 → 25 |
+| Lake, 120 m a pixel | 140 | 142 | richer water at the same cost |
+| Forest from above, 1 m a pixel | 101 | 99 | better rock at the same cost |
+| The same, tilted 60° | 205 | 215 | more trees, haze by height; the grid below pays for it |
+
+- After those numbers the ground's grid was halved except on the closest tiles: 460k → 153k triangles at phone density, and
+  about 1.5× the frames on top.
+- Resolution follows the frame rate while moving, full when still; 30 frames a second at rest (PERF-001, D-039). Add
+  `?fps` to the address for a meter.
+- Tiles are fetched, decoded, packed and planted in two workers (PERF-002).
+- Bug: from the 17th world on, the engine made the whole world again for every tile (1.5–2 s instead of ~70 ms): the full
+  cache's 5% trim rounded to no worlds, so nothing ever left it. It now keeps the 8 worlds last asked for, and requests that
+  arrive together share one build. The gallery's growing load times gave it away.
+- A new world opens in 0.4–1.2 s, was 1.2–2.2: the relief flood no longer queues the open sea. Tiles of 12 worlds are
+  byte-identical, so the engine version stays.
+
+**CI**: the engine matches its hashes on Linux, Windows and macOS. The gallery job timed out drawing four software maps at
+once; now two, and a slow one no longer loses the sheet.
+
+**Screenshots**: `docs/devlog/2026-12-25-living-land.jpg`.
+
+**Checked**: all engine tests (127), web unit tests (50), lint, types, build, the 4 browser smoke tests; dragging and
+zooming with the meter on; lakes in seven worlds, far and near; the 48-world gallery. **Not checked**: a real GPU or phone.
+
+**Next**: PERF-004 Blake's meter readings; RENDER-021 hills' own shadows; WG-029 deltas; then names for seas, lakes and rivers.

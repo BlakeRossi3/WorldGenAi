@@ -109,7 +109,7 @@ Map units: 1 unit = 1.25 km; the atlas fades to the realistic close-up between 4
 - Not yet eyeballed close up: a forest edge at the treeline and date palms at a desert oasis (tests cover both).
 
 ## Next (proposed to Blake)
-1. RENDER-003 atlas styling: paper texture, vignette, coast ripple lines.
+1. PERF-004: Blake's `?fps` readings on his phone.
 2. Names for seas, lakes and rivers with the same naming language (realm names wait for M3 cultures).
 3. CLIM-003 seasonal weather.
 Then the hosting decision above whenever Blake wants the phone to work without the computer.

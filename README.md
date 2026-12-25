@@ -4,8 +4,9 @@
 with family trees and coats of arms, succession crises, feuds that last generations, and wars that redraw the map,
 all written up as in-world chronicles. Every world is different. Every world is good.*
 
-> **Status:** Milestone 1 in progress. Each seed produces a deterministic Voronoi mesh of ~11k relaxed cells with
-> elevation, lakes and rivers, rendered with pan and zoom. Terrain templates are next. See the [roadmap](docs/ROADMAP.md).
+> **Status:** the land is done, its people are next. Each seed raises a continent from drifting plates, wears it down with
+> rivers, gives it a climate and forests, and shows it as a 3D map you can tilt, turn and zoom from the whole world down to
+> a single tree. See the [roadmap](docs/ROADMAP.md).
 
 ![Six seeds across three archetypes](docs/devlog/2026-12-12-render002-gallery.jpg)
 
@@ -21,6 +22,8 @@ Seed ──► Worldgen ──► Peoples ──► History Sim ──► Narrat
   free of hull special cases.
 - **Real drainage.** A priority flood fills depressions, routes every cell downhill to the sea, and turns deep basins
   into lakes; rivers appear where enough water accumulates.
+- **Mountains with a cause.** Plates drift and collide to raise ranges and island arcs; stream-power erosion then carves
+  branching valleys down to the sea.
 - **Platform-proof math.** Transcendental functions (`sin`, `exp`, `pow`…) are banned in engine code because their
   last bits differ across operating systems; noise uses gradient tables instead.
 - **One contract.** C# records define the JSON shape; TypeScript types are generated from them and CI fails on drift.
