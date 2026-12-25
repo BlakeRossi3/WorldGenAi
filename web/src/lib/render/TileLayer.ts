@@ -269,7 +269,7 @@ export class TileLayer {
 				.sort((a, b) => a[1].shown - b[1].shown)
 				.slice(0, spare.length - CACHE)
 				.forEach(([k, t]) => t.shown < now && this.remove(k, t));
-		return wanted.every((s) => now - (this.ready(s)?.born ?? now) > FADE);
+		return wanted.length > 0 && wanted.every((s) => now - (this.ready(s)?.born ?? now) > FADE);
 	}
 
 	/** Height of the ground (metres) at map point (x, y), from the finest tile there; 0 until one is ready. */

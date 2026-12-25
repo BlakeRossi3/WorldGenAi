@@ -86,7 +86,7 @@ vec4 cells(vec2 p) {
 			vec2 o = vec2(x, y);
 			vec2 h = hash22(i + o);
 			vec2 r = o + 0.5 + 0.42 * h - f;
-			float d = dot(r, r);
+			float d = dot(r, r) + 0.12 * (1.0 + h.y); // some cells large, some small
 			if (d < d1) { d2 = d1; d1 = d; best = r; id = h.x; }
 			else if (d < d2) d2 = d;
 		}
@@ -309,9 +309,11 @@ vec3 canopyColour(Ground g) {
 }
 
 // Crowns seen from afar: single trees while a pixel can show them, clumps and stands of them as it grows. Turns 'wood',
-// the share of the ground they cover, into covered or bare for each, and returns how they catch the light.
-float crowns(vec2 w, inout float wood) {
+// the share of the ground they cover, into covered or bare for each, and returns how they catch the light; 'kind' tells
+// single trees apart (-1 to 1).
+float crowns(vec2 w, inout float wood, out float kind) {
 	float share = wood, tone = 1.0;
+	kind = 0.0;
 	mat2 turn = mat2(1.0);
 	w += 5.0 * vec2(noiseAt(w, 32.0), noiseAt(w + 31.0, 32.0));
 	for (float s = 365.6; s > 7.0; s /= 2.6) {
@@ -323,7 +325,8 @@ float crowns(vec2 w, inout float wood) {
 		float here = smoothstep(0.42, 0.58, share + 0.5 * q.w * (tree ? 1.0 : 0.5));
 		if (tree) here *= max(1.0 - smoothstep(0.4, 0.55, length(q.yz)), smoothstep(0.7, 0.9, share));
 		wood = mix(wood, here, seen);
-		if (!tree) seen *= 0.6 * (1.0 - smoothstep(12.0, 40.0, s / mpp));
+		if (tree) kind = seen * q.w;
+		else seen *= 0.6 * (1.0 - smoothstep(12.0, 40.0, s / mpp));
 		tone *= (1.0 - 0.9 * seen * dot(q.yz, turn * SUN.xy)) * (1.0 - 0.45 * seen * (1.0 - smoothstep(0.0, 0.3, q.x))) * (1.0 + 0.16 * seen * q.w);
 	}
 	return tone;
@@ -380,12 +383,16 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 		float edge = clamp(sunward - wood, -0.6, 0.6) * smoothstep(120.0, 20.0, mpp);
 		shade *= 1.0 - (trees ? 0.15 : 0.55) * max(edge, 0.0) + 0.5 * max(-edge, 0.0);
 		float crowned = sat(1.5 * wood);
+		vec3 leaves = canopyColour(g);
 		if (!trees) {
-			float tone = crowns(g.w, crowned);
+			float kind;
+			float tone = crowns(g.w, crowned, kind);
+			// Mixed woods in the warm: dark crowns among lime ones.
+			leaves *= mix(vec3(1.0), vec3(1.0 + 0.55 * kind, 1.0 + 0.35 * kind, 1.0 - 0.1 * kind), sat((g.t - 8.0) / 18.0));
 			shade *= mix(1.0, 1.15 * tone, crowned);
 		}
 		// From afar, crowns fill more of the ground than their share of it (they are wider than their spacing).
-		c = trees ? mix(c, FLOOR, 0.85 * wood) : mix(c, canopyColour(g), crowned);
+		c = trees ? mix(c, FLOOR, 0.85 * wood) : mix(c, leaves, crowned);
 	}
 	// Crowns, tufts and clods too small to draw one by one: a grain that is always a few pixels across.
 	float grain = 0.0;
