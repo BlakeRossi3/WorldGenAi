@@ -79,7 +79,7 @@ public sealed class TerrainDetail
     private const double FjordTemperature = 11, FjordDepth = 2.5; // °C at sea level below which ice shaped the coast; how much deeper it dug
     private const int FjordSteps = 16; // relief grid nodes a fjord reaches inland (~30 km)
     private const double LowGround = 350 / MetresPerElevation;
-    private const double ValleyWidening = 12; // map units of valley side per elevation unit it climbs: ~18° on average
+    private const double ValleyWidening = 90, GorgeWall = 0.04; // map units of valley side per elevation unit it climbs, up to walls of ~200 m, higher ones being steeper
 
     /// <summary>Prepares detail for <paramref name="world"/>; the noise has its own <c>"detail"</c> stream.</summary>
     public TerrainDetail(GeneratedWorld world)
@@ -162,13 +162,13 @@ public sealed class TerrainDetail
                 }
             }
 
-            // The water surface may not stand above the ground anywhere across its valley, nor rise downstream, nor sink
-            // below the sea. `wall` is how far the ground across the valley stands above it.
+            // The water surface may not stand above the ground across the inner part of its valley, nor rise downstream,
+            // nor sink below the sea. `wall` is how far the ground across the valley stands above it.
             for (int k = 0; k < n; k++)
             {
                 int a = Math.Max(0, k - 1), b = Math.Min(n - 1, k + 1);
                 double dx = cx[b] - cx[a], dy = cy[b] - cy[a], length = Math.Max(Math.Sqrt((dx * dx) + (dy * dy)), 1e-9);
-                double reach = (belt[k] + ValleyHalfWidth(p[(k * Rivers.Stride) + 2])) / length;
+                double reach = (belt[k] + (0.4 * ValleyHalfWidth(p[(k * Rivers.Stride) + 2]))) / length;
                 double level = Math.Min(p[(k * Rivers.Stride) + 3], k > 0 ? surface[k - 1] : double.MaxValue), high = 0;
                 for (int side = -4; side <= 4; side++)
                 {
@@ -186,7 +186,8 @@ public sealed class TerrainDetail
                 int e = Math.Min(k + ValleyStep, n - 1);
                 double strength = Math.Max(p[(k * Rivers.Stride) + 2], p[(e * Rivers.Stride) + 2]);
                 double floor = Math.Max(belt[k], belt[e]) + RiverHalfWidth(strength);
-                double sides = ValleyHalfWidth(strength) + (ValleyWidening * Math.Max(wall[k], wall[e]));
+                double high = Math.Max(wall[k], wall[e]);
+                double sides = ValleyHalfWidth(strength) + (ValleyWidening * high / (1 + (high / GorgeWall)));
                 AddSegment(segments, cx[k], cy[k], cx[e], cy[e], floor, floor + sides, surface[k], surface[e], channel: false);
             }
             // The channel follows a Catmull-Rom curve through the course points, ChannelPieces straight pieces a step, so
@@ -704,8 +705,9 @@ public sealed class TerrainDetail
         {
             return (ground, drain, bank);
         }
-        // Valley sides stand up to twice as steep in places, so a valley is not a pipe laid across the country.
-        double steepen = 1 + Math.Clamp(0.5 + (0.9 * _noise.Fractal((x / 4) - 37.1, (y / 4) + 58.6, 3)), 0, 1);
+        // Valley sides stand up to three times as steep in places, here on one bank, there on the other, so a valley is
+        // not a trench of one width dug across the country.
+        double steepen = 1 + (2 * Math.Clamp(0.4 + (1.2 * _noise.Fractal((x / 5) - 37.1, (y / 5) + 58.6, 4)), 0, 1));
         foreach (int id in valleys)
         {
             if (Reach(id, x, y) is (double side, double surface, _))
@@ -790,7 +792,7 @@ public sealed class TerrainDetail
 
     private static double Square(double v) => v * v;
 
-    private static double ValleyHalfWidth(double strength) => RiverHalfWidth(strength) + 0.3 + (0.15 * strength);
+    private static double ValleyHalfWidth(double strength) => RiverHalfWidth(strength) + 1.1 + (0.25 * strength);
 
     // Catmull-Rom weight of the node at offset k (−1..2) for a point a fraction t past node 0.
     private static double CatmullRom(double t, int k) => k switch

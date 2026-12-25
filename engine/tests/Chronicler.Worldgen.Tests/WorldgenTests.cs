@@ -950,7 +950,7 @@ public class TerrainMetricsTests
 
     [Theory]
     [InlineData(1u)]
-    [InlineData(42u)] // rerolled: its first roll is cut by the map edge
+    [InlineData(42u)]
     [InlineData(1337u)]
     public void Worlds_pass_the_terrain_gate_and_reroll_the_same_way(uint seed)
     {
