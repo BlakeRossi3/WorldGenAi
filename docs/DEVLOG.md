@@ -632,3 +632,38 @@ similar islands?
   6.5%, twin kingdoms 6.7%, archipelagos 0%); mean attempts 1.06, max 4.
 - The golden-test and Export DLLs were allowed to run this time: goldens regenerated for 0.27.0 (seed 42's tiles
   unchanged), all engine tests pass, and `contract.ts` matches the generator.
+
+## 2026-12-25 — The map in 3D, detail at every zoom (engine 0.28.0)
+Blake: zooming goes "from no detail to sooo much"; grass, rock and mountains don't work close up; should the world be 3D
+with camera rotation and height? Yes: straight down stays the default, and the same land can now be tilted and turned.
+
+**Why the middle was empty**: three gaps on top of each other. The engine had no shape between the 2 km relief grid and
+~30 m but plain noise; the ground shader's patterns all lived below ~5 m a pixel; and colouring everything every frame
+left no budget to add more.
+
+**Engine**
+- Branching gullies, rolling plains, ragged coasts, natural lake shores, creased crags (WG-022/023/024, D-032).
+- Rivers used to stop at the mesh's coast, which the detailed coast can leave kilometres away: some ended in a forest, and
+  their valley floors filled the sea bed into white terraces. Courses now run on into the water, which comes up the
+  channel to meet them. New test: every river ends in water or on another river.
+- Tiles carry 14-bit heights (12 showed as terraces). 45–66 ms a tile.
+- World output changes throughout: goldens regenerated.
+
+**Web**
+- three.js replaces PixiJS (D-033). One finger or the mouse drags, pinch or wheel zooms, twist or right-drag turns, two
+  fingers up or down tilt; keys: arrows, +/−, Q/E, R/F. A compass, a 3D/2D button and Fit lead back. The view is in the
+  address bar.
+- Each tile's ground is painted once (RENDER-004, D-034), with patterns from the largest a pixel holds down to blades of
+  grass (RENDER-014) and rock, scree, turf, sand and snow as materials (RENDER-015).
+- Trees and boulders are solid (D-035); names project onto the land.
+- Bug found by the new camera tests: three.js's `lookAt` read the camera's position from the frame before, so the ground
+  slid under the pointer while turning.
+
+**CI**: the engine job runs on Linux, Windows and macOS, comparing the same golden hashes (OPS-001).
+
+**Checked**: all engine tests (124), web unit tests (44), lint, types, build and the 4 browser smoke tests; drag, wheel,
+right-drag, keys, buttons, pinch and two-finger tilt in a real browser; the 48-world gallery. **Not checked**: frame
+rate on a real GPU or phone (this session only had software WebGL).
+
+**Next**: Blake's phone test of speed and feel; QA-TRIM; RENDER-003 (grain and vignette: keep or drop?); archipelagos as
+several similar islands?

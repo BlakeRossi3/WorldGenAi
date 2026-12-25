@@ -81,7 +81,8 @@ const [name, seed, dpr] = process.argv.slice(2);
   await browser.close();
 })();
 ```
-Zoomed view (`goto.js name seed mapX mapY mpp...`): load the page, drag the map point to the centre (fit scale is
+Zoomed view: since D-033 open `/w/<seed>#mapX,mapY,mpp,pitch,bearing` (metres a pixel, degrees) and wait for
+`data-settled="true"` on the map element. The old way: load the page, drag the map point to the centre (fit scale is
 `0.92 * min(w/1600, h/1000)`), then wheel in with `page.mouse.wheel(0, -300)`; each event zooms by `2^(1.1*0.6)`, so
 `events = round(log(mpp/target) / log(2^0.66))` starting from `mpp = 1250 / fit`. Wait for `networkidle` plus a few
 seconds before each shot (tiles stream in). Don't edit web files while a tour runs: HMR resets the page.
@@ -92,7 +93,7 @@ Map units: 1 unit = 1.25 km; the atlas fades to the realistic close-up between 4
 ## Gotchas learned the hard way
 - GLSL ES 3 reserved words break shaders silently: `cast`, `sample`, `flat`, `half`, `long`, `common`, `output`,
   `filter`.
-- Pixi text draws with whatever font is loaded: `MapRenderer.mount` awaits `document.fonts.load` for EB Garamond
+- Canvas text draws with whatever font is loaded: `MapRenderer.mount` awaits `document.fonts.load` for EB Garamond
   before building labels. Keep that if you add text.
 - Engine: no transcendental math (D-012), randomness only from named streams; world output changes need an
   `EngineVersion` bump and `CHRONICLER_UPDATE_GOLDENS=1 dotnet test`; contract changes need `SchemaVersion` bump and

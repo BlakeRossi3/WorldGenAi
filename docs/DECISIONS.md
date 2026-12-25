@@ -287,3 +287,33 @@ stage rerolls from `DeriveAttempt(seed, "terrain", n)` (attempt 0 is the old str
 until `TerrainMetrics.Passes(archetype)`, at most 8 times, and the last roll stands. Worldgen cannot depend on
 `Chronicler.Quality`, so `TerrainMetrics` moved into Worldgen and the empty Quality project was deleted; reports stay
 in the CLI (`chronicler batch`). The document carries `map.terrainAttempts` (schema 14).
+
+## D-032: Ground between 4 km and 200 m is shaped by gullies that follow the slope (2026-12-25)
+Fractal noise has no downhill, so it looked like clay at 20–200 m a pixel, where the relief grid (D-027) has ended.
+Each octave from ~4 km down to ~230 m now adds stripes running down the slope of everything coarser, so finer gullies
+join larger ones, as in Rune Skovbo Johansen's erosion filter, but from parabolas instead of sines (D-012). Finer
+octaves are crags: noise folded at zero, on steep ground only. It is a pure function of position, so tiles need no
+neighbours. Tile levels went from 12 to 14 bits: 12 showed as terraces once the light grazed them. A river's course now
+runs into the middle of the sea or lake cell it ends in, and the water comes up its channel, because the detailed coast
+can lie well out from the mesh's.
+
+## D-033: The map is a 3D scene, drawn with three.js instead of PixiJS (2026-12-25)
+Blake asked for camera rotation and height. PixiJS is a 2D renderer: no depth buffer, no perspective. three.js (MIT)
+gives both and little else that we use: the shaders are our own. Straight down with north up stays the default and looks
+as before; tilt goes to 72°, where the horizon just shows. Positions are metres from the point looked at, so 32-bit
+floats hold anywhere on the map. Heights are true up to 30 m a pixel and grow to 6× at the whole map. The view is kept
+in the address (`#x,y,metres per pixel,pitch,bearing`), so a link or reload returns to it. Rejected: Babylon.js (larger),
+CesiumJS and MapLibre (built around the real Earth).
+
+## D-034: The ground is painted once per tile; tiles are chosen by what the eye sees (2026-12-25)
+Colouring every pixel of the ground every frame left no budget for detail. Now each tile's ground is painted once, at
+twice its height samples' resolution, into a texture with mipmaps, and a frame only lights and samples it (RENDER-004).
+Only water, trees and the last metres of ground detail are computed live. Tiles are picked by splitting squares until
+their samples are under 1.8 device pixels apart as seen from the eye, so a tilted view is fine up close and coarse far
+off; skirts hide the cracks between zooms. Patterns are summed from the largest wavelength down to what a pixel holds, so
+every zoom has something to show and nothing pops in.
+
+## D-035: Trees are low shells with crowns drawn by the shader (2026-12-25)
+A crown is a dome of 5 to 8 sides whose outline, leaves and light come from the shader that drew the flat crowns before,
+so from above nothing changed, and one draw call a tile grows whole forests. Far trees are simple tents; more rings come
+in as they near. Alpha drives coverage (MSAA), so crowns need no sorting. Boulders are the same shells in stone.

@@ -26,8 +26,8 @@ Seed ──► Worldgen ──► Peoples ──► History Sim ──► Narrat
 - **One contract.** C# records define the JSON shape; TypeScript types are generated from them and CI fails on drift.
 
 ## Tech
-.NET 10 · xUnit v3 + FsCheck · ASP.NET Core minimal API · SvelteKit 3 · Svelte 5 · TypeScript · PixiJS 8 ·
-pixi-viewport · GitHub Actions.
+.NET 10 · xUnit v3 + FsCheck · ASP.NET Core minimal API · SvelteKit 3 · Svelte 5 · TypeScript · three.js ·
+GitHub Actions.
 
 ## Run it
 Prerequisites: .NET SDK 10, Node 22.
@@ -44,7 +44,7 @@ CLI: `cd engine && dotnet run --project src/Chronicler.Cli -- gen --seed 42 --ou
 ## Repository
 ```
 engine/   C# solution (Core, Geometry, Worldgen, Peoples, Sim, Narrative, Quality, Export, Cli, Api + tests)
-web/      SvelteKit app (src/lib/render = PixiJS map, src/lib/data = generated contract + loaders)
+web/      SvelteKit app (src/lib/render = three.js map, src/lib/data = generated contract + loaders)
 docs/     Kickoff spec, roadmap, backlog, decisions (ADRs), devlog, quality, style guide, world bible
 tools/    Gallery contact-sheet builder (M1)
 ```

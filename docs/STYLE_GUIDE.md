@@ -34,6 +34,7 @@ Self-hosted through Fontsource npm packages (no third-party font CDN at runtime)
 
 ## Map rendering rules
 - Layers bottom → top: terrain (land, rivers, water, trees), borders, icons, labels. Labels never under icons.
+- Looks straight down, north up, unless the reader tilts or turns it (D-033); the compass and Fit always lead back.
 - One picture at every zoom: no switch between a drawn map and a close-up. Detail grows in smoothly as you zoom.
 - Relief by hillshade from the north-west, exaggerated as the view widens (1× up to 30 m per pixel, at most 6×), with
   more contrast the higher the ground.

@@ -1,7 +1,7 @@
 # CLAUDE.md — working agreement
 
 **Chronicler** generates a fantasy continent and ~500 years of simulated history (noble houses, successions, feuds,
-wars) from a seed, and presents it as a beautiful explorable atlas. Engine: C#/.NET 10. Web: SvelteKit 3 + PixiJS 8.
+wars) from a seed, and presents it as a beautiful explorable atlas. Engine: C#/.NET 10. Web: SvelteKit 3 + three.js.
 Owner: Blake Rossi. Portfolio-grade: clean architecture, real tests, every world good.
 
 Docs: [KICKOFF](docs/KICKOFF.md) (vision, full spec) · [ROADMAP](docs/ROADMAP.md) · [BACKLOG](docs/BACKLOG.md) ·

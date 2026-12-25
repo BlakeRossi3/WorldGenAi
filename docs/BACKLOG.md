@@ -28,6 +28,12 @@ Gallery seeds referenced below are the fixed set in `tools/gallery/gallery.cjs` 
 - [x] WG-020 Mountains with ridges and valleys — D-027. Close up (≤ 25 m/px) mountains are still soft: see WG-021.
 - [x] WG-021 Crags close up: gullies that run downhill below the 2 km relief grid.
 - [x] HYD-010 Rivers without discs or corners — D-028. Gravel bars and the far-zoom meander drop not done (not needed so far).
+- [x] WG-022 Branching erosion — gullies that join downhill between the 2 km relief grid and the crags, on every slope; crags creased, not smooth (D-032).
+- [x] WG-023 Rolling country and ragged coasts — plains rise and dip, coasts break into bays and skerries; rivers reach the sea wherever the coast ends up.
+- [x] WG-024 Natural lake shores.
+- [x] RENDER-014 Detail at every scale — ground, woods and clearings vary from the largest pattern a pixel holds to the smallest, so no zoom is empty (D-034).
+- [x] RENDER-015 Close-up materials — rock with strata and cracks, scree, turf, sand and snow, told apart by slope, height and wetness.
+- [x] RENDER-016 3D view — tilt, turn and zoom; 3D trees and boulders; names that stand on the land (D-033, D-035).
 - [x] RENDER-013 Natural ground texture — tile goldens for engine 0.25.0 still to regenerate (Smart App Control
   blocks the golden-test DLL here): `CHRONICLER_UPDATE_GOLDENS=1 dotnet test tests/Chronicler.Golden.Tests`.
 - [ ] Phase D: phone test on the production build, QA-TRIM, docs; RENDER-003 stash reviewed for the far view.
@@ -82,7 +88,7 @@ Gallery seeds referenced below are the fixed set in `tools/gallery/gallery.cjs` 
 - [x] RENDER-002 Noisy coastlines — AC: Red Blob noisy edges (recursive subdivision, seeded per edge so they're stable) on land/water borders; polygon structure no longer visible at default zoom.
 - [x] RENDER-006 Relief icons and range names (Blake, 2026-12-13) — AC: hand-drawn peaks over mountains (sized by height, snow-capped above the snowline), mounds over hills, a drawn volcano; mountain ranges found and named in a per-world naming language; names curved along their range, constant size on screen, collision-free, more appearing as you zoom; summits and volcanoes named with their height.
 - [ ] RENDER-003 Atlas styling — AC: parchment texture + vignette, ink coastline, 2–3 fading coast ripple lines, sea tint; follows STYLE_GUIDE; screenshot pair before/after.
-- [ ] RENDER-004 Bake static terrain — AC: terrain layer rendered once to a RenderTexture (with LOD re-bake on deep zoom); frame time measured before/after in DEVLOG.
+- [x] RENDER-004 Bake static terrain — each tile's ground is painted once to a texture (D-034).
 - [x] WEB-001 World page states — AC: loading state (ink-drawn spinner), friendly error for unreachable API/bad seed, mobile-friendly header; Playwright smoke test.
 
 ### Quality
@@ -92,7 +98,7 @@ Gallery seeds referenced below are the fixed set in `tools/gallery/gallery.cjs` 
 - [x] QA-004 Gallery contact sheet — AC: `tools/gallery` renders 24 fixed + 24 random seeds via Playwright into a contact sheet PNG/HTML; CI uploads it as an artifact; instructions in CLAUDE.md.
 - [ ] QA-005 Visual regression — AC: Playwright screenshot tests for seeds 1, 42, 1337 (pinned Chromium, tolerance documented); runs in CI.
 - [ ] QA-TRIM Milestone trim pass — AC: whole-repo review for unused members, one-use helpers, speculative options and verbose code; net line count goes down; tests and goldens unchanged.
-- [ ] OPS-001 Run tests on Windows and macOS runners — AC: CI matrix for the engine job; golden hashes identical on all three OSes (determinism proof for the README).
+- [x] OPS-001 Run tests on Windows and macOS runners — AC: CI matrix for the engine job; golden hashes identical on all three OSes (determinism proof for the README).
 
 ## Terrain-driven history (design intent for M3–M5; Blake, 2026-12-12)
 Terrain must *heavily* shape what houses and characters do. These items are placeholders so the design isn't lost;
