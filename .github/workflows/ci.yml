@@ -11,11 +11,17 @@ env:
 
 jobs:
   engine:
-    name: Engine (.NET)
-    runs-on: ubuntu-latest
+    name: Engine (.NET, ${{ matrix.os }})
+    # The golden tests compare worlds byte for byte, so passing on all three proves they are the same everywhere (OPS-001).
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: engine
+        shell: bash
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -37,7 +43,7 @@ jobs:
           done
       - uses: actions/upload-artifact@v7
         with:
-          name: sample-worlds
+          name: sample-worlds-${{ matrix.os }}
           path: artifacts/worlds/
 
   web:
