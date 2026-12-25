@@ -44,7 +44,7 @@ World:
 - [x] WG-026 Mountains where plates meet — AC: each world has plates that drift; colliding edges raise ranges near coasts and across continents, edges at sea raise island arcs, parting edges open rifts; archetypes still hold; 48-seed gallery reviewed.
 - [x] WG-027 Rivers carve the land — AC: stream-power erosion over geological time on the mesh, so ranges branch, valleys grade to the sea, and lakes are fewer and sit where they should; generation p95 still under 200 ms (met on first rolls; 200–300 ms with rerolls).
 - [x] WG-028 Coasts by climate — AC: fjords and skerries where it is cold and steep, smooth sandy coasts where it is flat and warm (deltas: WG-029).
-- [ ] WG-029 River deltas — AC: big rivers split over low fans they build out into calm water; the drawn arms follow.
+- [x] WG-029 River deltas — AC: big rivers split over low fans they build out into shallow, ice-free seas; the drawn arms follow; marsh and lagoons between them (D-041).
 Speed:
 - [x] PERF-001 Resolution that adapts — AC: pixel ratio follows the measured frame time with hysteresis; full sharpness when still; `?fps` shows a meter Blake can read on his phone.
 - [x] PERF-002 Tiles prepared off the main thread — AC: decoding, height ranges and packing in a worker; no long task from an arriving tile.
@@ -54,7 +54,7 @@ Look:
 - [x] RENDER-018 Air and weather — AC: haze that thickens low and far, drifting cloud shadows, a sky at the horizon.
 - [x] RENDER-019 Shadows and hollows — AC: steep rock no longer smeared when tilted (hills' own shadows: RENDER-021).
 - [x] RENDER-020 Lakes with detail (Blake, 2026-12-25: "lake coloring needs more detail") — AC: shallows, depth and shore visible at every zoom; colour differs by climate and height (glacial turquoise, clear blue, peat brown, silty green); reviewed on several lakes far and near.
-- [ ] RENDER-021 Hills cast shadows — AC: ranges shade the valleys beyond them; no seams between tiles (needs heights from outside the tile, so probably an engine plane).
+- [x] RENDER-021 Hills cast shadows — AC: ranges shade the valleys beyond them; no seams between tiles (an engine plane: D-040).
 - [ ] PERF-004 Measured on a phone — AC: Blake reads the `?fps` meter at the whole map, a lake, a tilted range and a forest; the slowest view gets fixed.
 
 ### Mesh

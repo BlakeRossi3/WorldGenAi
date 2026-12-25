@@ -8,10 +8,10 @@ namespace Chronicler.Export;
 /// <c>(TileSize + 2)²</c> elevations (row-major, one-pixel border included; over water its flat surface, which a 3D view stands on: the bed is the depth
 /// plane below it, D-032) as 14-bit levels over the tile's own range,
 /// each stored as its difference from the prediction left + up − up-left (left on the top row, up in the left column,
-/// 0 first), an int16 split into a plane of low bytes and then one of high bytes; then five planes of
+/// 0 first), an int16 split into a plane of low bytes and then one of high bytes; then six planes of
 /// <c>TileSize²</c> bytes: water cover (0 land, 1 ocean, 2 lake), √(water depth / 1,250 m) × 255, rainfall in 16 mm
-/// steps, height above the nearest drainage in metres, and distance from a river's water in decimetres (255 beyond
-/// 25 m), each capped at 255 (D-022). Scaling per tile keeps steps far below a pixel: close up a tile spans metres,
+/// steps, height above the nearest drainage in metres, distance from a river's water in decimetres (255 beyond
+/// 25 m), each capped at 255 (D-022), and the share of the sun that hills hide × 255 (D-040). Scaling per tile keeps steps far below a pixel: close up a tile spans metres,
 /// not the whole 5 km relief; 14 bits keep the light on smooth snow free of steps, and the predicted differences
 /// compress to about half the size of the raw levels.
 /// </summary>
@@ -27,7 +27,7 @@ public static class TileExporter
         int n = tile.Elevation.Length, side = (int)Math.Sqrt(n), size = side - 2, plane = tile.Cover.Length;
         float[] surface = [.. tile.Elevation.Zip(tile.Depth, (ground, depth) => ground + depth)];
         float low = surface.Min(), high = surface.Max();
-        byte[] bytes = new byte[8 + (n * 2) + (5 * plane)];
+        byte[] bytes = new byte[8 + (n * 2) + (6 * plane)];
         BinaryPrimitives.WriteSingleLittleEndian(bytes, low);
         BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), high);
         int[] level = new int[n];
@@ -52,6 +52,7 @@ public static class TileExporter
             bytes[offset + (2 * plane) + i] = Byte(Math.Max(0, (tile.Rain[i] / 16) + dither));
             bytes[offset + (3 * plane) + i] = Byte(tile.Hand[i]);
             bytes[offset + (4 * plane) + i] = Byte(tile.Bank[i] * 10);
+            bytes[offset + (5 * plane) + i] = Byte(tile.Shadow[i] * 255);
         }
         return bytes;
     }

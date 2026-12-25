@@ -23,7 +23,9 @@ Realism leads: no paper grain or vignette (Blake, 2026-12-25).
 
 Water (RENDER-020) goes from its bed through a shelf tint to a deep one, darker with each doubling of depth. Seas: grey-blue
 where cold, turquoise shelves where warm. Lakes take after their country: milky turquoise under the snows, peat brown in
-cold wet lowlands, green in the warm, else clear blue; never one colour for all.
+cold wet lowlands, green in the warm, else clear blue; never one colour for all. River mouths and lagoons: silty teal, no surf.
+
+Light comes from the north-west. Hills cast shadows to the south-east (RENDER-021), cooler rather than black.
 
 Air (RENDER-018): haze thickens with distance and over low country, cool blue-grey, warmer towards the sun in the
 north-west; fair-weather cloud shadows drift over views of 4 to 700 m per pixel; a blue sky from 70° of tilt.

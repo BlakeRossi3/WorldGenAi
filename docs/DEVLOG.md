@@ -721,3 +721,28 @@ once; now two, and a slow one no longer loses the sheet.
 zooming with the meter on; lakes in seven worlds, far and near; the 48-world gallery. **Not checked**: a real GPU or phone.
 
 **Next**: PERF-004 Blake's meter readings; RENDER-021 hills' own shadows; WG-029 deltas; then names for seas, lakes and rivers.
+
+## 2026-12-25 (cont.) — Hills cast shadows, rivers build deltas (engine 0.30.0)
+Blake: do the second and third of the proposed items (he can't run it now, so PERF-004 waits for him).
+
+**Shadows (RENDER-021, D-040)**: ranges shade the valleys to their south-east at every zoom, and trees and boulders standing in the
+shade are darker. The engine works them out, looking from each pixel towards the sun at three scales, so nothing depends on the tile
+and there are no seams (tested). Tiles gained a sixth byte plane and take about 15% longer to make (~70 ms).
+
+**Deltas (WG-029, D-041)**: 17 of the worlds 1–24 have at least one, up to six. Two to six arms fork over marsh with lagoons, behind a
+sandy rim, and 20–45 km across.
+
+**Seen on the way**
+- Surf covered every shallow the size of a pixel or so, which turned lagoons white and fringed gentle coasts broadly; it now keeps
+  to the shoreline, judged from how fast the bed falls. Lagoons and river mouths are silty and calm.
+- River valleys within 4 m of sea level were painted as beaches far inland; now only ground no river or lake keeps wet is.
+- The planes a tile is painted from leave the graphics card once it is painted (256 KB a tile).
+
+World output changes (new rivers, coasts and tile format): goldens regenerated.
+
+**Screenshots**: `docs/devlog/2026-12-25-shadows-deltas.jpg`.
+
+**Checked**: all engine tests (131), web unit tests (50), lint, types, build, the 4 browser smoke tests, the 48-world gallery.
+**Not checked**: a real GPU or phone.
+
+**Next**: PERF-004 Blake's meter readings; names for seas, lakes and rivers; CLIM-003 seasonal weather.

@@ -343,3 +343,16 @@ A moving view drops to as little as half resolution to hold 60 frames a second; 
 frames a second, which is enough for water and keeps a phone from heating up and slowing down. Steps down are quick, steps up
 rare and rarer after each failure, so it doesn't swing. Where less resolution doesn't help (a browser held to 30 frames, a
 slow processor) it stays at full. Which tiles are drawn and where trees stand don't depend on it, so nothing pops.
+
+## D-040: The engine works out the shadows of hills (2026-12-25)
+A range shades land tens of kilometres off, so a tile cannot find its shadows from its own heights, and marching through
+its neighbours in the browser would depend on what has loaded. The engine looks from each pixel towards the sun over 16
+steps of a pixel, then 16 of eight pixels, then of 64, on nodes and distances fixed to the map, so tiles agree exactly, and
+sends the result as a sixth byte plane. The sun of the shadows is lower (27°) than the light's 45°, and lower still far out,
+where relief is drawn steeper: true at 45°, almost no hill would cast one.
+
+## D-041: Deltas are shapes laid over the detail, not cells of the mesh (2026-12-25)
+Cells are 12 km across, too coarse for a delta's arms. `Deltas.Build` picks the mouths (strength 2.2 or more, sea under 200 m,
+9 °C or warmer, since ice dug the colder coasts out), adds the arms to the world's rivers, and keeps their straight lines;
+`TerrainDetail` raises low land along those lines, with lagoons. The cells there still say ocean, as with every bay and
+skerry of the detailed coast. Revisit if settlements (M3) want to stand on one.

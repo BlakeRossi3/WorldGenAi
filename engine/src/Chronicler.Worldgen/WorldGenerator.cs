@@ -44,8 +44,10 @@ public static class WorldGenerator
         while (rolls.Count < MaxTerrainAttempts && rolls[^1].Failures(template.Archetype).Length > 0);
         Climate climate = Climate.Compute(mesh, water, settings.Height, WorldRng.Derive(seed.Key, "climate"), WorldRng.Derive(seed.Key, "wind"));
         water = water.Rain(climate.Rainfall);
+        List<River> rivers = Rivers.Trace(mesh, water, WorldRng.Derive(seed.Key, "meanders"));
+        IReadOnlyList<Delta> deltas = Deltas.Build(mesh, elevation, water, climate, rivers, WorldRng.Derive(seed.Key, "deltas"));
         return new GeneratedWorld(seed, settings, mesh, template.Archetype, rolls, elevation, water, land, volcanoes,
-            Rivers.Trace(mesh, water, WorldRng.Derive(seed.Key, "meanders")), climate, land.Reefs(mesh, elevation, water.Cover, climate.Temperature),
+            rivers, deltas, climate, land.Reefs(mesh, elevation, water.Cover, climate.Temperature),
             Biomes.Classify(mesh, elevation, water, land, climate));
     }
 }

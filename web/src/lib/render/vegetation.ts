@@ -99,7 +99,7 @@ function mangrove(g: Ground): number {
 }
 
 /** Sand at the water's edge (not where mangroves grow). */
-const beach = (g: Ground) => g.water === 0 && g.metres < 4 && g.hand > 1 && mangrove(g) < 0.5;
+const beach = (g: Ground) => g.water === 0 && g.metres < 4 && g.hand > 4 && mangrove(g) < 0.5;
 
 // Species by region, from forestry and ecology references (D-022): tall dark spires in the cold north, broad domes in
 // temperate forest, cypress, olive and stone pine where it is warm and dry, palms on warm coasts and at desert water,
@@ -501,6 +501,7 @@ export function plantTrees(
 			readGround(tile, map, x0, y0, pixel, line, i, j, g);
 			const c = cover(g);
 			const [east, south] = [(at(i + 2, j + 1) - at(i, j + 1)) / (2 * pixel), g.south];
+			const shaded = 1 - (0.4 * tile.shadow[j * size + i]) / 255; // by a hill
 			// The ground under the trunk, between the four height samples around it.
 			const [fi, fj] = [(x - x0) / pixel + 0.5, (y - y0) / pixel + 0.5];
 			const [ci, cj] = [Math.floor(fi), Math.floor(fj)];
@@ -511,7 +512,7 @@ export function plantTrees(
 			if (c <= 0 || u(h2, 0) >= c) {
 				const size = 0.3 + 2.2 * u(h3, 1) ** 4;
 				if (u(h3, 0) < boulders(g) && g.water === 0) {
-					const grey = 0.42 + 0.16 * u(h2, 1);
+					const grey = shaded * (0.42 + 0.16 * u(h2, 1));
 					trees.push([
 						...[x - x0, y - y0, size, size * (0.6 + 0.5 * u(h2, 0)), Shape.boulder, u(h1, 0), 0, 0],
 						...[grey, grey * 0.97, grey * 0.92, 0, foot - 0.1 * size, east, south]
@@ -550,7 +551,7 @@ export function plantTrees(
 			const angle = u(hash(h1, 8, seed), 0) * 2 * Math.PI;
 			// Each tree a little lighter or darker, yellower or bluer; neighbours in a stand alike.
 			const h5 = hash(h1, 4, seed);
-			const light = 0.82 + 0.3 * u(h5, 0) + 0.16 * (noise(g.x / 60, g.y / 60, 4) - 0.5);
+			const light = shaded * (0.82 + 0.3 * u(h5, 0) + 0.16 * (noise(g.x / 60, g.y / 60, 4) - 0.5));
 			const hue = u(h5, 1) - 0.5;
 			const rgb = [16, 8, 0].map((shift, k) =>
 				clamp((((sp.colour >> shift) & 255) / 255) * light * (1 + hue * [0.18, 0.1, -0.22][k]))

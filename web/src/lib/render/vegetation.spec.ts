@@ -12,7 +12,8 @@ function flat(t: number, rain: number, metres = 100, hand = 255, size = map.tile
 		cover: new Uint8Array(size * size),
 		rain: new Uint8Array(size * size).fill(rain / 16),
 		hand: new Uint8Array(size * size).fill(hand),
-		bank: new Uint8Array(size * size).fill(255)
+		bank: new Uint8Array(size * size).fill(255),
+		shadow: new Uint8Array(size * size)
 	};
 	const line = ((t + 6) / 6.5) * 1000 + metres; // the snowline that makes it t °C here (D-020)
 	return { tile, snowline: [line, line] as [number, number] };

@@ -25,13 +25,14 @@ describe('prepare', () => {
 		depth: plane(7, 8, 0),
 		rain: plane(10, 20, 30),
 		hand: plane(1, 2, 3),
-		bank: plane(4, 5, 6)
+		bank: plane(4, 5, 6),
+		shadow: plane(7, 8, 9)
 	};
 	const ready = prepare(tile, map, [4, 0, 0], 1);
 
 	it('packs the fields the shaders read together', () => {
 		expect([...ready.wet.slice(0, 12)]).toEqual([255, 0, 7, 10, 0, 255, 8, 20, 0, 0, 0, 30]);
-		expect([...ready.near.slice(0, 6)]).toEqual([1, 4, 2, 5, 3, 6]);
+		expect([...ready.near.slice(0, 12)]).toEqual([1, 4, 7, 0, 2, 5, 8, 0, 3, 6, 9, 0]);
 		expect(ready.water).toBe(true);
 	});
 

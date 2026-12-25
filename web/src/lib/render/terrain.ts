@@ -7,7 +7,6 @@ import {
 	RawShaderMaterial,
 	RedFormat,
 	RGBAFormat,
-	RGFormat,
 	UnsignedByteType,
 	WebGLRenderTarget,
 	type IUniform,
@@ -80,6 +79,7 @@ const colours = Object.entries({
 	ALGAE1: 0x1f3d37,
 	SHELF0: 0x3f7f86, // seas, shelf and depths: cold, warm
 	SHELF1: 0x2f9c9f,
+	SILT: 0x2f5650,
 	OCEAN0: 0x1a3d57,
 	OCEAN1: 0x143f63
 })
@@ -125,7 +125,7 @@ layout(location = 0) out vec4 outColour;
 layout(location = 1) out vec4 outMatter;
 uniform sampler2D uElev; // (size + 2)^2 heights, metres, border included; over water, its surface
 uniform sampler2D uWet;  // r ocean, g lake (0 or 1), b sqrt(depth / 1250 m), a rain / 16 mm
-uniform sampler2D uNear; // r metres above drainage, g decimetres from a river's water; 255: far
+uniform sampler2D uNear; // r metres above drainage, g decimetres from a river's water (255: far), b shadow of the hills
 uniform float uPixel;    // metres per height sample
 uniform float uTrees;    // 1 on tiles that draw trees
 uniform vec2 uCorner;    // the tile's corner, metres
@@ -192,6 +192,7 @@ struct Ground {
 	float rain;   // mm
 	float hand;   // m above drainage
 	float bank;   // m from a river's water
+	float shadow; // share of the sun hidden by hills
 	float snow;
 	float line;   // the snowline here, m
 	float water;  // 0 land .. 1 sea or lake, smooth across the shore
@@ -225,12 +226,13 @@ Ground ground() {
 	g.line = mix(uSnowline.x, uSnowline.y, vUV.y);
 	g.t = -6.0 + 6.5 * (g.line - max(0.0, g.metres)) / 1000.0;
 	vec4 wet = texture(uWet, vUV);
-	vec2 near = texture(uNear, vUV).rg * 255.0;
+	vec4 near = texture(uNear, vUV) * 255.0;
 	// Rain is dithered over 2×2 blocks (TileExporter): averaged over a sample's width, the filter evens it out to 4 mm.
 	vec2 half_ = vec2(0.5, -0.5) / 256.0;
 	g.rain = 0.25 * (texture(uWet, vUV + half_.xx).a + texture(uWet, vUV + half_.xy).a + texture(uWet, vUV + half_.yx).a + texture(uWet, vUV + half_.yy).a) * 255.0 * 16.0;
 	g.hand = near.r > 254.9 ? 1e9 : near.r;
 	g.bank = near.g > 254.9 ? 1e9 : near.g / 10.0;
+	g.shadow = near.b / 255.0;
 	// Snow lies up to 500 m lower on shaded north faces, in patches near its line, gathers in hollows, and does not hold
 	// on slopes over ~40 degrees or on blown ridges.
 	float patches = 500.0 * mosaic(g.m, 3000.0, 14) + 350.0 * g.hollow;
@@ -346,7 +348,7 @@ float crowns(vec2 w, inout float wood, out float kind) {
 // Land colour, unlit; what it is made of (rock, stones and sand, turf, snow) for the close-up; its texture's shading.
 vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	float mangal = mangrove(g);
-	bool beach = g.metres < 4.0 && g.hand > 1.0 && mangal < 0.5 && uPixel < 200.0;
+	bool beach = g.metres < 4.0 && g.hand > 4.0 && mangal < 0.5 && uPixel < 200.0;
 	float t = sat((g.t + 5.0) / 30.0);
 	float bare;
 	vec3 c = grassland(g, bare);
@@ -447,6 +449,9 @@ float currents(vec2 m) {
 	return clamp(sum, -1.0, 1.0);
 }
 
+// The sea up a river's mouth and in the lagoons of its delta: thick with silt, and calm.
+float silty(Ground g) { return g.water * (1.0 - g.lake) * sat(1.0 - g.hand / 100.0); }
+
 // Water as seen from above (RENDER-020): the bed through the shallows, then the shelf's tint, then the depths. Depths run
 // from a paddle to a kilometre, so they darken by the doubling; and shallows widen as pixels grow, as relief steepens,
 // so shores read from afar. A lake takes its colour from its country: milky turquoise under the snows, brown with peat
@@ -469,14 +474,15 @@ vec3 waterColour(Ground g) {
 	float down = sat(log2(1.0 + d / 5.0) / 6.5 - mix(0.07, 0.16, g.lake) * drift);
 	vec3 body = mix(shelf, deep, down) * (1.0 + 0.08 * drift);
 	float weed = g.lake * (1.0 - ice) * smoothstep(0.05, 0.3, mosaic(g.m, 260.0, 350) + 0.1) * sat(d / 0.8) * (1.0 - sat((d - 5.0) / 4.0));
-	return mix(body, bedColour(g, weed), exp(-d / clarity));
+	vec3 c = mix(body, bedColour(g, weed), exp(-d / clarity));
+	return mix(c, SILT * (1.0 + 0.3 * drift), 0.95 * silty(g));
 }
 
-// Sunlight from the north-west, 45 degrees up, with the sky's light on slopes that face away and shade gathering in
-// hollows. Contrast grows with height (RENDER-011): soft on the plains, crisp on the peaks.
+// Sunlight from the north-west, 45 degrees up, with the sky's light on slopes that face away or lie in the shadow of a
+// hill (RENDER-021), and shade gathering in hollows. Contrast grows with height (RENDER-011): soft on the plains, crisp on the peaks.
 float light(Ground g) {
 	vec3 n = normalize(vec3(-g.grad * exaggeration(), 1.0));
-	float l = 0.42 + 0.16 * n.z + 0.6 * max(0.0, dot(n, SUN));
+	float l = 0.42 + 0.16 * n.z + 0.6 * max(0.0, dot(n, SUN)) * (1.0 - 0.85 * g.shadow);
 	return 0.95 + (l - 0.95) * (0.85 + 0.4 * sat(g.metres / 2500.0)) - 0.2 * g.hollow;
 }
 
@@ -487,13 +493,13 @@ void main() {
 	outMatter = vec4(0.0, 1.0, 0.0, 0.0);
 	vec3 land = g.water < 0.999 ? landColour(g, outMatter, shade) : vec3(0.0);
 	vec3 c = g.water > 0.001 ? mix(land, waterColour(g), g.water) : land;
-	float l = mix(light(g), 1.0, g.water);
+	float l = mix(light(g), 1.0 - 0.3 * g.shadow, g.water);
 	// Shadow is lit by the sky: cooler, bluest on snow.
 	float dark = sat((0.95 - l) / 0.6);
 	c *= l * mix(1.0, shade, 1.0 - g.water) * mix(vec3(1.0), vec3(0.84, 0.94, 1.14), dark * mix(0.45, 1.0, g.snow));
 	// Bright snow rolls off instead of burning out.
 	c = min(c, 0.82) + 0.16 * (1.0 - exp(-max(c - 0.82, 0.0) / 0.16));
-	outColour = vec4(c, 1.0);
+	outColour = vec4(c, 1.0 - silty(g)); // the sea's surf, in the alpha
 }
 `;
 
@@ -631,7 +637,7 @@ precision highp int;
 in vec2 vUV;
 out vec4 outColour;
 uniform sampler2D uWet;
-uniform sampler2D uPaint; // the water as it looks when flat
+uniform sampler2D uPaint; // the water as it looks when flat; how much surf reaches it
 uniform vec2 uWave;
 uniform vec4 uPatch;
 uniform float uMpp;
@@ -656,7 +662,8 @@ void main() {
 	vec3 n = normalize(vec3(-slope, 1.0));
 	float roughness = 0.0012 + hidden * (1.0 + 0.5 * slick);
 
-	vec3 body = texture(uPaint, vUV).rgb;
+	vec4 paint = texture(uPaint, vUV);
+	vec3 body = paint.rgb;
 	if (depth < 9.0) body *= 1.0 + 0.9 * caustics(m) * exp(-depth / 3.0) * (1.0 - 0.6 * lake);
 	vec3 colour = shadeWater(body, n, roughness) * (1.0 + 0.05 * slick);
 	// Water roughened by waves too small to draw reflects more sky: gusts read as drifting lighter patches.
@@ -672,9 +679,15 @@ void main() {
 		float b = fract(depth / (1.1 * grow) + uTime / 6.0 + noiseAt(m, 128.0) * 1.5);
 		float tail = clamp(1.0 - (b - 0.7) / 0.3, 0.0, 1.0);
 		foam += smoothstep(0.64, 0.7, b) * tail * tail * smoothstep(3.5 * grow, 0.4, depth) * (1.0 - lake);
+		// Only near the shore, judged from how fast the bed falls: wide shoals lie calm.
+		vec2 e = vec2(2.0 / 256.0, 0.0);
+		vec2 deeper = vec2(texture(uWet, vUV + e).b, texture(uWet, vUV + e.yx).b);
+		float fall = length(deeper * deeper * 1250.0 - depth) / (2.0 * uPatch.w);
+		foam *= smoothstep(2.0, 1.0, depth / max(fall, 1e-6) / max(2.0 * mpp, 40.0));
 	}
 	// Whitecaps where the waves steepen enough to break (open sea only).
 	foam += smoothstep(0.25, 0.36, length(slope)) * (1.0 - lake);
+	foam *= paint.a;
 	if (foam > 0.0) colour = mix(colour, FOAM, 0.9 * clamp(foam * foamTexture(m), 0.0, 1.0));
 	outColour = vec4(air(colour * clouds(m), uMpp), 1.0) * water;
 }
@@ -745,6 +758,7 @@ export const paintMaterial = () =>
 export interface TileTextures {
 	elev: DataTexture;
 	wet: DataTexture;
+	/** Only for painting: dropped from the graphics card once that is done. */
 	near: DataTexture;
 	/** Colour, and on the finest tiles what the ground is made of (rock, stones, turf, snow). */
 	paint: WebGLRenderTarget;
@@ -774,7 +788,7 @@ export function tileTextures(tile: Prepared, size: number): TileTextures {
 	return {
 		elev: data(tile.elevation, size + 2, RedFormat, FloatType),
 		wet: data(tile.wet, size, RGBAFormat, UnsignedByteType),
-		near: data(tile.near, size, RGFormat, UnsignedByteType),
+		near: data(tile.near, size, RGBAFormat, UnsignedByteType),
 		paint
 	};
 }

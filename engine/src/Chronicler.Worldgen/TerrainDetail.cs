@@ -15,7 +15,8 @@ namespace Chronicler.Worldgen;
 /// wet ground.</param>
 /// <param name="Bank">Distance from a river's water, metres (0 in it, <see cref="double.PositiveInfinity"/> beyond
 /// <see cref="BankReach"/>); interior pixels.</param>
-public sealed record TerrainTile(float[] Elevation, float[] Depth, Water[] Cover, float[] Rain, float[] Hand, float[] Bank)
+/// <param name="Shadow">Share of the sun that hills and mountains hide, 0 to 1; interior pixels (RENDER-021).</param>
+public sealed record TerrainTile(float[] Elevation, float[] Depth, Water[] Cover, float[] Rain, float[] Hand, float[] Bank, float[] Shadow)
 {
     /// <summary>How far from a river <see cref="Bank"/> is measured, metres.</summary>
     public const double BankReach = 25;
@@ -71,7 +72,10 @@ public sealed class TerrainDetail
     private const int CragsFrom = 7; // octaves of ~230 m and less
     private const double CragDepth = 1.6; // depth of a crease between crags, in wavelengths, over the octave: finer ones are shallower
     private const double GullyDepth = 0.13; // depth of a gully on a steep slope, in spacings
-    private const double EstuaryDepth = 3 / MetresPerElevation;
+    private const double EstuaryDepth = 7 / MetresPerElevation;
+    private const double SunSlope = 0.5 * MetresPerUnit / MetresPerElevation; // fall of a shadow away from its hill, elevation per map unit: the sun 27° up
+    private const int ShadowSteps = 16, ShadowScale = 8; // steps towards the sun at each scale; how much longer the next scale's are
+    private const double DeltaHeight = 1.1; // metres above the sea
     private const double DamHeight = 40 / MetresPerElevation; // how far the ground rises past the edge of a lake's basin
     private const int ReliefCells = 6; // relief grid nodes per mesh spacing (~2 km)
     private const double ReliefSlope = 0.2; // relief slope where one node drains alone (0.8: 39°), elevation per map unit
@@ -470,9 +474,11 @@ public sealed class TerrainDetail
         // Octaves wider than 64 pixels vary slowly: they are summed on a lattice every Lattice pixels and read back
         // bicubically, so only the finest few are summed per pixel. Lattice nodes sit at whole multiples of Lattice in
         // the zoom's global pixel index, so neighbouring tiles read identical nodes.
+        // The grid reaches ShadowSteps pixels further north and west, towards the sun, for the hills that shade this tile.
         int octaves = Octaves(2 * pixel), smooth = Octaves(64 * pixel);
-        const int Nodes = (TileSize / Lattice) + 4;
-        int first = (x * TileSize / Lattice) - 1, firstRow = (y * TileSize / Lattice) - 1;
+        const int Nodes = ((TileSize + ShadowSteps) / Lattice) + 4, Wide = N + ShadowSteps;
+        int first = (((x * TileSize) - ShadowSteps) / Lattice) - 1, firstRow = (((y * TileSize) - ShadowSteps) / Lattice) - 1;
+        double[] surface = new double[Wide * Wide];
         var low = new (Relief Detail, double Rain)[Nodes * Nodes];
         for (int j = 0; j < Nodes; j++)
         {
@@ -482,14 +488,15 @@ public sealed class TerrainDetail
                 low[(j * Nodes) + i] = (Detail(nx, ny, Base(nx, ny), default, 0, smooth), Smooth(_rain, nx, ny).H);
             }
         }
-        for (int j = 0; j < N; j++)
+        for (int j = -ShadowSteps; j < N; j++)
         {
-            int gy = (y * TileSize) + j, ny = (gy / Lattice) - firstRow;
-            double ty = (double)(gy % Lattice) / Lattice;
-            for (int i = 0; i < N; i++)
+            (int ny, double ty) = Cut((y * TileSize) + j, Lattice);
+            ny -= firstRow;
+            for (int i = -ShadowSteps; i < N; i++)
             {
-                int gx = (x * TileSize) + i, nx = (gx / Lattice) - first;
-                double tx = (double)(gx % Lattice) / Lattice, r = 0;
+                (int nx, double tx) = Cut((x * TileSize) + i, Lattice);
+                nx -= first;
+                double r = 0;
                 Relief detail = default;
                 for (int row = -1; row <= 2; row++)
                 {
@@ -505,6 +512,11 @@ public sealed class TerrainDetail
                 double px = (x * size) + ((i - 0.5) * pixel), py = (y * size) + ((j - 0.5) * pixel);
                 Relief ground = Base(px, py);
                 (float e, float d, Water w, double drain, double edge) = Sample(px, py, ground.H + Detail(px, py, ground, detail, smooth, octaves).H);
+                surface[((j + ShadowSteps) * Wide) + i + ShadowSteps] = e + d;
+                if (i < 0 || j < 0)
+                {
+                    continue;
+                }
                 elevation[(j * N) + i] = e;
                 depth[(j * N) + i] = d;
                 if (i > 0 && j > 0 && i <= TileSize && j <= TileSize)
@@ -516,7 +528,67 @@ public sealed class TerrainDetail
                 }
             }
         }
-        return new TerrainTile(elevation, depth, cover, rain, hand, bank);
+        return new TerrainTile(elevation, depth, cover, rain, hand, bank, Shadow(surface, Wide, x, y, pixel));
+    }
+
+    // A position on the zoom's global pixel grid as the node before it, every `spacing` pixels, and how far on it is.
+    private static (int Node, double Share) Cut(int position, int spacing)
+    {
+        int node = (int)Math.Floor((double)position / spacing);
+        return (node, ((double)position / spacing) - node);
+    }
+
+    // How far each pixel of tile (x, y) lies in the shadow of the land to its north-west, where the sun is. The line from the hills'
+    // tops falls with the sun; a pixel below it is dark. Up to ShadowSteps pixels away the hills are the tile's own `surface`,
+    // further off a grid ShadowScale times coarser, and so on, each on nodes and distances that don't depend on the tile, so
+    // shadows cross from tile to tile without a seam. The sun stands lower the coarser the pixels, as the ground is drawn
+    // steeper then (exaggeration() in terrain.ts, at its two pixels to one of these).
+    private float[] Shadow(double[] surface, int side, int x, int y, double pixel)
+    {
+        double fall = SunSlope * Math.Sqrt(2) * pixel / Math.Clamp(Math.Sqrt(pixel * MetresPerUnit / 30), 1, 6);
+        double[] line = new double[TileSize * TileSize];
+        int Own(int p) => (((p / TileSize) + 1 + ShadowSteps) * side) + (p % TileSize) + 1 + ShadowSteps; // the pixel in `surface`
+        for (int p = 0; p < line.Length; p++)
+        {
+            int n = Own(p);
+            for (int step = 1; step <= ShadowSteps; step++)
+            {
+                line[p] = Math.Max(line[p], surface[n - (step * (side + 1))] - (step * fall));
+            }
+        }
+        const int Nearest = ShadowSteps / ShadowScale; // where the finer scale ends
+        for (int spacing = ShadowScale; Nearest * spacing * fall < 1 - Heightmap.SeaLevel; spacing *= ShadowScale)
+        {
+            int receivers = (TileSize / spacing) + 3, columns = receivers + ShadowSteps, octaves = Octaves(2 * spacing * pixel);
+            (int first, int firstRow) = (Cut(x * TileSize, spacing).Node, Cut(y * TileSize, spacing).Node);
+            double[] hills = new double[columns * columns], lines = new double[receivers * receivers];
+            for (int n = 0; n < hills.Length; n++)
+            {
+                double px = (((first - ShadowSteps + (n % columns)) * spacing) - 0.5) * pixel;
+                double py = (((firstRow - ShadowSteps + (n / columns)) * spacing) - 0.5) * pixel;
+                Relief ground = Base(px, py);
+                (float e, float d, _, _, _) = Sample(px, py, ground.H + Detail(px, py, ground, default, 0, octaves).H);
+                hills[n] = e + d;
+            }
+            for (int n = 0; n < lines.Length; n++)
+            {
+                int at = (((n / receivers) + ShadowSteps) * columns) + (n % receivers) + ShadowSteps;
+                for (int step = Nearest; step <= ShadowSteps; step++)
+                {
+                    lines[n] = Math.Max(lines[n], hills[at - (step * (columns + 1))] - (step * spacing * fall));
+                }
+            }
+            for (int p = 0; p < line.Length; p++)
+            {
+                (int i, double tx) = Cut((x * TileSize) + (p % TileSize) + 1, spacing);
+                (int j, double ty) = Cut((y * TileSize) + (p / TileSize) + 1, spacing);
+                int n = ((j - firstRow) * receivers) + i - first;
+                double Across(int m) => lines[m] + (tx * (lines[m + 1] - lines[m]));
+                line[p] = Math.Max(line[p], Across(n) + (ty * (Across(n + receivers) - Across(n))));
+            }
+        }
+        // The edge is soft over about three pixels.
+        return [.. line.Select((level, p) => (float)Math.Clamp(((level - surface[Own(p)]) / (2 * fall)) + 0.5, 0, 1))];
     }
 
     private double TileWidth(int z) => World.Settings.Width / (1 << z);
@@ -589,11 +661,47 @@ public sealed class TerrainDetail
         double inLake = lake < 0 ? 0 : Basin(_inLake, x, y), inSea = Basin(_inSea, x, y);
         ground = lake < 0 ? ground : Contain(ground, lake, inLake);
         ground = Contain(ground, Heightmap.SeaLevel, inSea);
+        (double silt, bool marsh) = Fan(x, y, inSea > 0.5);
+        (marsh, ground) = (marsh && silt > ground, Math.Max(ground, silt));
         (double e, double drain, double bank) = Carve(x, y, ground, inLake > 0.5 || inSea > 0.5);
+        drain = marsh && drain < 0 ? Heightmap.SeaLevel : drain; // the tide keeps it wet
         drain = inLake > 0.5 || e >= lake ? Math.Max(drain, lake) : drain; // land below a lake, past its dam, does not drain to it
         return e < lake && inLake > 0.5 ? ((float)e, (float)(lake - e), Water.Lake, drain, bank)
             : inSea > 0.5 && (e < Heightmap.SeaLevel || ground <= Heightmap.SeaLevel) ? ((float)e, (float)(Heightmap.SeaLevel - e), Water.Ocean, drain, bank)
             : ((float)e, 0, Water.Land, drain, bank);
+    }
+
+    // The land and shoals of a river's delta at (x, y), or nothing: low ground along each arm, wide enough near the apex to
+    // meet its neighbours', in separate lobes towards the tips, falling off under the sea beyond. Behind its beaches it is
+    // marsh, with lagoons where the sea still is.
+    private (double Height, bool Marsh) Fan(double x, double y, bool inSea)
+    {
+        foreach (Delta delta in World.Deltas)
+        {
+            if (Square(x - delta.Apex.X) + Square(y - delta.Apex.Y) > Square(1.7 * delta.Radius))
+            {
+                continue;
+            }
+            double within = double.MinValue; // 1 on an arm, 0 at the edge of its land
+            foreach ((Vec2 from, Vec2 to) in delta.Arms)
+            {
+                double dx = to.X - from.X, dy = to.Y - from.Y;
+                double t = Math.Clamp((((x - from.X) * dx) + ((y - from.Y) * dy)) / (Square(dx) + Square(dy)), 0, 1);
+                var on = new Vec2(from.X + (t * dx), from.Y + (t * dy));
+                double along = Math.Sqrt(on.DistanceSquaredTo(delta.Apex)) / delta.Radius;
+                double width = delta.Radius * Math.Min(0.05 + (0.3 * along), 0.33 - (0.2 * along));
+                within = Math.Max(within, 1 - (Math.Sqrt(on.DistanceSquaredTo(new Vec2(x, y))) / width));
+            }
+            if (within > -2)
+            {
+                within += 0.5 * _noise.Fractal((x / 6) + 13.9, (y / 6) - 44.3, 4);
+                double hollow = inSea ? 12 * Math.Max(0, _noise.Fractal((x / 4) - 27.5, (y / 4) + 8.1, 4) - 0.2) : 0, past = -within;
+                double metres = within > 0 ? (DeltaHeight * Math.Min(1, 6 * within)) - (hollow * Math.Clamp(6 * (within - 0.1), 0, 1))
+                    : -past * (12 + (40 * past) + (100 * past * past * past)); // shoals, ever steeper
+                return (Heightmap.SeaLevel + (metres / MetresPerElevation), within > 0.12);
+            }
+        }
+        return (double.MinValue, false);
     }
 
     // How far (x, y) lies inside a body of water's basin, 0.5 on its edge, the edge ragged.

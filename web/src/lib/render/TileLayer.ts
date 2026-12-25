@@ -454,6 +454,7 @@ export class TileLayer {
 		this.renderer.setRenderTarget(tile.textures.paint);
 		this.renderer.render(this.easel, this.eye);
 		this.renderer.setRenderTarget(null);
+		tile.textures.near.dispose();
 		tile.born = now;
 	}
 

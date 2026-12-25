@@ -13,6 +13,7 @@ Everything here must be **original**: no names, houses, places or terms from exi
   (`Water_always_flows_downhill`). Shallow hollows that don't hold a lake are filled, as sediment would fill them.
 - Lakes sit in real basins; a lake's outlet is lower than its surface. Lakes under 6 cells are not drawn.
 - Every river reaches the sea, possibly through lakes. Rivers widen downstream.
+- Big rivers that meet shallow, ice-free seas build **deltas** of 20–45 km: marsh and lagoons between forking arms.
 
 ## Archetypes (enforced by templates and tests)
 Every world is one of: **Great Continent** (one broad landmass with bays and peninsulas, 28–55% land),

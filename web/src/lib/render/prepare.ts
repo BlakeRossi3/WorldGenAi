@@ -18,7 +18,7 @@ export interface Prepared {
 	ranges: Float32Array;
 	/** Per pixel: ocean, lake (255 or 0, so filtering gives smooth shores), depth, rain. */
 	wet: Uint8Array<ArrayBuffer>;
-	/** Per pixel: height above drainage, distance from a river's water. */
+	/** Per pixel: height above drainage, distance from a river's water, shadow of the hills; one spare. */
 	near: Uint8Array<ArrayBuffer>;
 	/** Any sea or lake on the tile. */
 	water: boolean;
@@ -43,14 +43,15 @@ export function prepare(
 	const lines: [number, number] = [snowline(map, y * size), snowline(map, (y + 1) * size)];
 	const n = tile.cover.length;
 	const wet = new Uint8Array(n * 4);
-	const near = new Uint8Array(n * 2);
+	const near = new Uint8Array(n * 4);
 	for (let p = 0; p < n; p++) {
 		wet[p * 4] = tile.cover[p] === 1 ? 255 : 0;
 		wet[p * 4 + 1] = tile.cover[p] === 2 ? 255 : 0;
 		wet[p * 4 + 2] = tile.depth[p];
 		wet[p * 4 + 3] = tile.rain[p];
-		near[p * 2] = tile.hand[p];
-		near[p * 2 + 1] = tile.bank[p];
+		near[p * 4] = tile.hand[p];
+		near[p * 4 + 1] = tile.bank[p];
+		near[p * 4 + 2] = tile.shadow[p];
 	}
 	return {
 		elevation: tile.elevation,

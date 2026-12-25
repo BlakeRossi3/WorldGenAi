@@ -383,6 +383,59 @@ public class TerrainDetailTests
         }
     }
 
+    [Theory]
+    [InlineData(3u)]
+    [InlineData(20u)]
+    public void Big_rivers_build_deltas_of_new_land_that_their_arms_cross_to_the_sea(uint seed)
+    {
+        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
+        GeneratedWorld world = detail.World;
+        Assert.NotEmpty(world.Deltas);
+        Water CoverAt(double x, double y)
+        {
+            const int Z = 8;
+            double pixel = world.Settings.Width / (1 << Z) / TerrainDetail.TileSize;
+            int px = (int)(x / pixel), py = (int)(y / pixel);
+            const int Size = TerrainDetail.TileSize;
+            return detail.Tile(Z, px / Size, py / Size).Cover[(py % Size * Size) + (px % Size)];
+        }
+        foreach (Delta delta in world.Deltas.Take(2))
+        {
+            Assert.Contains(world.Rivers, r => r.Points.Chunk(Rivers.Stride).Any(p => p[0] == delta.Apex.X && p[1] == delta.Apex.Y));
+            // The first arm is the river itself, straight to the sea region it ran into before it built land there.
+            Vec2 sea = delta.Arms[0].To;
+            var spots = Enumerable.Range(0, 36).Select(k => new Vec2(sea.X + (k % 6) - 2.5, sea.Y + (k / 6) - 2.5));
+            Assert.InRange(spots.Count(p => CoverAt(p.X, p.Y) == Water.Land), 18, 36);
+            Assert.All(delta.Arms.Skip(2).Where((_, i) => i % 2 == 0), tip => Assert.Contains(world.Rivers, r => Math.Abs(r.Points[^4] - tip.To.X) < 0.01 && Math.Abs(r.Points[^3] - tip.To.Y) < 0.01));
+        }
+    }
+
+    [Theory]
+    [InlineData(5)] // hills shade this tile from tiles far off here...
+    [InlineData(8)] // ...and from three scales of steps here
+    public void Hills_shade_the_land_beyond_them_without_seams_between_tiles(int z)
+    {
+        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(3)));
+        double size = detail.World.Settings.Width / (1 << z);
+        const int Size = TerrainDetail.TileSize, Tiles = 3;
+        int left = (int)(750 / size), top = (int)(470 / size); // among mountains
+        float[] shadow = new float[Size * Tiles * Size * Tiles];
+        for (int t = 0; t < Tiles * Tiles; t++)
+        {
+            float[] tile = detail.Tile(z, left + (t % Tiles), top + (t / Tiles)).Shadow;
+            for (int p = 0; p < tile.Length; p++)
+            {
+                shadow[((((t / Tiles) * Size) + (p / Size)) * Size * Tiles) + ((t % Tiles) * Size) + (p % Size)] = tile[p];
+            }
+        }
+        Assert.InRange(shadow.Average(), 0.03, 0.5);
+        // The step from column to column and row to row is no larger where tiles meet.
+        double Step(int line) => Enumerable.Range(0, Size * Tiles).Average(k =>
+            Math.Abs(shadow[(k * Size * Tiles) + line] - shadow[(k * Size * Tiles) + line - 1]) + Math.Abs(shadow[(line * Size * Tiles) + k] - shadow[((line - 1) * Size * Tiles) + k]));
+        double most = Enumerable.Range(1, (Size * Tiles) - 1).Where(line => line % Size != 0).Max(Step);
+        Assert.All([Size, 2 * Size], line => Assert.InRange(Step(line), 0, most));
+    }
+
     [Fact]
     public void Tiles_agree_with_the_world_map_away_from_coasts_and_show_lakes()
     {
@@ -599,7 +652,8 @@ public class RiverValleyTests
     {
         // Around every twelfth point of the eight longest courses, 40 pixels either way at 30 m pixels (zoom 8): under
         // 2% of the land lies within 1 m of a river's surface yet over 150 m from its water (HYD-010: where valleys met,
-        // the higher tributary's surface made discs of 'river level' ground that drew as fen; that was over half).
+        // the higher tributary's surface made discs of 'river level' ground that drew as fen; that was over half). Deltas are
+        // left out: they are marsh.
         var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
         const int Z = 8, Reach = 40;
         double size = detail.World.Settings.Width / (1 << Z), pixel = size / TerrainDetail.TileSize;
@@ -615,7 +669,8 @@ public class RiverValleyTests
                     {
                         double x = river.Points[k] + (i * pixel), y = river.Points[k + 1] + (j * pixel);
                         int tx = (int)(x / size), ty = (int)(y / size);
-                        if (x < 0 || y < 0 || tx >= 1 << Z || ty >= detail.Rows(Z))
+                        if (x < 0 || y < 0 || tx >= 1 << Z || ty >= detail.Rows(Z)
+                            || detail.World.Deltas.Any(d => d.Apex.DistanceSquaredTo(new Vec2(x, y)) < 2 * d.Radius * d.Radius))
                         {
                             continue;
                         }

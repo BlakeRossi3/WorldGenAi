@@ -14,12 +14,14 @@ export interface TerrainTile {
 	hand: Uint8Array;
 	/** size² distances from a river's water, decimetres (255: beyond 25 m). */
 	bank: Uint8Array;
+	/** size² shares of the sun that hills hide × 255. */
+	shadow: Uint8Array;
 }
 
 /**
  * Decodes the engine's binary tile format (TileExporter): float32 lowest and highest elevation, then (size + 2)²
  * 14-bit elevation levels stored as int16 differences from the prediction left + up − up-left (a plane of low bytes,
- * then one of high bytes), then size² bytes each of cover, depth, rain, hand and bank.
+ * then one of high bytes), then size² bytes each of cover, depth, rain, hand, bank and shadow.
  */
 export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 	const size = map.tileSize;
@@ -51,7 +53,8 @@ export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 		depth: plane(1),
 		rain: plane(2),
 		hand: plane(3),
-		bank: plane(4)
+		bank: plane(4),
+		shadow: plane(5)
 	};
 }
 

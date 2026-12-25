@@ -28,7 +28,7 @@ public static class Rivers
     /// the middle of the sea or lake region it runs into (its water stands level from halfway there, so it meets the shore
     /// wherever the detail draws it), or onto the river it joins. Courses are smooth curves through the cells that meander, with bends of irregular size from <paramref name="rng"/>.
     /// </summary>
-    public static IReadOnlyList<River> Trace(DualMesh mesh, Hydrology water, Pcg32 rng)
+    public static List<River> Trace(DualMesh mesh, Hydrology water, Pcg32 rng)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(water);
@@ -89,7 +89,7 @@ public static class Rivers
     // wave whose phase advances one per wavelength; size and spacing of the bends wander with the noise, and the
     // bends fade in from the source and out towards the end, which stays on the shore or the river joined. Strength
     // and level are linear along each step, so the level never rises. Records where each region's point lands.
-    private static double[] Meander(List<double> path, List<int> regions, SimplexNoise noise, int river, Vec2?[] passes)
+    internal static double[] Meander(List<double> path, List<int> regions, SimplexNoise noise, int river, Vec2?[] passes)
     {
         int n = path.Count / Stride;
         double At(int i, int k) => path[(Math.Clamp(i, 0, n - 1) * Stride) + k];
