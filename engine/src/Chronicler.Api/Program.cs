@@ -2,13 +2,11 @@ using Chronicler.Core;
 using Chronicler.Export;
 using Chronicler.Worldgen;
 using Microsoft.AspNetCore.ResponseCompression;
-using Microsoft.Extensions.Caching.Memory;
 
 var builder = WebApplication.CreateBuilder(args);
 const string DevCors = "dev";
 builder.Services.AddCors(options => options.AddPolicy(DevCors, policy =>
     policy.WithOrigins("http://localhost:5173", "http://127.0.0.1:5173").AllowAnyHeader().WithMethods("GET")));
-builder.Services.AddMemoryCache(options => options.SizeLimit = 16); // up to 16 worlds in memory
 builder.Services.AddResponseCompression(options =>
     options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(["application/octet-stream"]));
 
@@ -16,26 +14,44 @@ var app = builder.Build();
 app.UseResponseCompression();
 app.UseCors(DevCors);
 
+var recent = new List<(uint Seed, Lazy<TerrainDetail> Detail)>(); // the worlds last asked for, newest at the end
+TerrainDetail Detail(WorldSeed seed)
+{
+    Lazy<TerrainDetail> detail;
+    lock (recent)
+    {
+        int at = recent.FindIndex(world => world.Seed == seed.Value);
+        // Lazy: requests that arrive together wait for one world instead of each making it.
+        detail = at >= 0 ? recent[at].Detail : new(() => new TerrainDetail(WorldGenerator.Generate(seed)));
+        if (at >= 0 || recent.Count == 8)
+        {
+            recent.RemoveAt(Math.Max(at, 0));
+        }
+        recent.Add((seed.Value, detail));
+    }
+    return detail.Value;
+}
+
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok", engineVersion = EngineInfo.EngineVersion }));
 
 // Worlds and tiles are pure functions of (seed, engineVersion), so responses can be cached aggressively.
-app.MapGet("/api/worlds/{seed}", (string seed, HttpContext http, IMemoryCache cache) =>
+app.MapGet("/api/worlds/{seed}", (string seed, HttpContext http) =>
 {
     if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed))
     {
         return BadSeed();
     }
     Cacheable(http, $"{worldSeed}");
-    return Results.Bytes(WorldExporter.ToJsonBytes(WorldExporter.ToDocument(Detail(cache, worldSeed).World)), "application/json");
+    return Results.Bytes(WorldExporter.ToJsonBytes(WorldExporter.ToDocument(Detail(worldSeed).World)), "application/json");
 });
 
-app.MapGet("/api/worlds/{seed}/tiles/{z:int}/{x:int}/{y:int}", (string seed, int z, int x, int y, HttpContext http, IMemoryCache cache) =>
+app.MapGet("/api/worlds/{seed}/tiles/{z:int}/{x:int}/{y:int}", (string seed, int z, int x, int y, HttpContext http) =>
 {
     if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed))
     {
         return BadSeed();
     }
-    TerrainDetail detail = Detail(cache, worldSeed);
+    TerrainDetail detail = Detail(worldSeed);
     if (z < 0 || z > TerrainDetail.MaxZoom || x < 0 || x >= 1 << z || y < 0 || y >= detail.Rows(z))
     {
         return Results.NotFound();
@@ -50,13 +66,6 @@ app.MapGet("/api/worlds/{seed}/tiles/{z:int}/{x:int}/{y:int}", (string seed, int
 });
 
 app.Run();
-
-static TerrainDetail Detail(IMemoryCache cache, WorldSeed seed) => cache.GetOrCreate(seed.Value, entry =>
-{
-    entry.Size = 1;
-    entry.SlidingExpiration = TimeSpan.FromMinutes(10);
-    return new TerrainDetail(WorldGenerator.Generate(seed));
-})!;
 
 static IResult BadSeed() => Results.BadRequest(new { error = "Seed must be an integer from 0 to 4294967295." });
 

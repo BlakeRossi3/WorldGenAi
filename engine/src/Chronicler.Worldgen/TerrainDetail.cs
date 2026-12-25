@@ -304,18 +304,32 @@ public sealed class TerrainDetail
         // range, over the lowest pass of any hollow: the node that reaches it first is where its water goes. Flood
         // order is downstream first, so the area drained is summed backwards and the heights rebuilt forwards.
         var flood = new PriorityQueue<int, (double, int)>();
-        bool[] reached = new bool[count];
+        bool[] start = new bool[count], reached = new bool[count];
+        for (int n = 0; n < count; n++)
+        {
+            int i = n % columns, j = n / columns;
+            receiver[n] = n;
+            start[n] = grade[n] == 0 || outlet[n] || i == 0 || j == 0 || i == columns - 1 || j == rows - 1;
+        }
+        bool Edge(int i, int j) // of the ranges: the rest of the sea and the level land has nothing to drain
+        {
+            for (int k = 0; k < 8; k++)
+            {
+                int ni = i + Neighbours[2 * k], nj = j + Neighbours[(2 * k) + 1];
+                if (ni >= 0 && nj >= 0 && ni < columns && nj < rows && !start[(nj * columns) + ni])
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+        int[] edge = [.. Enumerable.Range(0, count).Where(n => start[n] && Edge(n % columns, n / columns))];
         for (int pass = 0; pass < 4; pass++)
         {
-            Array.Clear(reached);
-            for (int n = 0; n < count; n++)
+            start.CopyTo(reached, 0);
+            foreach (int n in edge)
             {
-                int i = n % columns, j = n / columns;
-                if (grade[n] == 0 || outlet[n] || i == 0 || j == 0 || i == columns - 1 || j == rows - 1)
-                {
-                    (receiver[n], reached[n]) = (n, true);
-                    flood.Enqueue(n, (h[n], n));
-                }
+                flood.Enqueue(n, (h[n], n));
             }
             int popped = 0;
             while (flood.TryDequeue(out int n, out (double Level, int) top))
