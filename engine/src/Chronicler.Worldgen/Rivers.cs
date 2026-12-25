@@ -25,8 +25,8 @@ public static class Rivers
 
     /// <summary>
     /// One course per source (a river region nothing drains into), following <see cref="Hydrology.Downstream"/> to
-    /// the shore of the sea or a lake (halfway to the water region), or onto the river it joins. Courses are smooth
-    /// curves through the cells that meander, with bends of irregular size from <paramref name="rng"/>.
+    /// the middle of the sea or lake region it runs into (its water stands level from halfway there, so it meets the shore
+    /// wherever the detail draws it), or onto the river it joins. Courses are smooth curves through the cells that meander, with bends of irregular size from <paramref name="rng"/>.
     /// </summary>
     public static IReadOnlyList<River> Trace(DualMesh mesh, Hydrology water, Pcg32 rng)
     {
@@ -72,8 +72,8 @@ public static class Rivers
                 if (water.Cover[d] != Water.Land)
                 {
                     Vec2 q = mesh.RegionPosition(d);
-                    path.AddRange([(p.X + q.X) / 2, (p.Y + q.Y) / 2, Strength(r), water.Level[d]]);
-                    regions.Add(-1);
+                    path.AddRange([(p.X + q.X) / 2, (p.Y + q.Y) / 2, Strength(r), water.Level[d], q.X, q.Y, Strength(r), water.Level[d]]);
+                    regions.AddRange([-1, -1]);
                     break;
                 }
             }

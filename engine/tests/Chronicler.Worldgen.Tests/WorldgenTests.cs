@@ -611,6 +611,24 @@ public class MeanderTests
 {
     [Theory]
     [InlineData(1)]
+    [InlineData(42)]
+    public void Rivers_reach_the_water_they_run_into(uint seed)
+    {
+        GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed));
+        var detail = new TerrainDetail(world);
+        var ends = world.Rivers.Select(r => (X: r.Points[^4], Y: r.Points[^3])).ToList();
+        foreach ((double x, double y) in ends)
+        {
+            bool joins = world.Rivers.Any(r => Enumerable.Range(0, (r.Points.Length / Rivers.Stride) - 1)
+                .Any(k => r.Points[k * Rivers.Stride] == x && r.Points[(k * Rivers.Stride) + 1] == y));
+            double size = world.Settings.Width / 2048; // pixels of 4 m: the narrowest channel is 15 m wide
+            int px = (int)(x / size * TerrainDetail.TileSize) % TerrainDetail.TileSize, py = (int)(y / size * TerrainDetail.TileSize) % TerrainDetail.TileSize;
+            Assert.True(joins || detail.Tile(11, (int)(x / size), (int)(y / size)).Cover[(py * TerrainDetail.TileSize) + px] != Water.Land, $"seed {seed}: a river ends on dry land at ({x}, {y})");
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
     [InlineData(1337)] // seed 42's island rivers all reach the sea alone, so it has no confluence to check
     public void Courses_wind_without_crossing_themselves_and_tributaries_end_on_the_river_they_join(uint seed)
     {

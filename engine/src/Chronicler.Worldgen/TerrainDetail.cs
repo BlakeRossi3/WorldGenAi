@@ -68,7 +68,10 @@ public sealed class TerrainDetail
     private const double MetresPerUnit = KilometresPerUnit * 1000;
     private const double Damping = 0.35; // how strongly slope damps the finer octaves of the noise
     private const int ErosionFrom = 3; // the first octave of gullies, ~4 km apart: wider valleys are the drainage relief's job
+    private const int CragsFrom = 7; // octaves of ~230 m and less
+    private const double CragDepth = 1.6; // depth of a crease between crags, in wavelengths, over the octave: finer ones are shallower
     private const double GullyDepth = 0.13; // depth of a gully on a steep slope, in spacings
+    private const double EstuaryDepth = 3 / MetresPerElevation;
     private const double DamHeight = 40 / MetresPerElevation; // how far the ground rises past the edge of a lake's basin
     private const int ReliefCells = 6; // relief grid nodes per mesh spacing (~2 km)
     private const double ReliefSlope = 0.2; // relief slope where one node drains alone (0.8: 39°), elevation per map unit
@@ -503,10 +506,11 @@ public sealed class TerrainDetail
         double lake = _lake[node];
         double inLake = lake < 0 ? 0 : Basin(_inLake, x, y), inSea = Basin(_inSea, x, y);
         ground = lake < 0 ? ground : Contain(ground, lake, inLake);
-        (double e, double drain, double bank) = Carve(x, y, Contain(ground, Heightmap.SeaLevel, inSea));
+        ground = Contain(ground, Heightmap.SeaLevel, inSea);
+        (double e, double drain, double bank) = Carve(x, y, ground, inLake > 0.5 || inSea > 0.5);
         drain = inLake > 0.5 || e >= lake ? Math.Max(drain, lake) : drain; // land below a lake, past its dam, does not drain to it
         return e < lake && inLake > 0.5 ? ((float)e, (float)(lake - e), Water.Lake, drain, bank)
-            : inSea > 0.5 && e <= Heightmap.SeaLevel ? ((float)e, (float)(Heightmap.SeaLevel - e), Water.Ocean, drain, bank)
+            : inSea > 0.5 && (e < Heightmap.SeaLevel || ground <= Heightmap.SeaLevel) ? ((float)e, (float)(Heightmap.SeaLevel - e), Water.Ocean, drain, bank)
             : ((float)e, 0, Water.Land, drain, bank);
     }
 
@@ -552,17 +556,18 @@ public sealed class TerrainDetail
             (double n, double gx, double gy) = _noise.SampleWithGradient((x / wavelength) + (octave * 31.7), (y / wavelength) - (octave * 17.3));
             double strength = amplitude * rough / (1 + (Damping * 20 * steep2));
             (h, sx, sy) = (h + (strength * n), sx + (strength * gx / wavelength), sy + (strength * gy / wavelength));
-            if (octave >= ErosionFrom)
+            double dx = ground.X + sx, dy = ground.Y + sy, slope = Math.Sqrt((dx * dx) + (dy * dy)), steep = Rise * slope;
+            if (octave >= CragsFrom)
             {
-                double dx = ground.X + sx, dy = ground.Y + sy, slope = Math.Sqrt((dx * dx) + (dy * dy)), steep = Rise * slope;
-                // Soft ground keeps no small gullies: under ~200 m they need a slope of rock and scree.
-                double firm = octave < 8 ? 1 : Math.Clamp((steep - 0.15) * 3, 0, 1);
-                if (firm > 0 && slope > 1e-9)
-                {
-                    (double cos, double sin) = Stripes(x / wavelength, y / wavelength, -dy / slope, dx / slope, octave);
-                    double depth = GullyDepth * firm * wavelength / Rise * (1.2 * steep * (steep + 0.1) / (steep + 0.3)), push = -Tau * depth / wavelength * sin / slope;
-                    (h, sx, sy) = (h + (depth * cos), sx - (push * dy), sy + (push * dx));
-                }
+                // Under ~250 m running water gives way to broken rock and scree: creased lumps on steep ground.
+                double depth = CragDepth / octave * Math.Clamp((steep - 0.3) * 1.5, 0, 1) * wavelength / Rise, crease = n > 0 ? -depth : depth;
+                (h, sx, sy) = (h + (crease * n), sx + (crease * gx / wavelength), sy + (crease * gy / wavelength));
+            }
+            else if (octave >= ErosionFrom && slope > 1e-9)
+            {
+                (double cos, double sin) = Stripes(x / wavelength, y / wavelength, -dy / slope, dx / slope, octave);
+                double depth = GullyDepth * wavelength / Rise * (1.2 * steep * (steep + 0.1) / (steep + 0.3)), push = -Tau * depth / wavelength * sin / slope;
+                (h, sx, sy) = (h + (depth * cos), sx - (push * dy), sy + (push * dx));
             }
             amplitude *= 0.5;
             wavelength *= 0.5;
@@ -621,7 +626,7 @@ public sealed class TerrainDetail
     // the lowest line of its valley. Where valleys meet the lowest wins, which keeps the ground continuous.
     // Also returns the lowest river surface whose valley reaches the point (-1 if none) and the distance from the
     // nearest channel's water (PositiveInfinity beyond its banks).
-    private (double Elevation, double Drain, double Bank) Carve(double x, double y, double ground)
+    private (double Elevation, double Drain, double Bank) Carve(double x, double y, double ground, bool inWater)
     {
         int bx = Bucket(x), by = Bucket(y);
         double e = double.MaxValue, drain = -1, bank = double.PositiveInfinity, water = double.MaxValue;
@@ -635,7 +640,13 @@ public sealed class TerrainDetail
         {
             if (Reach(id, x, y) is (double side, double surface, _))
             {
-                double relief = ground - surface, floor = Math.Max(0, FloorRelief * relief); // a hollow below the river is filled to it, but for the outer third
+                double relief = ground - surface;
+                if (relief < 0 && inWater)
+                {
+                    (e, drain) = (Math.Min(e, ground), drain < 0 ? surface : Math.Min(drain, surface));
+                    continue; // the bed of the sea or lake the river runs into
+                }
+                double floor = Math.Max(0, FloorRelief * relief); // a hollow below the river is filled to it, but for the outer third
                 double rise = Ease(relief > 0 ? side * steepen : (3 * side) - 2);
                 floor *= FloodplainHeight / (FloodplainHeight + floor);
                 e = Math.Min(e, surface + floor + ((relief - floor) * rise));
@@ -649,7 +660,8 @@ public sealed class TerrainDetail
             {
                 if (Reach(id, x, y) is (double side, double surface, double beyond))
                 {
-                    e = Math.Min(e, surface + (Math.Max(0, ground - surface) * Ease(side)));
+                    double bed = inWater ? surface - EstuaryDepth : surface; // the sea or lake runs up the channel to its shore
+                    e = Math.Min(e, bed + (Math.Max(0, ground - bed) * Ease(side)));
                     bank = Math.Min(bank, beyond);
                     water = beyond > 0 ? water : Math.Min(water, surface);
                 }
