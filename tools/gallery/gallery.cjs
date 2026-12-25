@@ -27,22 +27,23 @@ const random = Array.from({ length: 24 }, () => String(Math.floor(Math.random() 
       const started = Date.now();
       let note = '';
       let failed = true;
+      let image = '';
       try {
         await page.goto(`${url}/w/${encodeURIComponent(seed)}`);
         await page.waitForSelector('[data-settled=true], [role=alert]', { timeout: 120000 });
+        image = (await page.screenshot({ type: 'jpeg', quality: 80, timeout: 120000 })).toString('base64');
         failed = (await page.locator('[role=alert]').count()) > 0;
         note = await page.locator(failed ? '[role=alert] p' : 'header .archetype').innerText();
       } catch (e) {
         note = e.message.split('\n')[0];
       }
       const ms = Date.now() - started;
-      const image = (await page.screenshot({ type: 'jpeg', quality: 80 })).toString('base64');
       shots.push({ seed, note, ms, image, failed, random: random.includes(seed) });
       console.log(`${seed.padEnd(18)} ${String(ms).padStart(6)} ms  ${note}`);
     }
     await page.close();
   }
-  await Promise.all([worker(), worker(), worker(), worker()]);
+  await Promise.all([worker(), worker()]); // more would starve each other where the maps are drawn in software
 
   const order = [...fixed, ...random];
   shots.sort((a, b) => order.indexOf(a.seed) - order.indexOf(b.seed));
