@@ -54,33 +54,16 @@ public sealed record Hydrology(Water[] Cover, int[] Downstream, float[] Flux, fl
         bool[] visited = new bool[count];
         var neighbors = new List<int>(8);
 
-        // Ocean: everything at or below sea level reachable from the boundary ring.
-        var queue = new Queue<int>(Enumerable.Range(0, mesh.BoundaryRegionCount));
-        foreach (int r in queue)
-        {
-            cover[r] = Water.Ocean;
-        }
-        while (queue.TryDequeue(out int r))
-        {
-            neighbors.Clear();
-            mesh.RegionsAroundRegion(r, neighbors);
-            foreach (int n in neighbors)
-            {
-                if (n < count && cover[n] != Water.Ocean && elevation[n] <= Heightmap.SeaLevel)
-                {
-                    cover[n] = Water.Ocean;
-                    queue.Enqueue(n);
-                }
-            }
-        }
+        bool[] sea = Sea(mesh, elevation);
 
         // Priority flood. The region index breaks ties, so the order never depends on the heap's implementation.
         var flood = new PriorityQueue<int, (float, int)>();
         for (int r = 0; r < count; r++)
         {
             downstream[r] = -1;
-            if (cover[r] == Water.Ocean)
+            if (sea[r])
             {
+                cover[r] = Water.Ocean;
                 filled[r] = elevation[r];
                 visited[r] = true;
                 flood.Enqueue(r, (filled[r], r));
@@ -137,6 +120,29 @@ public sealed record Hydrology(Water[] Cover, int[] Downstream, float[] Flux, fl
             flux[Downstream[r]] += flux[r];
         }
         return this with { Flux = flux };
+    }
+
+    /// <summary>Which solid regions are sea: at or below sea level and reachable from the boundary ring.</summary>
+    public static bool[] Sea(DualMesh mesh, float[] elevation)
+    {
+        bool[] sea = new bool[mesh.SolidRegionCount];
+        var queue = new Queue<int>(Enumerable.Range(0, mesh.BoundaryRegionCount));
+        Array.Fill(sea, true, 0, mesh.BoundaryRegionCount);
+        var neighbors = new List<int>(8);
+        while (queue.TryDequeue(out int r))
+        {
+            neighbors.Clear();
+            mesh.RegionsAroundRegion(r, neighbors);
+            foreach (int n in neighbors)
+            {
+                if (n < sea.Length && !sea[n] && elevation[n] <= Heightmap.SeaLevel)
+                {
+                    sea[n] = true;
+                    queue.Enqueue(n);
+                }
+            }
+        }
+        return sea;
     }
 
     private static void DropSmallLakes(DualMesh mesh, Water[] cover)

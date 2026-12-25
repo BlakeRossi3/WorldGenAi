@@ -36,7 +36,23 @@ Gallery seeds referenced below are the fixed set in `tools/gallery/gallery.cjs` 
 - [x] RENDER-016 3D view — tilt, turn and zoom; 3D trees and boulders; names that stand on the land (D-033, D-035).
 - [x] RENDER-013 Natural ground texture — tile goldens for engine 0.25.0 still to regenerate (Smart App Control
   blocks the golden-test DLL here): `CHRONICLER_UPDATE_GOLDENS=1 dotnet test tests/Chronicler.Golden.Tests`.
-- [ ] Phase D: phone test on the production build, QA-TRIM, docs; RENDER-003 stash reviewed for the far view.
+- [ ] Phase D: phone test on the production build, QA-TRIM, docs.
+
+### A living land (Blake, 2026-12-25: "more realistic, run better, game design techniques, better frame rate")
+World:
+- [ ] WG-025 Islands of mixed sizes — AC: an archipelago is a main island, a few middling ones and many small, after Korčák's law (islands larger than A ∝ A^−0.65); gated; batch report shows the spread.
+- [ ] WG-026 Mountains where plates meet — AC: each world has plates that drift; colliding edges raise ranges near coasts and across continents, edges at sea raise island arcs, parting edges open rifts; archetypes still hold; 48-seed gallery reviewed.
+- [ ] WG-027 Rivers carve the land — AC: stream-power erosion over geological time on the mesh, so ranges branch, valleys grade to the sea, and lakes are fewer and sit where they should; generation p95 still under 200 ms.
+- [ ] WG-028 Coasts by climate — AC: fjords and skerries where it is cold and steep, smooth sandy coasts where it is flat and warm, deltas at the mouths of big rivers.
+Speed:
+- [ ] PERF-001 Resolution that adapts — AC: pixel ratio follows the measured frame time with hysteresis; full sharpness when still; `?fps` shows a meter Blake can read on his phone.
+- [ ] PERF-002 Tiles prepared off the main thread — AC: decoding, height ranges and packing in a worker; no long task from an arriving tile.
+- [ ] PERF-003 Cheaper frames — AC: cost per layer measured; the dearest cut; before/after in DEVLOG.
+Look:
+- [ ] RENDER-017 No line where trees begin — AC: painted canopy gives way to trees by distance, not at tile edges.
+- [ ] RENDER-018 Air and weather — AC: haze that thickens low and far, drifting cloud shadows, a sky at the horizon.
+- [ ] RENDER-019 Shadows and hollows — AC: hills shade valleys; steep rock no longer smeared when tilted.
+- [ ] RENDER-020 Lakes with detail (Blake, 2026-12-25: "lake coloring needs more detail") — AC: shallows, depth and shore visible at every zoom; colour differs by climate and height (glacial turquoise, clear blue, peat brown, silty green); reviewed on several lakes far and near.
 
 ### Mesh
 - [x] GEO-001 Boundary points + Lloyd relaxation — AC: optional ring of evenly spaced points just outside the map so edge cells are bounded; `relaxIterations` setting (default 1) moves interior points to Voronoi centroids; property test: min spacing ≥ 0.5r after relaxation; goldens deliberately updated (engine 0.2.0). *Done 2026-12-12 (built after GEO-002, which it depends on).*
@@ -87,7 +103,7 @@ Gallery seeds referenced below are the fixed set in `tools/gallery/gallery.cjs` 
 - [ ] DOC-001 STYLE_GUIDE v1 review — AC: Blake reviews palette, typography and the Atlas references in STYLE_GUIDE.md; open questions resolved and recorded.
 - [x] RENDER-002 Noisy coastlines — AC: Red Blob noisy edges (recursive subdivision, seeded per edge so they're stable) on land/water borders; polygon structure no longer visible at default zoom.
 - [x] RENDER-006 Relief icons and range names (Blake, 2026-12-13) — AC: hand-drawn peaks over mountains (sized by height, snow-capped above the snowline), mounds over hills, a drawn volcano; mountain ranges found and named in a per-world naming language; names curved along their range, constant size on screen, collision-free, more appearing as you zoom; summits and volcanoes named with their height.
-- [ ] RENDER-003 Atlas styling — AC: parchment texture + vignette, ink coastline, 2–3 fading coast ripple lines, sea tint; follows STYLE_GUIDE; screenshot pair before/after.
+- [x] RENDER-003 Atlas styling — dropped (Blake, 2026-12-25): no paper grain or vignette; the map aims for realism.
 - [x] RENDER-004 Bake static terrain — each tile's ground is painted once to a texture (D-034).
 - [x] WEB-001 World page states — AC: loading state (ink-drawn spinner), friendly error for unreachable API/bad seed, mobile-friendly header; Playwright smoke test.
 

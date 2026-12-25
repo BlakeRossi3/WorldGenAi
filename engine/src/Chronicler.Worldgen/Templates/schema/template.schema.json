@@ -13,11 +13,11 @@
         "type": "object",
         "required": ["op"],
         "properties": {
-          "op": { "enum": ["hill", "pit", "range", "trough", "noise", "mask", "smooth"] },
+          "op": { "enum": ["hill", "pit", "range", "trough", "noise", "mask", "smooth", "plateau", "volcano", "plates", "flood", "erode"] },
           "count": { "$ref": "#/$defs/range" }, "x": { "$ref": "#/$defs/range" }, "y": { "$ref": "#/$defs/range" },
           "toX": { "$ref": "#/$defs/range" }, "toY": { "$ref": "#/$defs/range" }, "height": { "$ref": "#/$defs/range" },
           "decay": { "$ref": "#/$defs/range" }, "amplitude": { "$ref": "#/$defs/range" }, "scale": { "$ref": "#/$defs/range" },
-          "strength": { "$ref": "#/$defs/range" }, "passes": { "$ref": "#/$defs/range" }
+          "land": { "$ref": "#/$defs/range" }, "strength": { "$ref": "#/$defs/range" }, "passes": { "$ref": "#/$defs/range" }
         },
         "additionalProperties": false
       }

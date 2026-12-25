@@ -24,12 +24,15 @@ public sealed class TerrainTemplate
         ["noise"] = ["amplitude", "scale"],
         ["mask"] = ["strength"],
         ["smooth"] = ["passes"],
+        ["plates"] = ["count", "height"],
+        ["flood"] = ["land"],
+        ["erode"] = ["passes", "height"],
     };
 
     private static readonly Dictionary<string, (float Min, float Max)> Bounds = new(StringComparer.Ordinal)
     {
         ["count"] = (0, 100), ["x"] = (0, 1), ["y"] = (0, 1), ["toX"] = (0, 1), ["toY"] = (0, 1), ["height"] = (0, 1),
-        ["decay"] = (0.01f, 0.99f), ["amplitude"] = (0, 0.5f), ["scale"] = (1, 10_000), ["strength"] = (0, 1), ["passes"] = (0, 10),
+        ["decay"] = (0.01f, 0.99f), ["amplitude"] = (0, 0.5f), ["scale"] = (1, 10_000), ["strength"] = (0, 1), ["land"] = (0, 1), ["passes"] = (0, 40),
     };
 
     private readonly List<(string Op, Dictionary<string, (float Min, float Max)> Ranges)> _steps;
@@ -110,6 +113,7 @@ public sealed class TerrainTemplate
         ArgumentNullException.ThrowIfNull(rng);
         float[] e = new float[mesh.RegionCount];
         var volcanoes = new List<Volcano>();
+        List<int> melting = [];
         foreach ((string op, Dictionary<string, (float Min, float Max)> ranges) in _steps)
         {
             // Parameters are drawn in the order the calls below are written: part of the determinism contract.
@@ -120,11 +124,15 @@ public sealed class TerrainTemplate
             {
                 case "noise": Heightmap.Noise(mesh, e, rng, Sample("amplitude"), Sample("scale")); break;
                 case "mask": Heightmap.Mask(mesh, e, width, height, Sample("strength")); break;
+                case "plates": melting = Tectonics.Plates(mesh, e, rng, width, height, Whole("count"), Sample("height")); break;
+                case "flood": Heightmap.Flood(mesh, e, Sample("land")); break;
+                case "erode": Erosion.Wash(mesh, e, Whole("passes"), Sample("height")); break;
                 case "smooth": Heightmap.Smooth(mesh, e, Whole("passes")); break;
                 default:
                     for (int i = Whole("count"); i > 0; i--)
                     {
-                        int at = Cell("x", "y");
+                        // Most volcanoes grow over a melting plate, the rest over hot spots anywhere.
+                        int at = op == "volcano" && melting.Count > 0 && rng.Chance(0.75) ? rng.Pick(melting) : Cell("x", "y");
                         switch (op)
                         {
                             case "hill": Heightmap.Hill(mesh, e, rng, at, Sample("height"), Sample("decay")); break;

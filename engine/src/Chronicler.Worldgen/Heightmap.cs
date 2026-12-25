@@ -12,6 +12,8 @@ public static class Heightmap
     /// <summary>Elevation at which land begins.</summary>
     public const float SeaLevel = 0.2f;
 
+    private const double LobeScale = 160; // map units over which a shape's reach varies (see Spread)
+
     /// <summary>Raises a blob around <paramref name="start"/> (see <see cref="Spread"/>).</summary>
     public static void Hill(DualMesh mesh, float[] elevation, Pcg32 rng, int start, float height, float decay) =>
         Spread(mesh, elevation, rng, [start], height, decay);
@@ -54,7 +56,7 @@ public static class Heightmap
     }
 
     /// <summary>
-    /// Fades elevation toward the map edges: each cell is scaled by (1 − nx²)(1 − ny²), where nx and ny run from −1 to 1
+    /// Fades elevation toward the map edges: each cell is scaled by (1 − nx⁴)(1 − ny⁴), where nx and ny run from −1 to 1
     /// across the map, blended in by <paramref name="strength"/> (0 = no change, 1 = full fade).
     /// Keeps land off the map frame.
     /// </summary>
@@ -63,9 +65,21 @@ public static class Heightmap
         for (int r = mesh.BoundaryRegionCount; r < mesh.SolidRegionCount; r++)
         {
             Vec2 p = mesh.RegionPosition(r);
-            double nx = (2 * p.X / width) - 1, ny = (2 * p.Y / height) - 1;
-            double fade = Math.Clamp((1 - (nx * nx)) * (1 - (ny * ny)), 0, 1);
+            double nx = (2 * p.X / width) - 1, ny = (2 * p.Y / height) - 1, nx2 = nx * nx, ny2 = ny * ny;
+            double fade = Math.Clamp((1 - (nx2 * nx2)) * (1 - (ny2 * ny2)), 0, 1);
             elevation[r] *= (float)(1 - (strength * (1 - fade)));
+        }
+    }
+
+    /// <summary>Raises or lowers the whole map until <paramref name="land"/> (a share of its cells) stands above the sea.</summary>
+    public static void Flood(DualMesh mesh, float[] elevation, float land)
+    {
+        float[] sorted = elevation[mesh.BoundaryRegionCount..mesh.SolidRegionCount];
+        Array.Sort(sorted);
+        float shift = SeaLevel - sorted[(int)((1 - land) * (sorted.Length - 1))];
+        for (int r = mesh.BoundaryRegionCount; r < mesh.SolidRegionCount; r++)
+        {
+            elevation[r] = Math.Clamp(elevation[r] + shift, 0f, 1f);
         }
     }
 
@@ -94,11 +108,13 @@ public static class Heightmap
     /// <summary>
     /// Adds <paramref name="delta"/> to every start region; each further ring of neighbors gets the previous ring's
     /// change × <paramref name="decay"/> × a ±10% jitter (never more than its parent), until it fades out.
-    /// Decay is in (0, 1); closer to 1 means a wider shape. The jitter makes outlines irregular.
+    /// Decay is in (0, 1); closer to 1 means a wider shape. The shape fades faster in some directions than in others,
+    /// which gives it capes and bays; the jitter roughens its outline.
     /// </summary>
     private static void Spread(DualMesh mesh, float[] elevation, Pcg32 rng, IReadOnlyList<int> starts, float delta, float decay)
     {
         float[] change = new float[mesh.RegionCount];
+        var noise = new SimplexNoise(rng);
         var queue = new Queue<int>();
         foreach (int s in starts)
         {
@@ -112,13 +128,15 @@ public static class Heightmap
             elevation[r] = Math.Clamp(elevation[r] + change[r], 0f, 1f);
             neighbors.Clear();
             mesh.RegionsAroundRegion(r, neighbors);
+            Vec2 at = mesh.RegionPosition(r);
+            float fade = Math.Max(0, 1 - ((1 - decay) * (1 + (0.8f * (float)noise.Fractal(at.X / LobeScale, at.Y / LobeScale, 2)))));
             foreach (int n in neighbors)
             {
                 if (change[n] != 0 || mesh.IsBoundaryRegion(n) || n == mesh.GhostRegion)
                 {
                     continue;
                 }
-                change[n] = change[r] * Math.Min(1f, decay * rng.NextFloat(0.9f, 1.1f));
+                change[n] = change[r] * Math.Min(1f, fade * rng.NextFloat(0.9f, 1.1f));
                 if (Math.Abs(change[n]) >= 0.01f)
                 {
                     queue.Enqueue(n);

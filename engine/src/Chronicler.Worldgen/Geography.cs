@@ -33,7 +33,7 @@ public sealed record MountainRange(int[] Regions, int Peak);
 public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes, int[] CoastDistance, Landform[] Landforms, IReadOnlyList<MountainRange> Ranges)
 {
     /// <summary>Islands smaller than this are sunk by <see cref="CleanCoast"/>.</summary>
-    public const int MinIslandCells = 5;
+    public const int MinIslandCells = 3;
 
     /// <summary>Land at or above this elevation is hills (or plateau, where flat).</summary>
     public const float HillLevel = 0.4f;
@@ -42,11 +42,11 @@ public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes,
     public const float MountainLevel = 0.6f;
 
     // Raised land whose neighbors all lie within this much of it is flat; flat areas under MinPlateauCells are hills.
-    private const float FlatRelief = 0.02f;
+    private const float FlatRelief = 0.03f;
     private const int MinPlateauCells = 12;
 
     /// <summary>Connected mountains of fewer regions than this are peaks, not a range.</summary>
-    public const int MinRangeCells = 12;
+    public const int MinRangeCells = 8;
 
     /// <summary>Coral grows in ocean at most this many metres deep...</summary>
     public const double ReefDepth = 60;

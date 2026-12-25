@@ -53,7 +53,8 @@ public sealed record TerrainMetrics(double LandRatio, int Landmasses, double Lar
 
     /// <summary>
     /// The terrain gates this roll fails, none if it passes (QA-002, bands in QUALITY.md): enough land, little of it cut by the map edge, no slivers, and
-    /// the archetype's shape (twin kingdoms are two lands of similar size, a great continent is one).
+    /// the archetype's shape (twin kingdoms are two lands of similar size, a great continent is one,
+    /// an archipelago many islands of mixed sizes, none of them nearly all the land).
     /// </summary>
     public string[] Failures(string archetype) =>
     [
@@ -64,6 +65,7 @@ public sealed record TerrainMetrics(double LandRatio, int Landmasses, double Lar
         {
             "twin-kingdoms" => Landmasses < 2 || LargestShare > 0.7,
             "great-continent" => LargestShare < 0.9,
+            "archipelago" => Landmasses < 10 || LargestShare is < 0.2 or > 0.75,
             _ => false,
         } ? ["shape"] : Array.Empty<string>(),
     ];

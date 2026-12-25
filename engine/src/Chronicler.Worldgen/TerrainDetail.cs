@@ -47,7 +47,7 @@ public sealed class TerrainDetail
     private readonly double _origin, _step;
     private readonly int _columns, _rows;
     private readonly float[] _coarse, _rain; // per grid node: elevation; rainfall (mm)
-    private readonly float[] _lake, _inLake, _inSea; // per grid node: lake surface within two nodes, or -1; share of the nodes around it in a lake, in the sea
+    private readonly float[] _lake, _inLake, _inSea, _ragged; // per grid node: lake surface within two nodes, or -1; share of the nodes around it in a lake, in the sea; how ragged its coast is, more so where ice broke it up
     private readonly uint _stripes; // hash key of the erosion's stripes
     private readonly double _reliefStep;
     private readonly int _reliefColumns, _reliefRows;
@@ -75,6 +75,10 @@ public sealed class TerrainDetail
     private const double DamHeight = 40 / MetresPerElevation; // how far the ground rises past the edge of a lake's basin
     private const int ReliefCells = 6; // relief grid nodes per mesh spacing (~2 km)
     private const double ReliefSlope = 0.2; // relief slope where one node drains alone (0.8: 39°), elevation per map unit
+    private const double LevelGround = 0.004; // slope of the mesh's surface below which relief fades, elevation per map unit (~1°)
+    private const double FjordTemperature = 11, FjordDepth = 2.5; // °C at sea level below which ice shaped the coast; how much deeper it dug
+    private const int FjordSteps = 16; // relief grid nodes a fjord reaches inland (~30 km)
+    private const double LowGround = 350 / MetresPerElevation;
     private const double ValleyWidening = 12; // map units of valley side per elevation unit it climbs: ~18° on average
 
     /// <summary>Prepares detail for <paramref name="world"/>; the noise has its own <c>"detail"</c> stream.</summary>
@@ -93,6 +97,7 @@ public sealed class TerrainDetail
         _rows = (int)Math.Ceiling(world.Settings.Height / _step) + 5;
         _coarse = new float[_columns * _rows];
         _rain = new float[_columns * _rows];
+        _ragged = new float[_columns * _rows];
         float[] lake = new float[_columns * _rows], sea = new float[_columns * _rows];
         DualMesh mesh = world.Mesh;
         Hydrology h = world.Water;
@@ -122,14 +127,20 @@ public sealed class TerrainDetail
                 sea[n] = h.Cover[a] == Water.Ocean || h.Cover[b] == Water.Ocean || h.Cover[c] == Water.Ocean ? 1 : 0;
             }
         }
-        _inSea = Around(sea, 1, (sum, count) => sum / count);
-        _inLake = Around([.. lake.Select(level => level < 0 ? 0f : 1f)], 1, (sum, count) => sum / count);
-        _lake = Around(lake, 2, null);
-
         _reliefStep = world.Settings.Spacing / ReliefCells;
         _reliefColumns = (int)Math.Ceiling(world.Settings.Width / _reliefStep) + 5;
         _reliefRows = (int)Math.Ceiling(world.Settings.Height / _reliefStep) + 5;
-        _relief = DrainageRelief();
+        static float Share(float sum, int count) => sum / count;
+        _relief = DrainageRelief(Around(Around(Around(sea, 2, Share), 2, Share), 2, Share));
+
+        DrownFjords(sea);
+        _inSea = Around(sea, 1, Share);
+        for (int n = 0; n < _ragged.Length; n++)
+        {
+            _ragged[n] = (float)((0.3 + (0.7 * Cold(_origin + (n / _columns * _step)))) * Math.Min(1, 4 * _inSea[n]));
+        }
+        _inLake = Around([.. lake.Select(level => level < 0 ? 0f : 1f)], 1, Share);
+        _lake = Around(lake, 2, null);
 
         // River segments, bucketed by the squares their valley can reach.
         var segments = new List<double>();
@@ -201,13 +212,64 @@ public sealed class TerrainDetail
         _segments = [.. segments];
     }
 
+    // How far ice shaped the coast at map row y, 0 to 1, from the sea-level temperature there (WG-028).
+    private double Cold(double y)
+    {
+        double down = Math.Clamp(y / World.Settings.Height, 0, 1);
+        return Math.Clamp((FjordTemperature - World.Climate.AtSeaLevel(down)) / 4, 0, 1);
+    }
+
+    // Glaciers dug the valleys of cold coasts deeper, below the sea, which has since run up them: deepens the relief
+    // there and marks the grid nodes (in `sea`) that the sea now reaches.
+    private void DrownFjords(float[] sea)
+    {
+        int[] steps = new int[_relief.Length]; // from the open sea, plus one; 0 where it has not come
+        var queue = new Queue<int>();
+        for (int n = 0; n < _relief.Length; n++)
+        {
+            int i = n % _reliefColumns, j = n / _reliefColumns;
+            double x = (i - 2) * _reliefStep, y = (j - 2) * _reliefStep;
+            if (sea[Node(x, y)] > 0 && Smooth(_coarse, x, y).H < Heightmap.SeaLevel)
+            {
+                steps[n] = 1;
+                queue.Enqueue(n);
+            }
+        }
+        while (queue.TryDequeue(out int n))
+        {
+            for (int k = 0; k < 8 && steps[n] <= FjordSteps; k++)
+            {
+                int i = (n % _reliefColumns) + Neighbours[2 * k], j = (n / _reliefColumns) + Neighbours[(2 * k) + 1], m = (j * _reliefColumns) + i;
+                if (i < 0 || j < 0 || i >= _reliefColumns || j >= _reliefRows || steps[m] > 0)
+                {
+                    continue;
+                }
+                double x = (i - 2) * _reliefStep, y = (j - 2) * _reliefStep, deeper = _relief[m] * (1 + (FjordDepth * Cold(y)));
+                if (_relief[m] < 0 && Smooth(_coarse, x, y).H + deeper < Heightmap.SeaLevel)
+                {
+                    (_relief[m], steps[m]) = ((float)deeper, steps[n] + 1);
+                    queue.Enqueue(m);
+                    for (int corner = 0; corner < 4; corner++) // the grid is coarser than a fjord is wide
+                    {
+                        sea[Node(x + (((corner & 1) - 0.5) * _step), y + (((corner >> 1) - 0.5) * _step))] = 1;
+                    }
+                }
+            }
+        }
+    }
+
+    // The grid node nearest to (x, y).
+    private int Node(double x, double y) =>
+        (Math.Clamp((int)Math.Round(y / _step) + 2, 0, _rows - 1) * _columns) + Math.Clamp((int)Math.Round(x / _step) + 2, 0, _columns - 1);
+
     // Mountain relief (WG-020): ridges and valleys that branch the way water drains a range. Over a grid ReliefCells to
     // the mesh spacing, water runs downhill from every node across the mesh's smooth surface (a little noise keeps it
     // from running straight down its facets), and each node then stands above the node it drains to by a slope that
     // eases as more ground drains through it (steady-state stream power: slope ∝ 1 / √area). Rerouted a few times,
     // that is steep near divides, and valleys that flatten as they gather water and lead down to the rivers. The relief is this surface's departure
-    // from its own blur, so it never moves a range's mean height; it fades out below the hills.
-    private float[] DrainageRelief()
+    // from its own blur, so it never moves a range's mean height; it fades out below the hills,
+    // but for cold coasts (`coastal` near the sea), whose valleys glaciers dug (see DrownFjords).
+    private float[] DrainageRelief(float[] coastal)
     {
         int columns = _reliefColumns, rows = _reliefRows, count = columns * rows;
         double step = _reliefStep, origin = -2 * step;
@@ -229,10 +291,12 @@ public sealed class TerrainDetail
             for (int i = 0; i < columns; i++)
             {
                 int n = (j * columns) + i;
-                double x = origin + (i * step), y = origin + (j * step), coarse = Smooth(_coarse, x, y).H;
+                double x = origin + (i * step), y = origin + (j * step);
+                Relief coarse = Smooth(_coarse, x, y);
                 double rough = 1 + (0.6 * _noise.Sample((x / (3 * step)) + 5.5, (y / (3 * step)) - 81.2)); // bends the channels off the grid
-                grade[n] = ReliefSlope * step * rough * Math.Clamp((coarse - Heightmap.SeaLevel - 0.1) / 0.5, 0, 1);
-                h[n] = coarse + (0.02 * _noise.Sample((x / (4 * step)) - 47.3, (y / (4 * step)) + 12.9));
+                grade[n] = ReliefSlope * step * rough * (coarse.H < Heightmap.SeaLevel ? 0 : Math.Max(
+                    Math.Clamp((coarse.H - Heightmap.SeaLevel - 0.1) / 0.5, 0, 1) * Level(coarse), 0.3 * Cold(y) * Math.Clamp(5 * Smooth(coastal, x, y).H, 0, 1)));
+                h[n] = coarse.H + (0.02 * _noise.Sample((x / (4 * step)) - 47.3, (y / (4 * step)) + 12.9));
             }
         }
         // Each pass floods the surface from its outlets, lowest first (a priority flood), so every node drains out of the
@@ -291,7 +355,8 @@ public sealed class TerrainDetail
         float[] relief = new float[count];
         for (int n = 0; n < count; n++)
         {
-            relief[n] = grade[n] == 0 ? 0 : (float)(sharp[n] - blurred[n]); // a node's blur softens the grid's steps
+            // A node's blur softens the grid's steps; it eases in where the range begins.
+            relief[n] = (float)((sharp[n] - blurred[n]) * Math.Min(1, grade[n] / (0.1 * ReliefSlope * step)));
         }
         for (int n = columns + 1; n < count - columns - 1; n++)
         {
@@ -303,6 +368,9 @@ public sealed class TerrainDetail
         }
         return relief;
     }
+
+    // Share of its mountain relief that ground this steep has, so tablelands stay level.
+    private static double Level(Relief ground) => Math.Clamp(Math.Sqrt(Square(ground.X) + Square(ground.Y)) / LevelGround, 0.15, 1);
 
     // Neighbour offsets (column, row): the four sides, then the four corners.
     private static readonly int[] Neighbours = [1, 0, -1, 0, 0, 1, 0, -1, 1, 1, -1, 1, 1, -1, -1, -1];
@@ -502,8 +570,7 @@ public sealed class TerrainDetail
     {
         // Under a lake's surface near its cells is lake; at or below sea level near the ocean is sea. Shores are therefore
         // smooth contour lines, not cell edges.
-        int node = (Math.Clamp((int)Math.Round(y / _step) + 2, 0, _rows - 1) * _columns) + Math.Clamp((int)Math.Round(x / _step) + 2, 0, _columns - 1);
-        double lake = _lake[node];
+        double lake = _lake[Node(x, y)];
         double inLake = lake < 0 ? 0 : Basin(_inLake, x, y), inSea = Basin(_inSea, x, y);
         ground = lake < 0 ? ground : Contain(ground, lake, inLake);
         ground = Contain(ground, Heightmap.SeaLevel, inSea);
@@ -544,9 +611,12 @@ public sealed class TerrainDetail
     // other and leave sharp ridges between them.
     private Relief Detail(double x, double y, Relief ground, Relief sum, int from, int to)
     {
-        double high = Math.Clamp(ground.H - Heightmap.SeaLevel, 0, 0.6);
+        double high = Math.Clamp(ground.H - Heightmap.SeaLevel, 0, 0.6) * Level(ground);
         double rolling = Math.Clamp(0.45 + (1.1 * _noise.Sample((x / 90) + 11.7, (y / 90) - 64.2)), 0, 1);
-        double amplitude = 0.04 / (1 << from), wavelength = 2 * World.Settings.Spacing / (1 << from);
+        // Low country near sea level is gentle, or its hollows would lie under the sea.
+        // Coasts are rough right to the shore, those that ice has broken up the most: skerries and inlets.
+        double low = Math.Clamp(Math.Abs(ground.H - Heightmap.SeaLevel) / LowGround, 0.12 + (0.7 * Smooth(_ragged, x, y).H), 1);
+        double amplitude = low * 0.04 / (1 << from), wavelength = 2 * World.Settings.Spacing / (1 << from);
         (double h, double sx, double sy) = sum;
         const double Rise = MetresPerElevation / MetresPerUnit; // metres per metre in an elevation unit per map unit
         for (int octave = from; octave < to; octave++)
