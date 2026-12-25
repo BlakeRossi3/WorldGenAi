@@ -2,14 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { MapInfo } from '#lib/data/contract.ts';
 import { canopy, ground, plantTrees, Shape, TREE_STRIDE, type Ground } from './vegetation.ts';
 
-const map = { seaLevel: 0.2, metresPerElevation: 5000, tileSize: 64 } as MapInfo;
+const map = { tileSize: 64 } as MapInfo;
 
 /** A flat tile of 1 m pixels `metres` above the sea, `t` °C there, with the given rain (mm) and height above water. */
 function flat(t: number, rain: number, metres = 100, hand = 255, size = map.tileSize) {
 	const tile = {
-		elevation: new Float32Array((size + 2) ** 2).fill(
-			map.seaLevel + metres / map.metresPerElevation
-		),
+		elevation: new Float32Array((size + 2) ** 2).fill(metres),
 		depth: new Uint8Array(size * size),
 		cover: new Uint8Array(size * size),
 		rain: new Uint8Array(size * size).fill(rain / 16),
@@ -20,13 +18,15 @@ function flat(t: number, rain: number, metres = 100, hand = 255, size = map.tile
 	return { tile, snowline: [line, line] as [number, number] };
 }
 
-function plant(t: number, rain: number, metres?: number, hand?: number, seed = 7, x0 = 0) {
-	const { tile, snowline } = flat(t, rain, metres, hand);
+/** Everything planted on a flat tile; its trees alone, without the boulders. */
+function planted({ tile, snowline }: ReturnType<typeof flat>, x0 = 0, seed = 7) {
 	const trees = plantTrees(tile, map, x0, 0, 1, snowline, seed);
 	return Array.from({ length: trees.length / TREE_STRIDE }, (_, i) =>
 		trees.subarray(i * TREE_STRIDE, (i + 1) * TREE_STRIDE)
 	);
 }
+const plant = (t: number, rain: number, metres?: number, hand?: number, seed = 7, x0 = 0) =>
+	planted(flat(t, rain, metres, hand), x0, seed).filter((p) => p[4] !== Shape.boulder);
 
 const at = (g: Partial<Ground>): Ground => ({
 	...ground(),
@@ -92,6 +92,18 @@ describe('plantTrees', () => {
 		expect(tallest(high)).toBeLessThan(0.6 * tallest(low));
 	});
 
+	it('lays boulders on scree, standing everything on the sloping ground', () => {
+		const scree = flat(0.5, 800);
+		const side = map.tileSize + 2;
+		scree.tile.elevation.forEach((_, i, e) => (e[i] = 100 + 0.75 * ((i % side) - 0.5))); // rising east
+		const boulders = planted(scree).filter((p) => p[4] === Shape.boulder);
+		expect(boulders.length).toBeGreaterThan(20);
+		for (const [x, , size, , , , , , , , , , foot, east, south] of boulders) {
+			expect(foot).toBeCloseTo(100 + 0.75 * x - 0.1 * size, 2);
+			expect([east, south]).toEqual([expect.closeTo(0.75), expect.closeTo(0)]);
+		}
+	});
+
 	it('is the same for the same world and differs between worlds', () => {
 		expect(plant(10, 1500)).toEqual(plant(10, 1500));
 		expect(plant(10, 1500, 100, 255, 8)).not.toEqual(plant(10, 1500));
@@ -106,7 +118,8 @@ describe('plantTrees', () => {
 		const whole = plantTrees(tile, { ...map, tileSize: 128 }, 0, 0, 1, snowline, 7);
 		const top: string[] = [];
 		for (let i = 0; i < whole.length; i += TREE_STRIDE)
-			if (whole[i + 1] < 64) top.push(`${whole[i].toFixed(2)} ${whole[i + 1].toFixed(2)}`);
+			if (whole[i + 1] < 64 && whole[i + 4] !== Shape.boulder)
+				top.push(`${whole[i].toFixed(2)} ${whole[i + 1].toFixed(2)}`);
 		expect(pair.map((t) => `${t[0].toFixed(2)} ${t[1].toFixed(2)}`).sort()).toEqual(top.sort());
 	});
 

@@ -1,33 +1,63 @@
-import { Rectangle } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import type { MapInfo } from '#lib/data/contract.ts';
-import { covering, standIns, tileZoom } from './TileLayer.ts';
+import { Camera } from './camera.ts';
+import { sample, select, within, type Square } from './TileLayer.ts';
 
-const map = { width: 1600, height: 1000, tileSize: 256, maxZoom: 13 } as MapInfo;
+const map = {
+	width: 1600,
+	height: 1000,
+	tileSize: 256,
+	maxZoom: 13,
+	kilometresPerUnit: 1.25
+} as MapInfo;
 
-describe('tile choice', () => {
-	it('rounds to the tile zoom whose pixels are nearest the screen, within bounds', () => {
-		expect(tileZoom(map, 0.16)).toBe(0);
-		expect(tileZoom(map, 1)).toBe(3); // 6.25 tiles of 256 px across: 2^2.64
-		expect(tileZoom(map, 0.75)).toBe(2); // 2^2.23: rounds down where ceil would double the tiles
-		expect(tileZoom(map, 1e6)).toBe(13);
+function squares(view: Partial<Camera>, detail = 2): Square[] {
+	const c = new Camera(1250);
+	Object.assign(c, { x: 800, y: 500, width: 800, height: 600 }, view);
+	c.update();
+	return select(map, c, 1, detail, () => [0, 0]);
+}
+
+describe('select', () => {
+	it('covers the view once with tiles whose samples are at most `detail` pixels apart', () => {
+		const flat = squares({ mpp: 100 });
+		// 200 to 100 m a sample: zoom 6 (122 m); the view is 64 by 48 units of 25-unit tiles.
+		expect(new Set(flat.map(([z]) => z))).toEqual(new Set([6]));
+		expect(flat.length).toBeGreaterThanOrEqual(3 * 2);
+		expect(flat.length).toBeLessThanOrEqual(5 * 4);
+		expect(new Set(flat.map(String)).size).toBe(flat.length);
+		expect(squares({ mpp: 1e-3 }).every(([z]) => z === 13)).toBe(true);
 	});
 
-	it('covers the view with whole tiles inside the map, nearest the centre first', () => {
-		const tiles = covering(map, new Rectangle(150, 250, 300, 100), 3); // tiles are 200 units at zoom 3
-		expect(tiles).toHaveLength(3);
-		expect(tiles[0]).toEqual([3, 1, 1]);
-		expect(covering(map, new Rectangle(-500, -500, 600, 600), 3)).toEqual([[3, 0, 0]]);
-		expect(covering(map, new Rectangle(-500, -500, 400, 400), 3)).toEqual([]);
-		expect(covering(map, new Rectangle(0, 0, 1600, 1000), 1)).toHaveLength(4); // 2 rows: 1000 / 800
+	it('starts nearest the middle and uses coarser tiles towards the horizon', () => {
+		const tilted = squares({ mpp: 5, pitch: 1.2 });
+		expect(tilted[0][0]).toBe(10); // as from straight above
+		expect(tilted[0][0] - Math.min(...tilted.map(([z]) => z))).toBeGreaterThanOrEqual(2);
+		expect(tilted.length).toBeLessThan(80);
 	});
 
-	it('stands in the nearest ready ancestor and ready descendants for a missing tile', () => {
-		const ready = new Set(['0/0/0', '3/2/2', '6/40/40', '6/41/40', '7/80/80', '8/160/160']);
-		const has = (k: string) => ready.has(k);
-		expect(standIns(5, 10, 10, has)).toEqual(['3/2/2']);
-		// Up to the root for an ancestor; descendants two zooms down only (8/160/160 is three).
-		expect(standIns(5, 20, 20, has)).toEqual(['0/0/0', '6/40/40', '6/41/40', '7/80/80']);
-		expect(standIns(0, 0, 0, () => false)).toEqual([]);
+	it('leaves out what lies off the map', () => {
+		expect(squares({ x: -500, y: -500, mpp: 100 })).toEqual([]);
+		for (const [z, x, y] of squares({ x: 1590, y: 995, mpp: 100 })) {
+			expect(x * (1600 / 2 ** z)).toBeLessThan(1600);
+			expect(y * (1600 / 2 ** z)).toBeLessThan(1000);
+		}
+	});
+});
+
+describe('within', () => {
+	it('places a square in its ancestors', () => {
+		expect(within([5, 10, 7], 0)).toEqual([0, 0, 1]);
+		expect(within([5, 11, 6], 2)).toEqual([0.75, 0.5, 0.25]);
+	});
+});
+
+describe('sample', () => {
+	it('reads heights between samples at pixel centres, border included', () => {
+		const size = 4;
+		const slope = new Float32Array(36).map((_, i) => (i % 6) - 0.5); // height = pixels from the west edge
+		expect(sample(slope, size, 0.5, 0.5)).toBeCloseTo(2);
+		expect(sample(slope, size, 0, 0.3)).toBeCloseTo(0);
+		expect(sample(slope, size, 1, 1)).toBeCloseTo(4);
 	});
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alongArc, fitArc } from './labels.ts';
+import { alongArc, fitArc, onScreen } from './labels.ts';
 
 const line = (degrees: number, from = -50, to = 50) => {
 	const [dx, dy] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
@@ -20,11 +20,23 @@ describe('fitArc', () => {
 		expect(arc.k).toBeCloseTo(0);
 	});
 
-	it('lays a steep range at 40° at most, and bends with a curved one', () => {
-		expect(Math.atan2(fitArc(line(80)).dy, fitArc(line(80)).dx)).toBeCloseTo((40 * Math.PI) / 180);
+	it('bends with a curved range', () => {
 		const bowl: number[] = [];
 		for (let x = -50; x <= 50; x += 5) bowl.push(x, 0.01 * x * x);
 		expect(fitArc(bowl).k).toBeCloseTo(0.01);
+	});
+});
+
+describe('onScreen', () => {
+	it('turns with the view, never upside down or steeper than 40°, and drops out behind the eye', () => {
+		const slope = (project: (x: number, y: number) => [number, number, number]) => {
+			const arc = onScreen(fitArc(line(20)), project)!;
+			return (Math.atan2(arc.dy, arc.dx) * 180) / Math.PI;
+		};
+		expect(slope((x, y) => [2 * x, 2 * y, 1])).toBeCloseTo(20);
+		expect(slope((x, y) => [-x, -y, 1])).toBeCloseTo(20); // the view turned half round
+		expect(slope((x, y) => [-y, x, 1])).toBeCloseTo(-40); // a quarter: 110°, that is -70°
+		expect(onScreen(fitArc(line(20)), () => null)).toBeNull();
 	});
 });
 

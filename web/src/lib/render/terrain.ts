@@ -1,19 +1,38 @@
-import { BufferImageSource, Geometry, Mesh, Shader, UniformGroup } from 'pixi.js';
+import {
+	DataTexture,
+	FloatType,
+	GLSL3,
+	LinearFilter,
+	LinearMipmapLinearFilter,
+	RawShaderMaterial,
+	RedFormat,
+	RGBAFormat,
+	RGFormat,
+	UnsignedByteType,
+	WebGLRenderTarget,
+	type IUniform,
+	type PixelFormat,
+	type TextureDataType
+} from 'three';
 import type { MapInfo } from '#lib/data/contract.ts';
 import type { TerrainTile } from '#lib/data/tiles.ts';
-import { library, PERIOD, waveSum, waveTable, type WaterClock } from './water.ts';
+import { airLibrary, heightLibrary, placeLibrary, type Shared } from './space.ts';
+import { CLEARINGS, GROVES } from './vegetation.ts';
+import { library, PERIOD, waveSum, waveTable } from './water.ts';
 
-/**
- * Terrain colour on the GPU (ZOOM-016): each tile's fields go up as textures and two shaders colour every tile at
- * every zoom: the land (ground for its climate, forest as canopy or, on tiles that draw trees, the dark floor under
- * them, rock, snow, sand and mangrove mud at the shore, the bed under water, hillshaded from the north-west) and the
- * animated sea and lakes over it. Detail fades in by metres per screen pixel, so zooming sharpens the picture smoothly
- * instead of changing it at each tile level. The hash, value noise and climate rules are vegetation.ts's, ported
+/*
+ * How the ground looks. Each tile's colour is painted once, when it arrives, into a texture of its own (RENDER-004,
+ * D-034): ground for its climate, forest as canopy, rock, snow, sand and mangrove mud, the bed under water, light and
+ * shade. Because it is painted once it can afford noise at every scale from 60 km down to a pixel, so there is
+ * something to see at every zoom (RENDER-014). Drawing a frame then costs one texture read a pixel, plus, right down at
+ * the ground, the grain of what it is made of (RENDER-015). The hash, noise and tree cover are vegetation.ts's, ported
  * exactly, so the forest floor lies where plantTrees puts the trees: change both together.
  */
 
 /** Trees are drawn on tiles with pixels finer than this (metres): zoom 13. Coarser tiles paint forest as canopy. */
-const TREE_PIXEL = 1.5;
+export const TREE_PIXEL = 1.5;
+/** Width of a tile's painted texture, pixels: two to a height sample. */
+const PAINT = 512;
 
 const vec3 = (c: number) =>
 	`vec3(${[16, 8, 0].map((s) => (((c >> s) & 255) / 255).toFixed(4)).join(', ')})`;
@@ -22,8 +41,10 @@ const vec3 = (c: number) =>
 // above the treeline, forest by its trees; rock on steep slopes and snow above the snowline. Under water, the bed the
 // water shader looks through: sand in the shallows, then silt, darker with depth, and coral in warm shallow seas.
 const colours = Object.entries({
-	SNOW: 0xf1f3f5,
+	SNOW: 0xe9edf2,
 	ROCK: 0x8a8580,
+	ROCK1: 0x978a79, // sandstone
+	ROCK2: 0x696666, // basalt
 	SCREE: 0x9d9a93,
 	TUNDRA: 0x8a8a6c,
 	DESERT0: 0xcdb489, // sand, stony ground
@@ -37,11 +58,11 @@ const colours = Object.entries({
 	SAND1: 0xd6c79c,
 	SAND2: 0xe7dcb8,
 	MUD: 0x5f5a45,
-	FLOOR: 0x232c1d, // the shaded ground between trees
-	FOREST0: 0x192519, // canopy from afar (matched to the drawn forest close up): conifer, broadleaf, tropical, dry
-	FOREST1: 0x213117,
-	FOREST2: 0x1e3214,
-	FOREST3: 0x35371e,
+	FLOOR: 0x36422a, // the shaded ground between trees
+	FOREST0: 0x26392a, // canopy from afar (matched to the drawn forest close up): conifer, broadleaf, tropical, dry
+	FOREST1: 0x384f28,
+	FOREST2: 0x2f4c23,
+	FOREST3: 0x4e5230,
 	CORAL0: 0x8d7b5b,
 	CORAL1: 0x5f8a7d,
 	CORAL2: 0xb08a7e,
@@ -49,29 +70,62 @@ const colours = Object.entries({
 	BED8: 0xc8b68c,
 	BED40: 0x9a9474,
 	BED200: 0x5f6656,
-	LAKEBED: 0x7d7458,
-	HAZE: 0xc9d1d0 // the air the far view is seen through
+	LAKEBED: 0x7d7458
 })
 	.map(([name, c]) => `const vec3 ${name} = ${vec3(c)};`)
 	.join('\n');
 
-// The ground at a fragment, and how it looks. Needs the water library (noiseAt, resolved, uMpp) before it.
-const groundLibrary = /* glsl */ `
+const cellLibrary = /* glsl */ `
+// Cells around scattered points: x the distance to the nearest edge between two, yz the way to its point, w its number.
+vec4 cells(vec2 p) {
+	vec2 i = floor(p), f = p - i;
+	vec2 best = vec2(0.0);
+	float d1 = 9.0, d2 = 9.0, id = 0.0;
+	for (int y = -1; y <= 1; y++)
+		for (int x = -1; x <= 1; x++) {
+			vec2 o = vec2(x, y);
+			vec2 h = hash22(i + o);
+			vec2 r = o + 0.5 + 0.42 * h - f;
+			float d = dot(r, r);
+			if (d < d1) { d2 = d1; d1 = d; best = r; id = h.x; }
+			else if (d < d2) d2 = d;
+		}
+	return vec4(sqrt(d2) - sqrt(d1), best, id);
+}
+`;
+
+const paintVertex = /* glsl */ `
+in vec3 position;
+out vec2 vUV;
+void main() {
+	vUV = position.xy * 0.5 + 0.5;
+	gl_Position = vec4(position.xy, 0.0, 1.0);
+}
+`;
+
+const glslTable = (name: string, rows: readonly (readonly number[])[]) =>
+	`const vec3 ${name}[${rows.length}] = vec3[](${rows.map((r) => `vec3(${r.map((v) => v.toFixed(4)).join(', ')})`).join(', ')});`;
+
+const paintFragment = /* glsl */ `
+precision highp float;
+precision highp int;
 in vec2 vUV;
-uniform sampler2D uElev; // (size + 2)^2 heights in [0, 1] over [uLow, uHigh], border included
+layout(location = 0) out vec4 outColour;
+layout(location = 1) out vec4 outMatter;
+uniform sampler2D uElev; // (size + 2)^2 heights, metres, border included; over water, its surface
 uniform sampler2D uWet;  // r ocean, g lake (0 or 1), b sqrt(depth / 1250 m), a rain / 16 mm
 uniform sampler2D uNear; // r metres above drainage, g decimetres from a river's water; 255: far
-uniform vec4 uColor;     // the mesh's alpha, in a
-uniform float uLow;
-uniform float uHigh;
-uniform float uPixel;    // metres per tile pixel
+uniform float uPixel;    // metres per height sample
 uniform float uTrees;    // 1 on tiles that draw trees
 uniform vec2 uCorner;    // the tile's corner, metres
 uniform vec2 uWave;      // the corner modulo PERIOD, for the water library's periodic noise
 uniform vec2 uSnowline;  // snowline (m) at the tile's top and bottom edge
-uniform float uSea;      // sea level, elevation units
-uniform float uMpe;      // metres per elevation unit
+${library}
+${cellLibrary}
+${heightLibrary}
 ${colours}
+${glslTable('GROVES', GROVES)}
+${glslTable('CLEARINGS', CLEARINGS)}
 
 float sm(float t) { float u = clamp(t, 0.0, 1.0); return u * u * (3.0 - 2.0 * u); }
 float sat(float t) { return clamp(t, 0.0, 1.0); }
@@ -101,6 +155,20 @@ float vnoise(vec2 p, int salt) {
 	return clamp(0.5 + 1.4 * (top + (c + (corner(x + 1, y + 1, salt, f - 1.0) - c) * u.x - top) * u.y), 0.0, 1.0);
 }
 
+// Noise at every wavelength from 'longest' down to what a pixel can hold, about -1 to 1, finer ones a little fainter:
+// patchy however far in or out you look.
+float mosaic(vec2 m, float longest, int salt) {
+	float sum = 0.0;
+	float wavelength = longest, strength = 0.9;
+	for (int i = 0; i < 16; i++) {
+		if (wavelength < 2.5 * mpp || wavelength < 6.0) break;
+		sum += strength * (vnoise(m / wavelength + float(i) * 7.3, salt + i) - 0.5) * smoothstep(2.5, 5.0, wavelength / mpp);
+		wavelength *= 0.47;
+		strength *= 0.88;
+	}
+	return sum;
+}
+
 // vegetation.ts Ground, plus what the sea needs.
 struct Ground {
 	vec2 m;       // position, metres
@@ -108,6 +176,7 @@ struct Ground {
 	float metres; // above sea level
 	vec2 grad;    // rise over run, east and south
 	float slope;
+	float hollow; // -1 on ridges .. 1 in gullies and valley floors, at the scale of a few pixels
 	float t;      // mean annual temperature, C
 	float rain;   // mm
 	float hand;   // m above drainage
@@ -119,8 +188,15 @@ struct Ground {
 	float depth;  // m
 };
 
-float height(vec2 uv) {
-	return uLow + texture(uElev, (1.0 + uv * 256.0) / 258.0).r * (uHigh - uLow);
+// Relief is drawn stronger as pixels grow (1x to 15 m a pixel, 6x from 540), so ranges read from afar.
+float exaggeration() { return clamp(sqrt(mpp / 15.0), 1.0, 6.0); }
+
+float height(vec2 uv) { return heightAt(uElev, uv); }
+
+// How far the ground lies below the mean of four points 'reach' samples away, in units of that distance.
+float dip(vec2 uv, float h, float reach) {
+	vec2 d = vec2(reach / 256.0, 0.0);
+	return (0.25 * (height(uv + d) + height(uv - d) + height(uv + d.yx) + height(uv - d.yx)) - h) / (reach * uPixel);
 }
 
 Ground ground() {
@@ -129,20 +205,25 @@ Ground ground() {
 	g.m = uCorner + span;
 	g.w = uWave + span;
 	vec2 d = vec2(1.0 / 256.0, 0.0);
-	g.grad = vec2(height(vUV + d) - height(vUV - d), height(vUV + d.yx) - height(vUV - d.yx)) * uMpe / (2.0 * uPixel);
+	g.grad = vec2(height(vUV + d) - height(vUV - d), height(vUV + d.yx) - height(vUV - d.yx)) / (2.0 * uPixel);
 	g.slope = length(g.grad);
-	g.metres = (height(vUV) - uSea) * uMpe;
+	g.metres = height(vUV);
+	// Hollows at two scales; near the tile's edge the wider one shrinks to stay inside it, so tiles still meet.
+	float room = 256.0 * min(min(vUV.x, 1.0 - vUV.x), min(vUV.y, 1.0 - vUV.y));
+	g.hollow = clamp(exaggeration() * (4.0 * dip(vUV, g.metres, 1.0) + 5.0 * dip(vUV, g.metres, clamp(room, 1.0, 6.0))), -1.0, 1.0);
 	g.line = mix(uSnowline.x, uSnowline.y, vUV.y);
 	g.t = -6.0 + 6.5 * (g.line - max(0.0, g.metres)) / 1000.0;
 	vec4 wet = texture(uWet, vUV);
 	vec2 near = texture(uNear, vUV).rg * 255.0;
-	// Rain is dithered over 2×2 blocks (TileExporter): read at a block's middle, the filter averages it back to 4 mm.
-	g.rain = texture(uWet, (floor(vUV * 128.0) * 2.0 + 1.0) / 256.0).a * 255.0 * 16.0;
+	// Rain is dithered over 2×2 blocks (TileExporter): averaged over a sample's width, the filter evens it out to 4 mm.
+	vec2 half_ = vec2(0.5, -0.5) / 256.0;
+	g.rain = 0.25 * (texture(uWet, vUV + half_.xx).a + texture(uWet, vUV + half_.xy).a + texture(uWet, vUV + half_.yx).a + texture(uWet, vUV + half_.yy).a) * 255.0 * 16.0;
 	g.hand = near.r > 254.9 ? 1e9 : near.r;
 	g.bank = near.g > 254.9 ? 1e9 : near.g / 10.0;
-	// Snow lies up to 500 m lower on shaded north faces, in patches near its line, and not on slopes over ~40 degrees.
-	float patches = 300.0 * (vnoise(g.m / 700.0, 14) - 0.5) + 120.0 * (vnoise(g.m / 90.0, 15) - 0.5);
-	g.snow = sat((g.metres - g.line + 150.0 + 500.0 * sat(g.grad.y) + patches) / 300.0) * (1.0 - sat((g.slope - 0.9) / 0.5));
+	// Snow lies up to 500 m lower on shaded north faces, in patches near its line, gathers in hollows, and does not hold
+	// on slopes over ~40 degrees or on blown ridges.
+	float patches = 500.0 * mosaic(g.m, 3000.0, 14) + 350.0 * g.hollow;
+	g.snow = sat((g.metres - g.line + 150.0 + 500.0 * sat(g.grad.y) + patches) / 300.0) * (1.0 - sat((g.slope - 0.75) / 0.45));
 	g.water = smoothstep(0.3, 0.7, wet.r + wet.g);
 	g.lake = wet.g / max(wet.r + wet.g, 0.001);
 	g.depth = wet.b * wet.b * 1250.0;
@@ -172,77 +253,147 @@ float canopy(Ground g, bool beach, float mangal) {
 		: g.rain < grass ? open * (0.4 + 0.6 * (g.rain - dry) / (grass - dry))
 		: open + (1.0 - open) * sm((g.rain - grass) / (0.4 * grass));
 	c = max(max(c, 0.85 * riparian(g)), mangal);
+	c += 1.2 * c * (1.0 - c) * clamp(2.0 * g.grad.y, -0.5, 0.5);
 	c *= 1.0 - 0.6 * marsh(g) * (1.0 - mangal);
 	return c * sm((g.t - 1.0) / 3.0) * (1.0 - sm((g.slope - 0.7) / 0.7)) * (1.0 - sm(g.snow / 0.3));
 }
 
-// Tree cover at the spot: vegetation.ts cover(), its groves and clearings fading out on coarse pixels.
-float cover(Ground g, float c, float pixel) {
-	float detail = 1.0 - sm((pixel - 8.0) / 40.0);
-	if (c == 0.0 || detail == 0.0) return c;
-	float n = 1.3 * (0.5 * vnoise(g.m / 140.0, 1) + 0.3 * vnoise(g.m / 55.0, 2) + 0.2 * vnoise(g.m / 19.0, 20) - 0.5);
-	float clearing = sm((0.17 - 0.6 * vnoise(g.m / 260.0, 3) - 0.4 * vnoise(g.m / 90.0, 21)) / 0.06);
-	float local = sat(c + (0.25 + 1.2 * c * (1.0 - c)) * 2.0 * n) * (1.0 - 0.85 * clearing);
-	return c + (local - c) * detail;
+// Tree cover at m: vegetation.ts cover(), patterns under a few pixels across fading into their mean.
+float cover(vec2 m, float c) {
+	if (c == 0.0) return 0.0;
+	float n = 0.0;
+	for (int i = 0; i < GROVES.length(); i++) {
+		vec3 k = GROVES[i];
+		float seen = smoothstep(2.0, 5.0, k.x / mpp);
+		if (seen > 0.0) n += seen * k.y * (vnoise(m / k.x, int(k.z)) - 0.5);
+	}
+	float local = sat(c + (0.5 + 2.4 * c * (1.0 - c)) * n);
+	for (int i = 0; i < CLEARINGS.length(); i++) {
+		vec3 k = CLEARINGS[i];
+		float seen = smoothstep(3.0, 8.0, k.x / mpp);
+		if (seen > 0.0) local *= 1.0 - 0.85 * seen * sm((k.y - 0.6 * vnoise(m / k.x, int(k.z)) - 0.4 * vnoise(m / (0.35 * k.x), int(k.z) + 1)) / 0.06);
+	}
+	return local;
 }
 
-// Bare ground for the climate: desert, straw to lush grass, fen, tundra, scree.
-vec3 grassland(Ground g) {
+// Bare ground for the climate: desert, straw to lush grass, fen, tundra, scree. Hollows hold water and ridges dry out,
+// and no two stretches of country get quite the same rain, so greens and golds run through each other at every scale.
+vec3 grassland(Ground g, out float bare) {
 	float dry = dryLimit(g.t);
 	float grass = grassLimit(g.t);
 	float warm = sat((g.t - 8.0) / 12.0);
+	float rain = g.rain * (1.0 + 0.35 * mosaic(g.m, 60000.0, 40) + 0.4 * g.hollow);
 	vec3 straw = mix(STRAW0, STRAW1, warm);
-	vec3 c = g.rain < dry
-		? mix(mix(DESERT0, DESERT1, vnoise(g.m / 300.0, 3)), straw, sat((g.rain - 0.6 * dry) / (0.4 * dry)))
-		: mix(straw, mix(LUSH0, LUSH1, warm), pow(sat((g.rain - dry) / (1.6 * grass - dry)), 1.5));
+	vec3 c = rain < dry
+		? mix(mix(DESERT0, DESERT1, sat(0.5 + 0.7 * mosaic(g.m, 9000.0, 3))), straw, sat((rain - 0.6 * dry) / (0.4 * dry)))
+		: mix(straw, mix(LUSH0, LUSH1, warm), pow(sat((rain - dry) / (1.6 * grass - dry)), 1.2));
 	c = mix(c, LUSH1, 0.4 * riparian(g));
 	c = mix(c, FEN, marsh(g));
 	// Above the treeline (RENDER-012): alpine meadow, then scree towards the snowline.
-	c = mix(TUNDRA, c, sat((g.t - 0.5) / 3.0));
-	return mix(c, SCREE, sat((-3.0 - g.t) / 3.0));
+	c = mix(TUNDRA, c, sat((g.t - 0.5 + 2.0 * mosaic(g.m, 2000.0, 60)) / 3.0));
+	float stony = sat((-3.0 - g.t + 2.0 * mosaic(g.m, 1500.0, 70) - g.hollow) / 3.0);
+	bare = max(stony, sat((dry - rain) / (0.4 * dry)));
+	return mix(c, SCREE, stony);
 }
 
-// The canopy from afar: dark conifers in the cold, broadleaf green, tropical, and olive where it is dry.
+// The canopy from afar: dark conifers in the cold, broadleaf green, tropical, and olive where it is dry; stands of
+// different trees show as lighter, darker, yellower and bluer patches.
 vec3 canopyColour(Ground g) {
 	float grass = grassLimit(g.t);
-	vec3 c = mix(FOREST0, FOREST1, sat((g.t - 1.0) / 6.0));
+	float stand = mosaic(g.m, 12000.0, 90);
+	vec3 c = mix(FOREST0, FOREST1, sat((g.t - 1.0) / 6.0 + 0.4 * stand));
 	c = mix(c, FOREST2, sat((g.t - 16.0) / 5.0));
-	return mix(c, FOREST3, sat(1.0 - (g.rain - grass) / (0.5 * grass)) * sat((g.t - 10.0) / 6.0));
+	c = mix(c, FOREST3, sat(1.0 - (g.rain - grass) / (0.5 * grass)) * sat((g.t - 10.0) / 6.0));
+	float tone = mosaic(g.m, 5000.0, 110);
+	return c * (1.0 + 0.24 * tone) * (1.0 + 0.16 * stand * vec3(1.0, 0.4, -0.3));
 }
 
-// Grain a few metres across (grass tufts, crowns): gradient noise whose octaves fade in once they are a few pixels.
-float grain(Ground g) {
-	return 1.4 * (resolved(8.0) * noiseAt(g.w, 8.0) + 0.6 * resolved(4.0) * noiseAt(g.w + 17.0, 4.0));
+// Crowns seen from afar: single trees while a pixel can show them, clumps and stands of them as it grows. Turns 'wood',
+// the share of the ground they cover, into covered or bare for each, and returns how they catch the light.
+float crowns(vec2 w, inout float wood) {
+	float share = wood, tone = 1.0;
+	mat2 turn = mat2(1.0);
+	w += 5.0 * vec2(noiseAt(w, 32.0), noiseAt(w + 31.0, 32.0));
+	for (float s = 365.6; s > 7.0; s /= 2.6) {
+		turn = mat2(0.8, 0.6, -0.6, 0.8) * turn; // so the rows of cells never line up
+		float seen = resolved(s);
+		if (seen <= 0.0) break;
+		vec4 q = cells(turn * w / s);
+		bool tree = s < 10.0;
+		float here = smoothstep(0.42, 0.58, share + 0.5 * q.w * (tree ? 1.0 : 0.5));
+		if (tree) here *= max(1.0 - smoothstep(0.4, 0.55, length(q.yz)), smoothstep(0.7, 0.9, share));
+		wood = mix(wood, here, seen);
+		if (!tree) seen *= 0.6 * (1.0 - smoothstep(12.0, 40.0, s / mpp));
+		tone *= (1.0 - 0.9 * seen * dot(q.yz, turn * SUN.xy)) * (1.0 - 0.45 * seen * (1.0 - smoothstep(0.0, 0.3, q.x))) * (1.0 + 0.16 * seen * q.w);
+	}
+	return tone;
 }
 
-// Land colour, unlit, and the texture's shading.
-vec3 landColour(Ground g, out float shade) {
-	float fine = 1.0 - sat((uMpp - 2.0) / 10.0); // pixel-scale texture fades out from 2 m per pixel
+// Land colour, unlit; what it is made of (rock, stones and sand, turf, snow) for the close-up; its texture's shading.
+vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	float mangal = mangrove(g);
-	bool beach = g.metres < 4.0 && mangal < 0.5;
+	bool beach = g.metres < 4.0 && g.hand > 1.0 && mangal < 0.5 && uPixel < 200.0;
 	float t = sat((g.t + 5.0) / 30.0);
-	vec3 c = beach ? (t < 0.6 ? mix(SAND0, SAND1, t / 0.6) : mix(SAND1, SAND2, (t - 0.6) / 0.4)) : grassland(g);
-	// Close up, grass grows in patches, greener and drier.
-	c = mix(c, STRAW1, 0.3 * fine * vnoise(g.m / 12.0, 11));
+	float bare;
+	vec3 c = grassland(g, bare);
+	if (beach) c = t < 0.6 ? mix(SAND0, SAND1, t / 0.6) : mix(SAND1, SAND2, (t - 0.6) / 0.4);
 	c = mix(c, MUD, mangal);
+	// Light and dark, warm and cool patches down to a few metres.
+	float patchy = mosaic(g.m, 700.0, 130);
+	c *= 1.0 + (beach ? 0.06 : 0.15) * patchy;
+	if (!beach) c = mix(c, c * vec3(1.08, 1.0, 0.86), sat(mosaic(g.m + 50.0, 300.0, 150)));
 	// Beaches: wet sand below a wavering waterline, and a faint line of wrack where the high tide left it.
 	float lapped = 1.0 - sm((g.metres - 0.5 - 0.4 * vnoise(g.m / 30.0, 16)) / 0.3);
 	float wrack = 1.0 - sat(abs(g.metres - 1.7 - 0.5 * vnoise(g.m / 60.0, 17)) / 0.12);
-	if (beach) c *= 1.0 - 0.2 * lapped - 0.12 * wrack * sat(1.0 - uMpp / 3.0);
-	// Scree below the crags on cold slopes, speckled.
-	float rock = sat((g.slope - 0.6 + 0.25 * sat((1.0 - g.t) / 4.0)) / 0.6); // bare rock on steep faces, sooner up high
-	float scree = sm((g.slope - 0.35) / 0.25) * (1.0 - rock) * sat((6.0 - g.t) / 6.0);
-	c = mix(c, SCREE * (0.9 + 0.2 * fine * vnoise(g.m / 4.0, 18)), scree);
-	// Rock in strata: bands by height, wavering, that show from ~8 m per pixel.
-	float strata = sin(g.metres / 18.0 + 5.0 * vnoise(g.m / 500.0, 19)) * sat(1.0 - uMpp / 8.0);
-	c = mix(c, ROCK * (1.0 + 0.1 * strata), rock);
-	float wood = cover(g, canopy(g, beach, mangal), max(uMpp, uPixel));
+	if (beach) c *= 1.0 - 0.2 * lapped - 0.12 * wrack * sat(1.0 - mpp / 3.0);
+	// Gravel and wet earth along rivers.
+	float gravel = (1.0 - sm((g.bank - 2.0) / 9.0 + 0.8 * mosaic(g.m, 60.0, 170))) * (1.0 - marsh(g));
+	c = mix(c, vec3(0.5, 0.46, 0.38), 0.75 * gravel);
+
+	// Bare rock on steep faces, sooner up high and on ridges, where it shows as crags through the turf; scree below it.
+	// Coarser samples smooth slopes away, so they count for more.
+	float steep = g.slope * (1.0 + 0.1 * log2(max(1.0, uPixel / 4.0))) + 0.22 * mosaic(g.m, 1200.0, 180) - 0.16 * g.hollow;
+	float cold = sat((4.0 - g.t) / 7.0);
+	float rock = sm((steep - 0.68 + 0.25 * cold) / 0.3) * sm((g.bank - 2.0) / 12.0); // river banks are earth
+	float scree = sm((steep - 0.42 + 0.15 * cold) / 0.25) * (1.0 - rock) * (0.35 + 0.65 * cold);
+	c = mix(c, SCREE * mix(vec3(1.0), vec3(1.05, 0.98, 0.88), patchy), scree);
+	// The country's stone: grey limestone, tan sandstone, dark basalt, in regions; bedded in bands that waver.
+	float region = mosaic(g.m, 60000.0, 200);
+	vec3 stone = mix(mix(ROCK, ROCK1, sm((region - 0.02) / 0.2)), ROCK2, sm((-0.08 - region) / 0.2));
+	float beds = 0.0;
+	for (float bed = 160.0; bed > 6.0; bed *= 0.4)
+		beds += sin(6.2831853 * (g.metres / bed + 1.5 * vnoise(g.m / (12.0 * bed), 19))) * smoothstep(3.0, 7.0, bed / (mpp * max(g.slope, 0.3)));
+	stone *= 1.0 + 0.1 * beds + 0.35 * mosaic(g.m, 400.0, 210);
+	c = mix(c, stone, rock);
+	c = mix(c, c * 0.6 + TUNDRA * 0.3, 0.5 * scree * sat(mosaic(g.m, 90.0, 230)));
+
+	float open = canopy(g, beach, mangal);
+	float wood = cover(g.m, open);
+	// Woods grow up the gullies between the crags of grassy hills, where the tile is too coarse to show each tree.
+	wood = max(wood, 0.7 * sat(3.0 * g.hollow - 0.8) * sm((g.t - 2.0) / 3.0) * sm((g.rain - 0.7 * grassLimit(g.t)) / 250.0) * smoothstep(6.0, 30.0, uPixel) * (1.0 - g.snow));
 	bool trees = uTrees > 0.5;
-	// From afar, crowns fill more of the ground than their share of it (they are wider than their spacing).
-	c = trees ? mix(c, FLOOR, wood * 0.9) : mix(c, canopyColour(g), sat(1.5 * wood));
-	c = mix(c, SNOW, g.snow);
-	shade = (1.0 + 0.16 * fine * (vnoise(g.m / 40.0, 12) - 0.5))
-		* (1.0 + (0.06 + (trees ? 0.0 : 0.14 * wood)) * fine * grain(g));
+	shade = 1.0;
+	if (open > 0.0 || wood > 0.0) {
+		// A wood stands above the meadows: its sunward edge is bright, and its shadow falls to the south-east.
+		float reach = max(14.0, 1.5 * mpp);
+		float sunward = cover(g.m - 0.7 * reach, open);
+		float edge = clamp(sunward - wood, -0.6, 0.6) * smoothstep(120.0, 20.0, mpp);
+		shade *= 1.0 - (trees ? 0.15 : 0.55) * max(edge, 0.0) + 0.5 * max(-edge, 0.0);
+		float crowned = sat(1.5 * wood);
+		if (!trees) {
+			float tone = crowns(g.w, crowned);
+			shade *= mix(1.0, 1.15 * tone, crowned);
+		}
+		// From afar, crowns fill more of the ground than their share of it (they are wider than their spacing).
+		c = trees ? mix(c, FLOOR, 0.85 * wood) : mix(c, canopyColour(g), crowned);
+	}
+	// Crowns, tufts and clods too small to draw one by one: a grain that is always a few pixels across.
+	float grain = 0.0;
+	for (float w = 64.0; w >= 2.0; w *= 0.5) grain += resolved(w) * (1.0 - smoothstep(14.0, 40.0, w / mpp)) * noiseAt(g.w + w, w);
+	shade *= 1.0 + 0.22 * (1.0 - g.snow) * grain;
+	c = mix(c, SNOW * (1.0 + 0.05 * patchy), g.snow);
+	float loose = max(beach ? 1.0 : bare, max(scree, gravel));
+	matter = vec4(rock, loose, 1.0 - max(rock, loose), g.snow) * vec4(vec3(1.0 - g.snow), 1.0);
 	return c;
 }
 
@@ -254,7 +405,7 @@ vec3 bedColour(Ground g) {
 	// Coral heads and sand channels in warm shallow seas.
 	float reef = sat((-6.0 + 6.5 * g.line / 1000.0 - 21.0) / 2.0) * (1.0 - sat((d - 20.0) / 20.0));
 	if (reef > 0.0) {
-		float fine = 1.0 - sat((uMpp - 2.0) / 10.0);
+		float fine = 1.0 - sat((mpp - 2.0) / 10.0);
 		float spots = sat((0.6 * vnoise(vec2(g.m.x + 0.6 * g.m.y, g.m.y - 0.6 * g.m.x) / 16.0, 5)
 			+ 0.4 * vnoise(g.m / 5.3, 13) - 0.42) / 0.2) * fine + 0.5 * (1.0 - fine);
 		vec3 coral = mix(mix(CORAL0, CORAL1, vnoise(g.m / 40.0, 6)), CORAL2, vnoise(g.m / 9.0, 8) * 0.5);
@@ -263,77 +414,181 @@ vec3 bedColour(Ground g) {
 	return mix(c, LAKEBED, g.lake);
 }
 
-// Sunlight from the north-west, 45 degrees up. Relief is exaggerated as the view widens (1x at 15 m per pixel, at
-// most 6x from 540), smoothly, so ranges read from afar without the small hills turning to crumpled paper; the
-// contrast grows with height (RENDER-011), soft on the plains and crisp on the peaks.
+// Sunlight from the north-west, 45 degrees up, with the sky's light on slopes that face away and shade gathering in
+// hollows. Contrast grows with height (RENDER-011): soft on the plains, crisp on the peaks.
 float light(Ground g) {
-	vec3 n = normalize(vec3(-g.grad * clamp(sqrt(uMpp / 30.0), 1.0, 6.0), 1.0));
-	float l = 0.35 + 0.85 * max(0.0, dot(n, SUN));
-	return 0.95 + (l - 0.95) * (0.8 + 0.5 * sat(g.metres / 2500.0));
+	vec3 n = normalize(vec3(-g.grad * exaggeration(), 1.0));
+	float l = 0.42 + 0.16 * n.z + 0.6 * max(0.0, dot(n, SUN));
+	return 0.95 + (l - 0.95) * (0.85 + 0.4 * sat(g.metres / 2500.0)) - 0.2 * g.hollow;
 }
 
-// Aerial perspective (RENDER-010): from afar the ground is seen through more air, lighter and softer.
-vec3 aerial(vec3 c) {
-	return mix(c, HAZE, 0.18 * smoothstep(30.0, 800.0, uMpp));
-}
-
-vec3 colourAt(Ground g) {
+void main() {
+	mpp = 0.5 * uPixel; // two painted pixels to a height sample
+	Ground g = ground();
 	float shade = 1.0;
-	vec3 land = g.water < 0.999 ? landColour(g, shade) : vec3(0.0);
+	outMatter = vec4(0.0, 1.0, 0.0, 0.0);
+	vec3 land = g.water < 0.999 ? landColour(g, outMatter, shade) : vec3(0.0);
 	vec3 c = g.water > 0.001 ? mix(land, bedColour(g), g.water) : land;
-	float l = light(g);
-	// Snow in shadow takes the blue of the sky.
-	c = mix(c, c * vec3(0.82, 0.9, 1.08), g.snow * sat((1.0 - l) / 0.5));
-	return c * mix(shade, 1.0, g.water) * l;
+	float l = g.water > 0.5 ? 0.95 : light(g);
+	// Shadow is lit by the sky: cooler, bluest on snow.
+	float dark = sat((0.95 - l) / 0.6);
+	c *= l * mix(1.0, shade, 1.0 - g.water) * mix(vec3(1.0), vec3(0.84, 0.94, 1.14), dark * mix(0.45, 1.0, g.snow));
+	// Bright snow rolls off instead of burning out.
+	c = min(c, 0.82) + 0.16 * (1.0 - exp(-max(c - 0.82, 0.0) / 0.16));
+	outColour = vec4(c, 1.0);
 }
 `;
 
-const vertex = /* glsl */ `#version 300 es
-in vec2 aPosition;
-in vec2 aUV;
+/** What a tile's mesh draws: part of a tile, morphing from an older coarser one while it is new. */
+const patchVertex = /* glsl */ `
+precision highp float;
+precision highp int;
+in vec3 aGrid; // across and down the patch, 0 to 1; 1 on the skirt that hides cracks between tiles
+uniform sampler2D uElev;
+uniform sampler2D uElevOld;
+uniform vec4 uPatch;  // east, south (metres from the point looked at) and width of the patch; the tile's pixel, metres
+uniform vec3 uRect;   // the patch in its tile: corner and width, 0 to 1
+uniform vec3 uRectOld; // the tile in the older tile
+uniform float uFade;  // 0 all older tile .. 1 all this one
+uniform float uFoot;  // where the map ends, down the tile
 out vec2 vUV;
-uniform mat3 uProjectionMatrix;
-uniform mat3 uWorldTransformMatrix;
-uniform mat3 uTransformMatrix;
+${heightLibrary}
+${placeLibrary}
 void main() {
-	mat3 mvp = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix;
-	gl_Position = vec4((mvp * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
-	vUV = aUV;
+	vUV = uRect.xy + aGrid.xy * uRect.z;
+	float down = min(vUV.y, uFoot);
+	vec2 p = uPatch.xy + vec2(aGrid.x, (down - uRect.y) / uRect.z) * uPatch.z;
+	vUV.y = down;
+	float h = heightAt(uElev, vUV);
+	if (uFade < 1.0) h = mix(heightAt(uElevOld, uRectOld.xy + vUV * uRectOld.z), h, uFade);
+	gl_Position = place(p, h - aGrid.z * (6.0 * uPatch.w + 2.0));
+#ifdef SEA
+	gl_Position = lifted(gl_Position, uPatch.w * uLift); // over the bed, also where tiles meet
+#endif
 }
 `;
 
-const landFragment = /* glsl */ `#version 300 es
-out vec4 finalColor;
+const landFragment = /* glsl */ `
+precision highp float;
+precision highp int;
+in vec2 vUV;
+out vec4 outColour;
+uniform sampler2D uPaint;
+uniform sampler2D uPaintOld;
+uniform sampler2D uMatter;
+uniform vec3 uRectOld;
+uniform float uFade;
+uniform float uMpp;
+uniform float uClose; // 1 on the finest tiles, which carry what the ground is made of
+uniform vec2 uWave;
+uniform vec4 uPatch;
 ${library}
-${groundLibrary}
+${cellLibrary}
+${airLibrary}
+
+// The ground's grain from about half a metre a pixel inwards (RENDER-015), as a slope to light and a tone.
+vec3 closeUp(vec3 c, vec4 k, vec2 w) {
+	vec2 bump = vec2(0.0);
+	float tone = 1.0;
+	if (k.r > 0.02) {
+		// Rock: blocks within blocks, each face tilted its own way, dark cracks between.
+		for (float s = 9.0; s > 0.2; s *= 0.37) {
+			float seen = resolved(s) * k.r;
+			if (seen <= 0.0) break;
+			vec4 q = cells((w + 1.5 * vec2(noiseAt(w, 4.0), noiseAt(w + 31.0, 4.0))) / s * vec2(1.0, 0.72));
+			bump += seen * 0.75 * vec2(q.w, fract(q.w * 7.7) * 2.0 - 1.0);
+			tone *= 1.0 - seen * 0.35 * (1.0 - smoothstep(0.0, max(0.07, 1.5 * mpp / s), q.x)) * step(-0.3, q.w);
+		}
+		tone *= 1.0 + k.r * 0.35 * noiseAt(w, 1.0) * resolved(1.0);
+		c = mix(c, c * vec3(0.93, 0.98, 0.84), k.r * smoothstep(0.1, 0.4, noiseAt(w, 2.0)) * resolved(2.0)); // lichen
+	}
+	if (k.g > 0.02) {
+		// Stones and shingle of a few sizes, scattered over grit and sand.
+		for (float s = 0.9; s > 0.08; s *= 0.45) {
+			float seen = resolved(s) * k.g;
+			if (seen <= 0.0) break;
+			vec4 q = cells(w / s);
+			float r = 0.16 + 0.24 * fract(q.w * 9.7);
+			float stone = step(0.1, q.w) * (1.0 - smoothstep(0.75 * r, r, length(q.yz)));
+			bump += seen * stone * 1.6 * q.yz / r * 0.5;
+			tone *= 1.0 + seen * stone * 0.3 * (q.w - 0.4);
+		}
+		tone *= 1.0 + k.g * 0.3 * (noiseAt(w, 0.25) * resolved(0.25) + noiseAt(w, 1.0) * resolved(1.0));
+	}
+	if (k.b > 0.02) {
+		// Turf: tussocks, then blades combed by the wind, bare earth between them, flowers in the green.
+		for (float s = 4.0; s > 0.2; s *= 0.5) bump += k.b * 0.9 * resolved(s) * vec2(noiseAt(w, s), noiseAt(w + 47.0, s));
+		float lean = 0.8 * noiseAt(w, 8.0);
+		vec2 along = vec2(cos(lean + 0.4), sin(lean + 0.4));
+		vec2 blade = vec2(dot(w, along) * 0.22, dot(w, vec2(-along.y, along.x)));
+		tone *= 1.0 + k.b * (0.7 * noiseAt(blade, 0.25) * resolved(0.25) + 0.7 * noiseAt(blade + 9.0, 0.125) * resolved(0.125) + 0.35 * noiseAt(w, 1.0) * resolved(1.0));
+		float green = smoothstep(0.02, 0.09, c.g - c.r);
+		c = mix(c, c * vec3(1.18, 1.12, 0.85), k.b * 0.6 * smoothstep(0.05, 0.4, noiseAt(w + 5.0, 2.0)) * resolved(2.0));
+		vec4 q = cells(w / 0.7);
+		float size = 0.3 + 0.35 * fract(q.w * 7.3);
+		float tuft = step(-0.35, q.w) * (1.0 - smoothstep(0.3 * size, size, length(q.yz))) * resolved(0.7) * k.b;
+		bump += 0.9 * tuft * q.yz;
+		tone *= 1.0 + tuft * (0.18 + 0.2 * q.w) - 0.06 * resolved(0.7) * k.b;
+		vec2 i = floor(w / 0.8);
+		vec2 h = hash22(i);
+		float bloom = green * k.b * step(0.55, h.x) * smoothstep(0.1, 0.35, noiseAt(w, 16.0)) * resolved(0.4);
+		float petal = smoothstep(0.1, 0.05, length(w / 0.8 - i - 0.5 - 0.35 * h.yx));
+		c = mix(c, h.y > 0.3 ? vec3(0.92, 0.88, 0.7) : h.y > -0.3 ? vec3(0.9, 0.75, 0.22) : vec3(0.62, 0.45, 0.75), bloom * petal);
+	}
+	if (k.a > 0.02) {
+		// Snow: wind-packed ripples and drifts.
+		vec2 across = vec2(dot(w, vec2(0.92, 0.39)), 0.3 * dot(w, vec2(-0.39, 0.92)));
+		for (float s = 8.0; s > 0.3; s *= 0.5) bump += k.a * 0.22 * resolved(s) * vec2(0.92, 0.39) * noiseAt(across, s);
+	}
+	return c * tone * (1.0 + 0.62 * dot(bump, SUN.xy));
+}
+
 void main() {
-	finalColor = vec4(aerial(min(colourAt(ground()), 1.0)), 1.0) * uColor.a;
+	mpp = vMpp;
+	vec3 c = texture(uPaint, vUV).rgb;
+	if (uFade < 1.0) c = mix(texture(uPaintOld, uRectOld.xy + vUV * uRectOld.z).rgb, c, uFade);
+	float close = uClose * (1.0 - smoothstep(0.35, 0.9, mpp));
+	if (close > 0.0) c = mix(c, closeUp(c, texture(uMatter, vUV), uWave + vUV * 256.0 * uPatch.w), close);
+	outColour = vec4(air(c, uMpp), 1.0);
 }
 `;
 
 // The sea and lakes, over the land (and the rivers running into them).
-const waterFragment = /* glsl */ `#version 300 es
-out vec4 finalColor;
+const seaFragment = /* glsl */ `
+precision highp float;
+precision highp int;
+in vec2 vUV;
+out vec4 outColour;
+uniform sampler2D uWet;
+uniform sampler2D uPaint; // the bed
+uniform vec2 uWave;
+uniform vec4 uPatch;
+uniform float uMpp;
 ${library}
-${groundLibrary}
+${airLibrary}
 ${waveSum(waveTable())}
 void main() {
-	Ground g = ground();
-	if (g.water < 0.004) discard;
-	float lake = g.lake;
-	float depth = g.depth;
-	vec2 m = g.w;
+	mpp = vMpp;
+	view = normalize(vView);
+	vec4 wet = texture(uWet, vUV);
+	float water = smoothstep(0.3, 0.7, wet.r + wet.g);
+	if (water < 0.004) discard;
+	float lake = wet.g / max(wet.r + wet.g, 0.001);
+	float depth = wet.b * wet.b * 1250.0;
+	vec2 m = uWave + vUV * 256.0 * uPatch.w;
 
 	// Wind: drifting slicks on the sea, gusts (cat's paws) sweeping across lakes.
-	float slick = noiseAt(m + WIND * uDrift, 8192.0) + 0.5 * noiseAt(m + WIND * uDrift * 1.4, 4096.0);
+	float slick = resolved(8192.0) * noiseAt(m + WIND * uDrift, 8192.0) + 0.5 * resolved(4096.0) * noiseAt(m + WIND * uDrift * 1.4, 4096.0);
 	float gust = 0.3 + 1.1 * clamp(noiseAt(m - WIND * uTime * 5.0, 512.0) + noiseAt(m - WIND * uDrift, 4096.0) + 0.5, 0.0, 1.0);
 	float hidden;
 	vec2 slope = waveSlope(m, lake, gust, hidden);
 	vec3 n = normalize(vec3(-slope, 1.0));
 	float roughness = 0.0012 + hidden * (1.0 + 0.5 * slick * (1.0 - lake));
 
-	vec3 bed = bedColour(g) * light(g) * (1.0 + 0.9 * caustics(m) * exp(-depth / 3.0) * (1.0 - 0.6 * lake));
+	vec3 bed = texture(uPaint, vUV).rgb * (1.0 + 0.9 * caustics(m) * exp(-depth / 3.0) * (1.0 - 0.6 * lake));
 	vec3 extinction = mix(vec3(2.5, 9.0, 18.0), vec3(1.6, 4.0, 5.5), lake);
+	// Tilted, the light's way through the water is longer.
+	extinction *= max(view.z, 0.35);
 	vec3 deep = mix(vec3(0.07, 0.22, 0.34), vec3(0.1, 0.25, 0.28), lake);
 	vec3 colour = shadeWater(bed, depth, extinction, deep, n, roughness) * (1.0 + 0.05 * slick * (1.0 - lake));
 	// Water roughened by waves too small to draw reflects more sky: gusts read as drifting lighter patches.
@@ -341,7 +596,7 @@ void main() {
 
 	// Shore: the water's edge laps up and down the beach; on the sea, breaking waves roll in over the shallows.
 	// Both scale with the pixel size (up to 8x) so they stay visible and moving when zoomed out.
-	float grow = clamp(uMpp / 1.5, 1.0, 8.0);
+	float grow = clamp(mpp / 1.5, 1.0, 8.0);
 	float lap = (0.2 + 0.14 * sin(uTime * 0.9 + noiseAt(m, 64.0) * 7.0)) * (1.0 - 0.55 * lake) * grow;
 	float swash = smoothstep(lap, 0.0, depth) * (1.0 - 0.4 * lake);
 	float b = fract(depth / (1.1 * grow) + uTime / 6.0 + noiseAt(m, 128.0) * 1.5);
@@ -351,149 +606,150 @@ void main() {
 	float whitecap = smoothstep(0.25, 0.36, length(slope)) * (1.0 - lake);
 	float foam = clamp((swash + surf + whitecap) * foamTexture(m), 0.0, 1.0);
 	colour = mix(colour, FOAM, foam * 0.9);
-
-	finalColor = vec4(aerial(colour), 1.0) * g.water * uColor.a;
+	outColour = vec4(air(colour, uMpp), 1.0) * water;
 }
 `;
 
-// GLSL ES 3.00 (WebGL 2) for integer hashing; Pixi compiles shaders without a version line as WebGL 1's.
-const program = (fragment: string) => ({
-	vertex,
-	fragment,
-	preferredFragmentPrecision: 'highp' as const
-});
-const landProgram = program(landFragment);
-const waterProgram = program(waterFragment);
-/** The terrain shaders, for warming up (MapRenderer). */
-export const terrainPrograms = [landProgram, waterProgram];
+const material = (
+	vertexShader: string,
+	fragmentShader: string,
+	uniforms: Record<string, IUniform>,
+	options = {}
+) =>
+	new RawShaderMaterial({ glslVersion: GLSL3, vertexShader, fragmentShader, uniforms, ...options });
 
-/** A tile's fields as texture data: see tileMeshes. Pure, so it can run in a worker. */
-export interface TileData {
-	/** (size + 2)^2 half floats: elevation, border included, scaled to [0, 1] over [low, high]. */
-	elev: Uint16Array;
-	/** RGBA per pixel: ocean, lake (255 or 0, so filtering gives smooth shores), √(depth / 1,250 m), rain / 16 mm. */
-	wet: Uint8Array;
-	/** RG per pixel: metres above the nearest river or lake, decimetres from a river's water (255: far). */
-	near: Uint8Array;
-	low: number;
-	high: number;
+/** Uniforms of one patch, set by TileLayer for each draw; land and sea share them. */
+export const patchUniforms = (shared: Shared) => ({
+	...shared,
+	uElev: { value: null as DataTexture | null },
+	uElevOld: { value: null as DataTexture | null },
+	uWet: { value: null as DataTexture | null },
+	uPaint: { value: null as unknown },
+	uPaintOld: { value: null as unknown },
+	uMatter: { value: null as unknown },
+	uPatch: { value: [0, 0, 0, 0] },
+	uRect: { value: [0, 0, 1] },
+	uRectOld: { value: [0, 0, 1] },
+	uFade: { value: 1 },
+	uFoot: { value: 1 },
+	uClose: { value: 0 },
+	uWave: { value: [0, 0] }
+});
+
+/** The land's and the sea's materials for one patch. */
+export const patchMaterials = (uniforms: ReturnType<typeof patchUniforms>) =>
+	[
+		material(patchVertex, landFragment, uniforms, { side: 2 }),
+		material(patchVertex, seaFragment, uniforms, {
+			defines: { SEA: '' },
+			transparent: true,
+			premultipliedAlpha: true,
+			blending: 1,
+			depthWrite: false
+		})
+	] as const;
+
+/** Paints tiles: draw a full-screen triangle with it into the target tileTextures made. */
+export const paintMaterial = () =>
+	material(
+		paintVertex,
+		paintFragment,
+		{
+			uElev: { value: null },
+			uWet: { value: null },
+			uNear: { value: null },
+			uPixel: { value: 1 },
+			uTrees: { value: 0 },
+			uCorner: { value: [0, 0] },
+			uWave: { value: [0, 0] },
+			uSnowline: { value: [0, 0] },
+			uTime: { value: 0 },
+			uDrift: { value: 0 },
+			uFlow: { value: 0 },
+			uMpp: { value: 1 }
+		},
+		{ depthTest: false, depthWrite: false }
+	);
+
+/** A tile's fields as textures, and the picture painted from them. */
+export interface TileTextures {
+	elev: DataTexture;
+	wet: DataTexture;
+	near: DataTexture;
+	/** Colour, and on the finest tiles what the ground is made of (rock, stones, turf, snow). */
+	paint: WebGLRenderTarget;
 	/** Any sea or lake on the tile. */
 	water: boolean;
 }
 
-const f32 = new Float32Array(1);
-const u32 = new Uint32Array(f32.buffer);
-
-/** IEEE half-float bits of `v` in [0, 1], rounded (values under 2^-14 become 0). */
-export function toHalf(v: number): number {
-	f32[0] = v;
-	const x = u32[0];
-	const e = ((x >> 23) & 0xff) - 112;
-	return e <= 0 ? 0 : ((e << 10) | ((x & 0x7fffff) >> 13)) + ((x >> 12) & 1);
+/** Packs per-pixel fields for the shaders: RGBA ocean, lake (255 or 0, so filtering gives smooth shores), depth, rain. */
+export function packWet(tile: TerrainTile): Uint8Array<ArrayBuffer> {
+	const wet = new Uint8Array(tile.cover.length * 4);
+	tile.cover.forEach((cover, p) =>
+		wet.set([cover === 1 ? 255 : 0, cover === 2 ? 255 : 0, tile.depth[p], tile.rain[p]], p * 4)
+	);
+	return wet;
 }
 
-/** The textures' data for a decoded tile. */
-export function tileData(tile: TerrainTile, map: MapInfo): TileData {
-	const size = map.tileSize;
-	let low = Infinity;
-	let high = -Infinity;
-	for (const e of tile.elevation) {
-		if (e < low) low = e;
-		if (e > high) high = e;
-	}
-	const scale = 1 / (high - low || 1);
-	const elev = new Uint16Array(tile.elevation.length);
-	for (let i = 0; i < elev.length; i++) elev[i] = toHalf((tile.elevation[i] - low) * scale);
-	const wet = new Uint8Array(size * size * 4);
-	const near = new Uint8Array(size * size * 2);
-	let water = false;
-	for (let j = 0; j < size; j++)
-		for (let i = 0; i < size; i++) {
-			const p = j * size + i;
-			wet[p * 4] = tile.cover[p] === 1 ? 255 : 0;
-			wet[p * 4 + 1] = tile.cover[p] === 2 ? 255 : 0;
-			wet[p * 4 + 2] = tile.depth[p];
-			wet[p * 4 + 3] = tile.rain[p];
-			near[p * 2] = tile.hand[p];
-			near[p * 2 + 1] = tile.bank[p];
-			water ||= tile.cover[p] !== 0;
-		}
-	return { elev, wet, near, low, high, water };
-}
-
-const texture = (
-	resource: Uint16Array | Uint8Array,
+function data(
+	pixels: Float32Array<ArrayBuffer> | Uint8Array<ArrayBuffer>,
 	size: number,
-	format: 'r16float' | 'rgba8unorm' | 'rg8unorm'
-) =>
-	new BufferImageSource({
-		resource,
-		width: size,
-		height: size,
-		format,
-		alphaMode: 'no-premultiply-alpha',
-		scaleMode: 'linear'
-	});
+	format: PixelFormat,
+	type: TextureDataType
+): DataTexture {
+	const texture = new DataTexture(pixels, size, size, format, type);
+	if (type !== FloatType) texture.magFilter = texture.minFilter = LinearFilter;
+	texture.needsUpdate = true;
+	return texture;
+}
 
-/**
- * Tile (z, x, y)'s land mesh and, if it has sea or lake, its water mesh: quads over its square of the map sharing one
- * geometry and the tile's textures. Free them with destroyTile.
- */
-export function tileMeshes(
-	clock: WaterClock,
-	data: TileData,
+/** A tile's textures; its picture is still to be painted. */
+export function tileTextures(tile: TerrainTile, map: MapInfo, finest: boolean): TileTextures {
+	const size = map.tileSize;
+	const near = new Uint8Array(size * size * 2);
+	for (let p = 0; p < size * size; p++) near.set([tile.hand[p], tile.bank[p]], p * 2);
+	const paint = new WebGLRenderTarget(PAINT, PAINT, {
+		count: finest ? 2 : 1,
+		depthBuffer: false,
+		generateMipmaps: true,
+		minFilter: LinearMipmapLinearFilter,
+		anisotropy: 4
+	});
+	return {
+		elev: data(tile.elevation, size + 2, RedFormat, FloatType),
+		wet: data(packWet(tile), size, RGBAFormat, UnsignedByteType),
+		near: data(near, size, RGFormat, UnsignedByteType),
+		paint,
+		water: tile.cover.some((c) => c !== 0)
+	};
+}
+
+/** Points a paintMaterial at tile (z, x, y). */
+export function aimPaint(
+	paint: RawShaderMaterial,
+	textures: TileTextures,
 	map: MapInfo,
 	z: number,
 	x: number,
 	y: number
-): Mesh<Geometry, Shader>[] {
+): void {
 	const size = map.width / 2 ** z;
-	const metresPerUnit = map.kilometresPerUnit * 1000;
-	const [x0, y0] = [x * size, y * size];
-	const pixel = (size / map.tileSize) * metresPerUnit;
-	const { height, snowlineNorth: north, snowlineSouth: south } = map;
-	const snowline = (mapY: number) => north + ((south - north) * mapY) / height;
-	const tile = new UniformGroup({
-		uLow: { value: data.low, type: 'f32' },
-		uHigh: { value: data.high, type: 'f32' },
-		uPixel: { value: pixel, type: 'f32' },
-		uTrees: { value: pixel < TREE_PIXEL ? 1 : 0, type: 'f32' },
-		uCorner: { value: [x0 * metresPerUnit, y0 * metresPerUnit], type: 'vec2<f32>' },
-		// The corner reduced modulo PERIOD in double precision.
-		uWave: {
-			value: [(x0 * metresPerUnit) % PERIOD, (y0 * metresPerUnit) % PERIOD],
-			type: 'vec2<f32>'
-		},
-		uSnowline: { value: [snowline(y0), snowline(y0 + size)], type: 'vec2<f32>' },
-		uSea: { value: map.seaLevel, type: 'f32' },
-		uMpe: { value: map.metresPerElevation, type: 'f32' }
-	});
-	const geometry = new Geometry({
-		attributes: {
-			aPosition: [x0, y0, x0 + size, y0, x0 + size, y0 + size, x0, y0 + size],
-			aUV: [0, 0, 1, 0, 1, 1, 0, 1]
-		},
-		indexBuffer: [0, 1, 2, 0, 2, 3]
-	});
-	const resources = {
-		uElev: texture(data.elev, map.tileSize + 2, 'r16float'),
-		uWet: texture(data.wet, map.tileSize, 'rgba8unorm'),
-		uNear: texture(data.near, map.tileSize, 'rg8unorm'),
-		tile,
-		water: clock.uniforms
-	};
-	return (data.water ? [landProgram, waterProgram] : [landProgram]).map(
-		(gl) => new Mesh({ geometry, shader: Shader.from({ gl, resources }) })
-	);
+	const metres = map.kilometresPerUnit * 1000;
+	const pixel = (size / map.tileSize) * metres;
+	const u = paint.uniforms;
+	u.uElev.value = textures.elev;
+	u.uWet.value = textures.wet;
+	u.uNear.value = textures.near;
+	u.uPixel.value = pixel;
+	u.uTrees.value = pixel < TREE_PIXEL ? 1 : 0;
+	u.uCorner.value = [x * size * metres, y * size * metres];
+	u.uWave.value = wave(x * size * metres, y * size * metres);
+	u.uSnowline.value = [snowline(map, y * size), snowline(map, (y + 1) * size)];
 }
 
-/** Frees what tileMeshes made, textures included. */
-export function destroyTile(meshes: Mesh<Geometry, Shader>[]): void {
-	const { uElev, uWet, uNear } = meshes[0].shader!.resources;
-	for (const t of [uElev, uWet, uNear]) (t as BufferImageSource).destroy();
-	meshes[0].geometry.destroy();
-	for (const m of meshes) {
-		m.shader?.destroy();
-		m.destroy();
-	}
-}
+/** A corner reduced modulo PERIOD in double precision. */
+export const wave = (x: number, y: number) => [x % PERIOD, y % PERIOD];
+
+/** Height of the permanent snowline (m) at map row `y`. */
+export const snowline = (map: MapInfo, y: number) =>
+	map.snowlineNorth + ((map.snowlineSouth - map.snowlineNorth) * y) / map.height;

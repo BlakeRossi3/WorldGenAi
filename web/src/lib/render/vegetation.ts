@@ -29,6 +29,8 @@ export interface Ground {
 	metres: number;
 	/** Rise over run. */
 	slope: number;
+	/** Rise over run southwards: positive on slopes facing north. */
+	south: number;
 	/** Snow cover, 0–1. */
 	snow: number;
 }
@@ -44,7 +46,8 @@ export const Shape = {
 	umbrella: 6, // flat-topped and wide: acacia, stone pine
 	palm: 7, // feathered fronds that arch and droop
 	shrub: 8,
-	datePalm: 9 // many stiff fronds
+	datePalm: 9, // many stiff fronds
+	boulder: 10
 } as const;
 
 interface Species {
@@ -96,7 +99,7 @@ function mangrove(g: Ground): number {
 }
 
 /** Sand at the water's edge (not where mangroves grow). */
-const beach = (g: Ground) => g.water === 0 && g.metres < 4 && mangrove(g) < 0.5;
+const beach = (g: Ground) => g.water === 0 && g.metres < 4 && g.hand > 1 && mangrove(g) < 0.5;
 
 // Species by region, from forestry and ecology references (D-022): tall dark spires in the cold north, broad domes in
 // temperate forest, cypress, olive and stone pine where it is warm and dry, palms on warm coasts and at desert water,
@@ -279,7 +282,7 @@ const species: Species[] = [
 		shape: Shape.shrub,
 		radius: [0.7, 1.8],
 		height: [1, 3],
-		colour: 0x4f5733,
+		colour: 0x626b42,
 		niche: (g) =>
 			(0.03 + 2 * (1 - smooth((g.rain - dryLimit(g.t)) / (grassLimit(g.t) - dryLimit(g.t))))) *
 			(1 - 0.8 * riparian(g))
@@ -338,21 +341,22 @@ function readGround(
 	const c = (j + 1) * n + i + 1;
 	const p = j * size + i;
 	const e = tile.elevation;
-	const k = map.metresPerElevation / (2 * pixel);
+	const k = 1 / (2 * pixel);
 	const dx = (e[c + 1] - e[c - 1]) * k;
 	const dy = (e[c + n] - e[c - n]) * k;
 	g.x = x0 + (i + 0.5) * pixel;
 	g.y = y0 + (j + 0.5) * pixel;
 	g.water = tile.cover[p];
-	g.metres = (e[c] - map.seaLevel) * map.metresPerElevation;
+	g.metres = e[c];
 	g.slope = Math.sqrt(dx * dx + dy * dy);
+	g.south = dy;
 	g.t = temperature(line, g.metres);
 	g.rain = tile.rain[p] * 16;
 	g.hand = tile.hand[p] === 255 ? Infinity : tile.hand[p];
 	g.bank = tile.bank[p] === 255 ? Infinity : tile.bank[p] / 10;
 	// Snow lies up to 500 m lower on shaded north faces, and not on cliffs.
 	g.snow =
-		clamp((g.metres - line + 150 + 500 * clamp(dy)) / 300) * (1 - clamp((g.slope - 0.9) / 0.5));
+		clamp((g.metres - line + 150 + 500 * clamp(dy)) / 300) * (1 - clamp((g.slope - 0.75) / 0.45));
 	return g;
 }
 
@@ -367,6 +371,7 @@ export const ground = (): Ground => ({
 	bank: 0,
 	metres: 0,
 	slope: 0,
+	south: 0,
 	snow: 0
 });
 
@@ -389,6 +394,7 @@ export function canopy(g: Ground): number {
 				: open + (1 - open) * smooth((g.rain - grass) / (0.4 * grass));
 	const mangal = mangrove(g);
 	c = Math.max(c, 0.85 * riparian(g), mangal);
+	c += 1.2 * c * (1 - c) * Math.min(0.5, Math.max(-0.5, 2 * g.south)); // shaded slopes keep their water
 	c *= 1 - 0.6 * marsh(g) * (1 - mangal);
 	return (
 		c *
@@ -398,33 +404,56 @@ export function canopy(g: Ground): number {
 	);
 }
 
+/** Patterns that thicken and thin the woods, from thickets to whole regions: size (m), strength, salt. */
+export const GROVES = [
+	[19, 0.26, 20],
+	[55, 0.39, 2],
+	[140, 0.65, 1],
+	[380, 0.6, 22],
+	[1000, 0.6, 23],
+	[2700, 0.6, 24],
+	[7300, 0.55, 25],
+	[20000, 0.5, 26]
+] as const;
+/** Clearings and meadows: size (m), how common, salt. */
+export const CLEARINGS = [
+	[260, 0.17, 3],
+	[2100, 0.27, 27]
+] as const;
+
 /**
- * Tree cover at the spot: `canopy` scattered into denser and thinner patches (groves on grassland and savanna, thickets
- * and thinner stands in forest) and opened by occasional clearings, a pattern that fades back to the mean on pixels
- * coarser than a few tens of metres (`pixel`, metres), where it could only alias.
+ * Tree cover at the spot: `canopy` scattered into denser and thinner patches at every scale (groves on grassland and
+ * savanna, thickets and thinner stands in forest) and opened by clearings and meadows. The shader's cover() is the same.
  */
-function cover(g: Ground, pixel: number): number {
+function cover(g: Ground): number {
 	const c = canopy(g);
-	const detail = 1 - smooth((pixel - 8) / 40);
-	if (c === 0 || detail === 0) return c;
-	const n =
-		1.3 *
-		(0.5 * noise(g.x / 140, g.y / 140, 1) +
-			0.3 * noise(g.x / 55, g.y / 55, 2) +
-			0.2 * noise(g.x / 19, g.y / 19, 20) -
-			0.5);
-	const clearing = smooth(
-		(0.17 - 0.6 * noise(g.x / 260, g.y / 260, 3) - 0.4 * noise(g.x / 90, g.y / 90, 21)) / 0.06
-	);
-	const local = clamp(c + (0.25 + 1.2 * c * (1 - c)) * 2 * n) * (1 - 0.85 * clearing);
-	return c + (local - c) * detail;
+	if (c === 0) return 0;
+	let n = 0;
+	for (const [size, strength, salt] of GROVES)
+		n += strength * (noise(g.x / size, g.y / size, salt) - 0.5);
+	let local = clamp(c + (0.5 + 2.4 * c * (1 - c)) * n);
+	for (const [size, common, salt] of CLEARINGS)
+		local *=
+			1 -
+			0.85 *
+				smooth(
+					(common -
+						0.6 * noise(g.x / size, g.y / size, salt) -
+						0.4 * noise(g.x / (0.35 * size), g.y / (0.35 * size), salt + 1)) /
+						0.06
+				);
+	return local;
 }
+
+/** Share of the ground's lattice points where a boulder lies: many on scree and among crags, a few on cold open ground. */
+const boulders = (g: Ground) =>
+	(0.004 + 0.02 * smooth((4 - g.t) / 8) + 0.16 * band(g.slope, 0.35, 0.6, 0.9, 1.3)) * (1 - g.snow);
 
 /** Metres between neighbouring points of the lattice trees grow on. */
 const SPACING = 3.2;
 
 /** Floats per tree in plantTrees' output. */
-export const TREE_STRIDE = 12;
+export const TREE_STRIDE = 15;
 
 /**
  * The trees on a tile: a candidate on every point of one global hex lattice (SPACING metres, jittered), kept with the
@@ -436,7 +465,8 @@ export const TREE_STRIDE = 12;
  *
  * Returns TREE_STRIDE floats a tree, shortest first (so taller crowns draw over lower ones): x, y (metres from the
  * tile's corner), crown radius, height, shape, form seed (0–1), lean x, y (metres the crown stands off its trunk's
- * base), r, g, b (0–1), bloom (0 none, else 1–4 a flower colour).
+ * base), r, g, b (0–1), bloom (0 none, else 1–4 a flower colour), the ground's height (m) and its rise over run east and
+ * south. Where rock and scree keep trees out, boulders lie instead.
  */
 export function plantTrees(
 	tile: TerrainTile,
@@ -455,6 +485,7 @@ export function plantTrees(
 	const g = ground();
 	const weights = new Float64Array(species.length);
 	const trees: number[][] = [];
+	const at = (i: number, j: number) => tile.elevation[j * (size + 2) + i];
 	for (let r = Math.floor(y0 / row) - 1; r * row < y0 + width + row; r++) {
 		for (let q = Math.floor(x0 / SPACING) - 1; q * SPACING < x0 + width + SPACING; q++) {
 			const h1 = hash(q, r, seed);
@@ -468,8 +499,26 @@ export function plantTrees(
 			if (i < 0 || j < 0 || i >= size || j >= size) continue;
 			const line = snowline[0] + ((snowline[1] - snowline[0]) * (j + 0.5)) / size;
 			readGround(tile, map, x0, y0, pixel, line, i, j, g);
-			const c = cover(g, pixel);
-			if (c <= 0 || u(h2, 0) >= c) continue;
+			const c = cover(g);
+			const [east, south] = [(at(i + 2, j + 1) - at(i, j + 1)) / (2 * pixel), g.south];
+			// The ground under the trunk, between the four height samples around it.
+			const [fi, fj] = [(x - x0) / pixel + 0.5, (y - y0) / pixel + 0.5];
+			const [ci, cj] = [Math.floor(fi), Math.floor(fj)];
+			const [ti, tj] = [fi - ci, fj - cj];
+			const foot =
+				(at(ci, cj) * (1 - ti) + at(ci + 1, cj) * ti) * (1 - tj) +
+				(at(ci, cj + 1) * (1 - ti) + at(ci + 1, cj + 1) * ti) * tj;
+			if (c <= 0 || u(h2, 0) >= c) {
+				const size = 0.3 + 2.2 * u(h3, 1) ** 4;
+				if (u(h3, 0) < boulders(g) && g.water === 0) {
+					const grey = 0.42 + 0.16 * u(h2, 1);
+					trees.push([
+						...[x - x0, y - y0, size, size * (0.6 + 0.5 * u(h2, 0)), Shape.boulder, u(h1, 0), 0, 0],
+						...[grey, grey * 0.97, grey * 0.92, 0, foot - 0.1 * size, east, south]
+					]);
+				}
+				continue;
+			}
 
 			// Species: niche weights, gathered into groves by a pattern of its own each.
 			const sand = beach(g);
@@ -520,7 +569,10 @@ export function plantTrees(
 				rgb[0],
 				rgb[1],
 				rgb[2],
-				bloom
+				bloom,
+				foot,
+				east,
+				south
 			]);
 		}
 	}

@@ -1,29 +1,64 @@
-import { Container, Rectangle, type Geometry, type Mesh, type Shader } from 'pixi.js';
+import {
+	Box3,
+	BufferGeometry,
+	Float32BufferAttribute,
+	Frustum,
+	Group,
+	Matrix4,
+	Mesh,
+	OrthographicCamera,
+	PlaneGeometry,
+	Scene,
+	Vector3,
+	type RawShaderMaterial,
+	type WebGLRenderer
+} from 'three';
 import type { MapInfo, WorldDocument } from '#lib/data/contract.ts';
 import { fetchTile } from '#lib/data/tiles.ts';
-import { destroyTile, tileData, tileMeshes } from './terrain.ts';
-import { treeMeshes } from './trees.ts';
+import type { Camera } from './camera.ts';
+import {
+	aimPaint,
+	paintMaterial,
+	patchMaterials,
+	patchUniforms,
+	snowline,
+	tileTextures,
+	TREE_PIXEL,
+	wave,
+	type TileTextures
+} from './terrain.ts';
+import type { Shared } from './space.ts';
+import { treeMeshes, type Trees } from './trees.ts';
 import type { plantTrees } from './vegetation.ts';
-import type { WaterClock } from './water.ts';
+import { riverMaterial, riverStrips, Rivers } from './water.ts';
+
+/** A square of the map: zoom, column, row. */
+export type Square = readonly [z: number, x: number, y: number];
 
 interface Tile {
-	/** Land, then (on tiles with any) the animated sea and lakes. */
-	ground: Mesh<Geometry, Shader>[];
-	/** Shadows and crowns, on the finest tiles. */
-	trees: Mesh<Geometry, Shader>[];
-	z: number;
-	/** Milliseconds (performance.now) it became ready, for the fade-in, and it was last shown, for eviction. */
+	square: Square;
+	heights: Float32Array;
+	/** Lowest and highest ground (metres) of each of its CELLS × CELLS parts. */
+	ranges: Float32Array;
+	textures: TileTextures;
+	rivers: BufferGeometry | null;
+	trees: Trees | null;
+	/** Milliseconds (performance.now) it was painted (0: not yet), for the fade-in, and last shown, for eviction. */
 	born: number;
 	shown: number;
 }
 
-/** Tile zoom whose pixels are nearest a screen pixel at `scale` (screen pixels per map unit), as map apps choose. */
-export function tileZoom(map: MapInfo, scale: number): number {
-	const z = Math.round(Math.log2((map.width * scale) / map.tileSize));
-	return Math.min(map.maxZoom, Math.max(0, z));
+/** One tile, or part of a coarser one, on screen. */
+interface Patch {
+	uniforms: ReturnType<typeof patchUniforms> & { uTile: { value: number[] } };
+	land: Mesh;
+	river: Mesh;
+	sea: Mesh;
 }
 
-const key = (z: number, x: number, y: number) => `${z}/${x}/${y}`;
+const key = ([z, x, y]: Square) => `${z}/${x}/${y}`;
+const children = ([z, x, y]: Square): Square[] =>
+	[0, 1, 2, 3].map((k) => [z + 1, 2 * x + (k & 1), 2 * y + (k >> 1)]);
 
 let planter: Worker | undefined;
 const planting = new Map<number, (trees: Float32Array) => void>();
@@ -42,237 +77,410 @@ function plantOffThread(...args: Parameters<typeof plantTrees>): Promise<Float32
 	return new Promise((resolve) => planting.set(id, resolve));
 }
 
-/** Tiles of zoom `z` covering `view` (map units), nearest the view's centre first, as [z, x, y]. */
-export function covering(map: MapInfo, view: Rectangle, z: number): [number, number, number][] {
-	const size = map.width / 2 ** z;
-	const rows = Math.ceil(map.height / size);
-	const [cx, cy] = [view.x + view.width / 2, view.y + view.height / 2];
-	const out: [number, number, number][] = [];
-	const [top, bottom] = [Math.floor(view.y / size), Math.floor((view.y + view.height) / size)];
-	const [left, right] = [Math.floor(view.x / size), Math.floor((view.x + view.width) / size)];
-	for (let y = Math.max(0, top); y <= Math.min(rows - 1, bottom); y++)
-		for (let x = Math.max(0, left); x <= Math.min(2 ** z - 1, right); x++)
-			out.push([x, y, ((x + 0.5) * size - cx) ** 2 + ((y + 0.5) * size - cy) ** 2]);
-	return out.sort((a, b) => a[2] - b[2]).map(([x, y]) => [z, x, y]);
+/**
+ * The squares to draw for `camera`, nearest the middle of the view first: from the whole map down, each square in view is
+ * split in four until its height samples are at most `detail` device pixels apart where it is nearest the eye, so a
+ * tilted view is fine up close and coarse far off. `range` gives a square's lowest and highest ground, metres.
+ */
+export function select(
+	map: MapInfo,
+	camera: Camera,
+	dpr: number,
+	detail: number,
+	range: (s: Square) => [number, number]
+): Square[] {
+	const metres = map.kilometresPerUnit * 1000;
+	const { view, lift } = camera;
+	const frustum = new Frustum().setFromProjectionMatrix(
+		new Matrix4().multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse)
+	);
+	const box = new Box3();
+	const middle = new Vector3(0, 0, camera.ground);
+	const out: { square: Square; away: number }[] = [];
+	const visit = (square: Square) => {
+		const [z, x, y] = square;
+		const size = map.width / 2 ** z;
+		if (y * size >= map.height) return;
+		const [low, high] = range(square);
+		box.min.set((x * size - camera.x) * metres, (camera.y - (y + 1) * size) * metres, low * lift);
+		// Room above for trees.
+		box.max.set(box.min.x + size * metres, box.min.y + size * metres, high * lift + 40);
+		if (!frustum.intersectsBox(box)) return;
+		const pixel = (size * metres) / map.tileSize;
+		const mpp = ((camera.mpp / dpr) * box.distanceToPoint(view.position)) / camera.distance;
+		if (z < map.maxZoom && pixel > detail * mpp) children(square).forEach(visit);
+		else out.push({ square, away: box.distanceToPoint(middle) });
+	};
+	visit([0, 0, 0]);
+	return out.sort((a, b) => a.away - b.away).map(({ square }) => square);
 }
 
-/**
- * What stands in for tile (z, x, y) until it is ready (`ready` says which are): its nearest ready ancestor, and its
- * ready descendants up to two zooms finer (left over from zooming in), so the view never shows a hole.
- */
-export function standIns(z: number, x: number, y: number, ready: (k: string) => boolean): string[] {
-	const out: string[] = [];
-	for (let up = 1; up <= z; up++) {
-		const k = key(z - up, x >> up, y >> up);
-		if (ready(k)) {
-			out.push(k);
-			break;
+/** Where square (z, x, y) lies in the square `up` zooms coarser that holds it: its corner and width, 0 to 1. */
+export const within = ([, x, y]: Square, up: number): [number, number, number] => {
+	const n = 2 ** up;
+	return [(x % n) / n, (y % n) / n, 1 / n];
+};
+
+/** The height (metres) at (u, v), 0 to 1 across a tile, from its samples: what the shader's heightAt gives. */
+export function sample(heights: Float32Array, size: number, u: number, v: number): number {
+	const n = size + 2;
+	const [p, q] = [u, v].map((t) => Math.min(size + 0.999, Math.max(0, t * size + 0.5)));
+	const [i, j] = [Math.floor(p), Math.floor(q)];
+	const [s, t] = [p - i, q - j];
+	const at = (a: number, b: number) => heights[b * n + a];
+	return (
+		(at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - t) +
+		(at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * t
+	);
+}
+
+/** Parts across a tile whose range of heights is kept. */
+const CELLS = 64;
+function ranges(heights: Float32Array, size: number): Float32Array {
+	const out = new Float32Array(CELLS * CELLS * 2);
+	const step = size / CELLS;
+	for (let j = 0; j < CELLS; j++)
+		for (let i = 0; i < CELLS; i++) {
+			let [low, high] = [Infinity, -Infinity];
+			// One sample beyond on each side: the ground between samples of neighbouring parts.
+			for (let b = j * step; b <= (j + 1) * step + 1; b++)
+				for (let a = i * step; a <= (i + 1) * step + 1; a++) {
+					const h = heights[b * (size + 2) + a];
+					if (h < low) low = h;
+					if (h > high) high = h;
+				}
+			out.set([low, high], (j * CELLS + i) * 2);
 		}
-	}
-	for (let down = 1; down <= 2; down++)
-		for (let j = 0; j < 1 << down; j++)
-			for (let i = 0; i < 1 << down; i++) {
-				const k = key(z + down, (x << down) + i, (y << down) + j);
-				if (ready(k)) out.push(k);
-			}
 	return out;
 }
 
-/** Milliseconds a new tile takes to fade in over what stood in for it. */
-const FADE = 180;
-/** Zoom must hold still this long (ms) before tiles of a new zoom are requested: no requests for levels passed through. */
+/** Device pixels a height sample may cover before a finer tile is drawn; the painted ground has two to a sample. */
+const DETAIL = 1.8;
+/** Milliseconds a new tile takes to grow out of the coarser one it replaces. */
+const FADE = 250;
+/** Zoom must hold still this long (ms) before tiles are requested in earnest: few for levels passed through. */
 const SETTLE = 150;
-/** The view must hold still this long (ms) before the next zoom is prefetched. */
-const STILL = 200;
 /** Requests in flight at once, so the tiles wanted most aren't queued behind ones that will scroll away. */
 const IN_FLIGHT = 6;
-/** Zooms 0 to BASE (57 tiles) load first and stay: there is always real terrain under the view (ZOOM-017). */
-const BASE = 3;
-/** Other ready tiles kept for going back, more on desktops than phones (each holds 0.5 MB of textures). */
-const CACHE = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 ? 96 : 256;
+/** Zooms 0 to BASE load first and stay: there is always real terrain under the view (ZOOM-017). */
+const BASE = 2;
+/** Other tiles kept for going back, more on desktops than phones (each holds about 2 MB of textures). */
+const CACHE = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 ? 64 : 160;
+/** Quads across a patch. */
+const GRID = 64;
+/** Metres around a tile whose rivers may reach into it: half the widest, 300 m. */
+const RIVER_REACH = 150;
+
+/** A patch's vertices: a grid over the square, with a skirt hanging from its edge to hide cracks between zooms. */
+function grid(): BufferGeometry {
+	const n = GRID + 3;
+	const at = (k: number) => Math.min(GRID, Math.max(0, k - 1)) / GRID;
+	const skirt = (k: number) => k === 0 || k === n - 1;
+	const position: number[] = [];
+	const index: number[] = [];
+	for (let j = 0; j < n; j++)
+		for (let i = 0; i < n; i++) {
+			position.push(at(i), at(j), skirt(i) || skirt(j) ? 1 : 0);
+			const v = j * n + i;
+			if (i && j) index.push(v - n - 1, v - 1, v - n, v - n, v - 1, v);
+		}
+	const geometry = new BufferGeometry();
+	geometry.setAttribute('aGrid', new Float32BufferAttribute(position, 3));
+	geometry.setIndex(index);
+	return geometry;
+}
 
 /**
- * Streams terrain tiles for the visible area, as map apps do: tiles of the zoom nearest the screen's resolution,
- * requested centre first once the zoom holds still, a few at a time; ready tiles kept in a cache; until a tile is
- * ready its nearest ready ancestor or descendants stand in, and it fades in over them. Zooms 0 to BASE load as soon as
- * the world opens and are never evicted, so some terrain is always there; one zoom in is prefetched for the middle
- * of a still view.
+ * The ground, streamed as map apps do (D-034): the tiles `select` picks, requested nearest the middle first and a few at
+ * a time, painted one or two a frame, and kept in a cache. Until a tile is ready its finer or coarser relatives stand in,
+ * and it grows out of the coarser one. Zooms 0 to BASE load as soon as the world opens and are never evicted.
  *
- * Each tile draws its land, then (above anything at zIndex 3z + 1, such as rivers) its animated sea and lakes, so the
- * sea covers whatever runs into it: zIndex 3z and 3z + 2 for tile zoom z keep finer tiles above coarser ones. Tiles of
- * the three deepest zooms also grow trees (D-022): every tile's shadows, then every tile's crowns, above the rest.
+ * Each patch on screen draws its land, then rivers, then its animated sea and lakes, so the sea covers whatever runs
+ * into it; the finest tiles also grow trees (D-022).
  */
 export class TileLayer {
-	readonly container = new Container({ sortableChildren: true });
+	readonly group = new Group();
+	private readonly map: MapInfo;
+	private readonly metres: number;
+	private readonly rivers: Rivers;
 	private readonly tiles = new Map<string, Tile>();
 	private readonly pending = new Map<string, AbortController>();
-	/** Tiles of zooms 0 to BASE, coarsest first. */
-	private readonly base: [number, number, number][] = [];
-	private level = NaN;
-	private movedAt = 0;
-	private lastView = new Rectangle();
-	private stillAt = 0;
-	private timer = 0;
-
-	/** `replan` asks for another update() soon: when the zoom settles, a tile arrives, or a fade runs. */
-	private readonly map: MapInfo;
+	private readonly base: Square[] = [];
+	private readonly patches: Patch[] = [];
+	private readonly grid = grid();
+	private readonly easel = new Scene();
+	private readonly eye = new OrthographicCamera(); // the paint shader ignores it
+	private readonly paint = paintMaterial();
+	private readonly canvas = new Mesh(new PlaneGeometry(2, 2), this.paint);
+	private mpp = 0;
+	private zoomedAt = 0;
 
 	constructor(
 		private readonly world: WorldDocument,
-		private readonly clock: WaterClock,
-		private readonly replan: () => void
+		private readonly shared: Shared,
+		private readonly renderer: WebGLRenderer,
+		private readonly dpr: number
 	) {
 		this.map = world.map;
-		const whole = new Rectangle(0, 0, this.map.width, this.map.height);
-		for (let z = 0; z <= BASE; z++) this.base.push(...covering(this.map, whole, z));
+		this.metres = this.map.kilometresPerUnit * 1000;
+		this.rivers = new Rivers(riverStrips(world.rivers, this.metres));
+		this.canvas.frustumCulled = false;
+		this.easel.add(this.canvas);
+		let level: Square[] = [[0, 0, 0]];
+		for (let z = 0; z <= BASE; z++) {
+			this.base.push(...level);
+			level = level
+				.flatMap(children)
+				.filter(([cz, , y]) => (y * this.map.width) / 2 ** cz < this.map.height);
+		}
 	}
 
-	/** Shows and requests the tiles `view` needs at `scale` (device pixels per map unit). */
-	update(view: Rectangle, scale: number): void {
+	/** Paints what arrived, shows the tiles `camera` sees and requests those missing; true once all are there. */
+	update(camera: Camera): boolean {
 		const now = performance.now();
-		const z = tileZoom(this.map, scale);
-		if (Math.abs(Math.log2(scale) - this.level) > 0.01) {
-			this.level = Math.log2(scale);
-			this.movedAt = now;
+		if (Math.abs(Math.log2(camera.mpp / this.mpp)) > 0.01) {
+			this.mpp = camera.mpp;
+			this.zoomedAt = now;
 		}
-		const settled = now - this.movedAt >= SETTLE;
-		if (
-			view.x !== this.lastView.x ||
-			view.y !== this.lastView.y ||
-			view.width !== this.lastView.width
-		) {
-			this.lastView = view.clone();
-			this.stillAt = now;
-		}
-		const wanted = covering(this.map, view, z);
-		const ready = (k: string) => this.tiles.has(k);
+		const settled = now - this.zoomedAt >= SETTLE;
+		let painted = 0;
+		for (const tile of this.tiles.values())
+			if (!tile.born && painted++ < (settled ? 2 : 1)) this.paintTile(tile, now);
 
-		// Show each wanted tile, with stand-ins while it is missing or still fading in.
-		const show = new Set<string>();
-		let fading = false;
-		for (const [tz, x, y] of wanted) {
-			const k = key(tz, x, y);
-			const tile = this.tiles.get(k);
-			if (tile) show.add(k);
-			if (!tile || now - tile.born < FADE) for (const s of standIns(tz, x, y, ready)) show.add(s);
-		}
-		for (const [k, tile] of this.tiles) {
-			const visible = show.has(k);
-			const alpha = Math.min(1, (now - tile.born) / FADE);
-			fading ||= visible && alpha < 1;
-			for (const part of [...tile.ground, ...tile.trees]) {
-				part.visible = visible;
-				part.alpha = alpha;
-			}
-			if (visible) tile.shown = now;
-		}
+		const range = (s: Square) => this.range(s);
+		const wanted = select(this.map, camera, this.dpr, DETAIL, range);
+		for (const tile of this.tiles.values()) if (tile.trees) tile.trees.group.visible = false;
+		let used = 0;
+		const show = (s: Square, down: number) => {
+			const tile = this.ready(s);
+			if (!tile && down && this.finer(s, down)) children(s).forEach((c) => show(c, down - 1));
+			else if (tile ?? this.nearest(s)) this.draw(s, camera, now, used++);
+		};
+		for (const s of wanted) show(s, 2);
+		this.patches.forEach((p, k) => {
+			if (k >= used) p.land.visible = p.river.visible = p.sea.visible = false;
+		});
 
-		if (settled) {
-			// Last, once the view has held still a moment, the next zoom down for the middle of the view, where a
-			// zoom-in lands (ZOOM-018). Moving the view cancels what it no longer needs.
-			const still = now - this.stillAt >= STILL;
-			const middle = new Rectangle(
-				view.x + view.width / 4,
-				view.y + view.height / 4,
-				view.width / 2,
-				view.height / 2
-			);
-			const needed = [
-				...wanted,
-				...this.base,
-				...(still && z < this.map.maxZoom ? covering(this.map, middle, z + 1) : [])
-			];
-			const keys = new Set(needed.map(([tz, x, y]) => key(tz, x, y)));
-			for (const [k, request] of this.pending)
-				if (!keys.has(k)) {
-					request.abort();
-					this.pending.delete(k);
-				}
-			for (const [tz, x, y] of needed) {
-				if (this.pending.size >= IN_FLIGHT) break;
-				if (!this.tiles.has(key(tz, x, y)) && !this.pending.has(key(tz, x, y))) this.load(tz, x, y);
-			}
-		}
-		if (now - this.stillAt < STILL) {
-			clearTimeout(this.timer);
-			this.timer = window.setTimeout(this.replan, (settled ? STILL : SETTLE) + 1);
-		}
-		if (fading) this.replan();
-
+		this.request(wanted, camera, range, settled);
 		// Evict the tiles shown longest ago beyond the cache size; never the base.
-		const spare = [...this.tiles].filter(([k, tile]) => tile.z > BASE && !show.has(k));
-		if (this.tiles.size > CACHE + this.base.length)
+		const spare = [...this.tiles].filter(([, t]) => t.square[0] > BASE);
+		if (spare.length > CACHE)
 			spare
 				.sort((a, b) => a[1].shown - b[1].shown)
-				.slice(0, this.tiles.size - CACHE - this.base.length)
-				.forEach(([k]) => this.remove(k));
+				.slice(0, spare.length - CACHE)
+				.forEach(([k, t]) => t.shown < now && this.remove(k, t));
+		return wanted.every((s) => now - (this.ready(s)?.born ?? now) > FADE);
+	}
+
+	/** Height of the ground (metres) at map point (x, y), from the finest tile there; 0 until one is ready. */
+	heightAt(x: number, y: number): number {
+		const { width, height, maxZoom, tileSize } = this.map;
+		if (x < 0 || y < 0 || x >= width || y >= height) return 0;
+		const size = width / 2 ** maxZoom;
+		const tile = this.nearest([maxZoom, Math.floor(x / size), Math.floor(y / size)]);
+		if (!tile) return 0;
+		const [z, tx, ty] = tile.square;
+		const n = 2 ** z / width;
+		return sample(tile.heights, tileSize, x * n - tx, y * n - ty);
 	}
 
 	destroy(): void {
-		clearTimeout(this.timer);
 		for (const request of this.pending.values()) request.abort();
-		for (const k of [...this.tiles.keys()]) this.remove(k);
-		this.container.destroy();
+		this.pending.clear();
+		for (const [k, t] of [...this.tiles]) this.remove(k, t);
+		for (const p of this.patches)
+			for (const m of [p.land, p.river, p.sea]) (m.material as RawShaderMaterial).dispose();
+		this.grid.dispose();
+		this.canvas.geometry.dispose();
+		this.paint.dispose();
 	}
 
-	private load(z: number, x: number, y: number): void {
-		const k = key(z, x, y);
+	/** Lowest and highest ground (metres) of square `s`, judged from the finest ready tile holding it. */
+	private range([z, x, y]: Square): [number, number] {
+		const tile = this.nearest([z, x, y]);
+		if (!tile) return [0, 0];
+		const [u, v, w] = within([z, x, y], z - tile.square[0]).map((t) => t * CELLS);
+		let [low, high] = [Infinity, -Infinity];
+		for (let j = Math.floor(v); j < v + w; j++)
+			for (let i = Math.floor(u); i < u + w; i++) {
+				low = Math.min(low, tile.ranges[(j * CELLS + i) * 2]);
+				high = Math.max(high, tile.ranges[(j * CELLS + i) * 2 + 1]);
+			}
+		return [low, high];
+	}
+
+	private ready(s: Square): Tile | undefined {
+		const tile = this.tiles.get(key(s));
+		return tile?.born ? tile : undefined;
+	}
+
+	/** The finest ready tile holding square `s`, from `s` itself up. */
+	private nearest([z, x, y]: Square): Tile | undefined {
+		for (let up = 0; up <= z; up++) {
+			const tile = this.ready([z - up, x >> up, y >> up]);
+			if (tile) return tile;
+		}
+	}
+
+	/** Whether any tile up to `down` zooms finer is ready inside `s`: left over from zooming out. */
+	private finer(s: Square, down: number): boolean {
+		return children(s).some((c) => this.ready(c) || (down > 1 && this.finer(c, down - 1)));
+	}
+
+	/** Shows square `s` with patch `slot`, from its own tile or the nearest coarser one. */
+	private draw(s: Square, camera: Camera, now: number, slot: number): void {
+		const tile = this.nearest(s)!;
+		const [z, x, y] = s;
+		const [tz, tx, ty] = tile.square;
+		const patch = (this.patches[slot] ??= this.patch());
+		const { uniforms: u } = patch;
+		const size = this.map.width / 2 ** z;
+		const tileSize = this.map.width / 2 ** tz;
+		const span = tileSize * this.metres;
+		const pixel = span / this.map.tileSize;
+		const east = (units: number) => (units - camera.x) * this.metres;
+		const south = (units: number) => (units - camera.y) * this.metres;
+		u.uPatch.value = [east(x * size), south(y * size), size * this.metres, pixel];
+		u.uRect.value = within(s, z - tz);
+		u.uTile.value = [tx * tileSize, ty * tileSize, tileSize, this.metres];
+		u.uWave.value = wave(tx * span, ty * span);
+		u.uFoot.value = Math.min(1, this.map.height / tileSize - ty);
+		u.uClose.value = pixel < TREE_PIXEL ? 1 : 0;
+		const { elev, wet, paint } = tile.textures;
+		u.uElev.value = elev;
+		u.uWet.value = wet;
+		u.uPaint.value = paint.textures[0];
+		u.uMatter.value = paint.textures[1] ?? null;
+		const old = tz ? this.nearest([tz - 1, tx >> 1, ty >> 1]) : undefined;
+		const fade = old ? Math.min(1, (now - tile.born) / FADE) : 1;
+		u.uFade.value = fade;
+		u.uElevOld.value = (old ?? tile).textures.elev;
+		u.uPaintOld.value = (old ?? tile).textures.paint.textures[0];
+		if (old) {
+			u.uRectOld.value = within(tile.square, tz - old.square[0]);
+			old.shown = now;
+		}
+		patch.land.visible = true;
+		patch.sea.visible = tile.textures.water;
+		patch.river.visible = tile.rivers !== null;
+		if (tile.rivers) patch.river.geometry = tile.rivers;
+		tile.shown = now;
+		if (tile.trees) {
+			const { group, uniforms, level } = tile.trees;
+			const corner = [east(tx * tileSize), south(ty * tileSize)];
+			group.visible = true;
+			uniforms.uCorner.value = corner;
+			uniforms.uGrown.value = fade;
+			const eye = camera.view.position;
+			const [dx, dy] = [eye.x, -eye.y].map((e, k) =>
+				Math.max(corner[k] - e, 0, e - corner[k] - span)
+			);
+			level((camera.mpp * Math.hypot(dx, dy, eye.z - camera.ground)) / camera.distance / this.dpr);
+		}
+	}
+
+	private patch(): Patch {
+		const uniforms = { ...patchUniforms(this.shared), uTile: { value: [0, 0, 1, 1] } };
+		const [land, sea] = patchMaterials(uniforms);
+		const mesh = (material: RawShaderMaterial, order: number) => {
+			const m = new Mesh(this.grid, material);
+			m.frustumCulled = false; // select did
+			m.renderOrder = order;
+			this.group.add(m);
+			return m;
+		};
+		return {
+			uniforms,
+			land: mesh(land, 0),
+			river: mesh(riverMaterial(uniforms), 1),
+			sea: mesh(sea, 2)
+		};
+	}
+
+	/** Requests what is missing and drops requests no longer wanted. */
+	private request(
+		wanted: Square[],
+		camera: Camera,
+		range: (s: Square) => [number, number],
+		settled: boolean
+	): void {
+		// Last, once the zoom holds still, the tiles a zoom-in would need (ZOOM-018).
+		const next = settled ? select(this.map, camera, this.dpr, DETAIL / 2, range).slice(0, 8) : [];
+		// Where only much coarser ground is there yet, a tile three zooms finer than it comes first: it sharpens the most,
+		// and select needs to know how high the ground stands.
+		const step = ([z, x, y]: Square): Square => {
+			const up = Math.max(0, z - (this.nearest([z, x, y])?.square[0] ?? -3) - 3);
+			return [z - up, x >> up, y >> up];
+		};
+		const needed = [...wanted.map(step), ...this.base, ...next.map(step)];
+		const keys = new Set(needed.map(key));
+		for (const [k, request] of this.pending)
+			if (!keys.has(k)) {
+				request.abort();
+				this.pending.delete(k);
+			}
+		for (const s of needed) {
+			if (this.pending.size >= (settled ? IN_FLIGHT : 2)) break;
+			if (!this.tiles.has(key(s)) && !this.pending.has(key(s))) void this.load(s);
+		}
+	}
+
+	private async load(square: Square): Promise<void> {
+		const k = key(square);
+		const [z, x, y] = square;
+		const { map, metres, world } = this;
 		const request = new AbortController();
 		this.pending.set(k, request);
-		fetchTile(this.world.seed, this.world.engineVersion, z, x, y, this.map.tileSize, request.signal)
-			.then(async (tile) => {
-				const size = this.map.width / 2 ** z;
-				const metresPerUnit = this.map.kilometresPerUnit * 1000;
-				const { height, snowlineNorth: north, snowlineSouth: south } = this.map;
-				const snowline = (mapY: number) => north + ((south - north) * mapY) / height;
-				const lines: [number, number] = [snowline(y * size), snowline((y + 1) * size)];
-				const [x0, y0, pixel] = [
-					x * size * metresPerUnit,
-					y * size * metresPerUnit,
-					(size / this.map.tileSize) * metresPerUnit
-				];
-				// Trees on the three finest zooms, the coarser two planting a thinner lattice (ZOOM-019).
-				const thin = this.map.maxZoom - z;
-				const planted =
-					thin <= 2
-						? await plantOffThread(tile, this.map, x0, y0, pixel, lines, this.world.seed, 1 << thin)
-						: null;
-				if (this.pending.get(k) !== request) return;
-				this.pending.delete(k);
-				const ground = tileMeshes(this.clock, tileData(tile, this.map), this.map, z, x, y);
-				ground.forEach((m, n) => {
-					m.zIndex = 3 * z + 2 * n;
-					this.container.addChild(m);
-				});
-				const trees = planted?.length
-					? treeMeshes(this.clock, planted, x * size, y * size, metresPerUnit, thin === 0)
-					: [];
-				// Thinned trees cast no shadows: alone on the canopy they would streak it.
-				trees.forEach((m, n) => {
-					m.zIndex = 3 * z + 3 + n + (thin ? 1 : 0);
-					this.container.addChild(m);
-				});
-				const now = performance.now();
-				this.tiles.set(k, { ground, trees, z, born: now, shown: now });
-				this.replan();
-			})
-			.catch(() => {
-				if (this.pending.get(k) !== request) return;
-				this.pending.delete(k);
-				this.replan();
-			});
+		const done = () => this.pending.get(k) === request && this.pending.delete(k);
+		const { seed, engineVersion } = world;
+		const tile = await fetchTile(seed, engineVersion, map, z, x, y, request.signal).catch(
+			() => null
+		);
+		// Aborted, or the engine is away: update() asks again in a second if it is still wanted.
+		if (!tile) return void setTimeout(done, 1000);
+		const size = map.width / 2 ** z;
+		const span = size * metres;
+		const pixel = span / map.tileSize;
+		const lines: [number, number] = [snowline(map, y * size), snowline(map, (y + 1) * size)];
+		const finest = pixel < TREE_PIXEL;
+		const planted =
+			finest && (await plantOffThread(tile, map, x * span, y * span, pixel, lines, seed));
+		if (!done()) return;
+		const trees = planted && planted.length ? treeMeshes(this.shared, planted) : null;
+		if (trees) this.group.add(trees.group);
+		this.tiles.set(k, {
+			square,
+			heights: tile.elevation,
+			ranges: ranges(tile.elevation, map.tileSize),
+			textures: tileTextures(tile, map, finest),
+			// Rivers are drawn at least a few pixels wide, so they reach further into coarse tiles.
+			rivers: this.rivers.within(x * size, y * size, size, (RIVER_REACH + 3 * pixel) / metres),
+			trees,
+			born: 0,
+			shown: performance.now()
+		});
 	}
 
-	private remove(k: string): void {
-		const tile = this.tiles.get(k);
-		if (!tile) return;
-		const { ground, trees } = tile;
-		trees[0]?.geometry.destroy();
-		for (const m of trees) {
-			m.shader?.destroy();
-			m.destroy();
+	private paintTile(tile: Tile, now: number): void {
+		aimPaint(this.paint, tile.textures, this.map, ...tile.square);
+		this.renderer.setRenderTarget(tile.textures.paint);
+		this.renderer.render(this.easel, this.eye);
+		this.renderer.setRenderTarget(null);
+		tile.born = now;
+	}
+
+	private remove(k: string, tile: Tile): void {
+		const { elev, wet, near, paint } = tile.textures;
+		for (const t of [elev, wet, near, paint]) t.dispose();
+		if (tile.rivers) {
+			// Its vertices are every tile's (Rivers): only the index is its own.
+			for (const name of Object.keys(tile.rivers.attributes)) tile.rivers.deleteAttribute(name);
+			tile.rivers.dispose();
 		}
-		destroyTile(ground);
+		if (tile.trees) {
+			this.group.remove(tile.trees.group);
+			tile.trees.destroy();
+		}
 		this.tiles.delete(k);
 	}
 }

@@ -1,7 +1,9 @@
-/** A terrain tile: elevation with a one-pixel border, and per pixel inside it water, rainfall and nearness to water. */
+import type { MapInfo } from './contract.ts';
+
+/** A terrain tile: heights with a one-pixel border, and per pixel inside it water, rainfall and nearness to water. */
 export interface TerrainTile {
-	/** (size + 2)² elevations in [0, 1], row-major, border included. */
-	elevation: Float32Array;
+	/** (size + 2)² heights above sea level, metres, row-major, border included; over water, its surface. */
+	elevation: Float32Array<ArrayBuffer>;
 	/** size² water codes (0 land, 1 ocean, 2 lake), row-major. */
 	cover: Uint8Array;
 	/** size² water depths as √(depth / 1,250 m) × 255 (0 on land). */
@@ -16,10 +18,11 @@ export interface TerrainTile {
 
 /**
  * Decodes the engine's binary tile format (TileExporter): float32 lowest and highest elevation, then (size + 2)²
- * 12-bit elevation levels stored as int16 differences from the prediction left + up − up-left (a plane of low bytes,
+ * 14-bit elevation levels stored as int16 differences from the prediction left + up − up-left (a plane of low bytes,
  * then one of high bytes), then size² bytes each of cover, depth, rain, hand and bank.
  */
-export function decodeTile(buffer: ArrayBuffer, size: number): TerrainTile {
+export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
+	const size = map.tileSize;
 	const side = size + 2;
 	const n = side * side;
 	const view = new DataView(buffer);
@@ -27,7 +30,7 @@ export function decodeTile(buffer: ArrayBuffer, size: number): TerrainTile {
 	const bytes = new Uint8Array(buffer);
 	const level = new Int32Array(n);
 	const elevation = new Float32Array(n);
-	const step = (high - low) / 4095;
+	const step = (high - low) / 16383;
 	for (let i = 0; i < n; i++) {
 		const [row, column] = [Math.floor(i / side), i % side];
 		const predicted =
@@ -39,7 +42,7 @@ export function decodeTile(buffer: ArrayBuffer, size: number): TerrainTile {
 						? level[i - side]
 						: 0;
 		level[i] = predicted + (((bytes[8 + i] | (bytes[8 + n + i] << 8)) << 16) >> 16);
-		elevation[i] = low + level[i] * step;
+		elevation[i] = (low + level[i] * step - map.seaLevel) * map.metresPerElevation;
 	}
 	const plane = (k: number) => new Uint8Array(buffer, 8 + n * 2 + k * size * size, size * size);
 	return {
@@ -56,10 +59,10 @@ export function decodeTile(buffer: ArrayBuffer, size: number): TerrainTile {
 export async function fetchTile(
 	seed: number,
 	engineVersion: string,
+	map: MapInfo,
 	z: number,
 	x: number,
 	y: number,
-	size: number,
 	signal?: AbortSignal,
 	fetchFn: typeof fetch = fetch
 ): Promise<TerrainTile> {
@@ -67,5 +70,5 @@ export async function fetchTile(
 	const url = `/api/worlds/${seed}/tiles/${z}/${x}/${y}?v=${engineVersion}`;
 	const response = await fetchFn(url, { signal });
 	if (!response.ok) throw new Error(`Tile ${z}/${x}/${y}: HTTP ${response.status}`);
-	return decodeTile(await response.arrayBuffer(), size);
+	return decodeTile(await response.arrayBuffer(), map);
 }

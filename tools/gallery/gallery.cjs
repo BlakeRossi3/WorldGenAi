@@ -29,9 +29,7 @@ const random = Array.from({ length: 24 }, () => String(Math.floor(Math.random() 
       let failed = true;
       try {
         await page.goto(`${url}/w/${encodeURIComponent(seed)}`);
-        await page.waitForSelector('canvas, [role=alert]', { timeout: 120000 });
-        await page.waitForLoadState('networkidle');
-        await page.waitForTimeout(2000); // tiles fade in
+        await page.waitForSelector('[data-settled=true], [role=alert]', { timeout: 120000 });
         failed = (await page.locator('[role=alert]').count()) > 0;
         note = await page.locator(failed ? '[role=alert] p' : 'header .archetype').innerText();
       } catch (e) {

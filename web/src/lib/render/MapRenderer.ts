@@ -1,181 +1,253 @@
-import { Application, Container, GlProgram, Graphics, type WebGLRenderer } from 'pixi.js';
-import { Viewport } from 'pixi-viewport';
+import {
+	BufferGeometry,
+	Float32BufferAttribute,
+	GLSL3,
+	LineBasicMaterial,
+	LineSegments,
+	Mesh,
+	PlaneGeometry,
+	RawShaderMaterial,
+	Scene,
+	WebGLRenderer
+} from 'three';
 import type { WorldDocument } from '#lib/data/contract.ts';
-import { atlas } from './palette.ts';
-import { MapLabels } from './labels.ts';
+import { Camera } from './camera.ts';
 import { cellEdges } from './cells.ts';
-import { TileLayer, tileZoom } from './TileLayer.ts';
-import { terrainPrograms } from './terrain.ts';
-import { treePrograms } from './trees.ts';
-import { riverGeometry, riverMeshes, riverPrograms, riverStrips, WaterClock } from './water.ts';
+import { Controls } from './controls.ts';
+import { MapLabels } from './labels.ts';
+import { atlas } from './palette.ts';
+import { airLibrary, placeLibrary, type Shared } from './space.ts';
+import { TileLayer } from './TileLayer.ts';
+import { tickWater } from './water.ts';
+
+/** Where the camera is: map position (map units), metres per screen pixel, tilt and bearing (degrees). */
+export type View = [x: number, y: number, mpp: number, pitch: number, bearing: number];
+
+const DEGREE = Math.PI / 180;
+/** Tilt of the 3D button's view. */
+const TILTED = 58 * DEGREE;
 
 /**
- * Owns the PixiJS canvas for one world: the pan/zoom viewport over one picture at every zoom (RENDER-010): streamed
- * terrain tiles and true-width rivers (D-017, D-024), with names, the optional cell mesh and the frame over them.
+ * Draws one world: one picture at every zoom (RENDER-010) from any side (D-033), of streamed ground, rivers, sea and
+ * trees (TileLayer), with names, the optional cell mesh and the frame over them.
  */
 export class MapRenderer {
-	private readonly app = new Application();
-	private viewport?: Viewport;
-	private meshLines?: Graphics;
-	private tiles?: TileLayer;
-	private readonly clock = new WaterClock();
-	private frameRequest = 0;
-	private refresh = () => {};
-	/** Re-plans the view at most once per frame. */
-	private readonly schedule = () =>
-		(this.frameRequest ||= requestAnimationFrame(() => this.refresh()));
-	private observer?: ResizeObserver;
+	private camera?: Camera;
+	private controls?: Controls;
+	private lines?: LineSegments;
+	private stop = () => {};
 	private destroyed = false;
 
-	async mount(host: HTMLElement, world: WorldDocument, showMesh: boolean): Promise<void> {
-		await this.app.init({
-			background: atlas.sea,
-			antialias: true,
-			preference: 'webgl', // the water shaders are GLSL
-			autoDensity: true,
-			resolution: Math.min(window.devicePixelRatio || 1, 2),
-			resizeTo: host
-		});
-		// The component may have unmounted while Pixi was initializing.
-		if (this.destroyed) return this.app.destroy(true);
-		host.appendChild(this.app.canvas);
-		warmShaders((this.app.renderer as WebGLRenderer).gl);
-
-		const { width, height } = world.map;
-		const viewport = new Viewport({
-			screenWidth: host.clientWidth,
-			screenHeight: host.clientHeight,
-			worldWidth: width,
-			worldHeight: height,
-			events: this.app.renderer.events
-		});
-		viewport.drag().pinch().wheel({ smooth: 4 }).decelerate({ friction: 0.92 });
-		// Down to 15 cm per screen pixel, past the finest tiles: close enough to see each tree's form.
-		const map = world.map;
-		viewport.clampZoom({ minScale: 0.2, maxScale: (map.kilometresPerUnit * 1000) / 0.15 });
-		const terrain = this.terrain(world);
-		const rivers = terrain.getChildByLabel('rivers', true) as Container;
-		this.meshLines = meshLines(world);
-		this.meshLines.visible = showMesh;
-		// Pixi draws text with whatever font is ready; wait for the map faces so names aren't set in a fallback.
-		await Promise.all(
-			['17px "EB Garamond"', 'italic 15px "EB Garamond"'].map((f) => document.fonts.load(f))
-		);
-		if (this.destroyed) return this.app.destroy(true);
-		const labels = new MapLabels(world);
-		viewport.addChild(terrain, this.meshLines, labels.container, frame(width, height));
-		// Only the viewport takes input: no hit-testing of the thousands of shapes and tiles under the pointer.
-		viewport.interactiveChildren = false;
-		this.app.stage.addChild(viewport);
-		this.viewport = viewport;
-		this.fit();
-
-		// Water moves; the clock runs in metres per device pixel.
-		const metresPerUnit = map.kilometresPerUnit * 1000;
-		this.app.ticker.add((ticker) =>
-			this.clock.tick(
-				ticker.deltaMS / 1000,
-				metresPerUnit / (viewport.scale.x * this.app.renderer.resolution)
-			)
-		);
-
-		this.refresh = () => {
-			this.frameRequest = 0;
-			const scale = viewport.scale.x * this.app.renderer.resolution;
-			labels.update(viewport.scale.x);
-			this.tiles?.update(viewport.getVisibleBounds(), scale);
-			rivers.zIndex = 3 * tileZoom(map, scale) + 1; // over this zoom's land, under its water
+	/** Draws `world` in `host`, from `view` if given, calling `moved` whenever the camera has moved. */
+	async mount(
+		host: HTMLElement,
+		world: WorldDocument,
+		showMesh: boolean,
+		view: View | null,
+		moved: (view: View) => void
+	): Promise<void> {
+		const { map } = world;
+		const metres = map.kilometresPerUnit * 1000;
+		const dpr = Math.min(window.devicePixelRatio || 1, 2);
+		const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+		renderer.setPixelRatio(dpr);
+		renderer.setClearColor(0xc9d5d9); // the haze the far ground fades into
+		const camera = (this.camera = new Camera(metres));
+		const uniform = (value: number) => ({ value });
+		const shared: Shared = {
+			uTime: uniform(0),
+			uDrift: uniform(0),
+			uFlow: uniform(0),
+			uMpp: uniform(1),
+			uDist: uniform(1),
+			uLift: uniform(1)
 		};
-		viewport.on('moved', this.schedule).on('zoomed', this.schedule);
-		this.schedule();
+		const scene = new Scene();
+		const tiles = new TileLayer(world, shared, renderer, dpr);
+		const table = frame(shared);
+		const lines = (this.lines = meshLines(world, metres));
+		lines.visible = showMesh;
+		scene.add(tiles.group, table, lines);
+		const labels = new MapLabels(world);
+		host.append(renderer.domElement, labels.canvas);
 
-		this.observer = new ResizeObserver(() =>
-			viewport.resize(host.clientWidth, host.clientHeight, width, height)
-		);
-		this.observer.observe(host);
+		let frameRequest = 0;
+		const observer = new ResizeObserver(() => resize());
+		const controls = (this.controls = new Controls(camera, host, {
+			width: map.width,
+			height: map.height,
+			nearest: 0.15,
+			farthest: 8000
+		}));
+		this.stop = () => {
+			cancelAnimationFrame(frameRequest);
+			observer.disconnect();
+			controls.destroy();
+			tiles.destroy();
+			table.geometry.dispose();
+			table.material.dispose();
+			lines.geometry.dispose();
+			renderer.dispose();
+			renderer.domElement.remove();
+			labels.canvas.remove();
+		};
+		const resize = () => {
+			[camera.width, camera.height] = [host.clientWidth, host.clientHeight];
+			renderer.setSize(camera.width, camera.height);
+			labels.resize(camera.width, camera.height, dpr);
+		};
+		resize();
+		observer.observe(host);
+		if (view) {
+			[camera.x, camera.y, camera.mpp] = view;
+			[camera.pitch, camera.bearing] = [view[3] * DEGREE, view[4] * DEGREE];
+		} else Object.assign(camera, this.whole());
+		camera.update();
+
+		// Names wait for the map faces, so they aren't set in a fallback; the ground for its shaders, linked in parallel
+		// where the browser can (ZOOM-012).
+		await Promise.all([
+			renderer.compileAsync(scene, camera.view),
+			...['17px "EB Garamond"', 'italic 15px "EB Garamond"'].map((f) => document.fonts.load(f))
+		]);
+		if (this.destroyed) return;
+
+		let last = performance.now();
+		const draw = (now: number) => {
+			frameRequest = requestAnimationFrame(draw);
+			const dt = Math.min(0.1, Math.max(0, now - last) / 1000);
+			last = now;
+			controls.tick(dt);
+			// Stand on the ground looked at, and never inside a mountain behind the eye.
+			const eye = camera.view.position;
+			const behind = tiles.heightAt(camera.x + eye.x / metres, camera.y - eye.y / metres);
+			const stand = Math.max(
+				tiles.heightAt(camera.x, camera.y) * camera.lift,
+				behind * camera.lift - camera.distance * (Math.cos(camera.pitch) - 0.15)
+			);
+			camera.ground += (stand - camera.ground) * (camera.ground ? 1 - Math.exp(-dt * 8) : 1);
+			camera.update();
+			tickWater(shared, dt, camera.mpp / dpr);
+			shared.uMpp.value = camera.mpp / dpr;
+			shared.uDist.value = camera.distance;
+			shared.uLift.value = camera.lift;
+			host.dataset.settled = String(tiles.update(camera)); // for the gallery and benchmarks
+			table.material.uniforms.uMap.value = [
+				-camera.x * metres,
+				-camera.y * metres,
+				map.width * metres,
+				map.height * metres
+			];
+			lines.position.set(-camera.x * metres, camera.y * metres, 0);
+			renderer.render(scene, camera.view);
+			labels.draw(camera, (x, y) => tiles.heightAt(x, y));
+			moved([camera.x, camera.y, camera.mpp, camera.pitch / DEGREE, camera.bearing / DEGREE]);
+		};
+		frameRequest = requestAnimationFrame(draw);
 	}
 
-	/** Zooms to show the whole map with a margin. */
+	/** Zooms to show the whole map from straight above, north up, with a margin. */
 	fit(): void {
-		const v = this.viewport;
-		if (!v) return;
-		v.setZoom(0.92 * Math.min(v.screenWidth / v.worldWidth, v.screenHeight / v.worldHeight), true);
-		v.moveCenter(v.worldWidth / 2, v.worldHeight / 2);
+		this.controls?.flyTo(this.whole());
+	}
+
+	/** Tilts the view to look across the land, or back to straight down. */
+	tilt(): void {
+		this.controls?.flyTo({ pitch: this.camera!.pitch > 0.1 ? 0 : TILTED });
+	}
+
+	/** Turns north up again. */
+	north(): void {
+		this.controls?.flyTo({ bearing: 0 });
 	}
 
 	/** Shows or hides the Voronoi cell outlines (debug view). */
 	setMeshVisible(visible: boolean): void {
-		if (this.meshLines) this.meshLines.visible = visible;
+		if (this.lines) this.lines.visible = visible;
 	}
 
 	destroy(): void {
 		this.destroyed = true;
-		this.observer?.disconnect();
-		cancelAnimationFrame(this.frameRequest);
-		this.tiles?.destroy();
-		// Destroying before init() finishes would throw; mount() cleans up in that case.
-		if (this.viewport) this.app.destroy(true, { children: true });
+		this.stop();
 	}
 
-	/** Streamed terrain tiles under true-width rivers, clipped to the map. */
-	private terrain(world: WorldDocument): Container {
-		this.tiles = new TileLayer(world, this.clock, this.schedule);
-		const terrain = new Container();
-		const mask = new Graphics().rect(0, 0, world.map.width, world.map.height).fill(0xffffff);
-		// Rivers: animated strips at true width (never thinner than a few pixels), built once.
-		const metresPerUnit = world.map.kilometresPerUnit * 1000;
-		const strips = riverGeometry(riverStrips(world.rivers, metresPerUnit));
-		const rivers = new Container({ label: 'rivers' });
-		rivers.addChild(...riverMeshes(this.clock, strips, metresPerUnit));
-		this.tiles.container.addChild(rivers);
-		terrain.addChild(this.tiles.container, mask);
-		terrain.mask = mask;
-		return terrain;
-	}
-}
-
-/**
- * Starts linking the close-up's shaders in the background (KHR_parallel_shader_compile), from the very sources Pixi
- * will link, so the browser's program cache holds them by the first zoom-in and Pixi's own (blocking) link takes
- * milliseconds instead of a frozen second (ZOOM-012). Never waits; does nothing where the extension is missing.
- */
-function warmShaders(gl: WebGL2RenderingContext): void {
-	if (!gl.getExtension('KHR_parallel_shader_compile')) return;
-	// In the order the close-up first needs them.
-	const [land, water] = terrainPrograms;
-	for (const options of [land, ...riverPrograms, water, ...treePrograms]) {
-		const { vertex, fragment } = GlProgram.from(options);
-		const program = gl.createProgram();
-		for (const [type, source] of [
-			[gl.VERTEX_SHADER, vertex],
-			[gl.FRAGMENT_SHADER, fragment]
-		] as const) {
-			const shader = gl.createShader(type)!;
-			gl.shaderSource(shader, source!);
-			gl.compileShader(shader);
-			gl.attachShader(program, shader);
-		}
-		gl.linkProgram(program);
+	private whole() {
+		const { limits } = this.controls!;
+		const { width, height } = this.camera!;
+		const units = Math.max(limits.width / width, limits.height / height) / 0.92;
+		return {
+			x: limits.width / 2,
+			y: limits.height / 2,
+			mpp: units * this.camera!.metresPerUnit,
+			pitch: 0,
+			bearing: 0
+		};
 	}
 }
 
 /** The Voronoi cell outlines (debug view), one pixel wide at every zoom. */
-function meshLines({ mesh }: WorldDocument): Graphics {
-	const v = mesh.vertices;
+function meshLines({ mesh }: WorldDocument, metres: number): LineSegments {
 	const edges = cellEdges(mesh);
-	const lines = new Graphics();
+	const position: number[] = [];
 	for (let i = 0; i < edges.length; i += 4)
-		lines
-			.moveTo(v[edges[i] * 2], v[edges[i] * 2 + 1])
-			.lineTo(v[edges[i + 1] * 2], v[edges[i + 1] * 2 + 1]);
-	return lines.stroke({ width: 1, color: atlas.inkFaded, alpha: 0.4, pixelLine: true });
+		for (const v of [edges[i], edges[i + 1]])
+			position.push(mesh.vertices[v * 2] * metres, -mesh.vertices[v * 2 + 1] * metres, 0);
+	const geometry = new BufferGeometry();
+	geometry.setAttribute('position', new Float32BufferAttribute(position, 3));
+	const lines = new LineSegments(
+		geometry,
+		new LineBasicMaterial({
+			color: atlas.inkFaded,
+			transparent: true,
+			opacity: 0.4,
+			depthTest: false
+		})
+	);
+	lines.renderOrder = 5;
+	lines.frustumCulled = false;
+	return lines;
 }
 
-/** The simple double rule chosen in STYLE_GUIDE: heavy ink inside, thin faded rule outside. */
-function frame(width: number, height: number): Graphics {
-	return new Graphics()
-		.rect(0, 0, width, height)
-		.stroke({ width: 2, color: atlas.ink, alignment: 1 })
-		.rect(-8, -8, width + 16, height + 16)
-		.stroke({ width: 0.75, color: atlas.inkFaded, alignment: 1 });
+/** The table the map lies on, with the double rule chosen in STYLE_GUIDE: heavy ink inside, thin faded rule outside. */
+function frame(shared: Shared): Mesh<PlaneGeometry, RawShaderMaterial> {
+	const colour = (c: number) =>
+		`vec3(${[16, 8, 0].map((s) => (((c >> s) & 255) / 255).toFixed(4)).join(', ')})`;
+	const material = new RawShaderMaterial({
+		glslVersion: GLSL3,
+		vertexShader: /* glsl */ `
+precision highp float;
+in vec3 position; // -0.5 to 0.5
+uniform vec4 uMap; // the map: west and north edge, metres from the point looked at; width, height
+out vec2 vOut;
+${placeLibrary}
+void main() {
+	vOut = position.xy * uMap.zw * 9.0; // from the map's middle
+	gl_Position = place(uMap.xy + 0.5 * uMap.zw + vOut, 0.0);
+}
+`,
+		fragmentShader: /* glsl */ `
+precision highp float;
+in vec2 vOut;
+out vec4 outColour;
+uniform vec4 uMap;
+uniform float uMpp;
+${airLibrary}
+float rule(float d, float width) { return clamp(0.5 * width - abs(d) + 0.5, 0.0, 1.0); }
+void main() {
+	vec2 q = abs(vOut) - 0.5 * uMap.zw;
+	float px = max(fwidth(q.x), fwidth(q.y));
+	float d = max(q.x, q.y); // metres outside the map
+	if (d < 0.0) discard;
+	vec3 c = ${colour(atlas.sea)};
+	c = mix(c, ${colour(atlas.ink)}, rule(d / px - 1.5, 3.0));
+	c = mix(c, ${colour(atlas.inkFaded)}, rule(d / px - 10.0, 1.5) * step(px, 0.02 * uMap.z));
+	outColour = vec4(air(c, uMpp), 1.0);
+}
+`,
+		uniforms: { ...shared, uMap: { value: [0, 0, 1, 1] } },
+		side: 2
+	});
+	const table = new Mesh(new PlaneGeometry(1, 1), material);
+	table.frustumCulled = false;
+	return table;
 }

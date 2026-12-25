@@ -23,8 +23,7 @@
 | Package | License |
 |---|---|
 | svelte, @sveltejs/kit, adapter-static, vite-plugin-svelte | MIT |
-| pixi.js | MIT |
-| pixi-viewport | MIT |
+| three (three.js) | MIT |
 | @fontsource/cinzel (Cinzel by Natanael Gama) | SIL OFL 1.1 |
 | @fontsource/eb-garamond (EB Garamond by Georg Duffner, Octavio Pardo) | SIL OFL 1.1 |
 | @fontsource-variable/inter (Inter by Rasmus Andersson) | SIL OFL 1.1 |

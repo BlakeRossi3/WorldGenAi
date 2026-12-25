@@ -2,7 +2,7 @@
 //
 //   node zoom.js <seed> <mapX> <mapY> [cpuThrottle]      e.g. node zoom.js 1 365.76 470 4
 //
-// Opens /w/<seed> at phone size (390 x 780, DPR 2), centres the map point, pans, then zooms from the whole map to the
+// Opens /w/<seed> at phone size (390 x 780, DPR 2), pans, then zooms on the map point from the whole map to the
 // deepest zoom in steps, and prints per step: frame rate, worst frame, long-task time, tiles fetched and their latency.
 // Needs both servers running (API :5080, web :5173) and Playwright, kept outside the repo: in a scratch folder run
 // `npm i playwright` and `npx playwright install chromium` once, then point NODE_PATH at its node_modules.
@@ -28,7 +28,7 @@ const [seed, mx, my, throttle] = process.argv.slice(2);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(throttle) });
   }
-  await page.goto(`http://localhost:5173/w/${seed}`, { waitUntil: 'networkidle' });
+  await page.goto(`http://localhost:5173/w/${seed}#${mx},${my},5570,0,0`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(3000);
   console.log('GPU:', await page.evaluate(() => {
     const gl = document.createElement('canvas').getContext('webgl2');
@@ -60,32 +60,18 @@ const [seed, mx, my, throttle] = process.argv.slice(2);
     console.log(`${label}: ${(m.frames * 1000 / (Date.now() - since)).toFixed(0).padStart(3)} fps, worst frame ` +
       `${m.worst.toFixed(0).padStart(4)} ms, long tasks ${m.long.toFixed(0).padStart(5)} ms${extra}`);
 
-  const box = await page.locator('canvas').boundingBox();
-  const fit = 0.92 * Math.min(box.width / 1600, box.height / 1000); // MapRenderer.fit
-  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
-  const px = cx + (Number(mx) - 800) * fit, py = cy + (Number(my) - 500) * fit;
+  const [cx, cy] = [195, 390];
 
-  // Pan the whole-map view in circles.
+  // Pan the whole-map view in circles, ending where it started and held still, so momentum doesn't fling the map.
   await read();
   let t0 = Date.now();
   await page.mouse.move(cx, cy);
   await page.mouse.down();
   for (let i = 0; i < 60; i++) await page.mouse.move(cx + 60 * Math.sin(i / 5), cy + 60 * Math.cos(i / 5));
-  await page.mouse.up();
-  report('whole-map pan', await read(), t0);
-
-  // Centre the map point (hold still before letting go, so momentum doesn't fling the map).
-  await page.waitForTimeout(1500);
-  await page.getByRole('button', { name: 'Fit' }).click();
-  await page.waitForTimeout(500);
-  await page.mouse.move(px, py);
-  await page.mouse.down();
-  await page.mouse.move((px + cx) / 2, (py + cy) / 2, { steps: 5 });
-  await page.mouse.move(cx, cy, { steps: 5 });
+  await page.mouse.move(cx, cy);
   await page.waitForTimeout(400);
   await page.mouse.up();
-  await page.waitForTimeout(1000);
-  await read();
+  report('whole-map pan', await read(), t0);
 
   // Zoom in two wheel notches at a time until three steps past the deepest tile zoom (13).
   let top = 0;
