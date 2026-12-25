@@ -1,4 +1,5 @@
-import { Geometry, Mesh, Shader, UniformGroup } from 'pixi.js';
+import { BufferAttribute, BufferGeometry, GLSL3, RawShaderMaterial } from 'three';
+import { airLibrary, heightLibrary, placeLibrary, type Shared } from './space.ts';
 
 /**
  * Animated water for the close-up (ZOOM-007): one GLSL library shared by the ocean, lake and river shaders, so they
@@ -78,8 +79,9 @@ const vec2 WIND = vec2(0.92, 0.39);            // wind towards the east-north-ea
 
 uniform float uTime;  // seconds
 uniform float uDrift; // metres the wind patterns have drifted (faster when zoomed out, so they always move)
-uniform float uMpp;   // metres per device pixel
 uniform float uFlow;  // seconds of river current, faster when zoomed out so the current always moves
+float mpp;                       // metres a device pixel covers here; set first thing in main()
+vec3 view = vec3(0.0, 0.0, 1.0); // the way to the eye: straight up unless the view is tilted
 
 vec2 hash22(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -108,7 +110,7 @@ float noiseAt(vec2 m, float wavelength) {
 
 // Visible share of a feature 'wavelength' metres long: none below ~2.5 screen pixels, all from 6.
 float resolved(float wavelength) {
-	return smoothstep(2.5, 6.0, wavelength / uMpp);
+	return smoothstep(2.5, 6.0, wavelength / mpp);
 }
 
 // Light through the water column: the bed shows through shallow water (red fades first), deep water takes its own
@@ -120,12 +122,12 @@ vec3 shadeWater(vec3 bed, float depth, vec3 extinction, vec3 deep, vec3 n, float
 	// the sky they mirror, which a top-down camera with one sky colour would otherwise lose.
 	vec3 s = normalize(vec3(n.xy * 3.0, n.z));
 	body *= 0.72 + 0.4 * dot(s, SUN);
-	vec3 colour = mix(body, SKY, 0.02 + 0.98 * pow(1.0 - s.z, 3.0));
-	vec3 h = normalize(SUN + vec3(0.0, 0.0, 1.0));
+	vec3 colour = mix(body, SKY, 0.02 + 0.98 * pow(1.0 - clamp(dot(s, view), 0.0, 1.0), 3.0));
+	vec3 h = normalize(SUN + view);
 	float c = max(dot(n, h), 0.05);
 	float tan2 = (1.0 - c * c) / (c * c);
 	float glint = exp(-tan2 / (2.0 * roughness)) / (TAU * roughness * c * c * c * c);
-	return colour + vec3(1.0, 0.96, 0.88) * min(glint * 0.05, 2.5);
+	return colour + vec3(1.0, 0.96, 0.88) * min(glint * 0.05, 0.7);
 }
 
 // Sunlight focused by the waves onto a shallow bed: bright lines where the noise crosses zero, never thinner than
@@ -133,18 +135,22 @@ vec3 shadeWater(vec3 bed, float depth, vec3 extinction, vec3 deep, vec3 n, float
 float caustics(vec2 m) {
 	float a = noiseAt(m + vec2(0.7, 0.4) * uTime, 4.0);
 	float b = noiseAt(m + vec2(-0.5, 0.6) * uTime, 2.0);
-	float w = max(0.12, 0.9 * uMpp); // the noise changes by ~0.6 per metre
-	return (1.0 - smoothstep(0.0, w, abs(a + 0.7 * b))) * (0.12 / w) * (1.0 - smoothstep(0.7, 2.0, uMpp));
+	float w = max(0.12, 0.9 * mpp); // the noise changes by ~0.6 per metre
+	return (1.0 - smoothstep(0.0, w, abs(a + 0.7 * b))) * (0.12 / w) * (1.0 - smoothstep(0.7, 2.0, mpp));
 }
 
 // Foam texture: drifting, broken into clumps close up; an even tint when too small to see.
 float foamTexture(vec2 m) {
 	float f = 0.55 + 0.8 * noiseAt(m + vec2(0.35, -0.2) * uTime, 8.0) + 0.45 * noiseAt(m - vec2(0.5, 0.1) * uTime, 2.0);
-	return mix(clamp(f, 0.0, 1.0), 0.6, smoothstep(1.5, 6.0, uMpp));
+	return mix(clamp(f, 0.0, 1.0), 0.6, smoothstep(1.5, 6.0, mpp));
 }
 
 const vec3 FOAM = vec3(0.94, 0.96, 0.95);
 `;
+
+/** Slope variance of all the waves at their mean strength. */
+const steepness = (waves: Wave[], kind: 'oceanSlope' | 'lakeSlope') =>
+	Number(waves.reduce((sum, w) => sum + (0.7 * w[kind]) ** 2 / 2, 0).toFixed(6));
 
 // The wave sum, unrolled with the table baked in as constants.
 export function waveSum(waves: Wave[]): string {
@@ -164,6 +170,10 @@ void wave(vec2 m, vec2 ab, float hertz, float wavelength, float slope, inout vec
 // strength swells and fades in patches that travel with them.
 vec2 waveSlope(vec2 m, float lake, float gust, out float hidden) {
 	vec2 g = vec2(0.0);
+	if (mpp > 104.0) { // even the longest swell is under 2.5 pixels: no wave to sum
+		hidden = mix(${glslFloat(steepness(waves, 'oceanSlope'))}, ${glslFloat(steepness(waves, 'lakeSlope'))}, lake);
+		return g;
+	}
 	hidden = 0.0;
 	float swell = 0.45 + 1.1 * clamp(noiseAt(m - WIND * uTime * 6.0, 1024.0) + 0.5, 0.0, 1.0);
 	float chop = 0.35 * gust + 0.4 * clamp(noiseAt(m - WIND * uTime * 3.0, 128.0) + 0.6, 0.0, 1.2);
@@ -173,63 +183,60 @@ ${calls.join('\n')}
 `;
 }
 
-/** How far past each bank the river strip reaches, in half-widths, to darken the wet ground along it. */
-export const RIVER_MARGIN = 1.4;
-
 const riverVertex = /* glsl */ `
-in vec2 aPosition; // on the course
-in vec3 aFlow;     // metres downstream from the source, across (±RIVER_MARGIN: the strip's edge), width m
+precision highp float;
+precision highp int;
+in vec4 aPosition; // on the course, map units: whole part, then fraction, so nothing is lost to rounding
+in vec3 aFlow;     // metres downstream from the source, across (±1: the banks), width m
 in vec2 aTangent;  // downstream direction
 in float aMouth;   // metres left to the mouth
+uniform sampler2D uElev;
+uniform vec4 uPatch; // see terrain.ts
+uniform vec3 uRect;
+uniform vec4 uTile;  // the tile's corner and width, map units, and metres in one
 out vec3 vFlow;
 out vec2 vTangent;
 out vec2 vEdge;
-uniform mat3 uProjectionMatrix;
-uniform mat3 uWorldTransformMatrix;
-uniform mat3 uTransformMatrix;
-uniform float uMpp;
-uniform float uMpu; // metres per map unit
+out vec2 vUV;
+${heightLibrary}
+${placeLibrary}
 void main() {
+	vec2 uv = (aPosition.xy - uTile.xy + aPosition.zw) / uTile.z;
+	float metres = uTile.z * uTile.w;
+	vec2 corner = uPatch.xy - uRect.xy * metres; // the tile's, from the point looked at
+	// The water stands level across the river, at the height of the bed carved along its middle.
+	float h = heightAt(uElev, uv);
+	place(corner + uv * metres, h);
 	// Drawn at true width, but never under about three device pixels, so rivers stay visible when zoomed out.
-	float halfWidth = max(0.5 * aFlow.z, 1.4 * uMpp);
-	vec2 p = aPosition + vec2(-aTangent.y, aTangent.x) * aFlow.y * halfWidth / uMpu;
-	mat3 mvp = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix;
-	gl_Position = vec4((mvp * vec3(p, 1.0)).xy, 0.0, 1.0);
+	float halfWidth = max(0.5 * aFlow.z, 1.4 * vMpp);
+	vUV = uv + vec2(-aTangent.y, aTangent.x) * aFlow.y * halfWidth / metres;
+	gl_Position = lifted(place(corner + vUV * metres, h), 1.0 + 4.0 * uPatch.w * uLift);
 	vFlow = aFlow;
 	vTangent = aTangent;
 	vEdge = vec2(2.0 * halfWidth, aMouth); // drawn width, metres to the mouth
 }
 `;
 
-const riverInputs = /* glsl */ `
+const riverFragment = /* glsl */ `
+precision highp float;
+precision highp int;
 in vec3 vFlow;
 in vec2 vTangent;
 in vec2 vEdge;
-out vec4 finalColor;
+in vec2 vUV;
+uniform vec3 uRect;
+uniform float uMpp;
+out vec4 outColour;
 ${library}
-const float MARGIN = ${glslFloat(RIVER_MARGIN)};
+${airLibrary}
 
 // Water's edge antialiased over ~1.5 screen pixels (in units of across), and the fade into the sea or lake at the mouth.
 float edgeWidth() {
-	return 1.5 / max(0.5 * vEdge.x / uMpp, 1.5);
+	return 1.5 / max(0.5 * vEdge.x / mpp, 1.5);
 }
 float mouth() {
 	return smoothstep(0.0, 1.5 * vEdge.x, vEdge.y);
 }
-`;
-
-// First pass, under every river: the ground along the banks darkened by wet soil, so tributaries' margins never cover
-// the river they join.
-const marginFragment = /* glsl */ `
-${riverInputs}
-void main() {
-	float wet = 0.24 * (1.0 - smoothstep(1.0 - edgeWidth(), MARGIN, abs(vFlow.y))) * mouth();
-	finalColor = vec4(0.0, 0.0, 0.0, wet);
-}
-`;
-
-const riverFragment = /* glsl */ `
-${riverInputs}
 
 // Height (metres) of the flowing surface at p (downstream, across, in metres): boils and eddies drawn out along the
 // current, down to ripples a metre across. Octaves under a few screen pixels fade out (see hiddenSlope).
@@ -265,12 +272,16 @@ float lodNoise(vec2 p, float size) {
 
 // Lines of foam and bubbles strung out along the current, broken into clumps, a few pixels wide at any zoom.
 float foamLines(vec2 p, float width) {
-	float size = max(0.3 * width, 10.0 * uMpp);
+	float size = max(0.3 * width, 10.0 * mpp);
 	float ridge = 1.0 - min(abs(lodNoise(p * vec2(0.12, 1.0), size)) * 2.5, 1.0);
 	return ridge * ridge * ridge * smoothstep(-0.1, 0.4, lodNoise(p * vec2(0.2, 1.0) + 7.0, 2.0 * size));
 }
 
 void main() {
+	mpp = vMpp;
+	view = normalize(vView);
+	vec2 inside = (vUV - uRect.xy) / uRect.z; // each patch draws the stretch that crosses it
+	if (min(inside.x, inside.y) < 0.0 || max(inside.x, inside.y) > 1.0) discard;
 	float across = vFlow.y;
 	float a = min(abs(across), 1.0);
 	float width = vFlow.z;
@@ -285,7 +296,7 @@ void main() {
 	// cycle and fade out as they restart, so the shear between the middle and the banks never tears the pattern. The
 	// middle moves on continuously; only the shear resets.
 	const float CYCLE = 8.0;
-	float eps = max(0.25, uMpp);
+	float eps = max(0.25, mpp);
 	vec2 slope = vec2(0.0);
 	float lines = 0.0;
 	float weights = 0.0;
@@ -315,64 +326,43 @@ void main() {
 	// Foam: white water over the riffles, lines of it carried on down the current (more on big rivers), and a fringe
 	// where the current drags along the banks.
 	// Detail on the current fades out as the river narrows to a few pixels, leaving it a clean line.
-	float detail = smoothstep(3.0, 12.0, vEdge.x / uMpp);
+	float detail = smoothstep(3.0, 12.0, vEdge.x / mpp);
 	float white = riffle * riffle * smoothstep(0.6, 0.95, foamTexture(carried * vec2(0.3, 1.0)) + 0.2 * length(slope) / chop);
 	float bank = smoothstep(0.8, 1.0, a) * 0.5 * foamTexture(carried);
 	float foam = clamp((lines / sqrt(weights) * (0.35 + width / 600.0) + 0.7 * white) * detail + bank, 0.0, 1.0);
 	colour = mix(colour, FOAM, foam);
 
 	float water = 1.0 - smoothstep(1.0 - edgeWidth(), 1.0, abs(across));
-	finalColor = vec4(colour, 1.0) * water * mouth();
+	outColour = vec4(air(colour, uMpp), 1.0) * water * mouth();
 }
 `;
 
-// GLSL ES 3.00 (WebGL 2): Pixi compiles shaders without a version line as WebGL 1's, which links slower.
-const gl = (vertexSrc: string, fragment: string) => ({
-	vertex: `#version 300 es\n${vertexSrc}`,
-	fragment: `#version 300 es\n${fragment}`,
-	preferredFragmentPrecision: 'highp' as const
-});
+/**
+ * The clock all water shares: time, wind drift and current, advanced once per frame by `seconds` at `metresPerPixel`
+ * (device pixels).
+ */
+export function tickWater(shared: Shared, seconds: number, metresPerPixel: number): void {
+	shared.uTime.value += seconds;
+	shared.uDrift.value += seconds * metresPerPixel * 4; // wind patterns cross ~4 pixels a second at any zoom
+	shared.uFlow.value += seconds * Math.max(3, 8 * metresPerPixel); // a current crosses ~6 pixels a second at any zoom
+}
 
-/** The clock all water shares: time, wind drift and resolution, updated once per frame. */
-export class WaterClock {
-	readonly uniforms = new UniformGroup({
-		uTime: { value: 0, type: 'f32' },
-		uDrift: { value: 0, type: 'f32' },
-		uMpp: { value: 1, type: 'f32' },
-		uFlow: { value: 0, type: 'f32' }
+/** The rivers' material for one patch; `uniforms` are the patch's (terrain.ts) with the tile's square in uTile. */
+export const riverMaterial = (uniforms: RawShaderMaterial['uniforms']) =>
+	new RawShaderMaterial({
+		glslVersion: GLSL3,
+		vertexShader: riverVertex,
+		fragmentShader: riverFragment,
+		uniforms,
+		transparent: true,
+		premultipliedAlpha: true,
+		depthWrite: false,
+		side: 2
 	});
 
-	/** Advances by `seconds` at `metresPerPixel` (device pixels). */
-	tick(seconds: number, metresPerPixel: number): void {
-		const u = this.uniforms.uniforms;
-		u.uTime += seconds;
-		u.uDrift += seconds * metresPerPixel * 4; // wind patterns cross ~4 pixels a second at any zoom
-		u.uMpp = metresPerPixel;
-		u.uFlow += seconds * Math.max(3, 8 * metresPerPixel); // a current crosses ~6 pixels a second at any zoom
-	}
-}
-
-export const riverPrograms = [gl(riverVertex, marginFragment), gl(riverVertex, riverFragment)];
-
-/** Rivers as two animated meshes on one geometry (see riverGeometry): the wet banks, then the water over them. */
-export function riverMeshes(
-	clock: WaterClock,
-	geometry: Geometry,
-	metresPerUnit: number
-): Mesh<Geometry, Shader>[] {
-	const river = new UniformGroup({ uMpu: { value: metresPerUnit, type: 'f32' } });
-	return riverPrograms.map(
-		(program) =>
-			new Mesh({
-				geometry,
-				shader: Shader.from({ gl: program, resources: { water: clock.uniforms, river } })
-			})
-	);
-}
-
 /**
- * River strips as flat vertex arrays: two vertices per course point, on the course; the vertex shader moves them
- * RIVER_MARGIN half-widths to its left, then right.
+ * River strips as flat vertex arrays: two vertices per course point, on the course; the vertex shader moves them to its
+ * left bank, then its right.
  */
 export interface RiverStrips {
 	position: number[];
@@ -394,7 +384,7 @@ export function riverStrips(rivers: { points: number[] }[], metresPerUnit: numbe
 			lengths.push(
 				(along += Math.hypot(p[k * 3] - p[k * 3 - 3], p[k * 3 + 1] - p[k * 3 - 2]) * metresPerUnit)
 			);
-		const first = out.position.length / 2;
+		const first = out.position.length / 4;
 		for (let k = 0; k < n; k++) {
 			const [a, b] = [Math.max(0, k - 1), Math.min(n - 1, k + 1)];
 			const dx = p[b * 3] - p[a * 3];
@@ -402,8 +392,9 @@ export function riverStrips(rivers: { points: number[] }[], metresPerUnit: numbe
 			const length = Math.hypot(dx, dy) || 1;
 			const [tx, ty] = [dx / length, dy / length];
 			const width = Math.min(300, 15 * p[k * 3 + 2]);
-			for (const side of [RIVER_MARGIN, -RIVER_MARGIN]) {
-				out.position.push(p[k * 3], p[k * 3 + 1]);
+			for (const side of [1, -1]) {
+				const [ix, iy] = [Math.floor(p[k * 3]), Math.floor(p[k * 3 + 1])];
+				out.position.push(ix, iy, p[k * 3] - ix, p[k * 3 + 1] - iy);
 				out.flow.push(lengths[k], side, width);
 				out.tangent.push(tx, ty);
 				out.mouth.push(along - lengths[k]);
@@ -417,17 +408,74 @@ export function riverStrips(rivers: { points: number[] }[], metresPerUnit: numbe
 	return out;
 }
 
-/** GPU geometry for riverStrips. */
-export function riverGeometry(strips: RiverStrips): Geometry {
-	return new Geometry({
-		attributes: {
-			aPosition: { buffer: new Float32Array(strips.position), format: 'float32x2' },
-			aFlow: { buffer: new Float32Array(strips.flow), format: 'float32x3' },
-			aTangent: { buffer: new Float32Array(strips.tangent), format: 'float32x2' },
-			aMouth: { buffer: new Float32Array(strips.mouth), format: 'float32' }
-		},
-		indexBuffer: new Uint32Array(strips.index)
-	});
+/** Side of the squares riverIndex sorts river stretches into, map units: a zoom-5 tile. */
+const SQUARE = 50;
+
+/** The rivers of the world, handed out tile by tile. */
+export class Rivers {
+	private readonly attributes: Record<string, BufferAttribute>;
+	/** First index of every quad reaching each square, by square. */
+	private readonly squares = new Map<string, number[]>();
+
+	constructor(private readonly strips: RiverStrips) {
+		const attribute = (values: number[], size: number) =>
+			new BufferAttribute(new Float32Array(values), size);
+		this.attributes = {
+			aPosition: attribute(strips.position, 4),
+			aFlow: attribute(strips.flow, 3),
+			aTangent: attribute(strips.tangent, 2),
+			aMouth: attribute(strips.mouth, 1)
+		};
+		for (let q = 0; q < strips.index.length; q += 6) {
+			const { left, top, right, bottom } = this.box(q, 0);
+			for (let j = Math.floor(top / SQUARE); j <= Math.floor(bottom / SQUARE); j++)
+				for (let i = Math.floor(left / SQUARE); i <= Math.floor(right / SQUARE); i++) {
+					const key = `${i},${j}`;
+					if (!this.squares.has(key)) this.squares.set(key, []);
+					this.squares.get(key)!.push(q);
+				}
+		}
+	}
+
+	/** Geometry of the river stretches within `margin` of the square at (x, y), `size` wide (map units); null if none. */
+	within(x: number, y: number, size: number, margin: number): BufferGeometry | null {
+		const quads = new Set<number>();
+		for (
+			let j = Math.floor((y - margin) / SQUARE);
+			j <= Math.floor((y + size + margin) / SQUARE);
+			j++
+		)
+			for (
+				let i = Math.floor((x - margin) / SQUARE);
+				i <= Math.floor((x + size + margin) / SQUARE);
+				i++
+			)
+				for (const q of this.squares.get(`${i},${j}`) ?? []) {
+					const b = this.box(q, margin);
+					if (b.left <= x + size && b.right >= x && b.top <= y + size && b.bottom >= y)
+						quads.add(q);
+				}
+		if (!quads.size) return null;
+		const geometry = new BufferGeometry();
+		for (const [name, a] of Object.entries(this.attributes)) geometry.setAttribute(name, a);
+		geometry.setIndex(
+			[...quads].sort((a, b) => a - b).flatMap((q) => this.strips.index.slice(q, q + 6))
+		);
+		return geometry;
+	}
+
+	/** The box around quad `q`'s two course points, `margin` wider. */
+	private box(q: number, margin: number) {
+		const at = (v: number, k: number) =>
+			this.strips.position[v * 4 + k] + this.strips.position[v * 4 + k + 2];
+		const [a, b] = [this.strips.index[q], this.strips.index[q + 2]];
+		return {
+			left: Math.min(at(a, 0), at(b, 0)) - margin,
+			right: Math.max(at(a, 0), at(b, 0)) + margin,
+			top: Math.min(at(a, 1), at(b, 1)) - margin,
+			bottom: Math.max(at(a, 1), at(b, 1)) + margin
+		};
+	}
 }
 
 /**

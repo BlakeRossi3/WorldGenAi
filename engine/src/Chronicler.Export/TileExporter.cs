@@ -6,19 +6,19 @@ namespace Chronicler.Export;
 /// <summary>
 /// Binary terrain tile format (D-017, D-025), little-endian: two float32 (lowest and highest elevation), then the
 /// <c>(TileSize + 2)²</c> elevations (row-major, one-pixel border included; over water its flat surface, which a 3D view stands on: the bed is the depth
-/// plane below it, D-032) as 12-bit levels over the tile's own range,
+/// plane below it, D-032) as 14-bit levels over the tile's own range,
 /// each stored as its difference from the prediction left + up − up-left (left on the top row, up in the left column,
 /// 0 first), an int16 split into a plane of low bytes and then one of high bytes; then five planes of
 /// <c>TileSize²</c> bytes: water cover (0 land, 1 ocean, 2 lake), √(water depth / 1,250 m) × 255, rainfall in 16 mm
 /// steps, height above the nearest drainage in metres, and distance from a river's water in decimetres (255 beyond
 /// 25 m), each capped at 255 (D-022). Scaling per tile keeps steps far below a pixel: close up a tile spans metres,
-/// not the whole 5 km relief; 12 bits are what the client's half-float textures keep, and the predicted differences
-/// compress to under half the size of the raw levels.
+/// not the whole 5 km relief; 14 bits keep the light on smooth snow free of steps, and the predicted differences
+/// compress to about half the size of the raw levels.
 /// </summary>
 public static class TileExporter
 {
-    /// <summary>Elevation levels: 12 bits.</summary>
-    public const int Levels = 4095;
+    /// <summary>Elevation levels: 14 bits.</summary>
+    public const int Levels = 16383;
 
     /// <summary>Encodes a tile.</summary>
     public static byte[] ToBytes(TerrainTile tile)

@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
+	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { WorldDocument } from '#lib/data/contract.ts';
 	import { loadWorld } from '#lib/data/world.ts';
-	import type { MapRenderer } from '#lib/render/MapRenderer.ts';
+	import type { MapRenderer, View } from '#lib/render/MapRenderer.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -12,25 +13,45 @@
 	let world = $derived(loadWorld(data.seed));
 	let renderer = $state<MapRenderer>();
 	let showMesh = $state(false);
+	let bearing = $state(0);
+	let pitch = $state(0);
 
 	$effect(() => renderer?.setMeshVisible(showMesh));
+
+	// The view lives in the address, so a link or a reload comes back to the same spot.
+	let remember = 0;
+	function moved(view: View) {
+		[pitch, bearing] = [Math.round(view[3]), Math.round(view[4])];
+		const [x, y, mpp] = view;
+		const hash = `#${[x.toFixed(3), y.toFixed(3), +mpp.toPrecision(3), pitch, bearing].join()}`;
+		if (hash === location.hash) return;
+		clearTimeout(remember);
+		remember = window.setTimeout(() => replaceState(hash, {}), 400);
+	}
+	function remembered(): View | null {
+		const view = location.hash.slice(1).split(',').map(Number);
+		return view.length === 5 && view.every(Number.isFinite) && view[2] > 0 ? (view as View) : null;
+	}
 
 	function map(world: WorldDocument): Attachment<HTMLDivElement> {
 		return (host) => {
 			let current: MapRenderer | undefined;
 			let disposed = false;
-			// Pixi is loaded lazily so the landing page stays light.
+			// three.js is loaded lazily so the landing page stays light.
 			void import('#lib/render/MapRenderer.ts').then(({ MapRenderer }) => {
 				if (disposed) return;
 				renderer = current = new MapRenderer();
 				return current.mount(
 					host,
 					world,
-					untrack(() => showMesh)
+					untrack(() => showMesh),
+					remembered(),
+					moved
 				);
 			});
 			return () => {
 				disposed = true;
+				clearTimeout(remember);
 				current?.destroy();
 				renderer = undefined;
 			};
@@ -49,7 +70,25 @@
 			<p>Charting world {data.seed}…</p>
 		</div>
 	{:then doc}
-		<div class="map" {@attach map(doc)} data-testid="map"></div>
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex (the map takes the arrow keys) -->
+		<div
+			class="map"
+			role="application"
+			aria-label="Map of world {data.seed}"
+			tabindex="0"
+			{@attach map(doc)}
+			data-testid="map"
+		></div>
+		<div class="view">
+			<button type="button" onclick={() => renderer?.north()} aria-label="Turn north up">
+				<svg class="needle" viewBox="0 0 24 24" style:rotate="{-bearing}deg" aria-hidden="true">
+					<path d="M12 2 16 12H8Z" /><path class="south" d="M12 22 16 12H8Z" />
+				</svg>
+			</button>
+			<button type="button" onclick={() => renderer?.tilt()} aria-pressed={pitch > 5}>
+				{pitch > 5 ? '2D' : '3D'}
+			</button>
+		</div>
 	{:catch failure}
 		<div class="status" role="alert">
 			<p>{failure instanceof Error ? failure.message : 'This world could not be drawn.'}</p>
@@ -82,6 +121,34 @@
 		position: absolute;
 		inset: 0;
 		touch-action: none;
+		overflow: hidden;
+		outline: none;
+	}
+	.view {
+		position: absolute;
+		right: 0.75rem;
+		bottom: 1.25rem;
+		display: grid;
+		gap: 0.5rem;
+	}
+	.view button {
+		width: 2.75rem;
+		height: 2.75rem;
+		padding: 0;
+		display: grid;
+		place-items: center;
+		font-family: var(--font-display);
+		font-size: 1rem;
+		background: rgb(239 227 200 / 0.92);
+		box-shadow: 0 2px 10px rgb(59 47 36 / 0.15);
+	}
+	.needle {
+		width: 1.75rem;
+		fill: var(--ink);
+	}
+	.needle .south {
+		fill: none;
+		stroke: var(--ink-faded);
 	}
 	.status {
 		position: absolute;
@@ -102,7 +169,7 @@
 		max-width: 28rem;
 	}
 	/* An ink ring drawn and redrawn, as if by a pen. */
-	svg {
+	.status svg {
 		width: 3rem;
 		fill: none;
 		stroke: var(--ink);
@@ -122,7 +189,7 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		svg {
+		.status svg {
 			animation-duration: 6s;
 		}
 	}

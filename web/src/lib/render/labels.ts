@@ -1,5 +1,5 @@
-import { Container, Text, type TextStyleOptions } from 'pixi.js';
 import type { WorldDocument } from '#lib/data/contract.ts';
+import type { Camera } from './camera.ts';
 import { atlas } from './palette.ts';
 
 /**
@@ -20,7 +20,7 @@ export interface Arc {
 /** Labels slope at most this much (radians), so they stay readable. */
 const STEEPEST = Math.PI / 4.5;
 
-/** Fits an arc to points [x0, y0, ...]: their principal axis (no steeper than 40°) and their bend along it. */
+/** Fits an arc to points [x0, y0, ...]: their principal axis and their bend along it. */
 export function fitArc(points: ArrayLike<number>): Arc {
 	const n = points.length / 2;
 	let [cx, cy] = [0, 0];
@@ -31,8 +31,7 @@ export function fitArc(points: ArrayLike<number>): Arc {
 		const [x, y] = [points[i] - cx, points[i + 1] - cy];
 		[xx, yy, xy] = [xx + x * x, yy + y * y, xy + x * y];
 	}
-	let angle = 0.5 * Math.atan2(2 * xy, xx - yy); // in (−90°, 90°]: always reads left to right
-	angle = Math.max(-STEEPEST, Math.min(STEEPEST, angle));
+	const angle = 0.5 * Math.atan2(2 * xy, xx - yy); // in (−90°, 90°]
 	const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
 	const ts: number[] = [];
 	const us: number[] = [];
@@ -96,116 +95,172 @@ interface Box {
 const overlaps = (a: Box, b: Box) =>
 	a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-const ink = (size: number, italic = false, color: number = atlas.ink): TextStyleOptions => ({
-	fontFamily: 'EB Garamond',
-	fontStyle: italic ? 'italic' : 'normal',
-	fontSize: size,
-	fill: color,
-	stroke: { color: atlas.parchment, width: size / 3.2, alpha: 0.85, join: 'round' }
-});
-
-/** A range name: one Text a letter, so it can follow its arc. */
+/** A range's name. */
 interface RangeLabel {
 	arc: Arc;
 	size: number;
-	letters: (Text | null)[];
+	letters: string[];
 	widths: number[];
 }
 
+const css = (c: number, alpha = 1) =>
+	`rgb(${(c >> 16) & 255} ${(c >> 8) & 255} ${c & 255} / ${alpha})`;
+const font = (size: number, italic: boolean) => `${italic ? 'italic ' : ''}${size}px "EB Garamond"`;
+
 /**
  * Names on the atlas, after Imhof: ranges in spaced capitals along a gentle arc over the range, summits and volcanoes
- * in italics with their height. Text keeps a constant size on screen; a name shows only where it fits its range and
- * misses every name of higher rank (ranges by size, then summits, then volcanoes), so detail grows as you zoom in.
+ * in italics with their height. Drawn over the ground on a canvas of their own, upright and at a constant size however
+ * the view tilts or turns; a name shows only where it fits its range and misses every name of higher rank (ranges by
+ * size, then summits, then volcanoes), so detail grows as you zoom in.
  */
 export class MapLabels {
-	readonly container = new Container();
+	readonly canvas = document.createElement('canvas');
+	private readonly pen = this.canvas.getContext('2d')!;
 	private readonly ranges: RangeLabel[];
-	private readonly points: { x: number; y: number; label: Container }[] = [];
+	private readonly points: { x: number; y: number; name: string; height: string }[];
+	/** What the last drawing showed; the same view needs no new one. */
+	private drawn = '';
 
 	constructor(world: WorldDocument) {
 		const { mesh, map } = world;
 		const site = (cell: number) => [mesh.sites[cell * 2], mesh.sites[cell * 2 + 1]];
-		this.ranges = world.ranges.map((range) => {
-			const size = range.cells.length >= 150 ? 17 : range.cells.length >= 40 ? 14 : 12;
-			const letters = [...range.name.toUpperCase()].map((c) =>
-				c === ' '
-					? null
-					: this.container.addChild(new Text({ text: c, style: ink(size), anchor: 0.5 }))
-			);
-			const widths = letters.map((t) => (t ? t.width - size / 3.2 : size * 0.3)); // less the halo
-			return { arc: fitArc(range.cells.flatMap(site)), size, letters, widths };
-		});
-		const metres = (cell: number) =>
-			Math.round(((mesh.elevation[cell] - map.seaLevel) * map.metresPerElevation) / 10) * 10;
+		this.canvas.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+		this.ranges = world.ranges.map((range) => ({
+			arc: fitArc(range.cells.flatMap(site)),
+			size: range.cells.length >= 150 ? 17 : range.cells.length >= 40 ? 14 : 12,
+			letters: [...range.name.toUpperCase()],
+			widths: []
+		}));
 		const place = (cell: number, name: string) => {
-			const label = new Container();
-			label.addChild(new Text({ text: name, style: ink(15, true), anchor: { x: 0.5, y: 0 } }));
-			const height = `${metres(cell).toLocaleString('en-US')} m`;
-			label.addChild(
-				new Text({
-					text: height,
-					style: ink(11, true, atlas.inkFaded),
-					anchor: { x: 0.5, y: 0 },
-					y: 16
-				})
-			);
+			const metres = (mesh.elevation[cell] - map.seaLevel) * map.metresPerElevation;
+			const height = `${(Math.round(metres / 10) * 10).toLocaleString('en-US')} m`;
 			const [x, y] = site(cell);
-			this.points.push({ x, y, label: this.container.addChild(label) });
+			return { x, y, name, height };
 		};
-		for (const range of world.ranges) place(range.peak, range.peakName);
-		for (const volcano of world.volcanoes) place(volcano.cell, volcano.name);
+		this.points = [
+			...world.ranges.map((r) => place(r.peak, r.peakName)),
+			...world.volcanoes.map((v) => place(v.cell, v.name))
+		];
 	}
 
-	/** Lays the names out for `scale` screen pixels a map unit. */
-	update(scale: number): void {
+	resize(width: number, height: number, dpr: number): void {
+		[this.canvas.width, this.canvas.height] = [width * dpr, height * dpr];
+		[this.canvas.style.width, this.canvas.style.height] = [`${width}px`, `${height}px`];
+		this.pen.setTransform(dpr, 0, 0, dpr, 0, 0);
+		this.pen.lineJoin = 'round';
+		this.pen.textAlign = 'center';
+		this.drawn = '';
+	}
+
+	/** Lays out and draws the names `camera` sees; `heightAt` gives the ground's height (metres) at a map point. */
+	draw(camera: Camera, heightAt: (x: number, y: number) => number): void {
+		const { x, y, mpp, pitch, bearing, ground } = camera;
+		const view = [x * 1000, y * 1000, mpp * 100, pitch * 1000, bearing * 1000, ground / mpp];
+		const key = view.map(Math.round).join();
+		if (key === this.drawn) return;
+		this.drawn = key;
+		this.pen.clearRect(0, 0, camera.width, camera.height);
 		const placed: Box[] = [];
 		// Claims the boxes if none overlaps one already claimed.
 		const free = (...boxes: Box[]) =>
 			!boxes.some((box) => placed.some((b) => overlaps(b, box))) && placed.push(...boxes) > 0;
-		for (const { arc, size, letters, widths } of this.ranges) {
+		const project = (px: number, py: number) =>
+			camera.project(px, py, heightAt(px, py) * camera.lift);
+
+		for (const label of this.ranges) {
+			const { size, letters } = label;
+			const arc = onScreen(label.arc, project);
+			if (!arc) continue;
+			if (!label.widths.length) {
+				this.pen.font = font(size, false);
+				label.widths = letters.map((c) => (c === ' ' ? 0.3 * size : this.pen.measureText(c).width));
+			}
 			// Shrink a long name to its range, down to 10 px, then space its letters out to 70% of the range.
-			const natural = widths.reduce((s, w) => s + w, 0) * 1.15;
-			const px = Math.max(10, Math.min(size, (size * arc.length * scale * 0.9) / natural));
-			const zoom = px / size / scale; // map units a text pixel
-			const ws = widths.map((w) => w * zoom);
-			const used = ws.reduce((s, w) => s + w, 0);
-			const em = px / scale;
+			const natural = label.widths.reduce((s, w) => s + w, 0) * 1.15;
+			const px = Math.max(10, Math.min(size, (size * arc.length * 0.9) / natural));
+			const widths = label.widths.map((w) => (w * px) / size);
+			const used = widths.reduce((s, w) => s + w, 0);
 			const gap = Math.min(
-				0.8 * em,
-				Math.max(0.15 * em, (0.7 * arc.length - used) / Math.max(1, ws.length - 1))
+				0.8 * px,
+				Math.max(0.15 * px, (0.7 * arc.length - used) / Math.max(1, widths.length - 1))
 			);
-			const spots = alongArc(arc, ws, gap);
+			if (used + gap * (widths.length - 1) >= 1.3 * arc.length) continue;
+			const spots = alongArc(arc, widths, gap);
 			// A box a letter, so a slanting name doesn't claim the whole rectangle around it.
-			const r = (px * 0.6) / scale;
-			const boxes = spots.map(({ x, y }) => ({
-				left: x - r,
-				top: y - r,
-				right: x + r,
-				bottom: y + r
-			}));
-			const show = used + gap * (ws.length - 1) < 1.3 * arc.length && free(...boxes);
-			letters.forEach((letter, i) => {
-				if (!letter) return;
-				letter.visible = show;
-				letter.position.set(spots[i].x, spots[i].y);
-				letter.rotation = spots[i].angle;
-				letter.scale.set(zoom);
-			});
+			const r = px * 0.6;
+			if (
+				!free(
+					...spots.map((s) => ({ left: s.x - r, top: s.y - r, right: s.x + r, bottom: s.y + r }))
+				)
+			)
+				continue;
+			letters.forEach((c, i) => this.write(c, spots[i].x, spots[i].y, px, false, spots[i].angle));
 		}
-		// Summits and volcanoes: named in the clearing in front of the peak (relief.ts), else beside it.
-		for (const { x, y, label } of this.points) {
-			label.scale.set(1 / scale);
-			const [half, height] = [label.width / 2, label.height];
+
+		// Summits and volcanoes: named in the clearing in front of the peak, or over it in a tilted view, else beside it.
+		for (const { x, y, name, height } of this.points) {
+			const at = project(x, y);
+			if (!at || at[2] * mpp > 1000 || at[2] > 5) continue;
+			const [sx, sy] = at;
+			this.pen.font = font(15, true);
+			const half = this.pen.measureText(name).width / 2 + 3;
 			const spot = [
-				[x, y + 2],
-				[x + 14 + half, y - 10 - height / 2],
-				[x - 14 - half, y - 10 - height / 2]
-			].find(
-				([cx, top]) =>
-					scale > 1.2 && free({ left: cx - half, top, right: cx + half, bottom: top + height })
-			);
-			label.visible = spot !== undefined;
-			if (spot) label.position.set(spot[0], spot[1]);
+				[sx, pitch > 0.4 ? sy - 40 : sy + 2],
+				[sx + 14 + half, sy - 26],
+				[sx - 14 - half, sy - 26]
+			].find(([cx, top]) => free({ left: cx - half, top, right: cx + half, bottom: top + 32 }));
+			if (!spot) continue;
+			this.write(name, spot[0], spot[1] + 9, 15, true);
+			this.write(height, spot[0], spot[1] + 24, 11, true, 0, atlas.inkFaded);
 		}
 	}
+
+	/** Writes `text` centred on (x, y), over a halo of parchment. */
+	private write(
+		text: string,
+		x: number,
+		y: number,
+		size: number,
+		italic: boolean,
+		angle = 0,
+		colour: number = atlas.ink
+	): void {
+		const { pen } = this;
+		pen.save();
+		pen.translate(x, y);
+		pen.rotate(angle);
+		pen.font = font(size, italic);
+		pen.strokeStyle = css(atlas.parchment, 0.85);
+		pen.lineWidth = size / 3.2;
+		pen.fillStyle = css(colour);
+		pen.strokeText(text, 0, 0.33 * size);
+		pen.fillText(text, 0, 0.33 * size);
+		pen.restore();
+	}
+}
+
+/**
+ * A range's arc as the view shows it (screen pixels): through its projected ends and middle, turned to read left to
+ * right and never too steep to read; null if any of it lies behind the eye.
+ */
+export function onScreen(
+	arc: Arc,
+	project: (x: number, y: number) => [number, number, number] | null
+): Arc | null {
+	const at = (t: number) => {
+		const u = arc.k * (t * t - arc.t2);
+		return project(arc.cx + arc.dx * t - arc.dy * u, arc.cy + arc.dy * t + arc.dx * u);
+	};
+	let [a, b] = [at(-arc.length / 2), at(arc.length / 2)];
+	const middle = at(0);
+	if (!a || !b || !middle || middle[2] > 5) return null;
+	if (b[0] < a[0]) [a, b] = [b, a];
+	const [x, y] = [b[0] - a[0], b[1] - a[1]];
+	const slope = Math.atan2(y, x);
+	const angle = Math.max(-STEEPEST, Math.min(STEEPEST, slope));
+	const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
+	const length = Math.hypot(x, y) * Math.cos(slope - angle);
+	// How far the middle bows out of the line between the ends, along the normal (−dy, dx).
+	const bow = -(middle[0] - (a[0] + b[0]) / 2) * dy + (middle[1] - (a[1] + b[1]) / 2) * dx;
+	return { cx: middle[0], cy: middle[1], dx, dy, k: (-4 * bow) / length ** 2, t2: 0, length };
 }

@@ -68,6 +68,8 @@ public sealed class TerrainDetail
     private const double MetresPerUnit = KilometresPerUnit * 1000;
     private const double Damping = 0.35; // how strongly slope damps the finer octaves of the noise
     private const int ErosionFrom = 3; // the first octave of gullies, ~4 km apart: wider valleys are the drainage relief's job
+    private const int CragsFrom = 7; // octaves of ~230 m and less
+    private const double CragDepth = 1.6; // depth of a crease between crags, in wavelengths, over the octave: finer ones are shallower
     private const double GullyDepth = 0.13; // depth of a gully on a steep slope, in spacings
     private const double DamHeight = 40 / MetresPerElevation; // how far the ground rises past the edge of a lake's basin
     private const int ReliefCells = 6; // relief grid nodes per mesh spacing (~2 km)
@@ -552,17 +554,18 @@ public sealed class TerrainDetail
             (double n, double gx, double gy) = _noise.SampleWithGradient((x / wavelength) + (octave * 31.7), (y / wavelength) - (octave * 17.3));
             double strength = amplitude * rough / (1 + (Damping * 20 * steep2));
             (h, sx, sy) = (h + (strength * n), sx + (strength * gx / wavelength), sy + (strength * gy / wavelength));
-            if (octave >= ErosionFrom)
+            double dx = ground.X + sx, dy = ground.Y + sy, slope = Math.Sqrt((dx * dx) + (dy * dy)), steep = Rise * slope;
+            if (octave >= CragsFrom)
             {
-                double dx = ground.X + sx, dy = ground.Y + sy, slope = Math.Sqrt((dx * dx) + (dy * dy)), steep = Rise * slope;
-                // Soft ground keeps no small gullies: under ~200 m they need a slope of rock and scree.
-                double firm = octave < 8 ? 1 : Math.Clamp((steep - 0.15) * 3, 0, 1);
-                if (firm > 0 && slope > 1e-9)
-                {
-                    (double cos, double sin) = Stripes(x / wavelength, y / wavelength, -dy / slope, dx / slope, octave);
-                    double depth = GullyDepth * firm * wavelength / Rise * (1.2 * steep * (steep + 0.1) / (steep + 0.3)), push = -Tau * depth / wavelength * sin / slope;
-                    (h, sx, sy) = (h + (depth * cos), sx - (push * dy), sy + (push * dx));
-                }
+                // Under ~250 m running water gives way to broken rock and scree: creased lumps on steep ground.
+                double depth = CragDepth / octave * Math.Clamp((steep - 0.3) * 1.5, 0, 1) * wavelength / Rise, crease = n > 0 ? -depth : depth;
+                (h, sx, sy) = (h + (crease * n), sx + (crease * gx / wavelength), sy + (crease * gy / wavelength));
+            }
+            else if (octave >= ErosionFrom && slope > 1e-9)
+            {
+                (double cos, double sin) = Stripes(x / wavelength, y / wavelength, -dy / slope, dx / slope, octave);
+                double depth = GullyDepth * wavelength / Rise * (1.2 * steep * (steep + 0.1) / (steep + 0.3)), push = -Tau * depth / wavelength * sin / slope;
+                (h, sx, sy) = (h + (depth * cos), sx - (push * dy), sy + (push * dx));
             }
             amplitude *= 0.5;
             wavelength *= 0.5;
