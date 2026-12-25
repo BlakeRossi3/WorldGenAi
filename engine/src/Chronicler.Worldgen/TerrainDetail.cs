@@ -46,11 +46,12 @@ public sealed class TerrainDetail
     private readonly SimplexNoise _noise;
     private readonly double _origin, _step;
     private readonly int _columns, _rows;
-    private readonly float[] _coarse, _lake, _rain; // per grid node: elevation; lake surface nearby, or -1; rainfall (mm)
-    private readonly bool[] _sea; // per grid node: next to the ocean
+    private readonly float[] _coarse, _rain; // per grid node: elevation; rainfall (mm)
+    private readonly float[] _lake, _inLake, _inSea; // per grid node: lake surface within two nodes, or -1; share of the nodes around it in a lake, in the sea
+    private readonly uint _stripes; // hash key of the erosion's stripes
     private readonly double _reliefStep;
     private readonly int _reliefColumns, _reliefRows;
-    private readonly float[] _relief; // mountain relief (see Relief), on its own finer grid with the same two-node border
+    private readonly float[] _relief; // mountain relief (see DrainageRelief), on its own finer grid with the same two-node border
     private readonly double[] _segments; // valley and channel segments: ax, ay, bx, by, floor half-width, reach, surface at a, b, box x0, y0, x1, y1
     private readonly List<int>[] _buckets; // valley segments whose reach overlaps each BucketSize square
     private readonly Dictionary<long, List<int>> _channels = []; // channel segments overlapping each ChannelCell square
@@ -65,14 +66,10 @@ public sealed class TerrainDetail
     private const double BucketSize = 1; // map units: a few meander bends
     private const double SurfaceDetail = 0.05; // finest detail (map units, ~60 m) a river's surface is kept beneath
     private const double MetresPerUnit = KilometresPerUnit * 1000;
-    private const double Erosion = 0.35; // how strongly the slope built up by coarser octaves damps finer ones
-    private const double MountainRelief = 5; // extra relief for the ridged octaves in the mountains
-    private const int RidgedFrom = 3; // the first ridged octave (~3 km): wider ones are the drainage relief's job
-    private const int GullyFrom = 4, GullyTo = 8; // gully octaves: ~1.5 km down to ~190 m
-    private const double GullyDepth = 1.5, GullySlope = 0.06; // gully amplitude (of the octave's); relief slope of full gullies
-
-    // Gully orientations at 0°, 60° and 120°: cos and sin of the doubled angle, then the downhill direction (cos, sin).
-    private static readonly double[] Gully = [1, 0, 1, 0, -0.5, 0.8660254037844386, 0.5, 0.8660254037844386, -0.5, -0.8660254037844386, -0.5, 0.8660254037844386];
+    private const double Damping = 0.35; // how strongly slope damps the finer octaves of the noise
+    private const int ErosionFrom = 3; // the first octave of gullies, ~4 km apart: wider valleys are the drainage relief's job
+    private const double GullyDepth = 0.13; // depth of a gully on a steep slope, in spacings
+    private const double DamHeight = 40 / MetresPerElevation; // how far the ground rises past the edge of a lake's basin
     private const int ReliefCells = 6; // relief grid nodes per mesh spacing (~2 km)
     private const double ReliefSlope = 0.2; // relief slope where one node drains alone (0.8: 39°), elevation per map unit
     private const double ValleyWidening = 12; // map units of valley side per elevation unit it climbs: ~18° on average
@@ -82,7 +79,9 @@ public sealed class TerrainDetail
     {
         ArgumentNullException.ThrowIfNull(world);
         World = world;
-        _noise = new SimplexNoise(WorldRng.Derive(world.Seed.Key, "detail"));
+        Pcg32 rng = WorldRng.Derive(world.Seed.Key, "detail");
+        _noise = new SimplexNoise(rng);
+        _stripes = rng.NextUInt();
 
         // The grid reaches two nodes past the map so bicubic reads never fall off it.
         _step = world.Settings.Spacing / 2;
@@ -90,9 +89,8 @@ public sealed class TerrainDetail
         _columns = (int)Math.Ceiling(world.Settings.Width / _step) + 5;
         _rows = (int)Math.Ceiling(world.Settings.Height / _step) + 5;
         _coarse = new float[_columns * _rows];
-        _lake = new float[_columns * _rows];
         _rain = new float[_columns * _rows];
-        _sea = new bool[_columns * _rows];
+        float[] lake = new float[_columns * _rows], sea = new float[_columns * _rows];
         DualMesh mesh = world.Mesh;
         Hydrology h = world.Water;
         int t = 0;
@@ -105,7 +103,7 @@ public sealed class TerrainDetail
                 int found = Locate(mesh, x, y, t);
                 if (found < 0)
                 {
-                    (_lake[n], _sea[n]) = (-1, true); // beyond the mesh, far outside the map: sea floor at 0
+                    (lake[n], sea[n]) = (-1, 1); // beyond the mesh, far outside the map: sea floor at 0
                     continue;
                 }
                 t = found;
@@ -117,15 +115,18 @@ public sealed class TerrainDetail
                 _coarse[n] = (float)((wa * world.Elevation[a]) + (wb * world.Elevation[b]) + ((1 - wa - wb) * world.Elevation[c]));
                 float[] rain = world.Climate.Rainfall;
                 _rain[n] = (float)((wa * rain[a]) + (wb * rain[b]) + ((1 - wa - wb) * rain[c]));
-                _lake[n] = Math.Max(Math.Max(LakeLevel(h, a), LakeLevel(h, b)), LakeLevel(h, c));
-                _sea[n] = h.Cover[a] == Water.Ocean || h.Cover[b] == Water.Ocean || h.Cover[c] == Water.Ocean;
+                lake[n] = Math.Max(Math.Max(LakeLevel(h, a), LakeLevel(h, b)), LakeLevel(h, c));
+                sea[n] = h.Cover[a] == Water.Ocean || h.Cover[b] == Water.Ocean || h.Cover[c] == Water.Ocean ? 1 : 0;
             }
         }
+        _inSea = Around(sea, 1, (sum, count) => sum / count);
+        _inLake = Around([.. lake.Select(level => level < 0 ? 0f : 1f)], 1, (sum, count) => sum / count);
+        _lake = Around(lake, 2, null);
 
         _reliefStep = world.Settings.Spacing / ReliefCells;
         _reliefColumns = (int)Math.Ceiling(world.Settings.Width / _reliefStep) + 5;
         _reliefRows = (int)Math.Ceiling(world.Settings.Height / _reliefStep) + 5;
-        _relief = Relief();
+        _relief = DrainageRelief();
 
         // River segments, bucketed by the squares their valley can reach.
         var segments = new List<double>();
@@ -155,9 +156,9 @@ public sealed class TerrainDetail
                 double dx = cx[b] - cx[a], dy = cy[b] - cy[a], length = Math.Max(Math.Sqrt((dx * dx) + (dy * dy)), 1e-9);
                 double reach = (belt[k] + ValleyHalfWidth(p[(k * Rivers.Stride) + 2])) / length;
                 double level = Math.Min(p[(k * Rivers.Stride) + 3], k > 0 ? surface[k - 1] : double.MaxValue), high = 0;
-                for (int side = -2; side <= 2; side++)
+                for (int side = -4; side <= 4; side++)
                 {
-                    double g = Ground(cx[k] - (dy * reach * side / 2), cy[k] + (dx * reach * side / 2), SurfaceDetail, out _);
+                    double g = Ground(cx[k] - (dy * reach * side / 4), cy[k] + (dx * reach * side / 4), SurfaceDetail);
                     (level, high) = (Math.Min(level, g), Math.Max(high, g));
                 }
                 surface[k] = Math.Max(level, Heightmap.SeaLevel);
@@ -203,7 +204,7 @@ public sealed class TerrainDetail
     // eases as more ground drains through it (steady-state stream power: slope ∝ 1 / √area). Rerouted a few times,
     // that is steep near divides, and valleys that flatten as they gather water and lead down to the rivers. The relief is this surface's departure
     // from its own blur, so it never moves a range's mean height; it fades out below the hills.
-    private float[] Relief()
+    private float[] DrainageRelief()
     {
         int columns = _reliefColumns, rows = _reliefRows, count = columns * rows;
         double step = _reliefStep, origin = -2 * step;
@@ -225,7 +226,7 @@ public sealed class TerrainDetail
             for (int i = 0; i < columns; i++)
             {
                 int n = (j * columns) + i;
-                double x = origin + (i * step), y = origin + (j * step), coarse = Smooth(_coarse, x, y, out _);
+                double x = origin + (i * step), y = origin + (j * step), coarse = Smooth(_coarse, x, y).H;
                 double rough = 1 + (0.6 * _noise.Sample((x / (3 * step)) + 5.5, (y / (3 * step)) - 81.2)); // bends the channels off the grid
                 grade[n] = ReliefSlope * step * rough * Math.Clamp((coarse - Heightmap.SeaLevel - 0.1) / 0.5, 0, 1);
                 h[n] = coarse + (0.02 * _noise.Sample((x / (4 * step)) - 47.3, (y / (4 * step)) + 12.9));
@@ -386,17 +387,13 @@ public sealed class TerrainDetail
         int octaves = Octaves(2 * pixel), smooth = Octaves(64 * pixel);
         const int Nodes = (TileSize / Lattice) + 4;
         int first = (x * TileSize / Lattice) - 1, firstRow = (y * TileSize / Lattice) - 1;
-        double[] lowA = new double[Nodes * Nodes], lowB = new double[Nodes * Nodes], lowDx = new double[Nodes * Nodes], lowDy = new double[Nodes * Nodes];
-        double[] lowRain = new double[Nodes * Nodes];
+        var low = new (Relief Detail, double Rain)[Nodes * Nodes];
         for (int j = 0; j < Nodes; j++)
         {
             for (int i = 0; i < Nodes; i++)
             {
                 double nx = (((first + i) * Lattice) - 0.5) * pixel, ny = (((firstRow + j) * Lattice) - 0.5) * pixel;
-                double dx = 0, dy = 0;
-                (lowA[(j * Nodes) + i], lowB[(j * Nodes) + i]) = Detail(nx, ny, 0, smooth, ref dx, ref dy);
-                (lowDx[(j * Nodes) + i], lowDy[(j * Nodes) + i]) = (dx, dy);
-                lowRain[(j * Nodes) + i] = Smooth(_rain, nx, ny, out _);
+                low[(j * Nodes) + i] = (Detail(nx, ny, Base(nx, ny), default, 0, smooth), Smooth(_rain, nx, ny).H);
             }
         }
         for (int j = 0; j < N; j++)
@@ -406,24 +403,22 @@ public sealed class TerrainDetail
             for (int i = 0; i < N; i++)
             {
                 int gx = (x * TileSize) + i, nx = (gx / Lattice) - first;
-                double tx = (double)(gx % Lattice) / Lattice, a = 0, b = 0, r = 0, slopeX = 0, slopeY = 0;
+                double tx = (double)(gx % Lattice) / Lattice, r = 0;
+                Relief detail = default;
                 for (int row = -1; row <= 2; row++)
                 {
                     double wy = CatmullRom(ty, row);
                     for (int column = -1; column <= 2; column++)
                     {
-                        int n = ((ny + row) * Nodes) + nx + column;
                         double weight = wy * CatmullRom(tx, column);
-                        a += weight * lowA[n];
-                        b += weight * lowB[n];
-                        r += weight * lowRain[n];
-                        slopeX += weight * lowDx[n];
-                        slopeY += weight * lowDy[n];
+                        ref readonly (Relief Detail, double Rain) node = ref low[((ny + row) * Nodes) + nx + column];
+                        detail = new Relief(detail.H + (weight * node.Detail.H), detail.X + (weight * node.Detail.X), detail.Y + (weight * node.Detail.Y));
+                        r += weight * node.Rain;
                     }
                 }
                 double px = (x * size) + ((i - 0.5) * pixel), py = (y * size) + ((j - 0.5) * pixel);
-                (double fineA, double fineB) = Detail(px, py, smooth, octaves, ref slopeX, ref slopeY);
-                (float e, float d, Water w, double drain, double edge) = Sample(px, py, a + fineA, b + fineB);
+                Relief ground = Base(px, py);
+                (float e, float d, Water w, double drain, double edge) = Sample(px, py, ground.H + Detail(px, py, ground, detail, smooth, octaves).H);
                 elevation[(j * N) + i] = e;
                 depth[(j * N) + i] = d;
                 if (i > 0 && j > 0 && i <= TileSize && j <= TileSize)
@@ -443,127 +438,169 @@ public sealed class TerrainDetail
     private static int Bucket(double position) => (int)Math.Floor(position / BucketSize);
 
 
-    // A grid field (the world's shape, its rainfall) at (x, y): Catmull-Rom over the 4×4 grid nodes around the point,
-    // smooth slopes that pass through every node. `node` is the grid node at or before the point. Past the grid's edge
-    // (tiles reach beyond the map) the field holds its edge value instead of shooting off.
-    private double Smooth(float[] grid, double x, double y, out int node) => Bicubic(grid, _columns, _rows, _step, x, y, out node);
+    // A height with its slope, in elevation per map unit east and south.
+    private readonly record struct Relief(double H, double X, double Y);
 
-    // The drainage relief's gradient at (x, y), per map unit: the derivative of its Catmull-Rom read.
-    private (double X, double Y) ReliefGradient(double x, double y)
+    // Each node's value over the nodes within `radius`: `mean` of their sum and count, or without it their maximum.
+    private float[] Around(float[] grid, int radius, Func<float, int, float>? mean)
     {
-        double fx = (x / _reliefStep) + 2, fy = (y / _reliefStep) + 2;
-        int i = Math.Clamp((int)Math.Floor(fx), 1, _reliefColumns - 3), j = Math.Clamp((int)Math.Floor(fy), 1, _reliefRows - 3);
-        double tx = Math.Clamp(fx - i, 0, 1), ty = Math.Clamp(fy - j, 0, 1), gx = 0, gy = 0;
-        for (int row = -1; row <= 2; row++)
+        float[] result = new float[grid.Length];
+        for (int n = 0; n < grid.Length; n++)
         {
-            for (int column = -1; column <= 2; column++)
+            (float sum, float max, int count) = (0, float.MinValue, 0);
+            for (int j = Math.Max(0, (n / _columns) - radius); j <= Math.Min(_rows - 1, (n / _columns) + radius); j++)
             {
-                double h = _relief[((j + row) * _reliefColumns) + i + column];
-                gx += CatmullRomSlope(tx, column) * CatmullRom(ty, row) * h;
-                gy += CatmullRom(tx, column) * CatmullRomSlope(ty, row) * h;
+                for (int i = Math.Max(0, (n % _columns) - radius); i <= Math.Min(_columns - 1, (n % _columns) + radius); i++)
+                {
+                    float v = grid[(j * _columns) + i];
+                    (sum, max, count) = (sum + v, Math.Max(max, v), count + 1);
+                }
             }
+            result[n] = mean is null ? max : mean(sum, count);
         }
-        return (gx / _reliefStep, gy / _reliefStep);
+        return result;
     }
 
-    // Catmull-Rom read of a grid of `step` spacing that starts two nodes before the map's corner.
-    private static double Bicubic(float[] grid, int columns, int rows, double step, double x, double y, out int node)
+    // A grid field (the world's shape, its rainfall) at (x, y).
+    private Relief Smooth(float[] grid, double x, double y) => Bicubic(grid, _columns, _rows, _step, x, y);
+
+    // The mesh's smooth surface with the mountains' drainage relief (see DrainageRelief), before any detail.
+    private Relief Base(double x, double y)
+    {
+        Relief coarse = Smooth(_coarse, x, y), drainage = Bicubic(_relief, _reliefColumns, _reliefRows, _reliefStep, x, y);
+        return new Relief(coarse.H + drainage.H, coarse.X + drainage.X, coarse.Y + drainage.Y);
+    }
+
+    // Catmull-Rom read of a grid of `step` spacing that starts two nodes before the map's corner, over the 4×4 nodes
+    // around the point: smooth slopes that pass through every node. Past the grid's edge (tiles reach beyond the map) the
+    // field holds its edge value instead of shooting off.
+    private static Relief Bicubic(float[] grid, int columns, int rows, double step, double x, double y)
     {
         double fx = (x / step) + 2, fy = (y / step) + 2;
         int i = Math.Clamp((int)Math.Floor(fx), 1, columns - 3), j = Math.Clamp((int)Math.Floor(fy), 1, rows - 3);
-        double tx = Math.Clamp(fx - i, 0, 1), ty = Math.Clamp(fy - j, 0, 1), coarse = 0; // beyond the grid: its edge, not an extrapolation
+        double tx = Math.Clamp(fx - i, 0, 1), ty = Math.Clamp(fy - j, 0, 1), h = 0, dx = 0, dy = 0;
+        double a = CatmullRom(tx, -1), b = CatmullRom(tx, 0), c = CatmullRom(tx, 1), d = CatmullRom(tx, 2);
+        double da = CatmullRomSlope(tx, -1), db = CatmullRomSlope(tx, 0), dc = CatmullRomSlope(tx, 1), dd = CatmullRomSlope(tx, 2);
         for (int row = -1; row <= 2; row++)
         {
             int n = ((j + row) * columns) + i;
-            coarse += CatmullRom(ty, row) * ((CatmullRom(tx, -1) * grid[n - 1]) + (CatmullRom(tx, 0) * grid[n]) + (CatmullRom(tx, 1) * grid[n + 1]) + (CatmullRom(tx, 2) * grid[n + 2]));
+            double line = (a * grid[n - 1]) + (b * grid[n]) + (c * grid[n + 1]) + (d * grid[n + 2]), weight = CatmullRom(ty, row);
+            h += weight * line;
+            dx += weight * ((da * grid[n - 1]) + (db * grid[n]) + (dc * grid[n + 1]) + (dd * grid[n + 2]));
+            dy += CatmullRomSlope(ty, row) * line;
         }
-        node = (j * columns) + i;
-        return coarse;
+        return new Relief(h, dx / step, dy / step);
     }
 
-    // Elevation, depth and cover at (x, y), given the detail sums (see Detail) at that point, with the surface of the
+    // Elevation, depth and cover at (x, y) given the ground there before any water, with the surface of the
     // drainage there (a lake nearby, else the lowest river whose valley reaches the point; -1 if none) and the distance from
     // a river's water (map units).
-    private (float Elevation, float Depth, Water Cover, double Drain, double Bank) Sample(double x, double y, double detailA, double detailB)
+    private (float Elevation, float Depth, Water Cover, double Drain, double Bank) Sample(double x, double y, double ground)
     {
-        (double e, double drain, double bank) = Carve(x, y, Ground(x, y, detailA, detailB, out int k));
-
-        // Water follows the four surrounding grid nodes: under a lake's surface it is lake; at or below sea level next to the
-        // ocean it is sea. Shores are therefore smooth contour lines, not cell edges.
-        float lake = Math.Max(Math.Max(_lake[k], _lake[k + 1]), Math.Max(_lake[k + _columns], _lake[k + _columns + 1]));
-        bool sea = _sea[k] || _sea[k + 1] || _sea[k + _columns] || _sea[k + _columns + 1];
-        drain = Math.Max(drain, lake);
-        return e < lake ? ((float)e, (float)(lake - e), Water.Lake, drain, bank)
-            : sea && e <= Heightmap.SeaLevel ? ((float)e, (float)(Heightmap.SeaLevel - e), Water.Ocean, drain, bank)
+        // Under a lake's surface near its cells is lake; at or below sea level near the ocean is sea. Shores are therefore
+        // smooth contour lines, not cell edges.
+        int node = (Math.Clamp((int)Math.Round(y / _step) + 2, 0, _rows - 1) * _columns) + Math.Clamp((int)Math.Round(x / _step) + 2, 0, _columns - 1);
+        double lake = _lake[node];
+        double inLake = lake < 0 ? 0 : Basin(_inLake, x, y), inSea = Basin(_inSea, x, y);
+        ground = lake < 0 ? ground : Contain(ground, lake, inLake);
+        (double e, double drain, double bank) = Carve(x, y, Contain(ground, Heightmap.SeaLevel, inSea));
+        drain = inLake > 0.5 || e >= lake ? Math.Max(drain, lake) : drain; // land below a lake, past its dam, does not drain to it
+        return e < lake && inLake > 0.5 ? ((float)e, (float)(lake - e), Water.Lake, drain, bank)
+            : inSea > 0.5 && e <= Heightmap.SeaLevel ? ((float)e, (float)(Heightmap.SeaLevel - e), Water.Ocean, drain, bank)
             : ((float)e, 0, Water.Land, drain, bank);
     }
 
-    // The ground at (x, y) before rivers carve it, with detail down to minWavelength; `node` as for Coarse.
-    private double Ground(double x, double y, double minWavelength, out int node)
+    // How far (x, y) lies inside a body of water's basin, 0.5 on its edge, the edge ragged.
+    private double Basin(float[] inside, double x, double y)
     {
-        double dx = 0, dy = 0;
-        (double a, double b) = Detail(x, y, 0, Octaves(minWavelength), ref dx, ref dy);
-        return Ground(x, y, a, b, out node);
+        double share = Smooth(inside, x, y).H;
+        return share is < 0.01 or > 0.99 ? share : share + (0.12 * _noise.Fractal((x / 5) + 71.9, (y / 5) - 23.4, 4));
     }
 
-    // The mesh's smooth surface, the mountains' drainage relief (see Relief), and fractal detail below them, halving
-    // amplitude with wavelength. Detail grows with height, from gentle coasts to rugged highlands, and the mountains'
-    // finer octaves are ridged (1 - 2|n|), with more again, for crags: the detail is a + ridged · b (see Detail).
-    private double Ground(double x, double y, double a, double b, out int node)
+    // Ground beyond the edge of a basin that lies below its water stands as a low rise instead (a dam the water would
+    // otherwise run over), falling off again further out. Without it shores there would be the grid's squares.
+    private static double Contain(double ground, double level, double inside)
     {
-        double coarse = Smooth(_coarse, x, y, out node);
-        double ridged = Math.Clamp((coarse - Geography.HillLevel) / 0.3, 0, 1);
-        double relief = 0.25 + (3 * Math.Clamp(coarse - Heightmap.SeaLevel, 0, 0.6));
-        double drainage = Bicubic(_relief, _reliefColumns, _reliefRows, _reliefStep, x, y, out _);
-        return coarse + drainage + (a * relief) + (ridged * b * (relief + MountainRelief));
+        double rise = level + (DamHeight * (0.5 - inside));
+        return inside >= 0.5 || ground >= rise ? ground : ground + ((rise - ground) * Ease(inside / 0.25));
     }
 
-    // Octaves [from, to) of the detail noise at (x, y): the plain sum a, and b, what ridging adds to it. |n| is softened to
-    // √(n² + 0.05²): a crest is rounded below a fraction of its octave's wavelength, so broad ridges don't show as
-    // razor-straight lines close up. Each octave is damped by the slope the octaves before it built up (dx, dy: their
-    // summed noise gradient, carried in and out), as erosion would: long slopes stay smooth while crests and valleys
-    // keep their detail and branch (derivative fBm, WG-020). Every octave adds as much slope as the last, so the sum
-    // of their gradients stands for the slope.
-    private (double A, double B) Detail(double x, double y, int from, int to, ref double dx, ref double dy)
+    // The ground at (x, y) before water, with detail down to minWavelength.
+    private double Ground(double x, double y, double minWavelength)
     {
-        double a = 0, b = 0, amplitude = 0.04 / (1 << from), wavelength = 2 * World.Settings.Spacing / (1 << from);
-        Span<double> lean = stackalloc double[3]; // how far each gully orientation lies along the slope, 0 to 1
-        if (from < GullyTo && to > GullyFrom)
-        {
-            // Downhill on the drainage relief, as a doubled angle (a gully runs either way along its line).
-            (double sx, double sy) = ReliefGradient(x, y);
-            double steep = (sx * sx) + (sy * sy), fade = Math.Clamp(Math.Sqrt(steep) / GullySlope, 0, 1), total = 0;
-            for (int k = 0; k < 3 && steep > 0; k++)
-            {
-                double along = Math.Max(0, (((sx * sx) - (sy * sy)) * Gully[4 * k] + (2 * sx * sy * Gully[(4 * k) + 1])) / steep);
-                (lean[k], total) = (along * along, total + (along * along));
-            }
-            for (int k = 0; k < 3 && total > 0; k++)
-            {
-                lean[k] *= fade / total;
-            }
-        }
+        Relief ground = Base(x, y);
+        return ground.H + Detail(x, y, ground, default, 0, Octaves(minWavelength)).H;
+    }
+
+    // Octaves [from, to) of detail over the smooth `ground`, added to the coarser octaves' `sum`; amplitude halves with
+    // wavelength. Two kinds: noise, stronger with height and in rolling country (regions ~100 km across, on plains and
+    // coasts alike), damped where the ground is already steep so long slopes stay clean (derivative fBm, WG-020); and erosion (WG-022),
+    // after Clay John's and Rune Skovbo Johansen's erosion noise: stripes that run down the slope of everything
+    // coarser, as deep as the slope is steep, each octave's own slope steering the next, so gullies branch, feed each
+    // other and leave sharp ridges between them.
+    private Relief Detail(double x, double y, Relief ground, Relief sum, int from, int to)
+    {
+        double high = Math.Clamp(ground.H - Heightmap.SeaLevel, 0, 0.6);
+        double rolling = Math.Clamp(0.45 + (1.1 * _noise.Sample((x / 90) + 11.7, (y / 90) - 64.2)), 0, 1);
+        double amplitude = 0.04 / (1 << from), wavelength = 2 * World.Settings.Spacing / (1 << from);
+        (double h, double sx, double sy) = sum;
+        const double Rise = MetresPerElevation / MetresPerUnit; // metres per metre in an elevation unit per map unit
         for (int octave = from; octave < to; octave++)
         {
+            double steep2 = Rise * Rise * (Square(ground.X + sx) + Square(ground.Y + sy));
+            double rough = 0.25 + (3 * high) + (octave is >= 2 and < 8 ? rolling * (1 - high) * (octave < 5 ? 1.8 : 0.8) : 0);
             (double n, double gx, double gy) = _noise.SampleWithGradient((x / wavelength) + (octave * 31.7), (y / wavelength) - (octave * 17.3));
-            double damp = amplitude / (1 + (Erosion * ((dx * dx) + (dy * dy))));
-            a += damp * n;
-            b += octave < RidgedFrom ? 0 : damp * (1 - (2 * Math.Sqrt((n * n) + 0.0025)) - n);
-            for (int k = 0; k < 3 && octave >= GullyFrom && octave < GullyTo; k++)
+            double strength = amplitude * rough / (1 + (Damping * 20 * steep2));
+            (h, sx, sy) = (h + (strength * n), sx + (strength * gx / wavelength), sy + (strength * gy / wavelength));
+            if (octave >= ErosionFrom)
             {
-                if (lean[k] > 0)
+                double dx = ground.X + sx, dy = ground.Y + sy, slope = Math.Sqrt((dx * dx) + (dy * dy)), steep = Rise * slope;
+                // Soft ground keeps no small gullies: under ~200 m they need a slope of rock and scree.
+                double firm = octave < 8 ? 1 : Math.Clamp((steep - 0.15) * 3, 0, 1);
+                if (firm > 0 && slope > 1e-9)
                 {
-                    // Noise stretched 2x down the slope: |n| is V-shaped where n crosses zero, a groove.
-                    double cx = Gully[(4 * k) + 2], cy = Gully[(4 * k) + 3], u = ((x * -cy) + (y * cx)) / wavelength, v = ((x * cx) + (y * cy)) / (2 * wavelength);
-                    double g = _noise.Sample(u + (octave * 13.1) + (k * 57.7), v - (octave * 7.9));
-                    b += amplitude * GullyDepth * lean[k] * ((2 * Math.Sqrt((g * g) + 0.0004)) - 0.7);
+                    (double cos, double sin) = Stripes(x / wavelength, y / wavelength, -dy / slope, dx / slope, octave);
+                    double depth = GullyDepth * firm * wavelength / Rise * (1.2 * steep * (steep + 0.1) / (steep + 0.3)), push = -Tau * depth / wavelength * sin / slope;
+                    (h, sx, sy) = (h + (depth * cos), sx - (push * dy), sy + (push * dx));
                 }
             }
-            (dx, dy) = (dx + gx, dy + gy);
             amplitude *= 0.5;
             wavelength *= 0.5;
         }
-        return (a, b);
+        return new Relief(h, sx, sy);
+    }
+
+    private const double Tau = 6.283185307179586;
+
+    // Stripes one unit apart that vary along the unit vector (ax, ay): the cosine and sine of their phase. Every corner of
+    // a unit lattice sets stripes through its own jittered pivot; blending the corners' waves, not their phases, joins
+    // them smoothly even as the direction turns, and dividing by the blend's length keeps the crests sharp and even.
+    private (double Cos, double Sin) Stripes(double x, double y, double ax, double ay, int octave)
+    {
+        // The lattice is turned a little further each octave, so octaves' corners don't line up.
+        (double u, double v) = (octave & 1) == 0 ? ((0.8 * x) - (0.6 * y), (0.6 * x) + (0.8 * y)) : ((0.8 * x) + (0.6 * y), (0.8 * y) - (0.6 * x));
+        (double au, double av) = (octave & 1) == 0 ? ((0.8 * ax) - (0.6 * ay), (0.6 * ax) + (0.8 * ay)) : ((0.8 * ax) + (0.6 * ay), (0.8 * ay) - (0.6 * ax));
+        double fu = Math.Floor(u), fv = Math.Floor(v), tu = u - fu, tv = v - fv, cos = 0, sin = 0;
+        double wu = Ease(tu), wv = Ease(tv);
+        for (int corner = 0; corner < 4; corner++)
+        {
+            int i = corner & 1, j = corner >> 1;
+            uint hash = unchecked((((uint)((int)fu + i) * 0x27d4eb2du) ^ ((uint)((int)fv + j) * 0x165667b1u) ^ ((uint)octave * 0x9e3779b1u) ^ _stripes) * 0x85ebca6bu);
+            hash = unchecked((hash ^ (hash >> 15)) * 0xc2b2ae35u);
+            double pu = tu - i + ((hash & 0xffff) / 65536.0) - 0.5, pv = tv - j + ((hash >> 16) / 65536.0) - 0.5;
+            double phase = (pu * au) + (pv * av), weight = (i == 0 ? 1 - wu : wu) * (j == 0 ? 1 - wv : wv);
+            cos += weight * Sine(phase + 0.25);
+            sin += weight * Sine(phase);
+        }
+        double length = Math.Sqrt((cos * cos) + (sin * sin)), even = 1 / (0.35 + (0.65 * length));
+        return (cos * even, sin * even);
+    }
+
+    // sin(2πt) by two parabolas, within 0.1%: exact arithmetic only (D-012).
+    private static double Sine(double t)
+    {
+        double u = (2 * (t - Math.Floor(t))) - 1, p = -4 * u * (1 - Math.Abs(u));
+        return p * (0.775 + (0.225 * Math.Abs(p)));
     }
 
     // Number of octaves no shorter than minWavelength.
@@ -581,34 +618,38 @@ public sealed class TerrainDetail
     // surface (keeping FloorRelief of the relief, easing off to at most FloodplainHeight, so floodplains are gently
     // textured yet low enough to flood and to grow riverside woods) and eases up to the ground beyond
     // (smoothstep to the valley's edge); the channel along the course itself is cut down to the surface, so a river is
-    // the lowest line of its valley. Where valleys meet the lowest wins, which keeps the ground continuous; no river raises it.
+    // the lowest line of its valley. Where valleys meet the lowest wins, which keeps the ground continuous.
     // Also returns the lowest river surface whose valley reaches the point (-1 if none) and the distance from the
     // nearest channel's water (PositiveInfinity beyond its banks).
     private (double Elevation, double Drain, double Bank) Carve(double x, double y, double ground)
     {
         int bx = Bucket(x), by = Bucket(y);
-        double e = ground, drain = -1, bank = double.PositiveInfinity, water = double.MaxValue;
+        double e = double.MaxValue, drain = -1, bank = double.PositiveInfinity, water = double.MaxValue;
         if (bx < 0 || by < 0 || bx >= _bucketColumns || by >= _bucketRows || _buckets[(by * _bucketColumns) + bx] is not { } valleys)
         {
-            return (e, drain, bank);
+            return (ground, drain, bank);
         }
+        // Valley sides stand up to twice as steep in places, so a valley is not a pipe laid across the country.
+        double steepen = 1 + Math.Clamp(0.5 + (0.9 * _noise.Fractal((x / 4) - 37.1, (y / 4) + 58.6, 3)), 0, 1);
         foreach (int id in valleys)
         {
-            if (Reach(id, x, y) is (double rise, double surface, _))
+            if (Reach(id, x, y) is (double side, double surface, _))
             {
-                double relief = ground - surface, floor = FloorRelief * relief;
-                floor *= FloodplainHeight / (FloodplainHeight + Math.Abs(floor));
+                double relief = ground - surface, floor = Math.Max(0, FloorRelief * relief); // a hollow below the river is filled to it, but for the outer third
+                double rise = Ease(relief > 0 ? side * steepen : (3 * side) - 2);
+                floor *= FloodplainHeight / (FloodplainHeight + floor);
                 e = Math.Min(e, surface + floor + ((relief - floor) * rise));
                 drain = drain < 0 ? surface : Math.Min(drain, surface); // water runs to the lowest river that drains here (HYD-010)
             }
         }
+        e = drain < 0 ? ground : e;
         if (_channels.TryGetValue((Cell(y) << 32) + Cell(x), out List<int>? channels))
         {
             foreach (int id in channels)
             {
-                if (Reach(id, x, y) is (double rise, double surface, double beyond))
+                if (Reach(id, x, y) is (double side, double surface, double beyond))
                 {
-                    e = Math.Min(e, surface + ((ground - surface) * rise));
+                    e = Math.Min(e, surface + (Math.Max(0, ground - surface) * Ease(side)));
                     bank = Math.Min(bank, beyond);
                     water = beyond > 0 ? water : Math.Min(water, surface);
                 }
@@ -617,9 +658,9 @@ public sealed class TerrainDetail
         return (e, water < double.MaxValue ? water : drain, bank); // in a river's water, that river drains it
     }
 
-    // For a segment that reaches (x, y): how far up its side the point is (0 on its floor, smoothstep to 1 at its
-    // reach), the surface level there, and the distance beyond its floor.
-    private (double Rise, double Surface, double Beyond)? Reach(int id, double x, double y)
+    // For a segment that reaches (x, y): how far up its side the point is (0 on its floor, 1 at its reach),
+    // the surface level there, and the distance beyond its floor.
+    private (double Side, double Surface, double Beyond)? Reach(int id, double x, double y)
     {
         int s = id * SegmentStride;
         if (x < _segments[s + 8] || y < _segments[s + 9] || x > _segments[s + 10] || y > _segments[s + 11])
@@ -635,8 +676,15 @@ public sealed class TerrainDetail
         {
             return null;
         }
-        double beyond = Math.Max(0, Math.Sqrt(distance2) - floor), u = Math.Min(1, beyond / (reach - floor));
-        return (u * u * (3 - (2 * u)), _segments[s + 6] + (t * (_segments[s + 7] - _segments[s + 6])), beyond);
+        double beyond = Math.Max(0, Math.Sqrt(distance2) - floor);
+        return (beyond / (reach - floor), _segments[s + 6] + (t * (_segments[s + 7] - _segments[s + 6])), beyond);
+    }
+
+    // Smoothstep over [0, 1].
+    private static double Ease(double t)
+    {
+        double u = Math.Clamp(t, 0, 1);
+        return u * u * (3 - (2 * u));
     }
 
     // River width grows with strength: 15 m at a source, at most 300 m (the web draws the same widths).

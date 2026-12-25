@@ -5,7 +5,8 @@ namespace Chronicler.Export;
 
 /// <summary>
 /// Binary terrain tile format (D-017, D-025), little-endian: two float32 (lowest and highest elevation), then the
-/// <c>(TileSize + 2)²</c> elevations (row-major, one-pixel border included) as 12-bit levels over the tile's own range,
+/// <c>(TileSize + 2)²</c> elevations (row-major, one-pixel border included; over water its flat surface, which a 3D view stands on: the bed is the depth
+/// plane below it, D-032) as 12-bit levels over the tile's own range,
 /// each stored as its difference from the prediction left + up − up-left (left on the top row, up in the left column,
 /// 0 first), an int16 split into a plane of low bytes and then one of high bytes; then five planes of
 /// <c>TileSize²</c> bytes: water cover (0 land, 1 ocean, 2 lake), √(water depth / 1,250 m) × 255, rainfall in 16 mm
@@ -24,14 +25,15 @@ public static class TileExporter
     {
         ArgumentNullException.ThrowIfNull(tile);
         int n = tile.Elevation.Length, side = (int)Math.Sqrt(n), size = side - 2, plane = tile.Cover.Length;
-        float low = tile.Elevation.Min(), high = tile.Elevation.Max();
+        float[] surface = [.. tile.Elevation.Zip(tile.Depth, (ground, depth) => ground + depth)];
+        float low = surface.Min(), high = surface.Max();
         byte[] bytes = new byte[8 + (n * 2) + (5 * plane)];
         BinaryPrimitives.WriteSingleLittleEndian(bytes, low);
         BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), high);
         int[] level = new int[n];
         for (int i = 0; i < n; i++)
         {
-            level[i] = high > low ? (int)Math.Round((tile.Elevation[i] - low) / (high - low) * (double)Levels, MidpointRounding.ToEven) : 0;
+            level[i] = high > low ? (int)Math.Round((surface[i] - low) / (high - low) * (double)Levels, MidpointRounding.ToEven) : 0;
             int row = i / side, column = i % side;
             int predicted = row > 0 && column > 0 ? level[i - 1] + level[i - side] - level[i - side - 1]
                 : column > 0 ? level[i - 1] : row > 0 ? level[i - side] : 0;
