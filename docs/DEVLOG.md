@@ -661,6 +661,8 @@ left no budget to add more.
 
 **CI**: the engine job runs on Linux, Windows and macOS, comparing the same golden hashes (OPS-001).
 
+**Screenshots**: `docs/devlog/2026-12-25-3d-map.jpg`.
+
 **Checked**: all engine tests (124), web unit tests (44), lint, types, build and the 4 browser smoke tests; drag, wheel,
 right-drag, keys, buttons, pinch and two-finger tilt in a real browser; the 48-world gallery. **Not checked**: frame
 rate on a real GPU or phone (this session only had software WebGL).
