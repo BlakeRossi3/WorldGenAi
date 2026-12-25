@@ -15,10 +15,11 @@ import { Camera } from './camera.ts';
 import { cellEdges } from './cells.ts';
 import { Controls } from './controls.ts';
 import { MapLabels } from './labels.ts';
+import { Pace } from './pace.ts';
 import { atlas } from './palette.ts';
-import { airLibrary, placeLibrary, type Shared } from './space.ts';
+import { airLibrary, hazeLibrary, placeLibrary, type Shared } from './space.ts';
 import { TileLayer } from './TileLayer.ts';
-import { tickWater } from './water.ts';
+import { library, tickWater } from './water.ts';
 
 /** Where the camera is: map position (map units), metres per screen pixel, tilt and bearing (degrees). */
 export type View = [x: number, y: number, mpp: number, pitch: number, bearing: number];
@@ -26,6 +27,12 @@ export type View = [x: number, y: number, mpp: number, pitch: number, bearing: n
 const DEGREE = Math.PI / 180;
 /** Tilt of the 3D button's view. */
 const TILTED = 58 * DEGREE;
+/** Tilt from which the horizon shows. */
+const HORIZON = 70 * DEGREE;
+/** Milliseconds after the view last changed that it counts as still. */
+const STILL = 400;
+/** Fewest milliseconds between frames of a still view: 30 a second are plenty for water, and keep a phone cool. */
+const RESTING = 30;
 
 /**
  * Draws one world: one picture at every zoom (RENDER-010) from any side (D-033), of streamed ground, rivers, sea and
@@ -51,7 +58,6 @@ export class MapRenderer {
 		const dpr = Math.min(window.devicePixelRatio || 1, 2);
 		const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 		renderer.setPixelRatio(dpr);
-		renderer.setClearColor(0xc9d5d9); // the haze the far ground fades into
 		const camera = (this.camera = new Camera(metres));
 		const uniform = (value: number) => ({ value });
 		const shared: Shared = {
@@ -60,16 +66,19 @@ export class MapRenderer {
 			uFlow: uniform(0),
 			uMpp: uniform(1),
 			uDist: uniform(1),
-			uLift: uniform(1)
+			uLift: uniform(1),
+			uSharp: uniform(1)
 		};
 		const scene = new Scene();
 		const tiles = new TileLayer(world, shared, renderer, dpr);
 		const table = frame(shared);
+		const heaven = sky(shared);
 		const lines = (this.lines = meshLines(world, metres));
 		lines.visible = showMesh;
-		scene.add(tiles.group, table, lines);
+		scene.add(tiles.group, table, heaven, lines);
 		const labels = new MapLabels(world);
 		host.append(renderer.domElement, labels.canvas);
+		const meter = new URLSearchParams(location.search).has('fps') ? fpsMeter(host) : null;
 
 		let frameRequest = 0;
 		const observer = new ResizeObserver(() => resize());
@@ -86,10 +95,13 @@ export class MapRenderer {
 			tiles.destroy();
 			table.geometry.dispose();
 			table.material.dispose();
+			heaven.geometry.dispose();
+			heaven.material.dispose();
 			lines.geometry.dispose();
 			renderer.dispose();
 			renderer.domElement.remove();
 			labels.canvas.remove();
+			meter?.remove();
 		};
 		const resize = () => {
 			[camera.width, camera.height] = [host.clientWidth, host.clientHeight];
@@ -112,11 +124,22 @@ export class MapRenderer {
 		]);
 		if (this.destroyed) return;
 
+		const pace = new Pace();
 		let last = performance.now();
+		let changed = last;
+		let settled = false;
+		let was = '';
 		const draw = (now: number) => {
 			frameRequest = requestAnimationFrame(draw);
-			const dt = Math.min(0.1, Math.max(0, now - last) / 1000);
+			const still = settled && !controls.busy && now - changed > STILL;
+			const ms = Math.max(0, now - last);
+			if (still && ms < RESTING) return;
 			last = now;
+			// A moving view is drawn as sharply as the device keeps up with, a still one always sharply.
+			if (!still) pace.frame(ms);
+			const ratio = still ? dpr : dpr * pace.scale;
+			if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
+			const dt = Math.min(0.1, ms / 1000);
 			controls.tick(dt);
 			// Stand on the ground looked at, and never inside a mountain behind the eye.
 			const eye = camera.view.position;
@@ -127,11 +150,13 @@ export class MapRenderer {
 			);
 			camera.ground += (stand - camera.ground) * (camera.ground ? 1 - Math.exp(-dt * 8) : 1);
 			camera.update();
-			tickWater(shared, dt, camera.mpp / dpr);
-			shared.uMpp.value = camera.mpp / dpr;
+			tickWater(shared, dt, camera.mpp / ratio);
+			shared.uMpp.value = camera.mpp / ratio;
+			shared.uSharp.value = ratio / dpr;
 			shared.uDist.value = camera.distance;
 			shared.uLift.value = camera.lift;
-			host.dataset.settled = String(tiles.update(camera)); // for the gallery and benchmarks
+			settled = tiles.update(camera);
+			host.dataset.settled = String(settled); // for the gallery and benchmarks
 			table.material.uniforms.uMap.value = [
 				-camera.x * metres,
 				-camera.y * metres,
@@ -139,9 +164,22 @@ export class MapRenderer {
 				map.height * metres
 			];
 			lines.position.set(-camera.x * metres, camera.y * metres, 0);
+			heaven.visible = camera.pitch > HORIZON;
 			renderer.render(scene, camera.view);
 			labels.draw(camera, (x, y) => tiles.heightAt(x, y));
-			moved([camera.x, camera.y, camera.mpp, camera.pitch / DEGREE, camera.bearing / DEGREE]);
+			const view: View = [
+				camera.x,
+				camera.y,
+				camera.mpp,
+				camera.pitch / DEGREE,
+				camera.bearing / DEGREE
+			];
+			if (view.join() !== was) {
+				was = view.join();
+				changed = now;
+				moved(view);
+			}
+			meter?.show(ms, ratio, still, renderer.info.render);
 		};
 		frameRequest = requestAnimationFrame(draw);
 	}
@@ -250,4 +288,65 @@ void main() {
 	const table = new Mesh(new PlaneGeometry(1, 1), material);
 	table.frustumCulled = false;
 	return table;
+}
+
+/** The sky behind everything: the haze of the far ground at the horizon, blue above, and high thin cloud. */
+function sky(shared: Shared): Mesh<PlaneGeometry, RawShaderMaterial> {
+	const material = new RawShaderMaterial({
+		glslVersion: GLSL3,
+		vertexShader: /* glsl */ `
+precision highp float;
+in vec3 position;
+uniform mat4 viewMatrix;
+uniform mat4 projectionMatrix;
+out vec3 vRay; // east, south, up
+void main() {
+	vec3 ray = vec3(position.xy / vec2(projectionMatrix[0][0], projectionMatrix[1][1]), -1.0) * mat3(viewMatrix);
+	vRay = vec3(ray.x, -ray.y, ray.z);
+	gl_Position = vec4(position.xy, 1.0, 1.0); // farther than all else
+}
+`,
+		fragmentShader: /* glsl */ `
+precision highp float;
+precision highp int;
+in vec3 vRay;
+out vec4 outColour;
+${library}
+${hazeLibrary}
+void main() {
+	vec3 ray = normalize(vRay);
+	float up = max(ray.z, 0.0);
+	vec3 c = mix(haze(ray.xy), vec3(0.36, 0.55, 0.78), 1.0 - exp(-4.5 * up));
+	vec2 p = ray.xy / (up + 0.06) * vec2(0.5, 1.0) - WIND * uTime * 0.004; // on a layer overhead, drawn out by the wind
+	float n = pnoise(p, 512.0) + 0.5 * pnoise(p * 2.0 + 3.0, 512.0) + 0.25 * pnoise(p * 4.0 + 7.0, 512.0);
+	c = mix(c, vec3(1.0, 0.99, 0.97), 0.7 * smoothstep(0.0, 0.7, n) * smoothstep(0.02, 0.14, up));
+	outColour = vec4(c, 1.0);
+}
+`,
+		uniforms: shared,
+		depthWrite: false
+	});
+	const mesh = new Mesh(new PlaneGeometry(2, 2), material);
+	mesh.frustumCulled = false;
+	mesh.renderOrder = 0.5; // after the ground, so only what it leaves open is drawn
+	return mesh;
+}
+
+/** `?fps` in the address: frame rate, resolution and load in a corner of the map (PERF-001). */
+function fpsMeter(host: HTMLElement) {
+	const box = document.createElement('output');
+	box.style.cssText =
+		'position:absolute;left:8px;bottom:8px;padding:4px 8px;font:13px monospace;color:#fff;background:#000a;pointer-events:none';
+	host.append(box);
+	let [frames, time, worst] = [0, 0, 0];
+	return {
+		show(ms: number, ratio: number, still: boolean, info: { calls: number; triangles: number }) {
+			[frames, time, worst] = [frames + 1, time + ms, Math.max(worst, ms)];
+			if (time < 500) return;
+			const load = `${info.calls} draws, ${Math.round(info.triangles / 1000)}k triangles`;
+			box.textContent = `${Math.round((frames * 1000) / time)} fps${still ? ' (resting)' : ''}, worst ${Math.round(worst)} ms, ×${ratio.toFixed(2)}, ${load}`;
+			frames = time = worst = 0;
+		},
+		remove: () => box.remove()
+	};
 }

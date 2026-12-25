@@ -77,6 +77,11 @@ export class Controls {
 		on('blur', () => this.keys.clear());
 	}
 
+	/** Whether anything is moving the view, or about to. */
+	get busy(): boolean {
+		return this.pointers.size + this.keys.size > 0 || this.flight !== null || this.zoom.left !== 0;
+	}
+
 	/** Zooms in by `steps` powers of two, smoothly, about screen point (x, y). */
 	zoomBy(steps: number, x = this.camera.width / 2, y = this.camera.height / 2): void {
 		this.flight = null;

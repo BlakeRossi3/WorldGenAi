@@ -113,11 +113,15 @@ float resolved(float wavelength) {
 	return smoothstep(2.5, 6.0, wavelength / mpp);
 }
 
-// Light through the water column: the bed shows through shallow water (red fades first), deep water takes its own
-// colour; slopes facing the sun scatter more light; Fresnel sky reflection; sun glints from a Beckmann lobe whose
-// width ('roughness', slope variance) also holds the waves too small to draw.
-vec3 shadeWater(vec3 bed, float depth, vec3 extinction, vec3 deep, vec3 n, float roughness) {
-	vec3 body = mix(deep, bed, exp(-depth / extinction));
+// Noise of a wavelength, faded out where it is too small to see and then not worked out at all.
+float seenNoise(vec2 m, float wavelength) {
+	float seen = resolved(wavelength);
+	return seen > 0.0 ? seen * noiseAt(m, wavelength) : 0.0;
+}
+
+// Light on water of the colour 'body': slopes facing the sun scatter more light; Fresnel sky reflection; sun glints from
+// a Beckmann lobe whose width ('roughness', slope variance) also holds the waves too small to draw.
+vec3 shadeWater(vec3 body, vec3 n, float roughness) {
 	// Diffuse light and sky reflection use the slopes tripled: from above, a real sea shows its waves mostly through
 	// the sky they mirror, which a top-down camera with one sky colour would otherwise lose.
 	vec3 s = normalize(vec3(n.xy * 3.0, n.z));
@@ -146,6 +150,16 @@ float foamTexture(vec2 m) {
 }
 
 const vec3 FOAM = vec3(0.94, 0.96, 0.95);
+
+// Light under drifting clouds at m (metres, periodic): fair-weather shadows kilometres wide (RENDER-018), gone close up,
+// where one would fill the view, and from afar, where their repeating would show.
+vec3 clouds(vec2 m) {
+	float seen = smoothstep(4.0, 20.0, mpp) * (1.0 - smoothstep(200.0, 700.0, mpp));
+	if (seen <= 0.0) return vec3(1.0);
+	m -= WIND * uDrift;
+	float n = noiseAt(m, 32768.0) + 0.6 * noiseAt(m + 911.0, 8192.0) + 0.3 * seenNoise(m, 2048.0);
+	return mix(vec3(1.0), vec3(0.66, 0.72, 0.82), seen * smoothstep(0.08, 0.42, n));
+}
 `;
 
 /** Slope variance of all the waves at their mean strength. */
@@ -161,9 +175,8 @@ export function waveSum(waves: Wave[]): string {
 	return /* glsl */ `
 void wave(vec2 m, vec2 ab, float hertz, float wavelength, float slope, inout vec2 g, inout float hidden) {
 	float seen = resolved(wavelength);
-	float phase = TAU * fract(dot(ab, m * (1.0 / PERIOD)) - hertz * uTime);
-	g -= (slope * seen * sin(phase) / length(ab)) * ab;
 	hidden += (1.0 - seen) * slope * slope * 0.5;
+	if (seen > 0.0) g -= (slope * seen * sin(TAU * fract(dot(ab, m * (1.0 / PERIOD)) - hertz * uTime)) / length(ab)) * ab;
 }
 
 // Surface slope at m (metres), and the slope variance of the waves too small to draw. Waves come in groups: their
@@ -175,6 +188,8 @@ vec2 waveSlope(vec2 m, float lake, float gust, out float hidden) {
 		return g;
 	}
 	hidden = 0.0;
+	// Crests bend and break up; straight ones cross in a weave like cloth.
+	m += 90.0 * vec2(noiseAt(m, 512.0), noiseAt(m + 77.0, 512.0)) + 16.0 * noiseAt(m, 64.0);
 	float swell = 0.45 + 1.1 * clamp(noiseAt(m - WIND * uTime * 6.0, 1024.0) + 0.5, 0.0, 1.0);
 	float chop = 0.35 * gust + 0.4 * clamp(noiseAt(m - WIND * uTime * 3.0, 128.0) + 0.6, 0.0, 1.2);
 ${calls.join('\n')}
@@ -244,7 +259,7 @@ float surfaceAt(vec2 p, float chop) {
 	float h = 0.0;
 	float lambda = 32.0;
 	for (int i = 0; i < 6; i++) {
-		h += chop * lambda * resolved(lambda) * noiseAt(p * vec2(0.3, 1.0) + float(i) * 37.0, lambda);
+		h += chop * lambda * seenNoise(p * vec2(0.3, 1.0) + float(i) * 37.0, lambda);
 		lambda *= 0.5;
 	}
 	return h;
@@ -300,7 +315,9 @@ void main() {
 	vec2 slope = vec2(0.0);
 	float lines = 0.0;
 	float weights = 0.0;
-	for (int k = 0; k < 2; k++) {
+	// Detail on the current fades out as the river narrows to a few pixels, leaving it a clean line.
+	float detail = smoothstep(3.0, 12.0, vEdge.x / mpp);
+	for (int k = 0; k < 2 && detail > 0.0; k++) {
 		float phase = uFlow / CYCLE + 0.5 * float(k);
 		float w = 1.0 - abs(2.0 * fract(phase) - 1.0);
 		vec2 p = q - vec2((speed * floor(phase) + v * fract(phase)) * CYCLE, 0.0);
@@ -309,7 +326,8 @@ void main() {
 		lines += w * foamLines(p, width);
 		weights += w * w;
 	}
-	slope /= sqrt(weights);
+	weights = max(weights, 1e-3);
+	slope *= detail / sqrt(weights);
 	vec2 g = slope.x * vTangent + slope.y * vec2(-vTangent.y, vTangent.x);
 	vec3 n = normalize(vec3(-g, 1.0));
 	float hidden = hiddenSlope() * (1.0 + 2.0 * riffle);
@@ -320,13 +338,12 @@ void main() {
 	float stones = noiseAt(q, 8.0) + 0.6 * noiseAt(q, 2.0) * resolved(2.0) + 0.4 * noiseAt(q, 0.5) * resolved(0.5);
 	vec3 bed = vec3(0.42, 0.38, 0.28) * (0.9 + 0.35 * stones);
 	bed *= 1.0 + 0.8 * caustics(carried) * exp(-depth / 1.5);
-	vec3 colour = shadeWater(bed, depth, vec3(0.8, 1.5, 2.2), vec3(0.1, 0.22, 0.22), n, 0.0015 + hidden);
+	vec3 body = mix(vec3(0.1, 0.22, 0.22), bed, exp(-depth / vec3(0.8, 1.5, 2.2))); // red fades first
+	vec3 colour = shadeWater(body, n, 0.0015 + hidden);
 	colour = mix(colour, SKY, clamp(hidden * 6.0, 0.0, 0.14));
 
 	// Foam: white water over the riffles, lines of it carried on down the current (more on big rivers), and a fringe
 	// where the current drags along the banks.
-	// Detail on the current fades out as the river narrows to a few pixels, leaving it a clean line.
-	float detail = smoothstep(3.0, 12.0, vEdge.x / mpp);
 	float white = riffle * riffle * smoothstep(0.6, 0.95, foamTexture(carried * vec2(0.3, 1.0)) + 0.2 * length(slope) / chop);
 	float bank = smoothstep(0.8, 1.0, a) * 0.5 * foamTexture(carried);
 	float foam = clamp((lines / sqrt(weights) * (0.35 + width / 600.0) + 0.7 * white) * detail + bank, 0.0, 1.0);
@@ -372,11 +389,18 @@ export interface RiverStrips {
 	index: number[];
 }
 
-/** Builds strips along river courses ([x, y, strength] points in map units). Rivers are min(300, 15 × strength) m wide. */
-export function riverStrips(rivers: { points: number[] }[], metresPerUnit: number): RiverStrips {
+/**
+ * Builds strips along river courses ([x, y, strength] points in map units), in `steps` pieces from point to point.
+ * Rivers are min(300, 15 × strength) m wide.
+ */
+export function riverStrips(
+	rivers: { points: number[] }[],
+	metresPerUnit: number,
+	steps: number
+): RiverStrips {
 	const out: RiverStrips = { position: [], flow: [], tangent: [], mouth: [], index: [] };
 	for (const river of rivers) {
-		const p = subdivide(river.points, 4);
+		const p = subdivide(river.points, steps);
 		const n = p.length / 3;
 		let along = 0;
 		const lengths = [0];

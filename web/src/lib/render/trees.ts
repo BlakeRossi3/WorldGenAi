@@ -13,7 +13,7 @@ import {
 	ZeroFactor
 } from 'three';
 import { TREE_STRIDE } from './vegetation.ts';
-import { airLibrary, placeLibrary, type Shared } from './space.ts';
+import { airLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
 
 /*
  * Trees (D-022, D-035): one instance a tree, its crown drawn procedurally in the fragment shader from its shape and form
@@ -28,6 +28,7 @@ precision highp float;
 precision highp int;
 in float vMpp;
 in float vAway;
+in float vHigh;
 in vec3 vView;
 
 flat in float vShape;
@@ -76,6 +77,7 @@ uniform float uTime;
 uniform vec2 uCorner; // the tile's corner, metres from the point looked at
 uniform float uGrown; // 0 to 1 as a new tile's trees spring up
 ${placeLibrary}
+${treeLibrary}
 flat out float vShape;
 flat out float vSeed;
 flat out float vRadius;
@@ -110,6 +112,9 @@ float shell(int shape, float r) {
 }
 
 void main() {
+	gl_Position = place(uCorner + aTree.xy, aGround.x);
+	float grown = uGrown * treesHere(vMpp);
+	if (grown == 0.0) return;
 	float a = aLook.y * 6.2831853;
 	mat2 turn = mat2(cos(a), sin(a), -sin(a), cos(a));
 	int shape = int(aLook.x + 0.5);
@@ -121,12 +126,12 @@ void main() {
 		bool up = aPosition.z > 1.5;
 		float thick = (up ? 0.6 : 1.0) * (0.1 + aTree.w / 70.0) * (shape == 8 || shape == 10 ? 0.0 : 1.0);
 		float reach = up ? shell(shape, 0.0) - 0.12 * aTree.w * float(shape != 7 && shape != 9) : -0.4;
-		gl_Position = place(base + (up ? top : vec2(0.0)) + aPosition.xy * thick, aGround.x + reach / uLift);
+		gl_Position = place(base + grown * ((up ? top : vec2(0.0)) + aPosition.xy * thick), aGround.x + grown * reach / uLift);
 	} else {
 		float r = length(aPosition.xy);
 		// The shell's outer ring closes the crown from below, drawn in a little.
 		float reach = r > 1.0 && r < 1.4 ? (1.0 - 0.5 * (r - 1.0)) / r : 1.0;
-		gl_Position = place(base + top + uGrown * reach * aPosition.xy * aTree.z, aGround.x + uGrown * shell(shape, r) / uLift);
+		gl_Position = place(base + grown * (top + reach * aPosition.xy * aTree.z), aGround.x + grown * shell(shape, r) / uLift);
 	}
 	// The crown is drawn in its own turned frame, so the sun is turned with it.
 	vP = turn * aPosition.xy;
@@ -206,7 +211,7 @@ void main() {
 	float side = open ? 0.0 : smoothstep(0.08, 0.4, 1.0 - normalize(vView).z);
 	float under = (r - 1.0) / 0.3;
 	if (under > 0.0) {
-		if (side == 0.0 || px > 0.15) discard;
+		if (side < 0.6 || px > 0.15) discard; // sooner, a gap would show between it and the outline
 		p *= 0.95 / r;
 	}
 	float th = atan(p.y, p.x);
@@ -383,10 +388,13 @@ const shadowVertex = /* glsl */ `${vertexHead}
 out vec2 vQ;
 flat out vec2 vLean;
 void main() {
+	gl_Position = place(uCorner + aTree.xy, aGround.x);
+	float grown = uGrown * treesHere(vMpp);
+	if (grown == 0.0) return;
 	vec2 top = crownOffset() + SUN * aTree.w; // the crown's top, cast to the south-east
 	vec2 low = min(vec2(0.0), top) - aTree.z * 1.3;
 	vec2 high = max(vec2(0.0), top) + aTree.z * 1.3;
-	vQ = mix(low, high, aPosition.xy / 1.3 * 0.5 + 0.5);
+	vQ = mix(low, high, aPosition.xy / 1.3 * 0.5 + 0.5) * grown;
 	// Lying on the slope the tree stands on.
 	gl_Position = lifted(place(uCorner + aTree.xy + vQ, aGround.x + dot(aGround.yz, vQ)), 1.5 + 0.1 * aTree.w);
 	vLean = crownOffset();

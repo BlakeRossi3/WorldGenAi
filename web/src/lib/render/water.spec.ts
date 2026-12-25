@@ -16,7 +16,7 @@ describe('waveTable', () => {
 
 describe('riverStrips', () => {
 	// A straight river running east, 2 units (2.5 km) long, widening downstream.
-	const strips = riverStrips([{ points: [0, 0, 1, 1, 0, 4, 2, 0, 9] }], 1250);
+	const strips = riverStrips([{ points: [0, 0, 1, 1, 0, 4, 2, 0, 9] }], 1250, 4);
 
 	it('puts two vertices, for the left and right edge, at every (subdivided) point', () => {
 		expect(strips.position.length).toBe(9 * 2 * 4);
@@ -38,7 +38,7 @@ describe('riverStrips', () => {
 
 describe('Rivers', () => {
 	it('gives a square the stretches that reach it, and nothing where no river runs', () => {
-		const rivers = new Rivers(riverStrips([{ points: [10, 5, 1, 60, 5, 1, 110, 5, 1] }], 1250));
+		const rivers = new Rivers(riverStrips([{ points: [10, 5, 1, 60, 5, 1, 110, 5, 1] }], 1250, 4));
 		const quads = (x: number, y: number, size: number) =>
 			(rivers.within(x, y, size, 0.1)?.getIndex()?.count ?? 0) / 6;
 		expect(quads(0, 0, 200)).toBe(8); // two steps of four, each once though it spans squares

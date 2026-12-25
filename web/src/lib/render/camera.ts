@@ -2,8 +2,8 @@ import { Matrix4, PerspectiveCamera, Vector3 } from 'three';
 
 /** Vertical field of view whose half-angle has a tangent of 1/3 (36.9°), as map apps use: little distortion. */
 const HALF_TANGENT = 1 / 3;
-/** Steepest tilt from straight down, radians (72°): the horizon just shows. */
-export const MAX_PITCH = 1.257;
+/** Steepest tilt from straight down, radians (78°): the sky fills the top of the view. */
+export const MAX_PITCH = 1.361;
 
 /**
  * Where the view looks from (D-033): a point on the ground (map units), the width of a screen pixel there (metres), the

@@ -14,32 +14,27 @@ import {
 	type WebGLRenderer
 } from 'three';
 import type { MapInfo, WorldDocument } from '#lib/data/contract.ts';
-import { fetchTile } from '#lib/data/tiles.ts';
 import type { Camera } from './camera.ts';
 import {
 	aimPaint,
 	paintMaterial,
 	patchMaterials,
 	patchUniforms,
-	snowline,
 	tileTextures,
-	TREE_PIXEL,
 	wave,
 	type TileTextures
 } from './terrain.ts';
+import { CELLS, TREE_PIXEL, type Prepared, type Square } from './prepare.ts';
 import type { Shared } from './space.ts';
+import type { TileRequest } from './tile.worker.ts';
 import { treeMeshes, type Trees } from './trees.ts';
-import type { plantTrees } from './vegetation.ts';
 import { riverMaterial, riverStrips, Rivers } from './water.ts';
-
-/** A square of the map: zoom, column, row. */
-export type Square = readonly [z: number, x: number, y: number];
 
 interface Tile {
 	square: Square;
 	heights: Float32Array;
-	/** Lowest and highest ground (metres) of each of its CELLS × CELLS parts. */
 	ranges: Float32Array;
+	water: boolean;
 	textures: TileTextures;
 	rivers: BufferGeometry | null;
 	trees: Trees | null;
@@ -60,21 +55,29 @@ const key = ([z, x, y]: Square) => `${z}/${x}/${y}`;
 const children = ([z, x, y]: Square): Square[] =>
 	[0, 1, 2, 3].map((k) => [z + 1, 2 * x + (k & 1), 2 * y + (k >> 1)]);
 
-let planter: Worker | undefined;
-const planting = new Map<number, (trees: Float32Array) => void>();
-let plantings = 0;
-/** plantTrees in a worker, so planting never stalls the main thread. */
-function plantOffThread(...args: Parameters<typeof plantTrees>): Promise<Float32Array> {
-	if (!planter) {
-		planter = new Worker(new URL('./plant.worker.ts', import.meta.url), { type: 'module' });
-		planter.onmessage = ({ data }: MessageEvent<{ id: number; trees: Float32Array }>) => {
-			planting.get(data.id)?.(data.trees);
-			planting.delete(data.id);
+/** Two, so tiles being planted with trees don't hold up the rest. */
+let workers: Worker[] | undefined;
+const loading = new Map<number, (tile: Prepared | null) => void>();
+let loads = 0;
+/** A tile fetched and prepared off the main thread, so its arrival never stalls a frame; null if that failed. */
+function loadTile(
+	tile: NonNullable<TileRequest['tile']>,
+	signal: AbortSignal
+): Promise<Prepared | null> {
+	workers ??= [0, 1].map(() => {
+		const worker = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' });
+		worker.onmessage = ({ data }: MessageEvent<{ id: number; tile: Prepared | null }>) => {
+			loading.get(data.id)!(data.tile);
+			loading.delete(data.id);
 		};
-	}
-	const id = plantings++;
-	planter.postMessage({ id, args });
-	return new Promise((resolve) => planting.set(id, resolve));
+		return worker;
+	});
+	const id = loads++;
+	const worker = workers[id % 2];
+	const send = (request: TileRequest) => worker.postMessage(request);
+	send({ id, tile });
+	signal.addEventListener('abort', () => send({ id }));
+	return new Promise((resolve) => loading.set(id, resolve));
 }
 
 /**
@@ -134,26 +137,6 @@ export function sample(heights: Float32Array, size: number, u: number, v: number
 	);
 }
 
-/** Parts across a tile whose range of heights is kept. */
-const CELLS = 64;
-function ranges(heights: Float32Array, size: number): Float32Array {
-	const out = new Float32Array(CELLS * CELLS * 2);
-	const step = size / CELLS;
-	for (let j = 0; j < CELLS; j++)
-		for (let i = 0; i < CELLS; i++) {
-			let [low, high] = [Infinity, -Infinity];
-			// One sample beyond on each side: the ground between samples of neighbouring parts.
-			for (let b = j * step; b <= (j + 1) * step + 1; b++)
-				for (let a = i * step; a <= (i + 1) * step + 1; a++) {
-					const h = heights[b * (size + 2) + a];
-					if (h < low) low = h;
-					if (h > high) high = h;
-				}
-			out.set([low, high], (j * CELLS + i) * 2);
-		}
-	return out;
-}
-
 /** Device pixels a height sample may cover before a finer tile is drawn; the painted ground has two to a sample. */
 const DETAIL = 1.8;
 /** Milliseconds a new tile takes to grow out of the coarser one it replaces. */
@@ -166,15 +149,17 @@ const IN_FLIGHT = 6;
 const BASE = 2;
 /** Other tiles kept for going back, more on desktops than phones (each holds about 2 MB of textures). */
 const CACHE = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 ? 64 : 160;
-/** Quads across a patch. */
-const GRID = 64;
+/** The finest zoom whose pixels hide the corners of rivers drawn straight from point to point. */
+const FAR = 3;
+/** Quads across a patch: a few pixels each, and finer on the closest tiles, which grow as you go on zooming in. */
+const [GRID, FINE_GRID] = [32, 64];
 /** Metres around a tile whose rivers may reach into it: half the widest, 300 m. */
 const RIVER_REACH = 150;
 
 /** A patch's vertices: a grid over the square, with a skirt hanging from its edge to hide cracks between zooms. */
-function grid(): BufferGeometry {
-	const n = GRID + 3;
-	const at = (k: number) => Math.min(GRID, Math.max(0, k - 1)) / GRID;
+function grid(quads: number): BufferGeometry {
+	const n = quads + 3;
+	const at = (k: number) => Math.min(quads, Math.max(0, k - 1)) / quads;
 	const skirt = (k: number) => k === 0 || k === n - 1;
 	const position: number[] = [];
 	const index: number[] = [];
@@ -202,12 +187,14 @@ export class TileLayer {
 	readonly group = new Group();
 	private readonly map: MapInfo;
 	private readonly metres: number;
-	private readonly rivers: Rivers;
+	/** Straight from point to point for the zooms up to FAR, and curved. */
+	private readonly rivers: Rivers[];
 	private readonly tiles = new Map<string, Tile>();
 	private readonly pending = new Map<string, AbortController>();
 	private readonly base: Square[] = [];
 	private readonly patches: Patch[] = [];
-	private readonly grid = grid();
+	private readonly grid = grid(GRID);
+	private readonly fineGrid = grid(FINE_GRID);
 	private readonly easel = new Scene();
 	private readonly eye = new OrthographicCamera(); // the paint shader ignores it
 	private readonly paint = paintMaterial();
@@ -223,7 +210,7 @@ export class TileLayer {
 	) {
 		this.map = world.map;
 		this.metres = this.map.kilometresPerUnit * 1000;
-		this.rivers = new Rivers(riverStrips(world.rivers, this.metres));
+		this.rivers = [1, 4].map((steps) => new Rivers(riverStrips(world.rivers, this.metres, steps)));
 		this.canvas.frustumCulled = false;
 		this.easel.add(this.canvas);
 		let level: Square[] = [[0, 0, 0]];
@@ -291,6 +278,7 @@ export class TileLayer {
 		for (const p of this.patches)
 			for (const m of [p.land, p.river, p.sea]) (m.material as RawShaderMaterial).dispose();
 		this.grid.dispose();
+		this.fineGrid.dispose();
 		this.canvas.geometry.dispose();
 		this.paint.dispose();
 	}
@@ -360,8 +348,9 @@ export class TileLayer {
 			u.uRectOld.value = within(tile.square, tz - old.square[0]);
 			old.shown = now;
 		}
+		patch.land.geometry = patch.sea.geometry = pixel < TREE_PIXEL ? this.fineGrid : this.grid;
 		patch.land.visible = true;
-		patch.sea.visible = tile.textures.water;
+		patch.sea.visible = tile.water;
 		patch.river.visible = tile.rivers !== null;
 		if (tile.rivers) patch.river.geometry = tile.rivers;
 		tile.shown = now;
@@ -412,7 +401,11 @@ export class TileLayer {
 			const up = Math.max(0, z - (this.nearest([z, x, y])?.square[0] ?? -3) - 3);
 			return [z - up, x >> up, y >> up];
 		};
-		const needed = [...wanted.map(step), ...this.base, ...next.map(step)];
+		// Tiles with trees show the coarser one's painted woods beyond them.
+		const woods = wanted
+			.filter(([z]) => z === this.map.maxZoom)
+			.map(([z, x, y]): Square => [z - 1, x >> 1, y >> 1]);
+		const needed = [...wanted.map(step), ...woods, ...this.base, ...next.map(step)];
 		const keys = new Set(needed.map(key));
 		for (const [k, request] of this.pending)
 			if (!keys.has(k)) {
@@ -433,28 +426,23 @@ export class TileLayer {
 		this.pending.set(k, request);
 		const done = () => this.pending.get(k) === request && this.pending.delete(k);
 		const { seed, engineVersion } = world;
-		const tile = await fetchTile(seed, engineVersion, map, z, x, y, request.signal).catch(
-			() => null
-		);
+		const tile = await loadTile({ seed, engineVersion, map, square }, request.signal);
 		// Aborted, or the engine is away: update() asks again in a second if it is still wanted.
 		if (!tile) return void setTimeout(done, 1000);
-		const size = map.width / 2 ** z;
-		const span = size * metres;
-		const pixel = span / map.tileSize;
-		const lines: [number, number] = [snowline(map, y * size), snowline(map, (y + 1) * size)];
-		const finest = pixel < TREE_PIXEL;
-		const planted =
-			finest && (await plantOffThread(tile, map, x * span, y * span, pixel, lines, seed));
 		if (!done()) return;
-		const trees = planted && planted.length ? treeMeshes(this.shared, planted) : null;
+		const size = map.width / 2 ** z;
+		const pixel = (size * metres) / map.tileSize;
+		const trees = tile.trees?.length ? treeMeshes(this.shared, tile.trees) : null;
 		if (trees) this.group.add(trees.group);
+		// Rivers are drawn at least a few pixels wide, so they reach further into coarse tiles.
+		const reach = (RIVER_REACH + 3 * pixel) / metres;
 		this.tiles.set(k, {
 			square,
 			heights: tile.elevation,
-			ranges: ranges(tile.elevation, map.tileSize),
-			textures: tileTextures(tile, map, finest),
-			// Rivers are drawn at least a few pixels wide, so they reach further into coarse tiles.
-			rivers: this.rivers.within(x * size, y * size, size, (RIVER_REACH + 3 * pixel) / metres),
+			ranges: tile.ranges,
+			water: tile.water,
+			textures: tileTextures(tile, map.tileSize),
+			rivers: this.rivers[z <= FAR ? 0 : 1].within(x * size, y * size, size, reach),
 			trees,
 			born: 0,
 			shown: performance.now()

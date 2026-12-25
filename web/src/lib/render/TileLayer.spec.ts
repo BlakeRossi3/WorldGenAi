@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { MapInfo } from '#lib/data/contract.ts';
 import { Camera } from './camera.ts';
-import { sample, select, within, type Square } from './TileLayer.ts';
+import type { Square } from './prepare.ts';
+import { sample, select, within } from './TileLayer.ts';
 
 const map = {
 	width: 1600,

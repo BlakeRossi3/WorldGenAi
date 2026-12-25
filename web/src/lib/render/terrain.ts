@@ -15,8 +15,8 @@ import {
 	type TextureDataType
 } from 'three';
 import type { MapInfo } from '#lib/data/contract.ts';
-import type { TerrainTile } from '#lib/data/tiles.ts';
-import { airLibrary, heightLibrary, placeLibrary, type Shared } from './space.ts';
+import { snowline, TREE_PIXEL, type Prepared } from './prepare.ts';
+import { airLibrary, heightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
 import { CLEARINGS, GROVES } from './vegetation.ts';
 import { library, PERIOD, waveSum, waveTable } from './water.ts';
 
@@ -29,8 +29,6 @@ import { library, PERIOD, waveSum, waveTable } from './water.ts';
  * exactly, so the forest floor lies where plantTrees puts the trees: change both together.
  */
 
-/** Trees are drawn on tiles with pixels finer than this (metres): zoom 13. Coarser tiles paint forest as canopy. */
-export const TREE_PIXEL = 1.5;
 /** Width of a tile's painted texture, pixels: two to a height sample. */
 const PAINT = 512;
 
@@ -70,7 +68,20 @@ const colours = Object.entries({
 	BED8: 0xc8b68c,
 	BED40: 0x9a9474,
 	BED200: 0x5f6656,
-	LAKEBED: 0x7d7458
+	LAKEBED: 0x86805e,
+	WEED: 0x33421f,
+	ICE0: 0x5b9a98, // lakes, shelf and depths: glacial with rock flour, clear, peat-brown, green with algae
+	ICE1: 0x1c4f60,
+	CLEAR0: 0x3a7078,
+	CLEAR1: 0x0e2b3f,
+	PEAT0: 0x4b3f26,
+	PEAT1: 0x1b201d,
+	ALGAE0: 0x66794f,
+	ALGAE1: 0x1f3d37,
+	SHELF0: 0x3f7f86, // seas, shelf and depths: cold, warm
+	SHELF1: 0x2f9c9f,
+	OCEAN0: 0x1a3d57,
+	OCEAN1: 0x143f63
 })
 	.map(([name, c]) => `const vec3 ${name} = ${vec3(c)};`)
 	.join('\n');
@@ -396,7 +407,7 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	}
 	// Crowns, tufts and clods too small to draw one by one: a grain that is always a few pixels across.
 	float grain = 0.0;
-	for (float w = 64.0; w >= 2.0; w *= 0.5) grain += resolved(w) * (1.0 - smoothstep(14.0, 40.0, w / mpp)) * noiseAt(g.w + w, w);
+	for (float w = 64.0; w >= 2.0; w *= 0.5) grain += (1.0 - smoothstep(14.0, 40.0, w / mpp)) * seenNoise(g.w + w, w);
 	shade *= 1.0 + 0.22 * (1.0 - g.snow) * grain;
 	c = mix(c, SNOW * (1.0 + 0.05 * patchy), g.snow);
 	float loose = max(beach ? 1.0 : bare, max(scree, gravel));
@@ -405,7 +416,7 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 }
 
 // The sea or lake bed, unlit.
-vec3 bedColour(Ground g) {
+vec3 bedColour(Ground g, float weed) {
 	float d = g.depth;
 	vec3 c = d < 8.0 ? mix(BED0, BED8, d / 8.0) : d < 40.0 ? mix(BED8, BED40, (d - 8.0) / 32.0)
 		: mix(BED40, BED200, sat((d - 40.0) / 160.0));
@@ -418,7 +429,47 @@ vec3 bedColour(Ground g) {
 		vec3 coral = mix(mix(CORAL0, CORAL1, vnoise(g.m / 40.0, 6)), CORAL2, vnoise(g.m / 9.0, 8) * 0.5);
 		c = mix(c, coral, reef * spots * 0.8);
 	}
-	return mix(c, LAKEBED, g.lake);
+	// Lakes: stones and silt, with weed on the shelf.
+	vec3 lake = LAKEBED * (1.0 + 0.35 * mosaic(g.m, 200.0, 320));
+	return mix(c, mix(lake, WEED, weed), g.lake);
+}
+
+// Streaks drawn out along winding currents, -1 to 1: smooth noise, bent by broader noise, down to a few pixels.
+float currents(vec2 m) {
+	m += 26000.0 * (vec2(vnoise(m / 45000.0, 332), vnoise(m / 45000.0, 333)) - 0.5);
+	m += 7000.0 * (vec2(vnoise(m / 14000.0, 330), vnoise(m / 14000.0, 331)) - 0.5);
+	m = vec2(dot(m, WIND), 2.5 * dot(m, vec2(-WIND.y, WIND.x)));
+	float sum = 0.0, strength = 1.1;
+	for (float w = 18000.0; w > 40.0; w *= 0.37) {
+		sum += strength * smoothstep(3.0, 9.0, w / mpp / 2.5) * (vnoise(m / w, 300) - 0.5);
+		strength *= 0.68;
+	}
+	return clamp(sum, -1.0, 1.0);
+}
+
+// Water as seen from above (RENDER-020): the bed through the shallows, then the shelf's tint, then the depths. Depths run
+// from a paddle to a kilometre, so they darken by the doubling; and shallows widen as pixels grow, as relief steepens,
+// so shores read from afar. A lake takes its colour from its country: milky turquoise under the snows, brown with peat
+// in cold wet lowlands, green with algae in the warm, else clear blue.
+vec3 waterColour(Ground g) {
+	float d = g.depth * g.depth / (g.depth + 10.0 * sqrt(mpp));
+	float drift = currents(g.m);
+	float region = 2.0 * vnoise(g.m / 200000.0, 340) - 1.0;
+	float ice = sat((5.0 - g.t) / 5.0);
+	float peat = (1.0 - ice) * sat((12.0 - g.t) / 5.0) * sat((g.rain - 700.0) / 500.0 + region);
+	float algae = sat((g.t - 13.0) / 9.0 + 0.7 * region);
+	vec3 shelf = mix(mix(mix(CLEAR0, ALGAE0, algae), PEAT0, peat), ICE0, ice);
+	vec3 deep = mix(mix(mix(CLEAR1, ALGAE1, algae), PEAT1, peat), ICE1, ice);
+	vec3 clarity = mix(mix(vec3(2.0, 5.0, 6.0), vec3(1.2, 2.2, 1.6), max(algae, peat)), vec3(0.8, 1.6, 1.8), ice);
+	float warm = sat((g.t - 8.0) / 14.0);
+	shelf = mix(mix(SHELF0, SHELF1, warm), shelf, g.lake);
+	deep = mix(mix(OCEAN0, OCEAN1, warm), deep, g.lake);
+	clarity = mix(vec3(2.5, 9.0, 18.0), clarity, g.lake);
+	// Currents carry the shelf's silt out over the depths.
+	float down = sat(log2(1.0 + d / 5.0) / 6.5 - mix(0.07, 0.16, g.lake) * drift);
+	vec3 body = mix(shelf, deep, down) * (1.0 + 0.08 * drift);
+	float weed = g.lake * (1.0 - ice) * smoothstep(0.05, 0.3, mosaic(g.m, 260.0, 350) + 0.1) * sat(d / 0.8) * (1.0 - sat((d - 5.0) / 4.0));
+	return mix(body, bedColour(g, weed), exp(-d / clarity));
 }
 
 // Sunlight from the north-west, 45 degrees up, with the sky's light on slopes that face away and shade gathering in
@@ -435,8 +486,8 @@ void main() {
 	float shade = 1.0;
 	outMatter = vec4(0.0, 1.0, 0.0, 0.0);
 	vec3 land = g.water < 0.999 ? landColour(g, outMatter, shade) : vec3(0.0);
-	vec3 c = g.water > 0.001 ? mix(land, bedColour(g), g.water) : land;
-	float l = g.water > 0.5 ? 0.95 : light(g);
+	vec3 c = g.water > 0.001 ? mix(land, waterColour(g), g.water) : land;
+	float l = mix(light(g), 1.0, g.water);
 	// Shadow is lit by the sky: cooler, bluest on snow.
 	float dark = sat((0.95 - l) / 0.6);
 	c *= l * mix(1.0, shade, 1.0 - g.water) * mix(vec3(1.0), vec3(0.84, 0.94, 1.14), dark * mix(0.45, 1.0, g.snow));
@@ -489,25 +540,35 @@ uniform float uMpp;
 uniform float uClose; // 1 on the finest tiles, which carry what the ground is made of
 uniform vec2 uWave;
 uniform vec4 uPatch;
+uniform sampler2D uElev;
 ${library}
 ${cellLibrary}
 ${airLibrary}
+${treeLibrary}
+${heightLibrary}
 
-// The ground's grain from about half a metre a pixel inwards (RENDER-015), as a slope to light and a tone.
+// The ground's grain from about a metre a pixel inwards (RENDER-015), as a slope to light and a tone.
 vec3 closeUp(vec3 c, vec4 k, vec2 w) {
 	vec2 bump = vec2(0.0);
 	float tone = 1.0;
+	k.gba *= 1.0 - smoothstep(0.35, 0.9, mpp); // finer than rock
 	if (k.r > 0.02) {
-		// Rock: blocks within blocks, each face tilted its own way, dark cracks between.
-		for (float s = 9.0; s > 0.2; s *= 0.37) {
+		// Rock: blocks within blocks, each face tilted its own way, dark cracks between. Measured along the slope, not
+		// from above, so cliffs aren't smeared (RENDER-019).
+		vec2 flat_ = w;
+		vec2 d = vec2(1.0 / 256.0, 0.0);
+		vec2 rise = vec2(heightAt(uElev, vUV + d) - heightAt(uElev, vUV - d), heightAt(uElev, vUV + d.yx) - heightAt(uElev, vUV - d.yx));
+		w += abs(rise.x) > abs(rise.y) ? vec2(sign(rise.x) * vHigh, 0.0) : vec2(0.0, sign(rise.y) * vHigh);
+		for (float s = 24.0; s > 0.2; s *= 0.37) {
 			float seen = resolved(s) * k.r;
 			if (seen <= 0.0) break;
 			vec4 q = cells((w + 1.5 * vec2(noiseAt(w, 4.0), noiseAt(w + 31.0, 4.0))) / s * vec2(1.0, 0.72));
 			bump += seen * 0.75 * vec2(q.w, fract(q.w * 7.7) * 2.0 - 1.0);
 			tone *= 1.0 - seen * 0.35 * (1.0 - smoothstep(0.0, max(0.07, 1.5 * mpp / s), q.x)) * step(-0.3, q.w);
 		}
-		tone *= 1.0 + k.r * 0.35 * noiseAt(w, 1.0) * resolved(1.0);
+		tone *= 1.0 + k.r * 0.35 * seenNoise(w, 1.0);
 		c = mix(c, c * vec3(0.93, 0.98, 0.84), k.r * smoothstep(0.1, 0.4, noiseAt(w, 2.0)) * resolved(2.0)); // lichen
+		w = flat_;
 	}
 	if (k.g > 0.02) {
 		// Stones and shingle of a few sizes, scattered over grit and sand.
@@ -520,15 +581,15 @@ vec3 closeUp(vec3 c, vec4 k, vec2 w) {
 			bump += seen * stone * 1.6 * q.yz / r * 0.5;
 			tone *= 1.0 + seen * stone * 0.3 * (q.w - 0.4);
 		}
-		tone *= 1.0 + k.g * 0.3 * (noiseAt(w, 0.25) * resolved(0.25) + noiseAt(w, 1.0) * resolved(1.0));
+		tone *= 1.0 + k.g * 0.3 * (seenNoise(w, 0.25) + seenNoise(w, 1.0));
 	}
 	if (k.b > 0.02) {
 		// Turf: tussocks, then blades combed by the wind, bare earth between them, flowers in the green.
-		for (float s = 4.0; s > 0.2; s *= 0.5) bump += k.b * 0.9 * resolved(s) * vec2(noiseAt(w, s), noiseAt(w + 47.0, s));
+		for (float s = 4.0; s > 0.2; s *= 0.5) bump += k.b * 0.9 * vec2(seenNoise(w, s), seenNoise(w + 47.0, s));
 		float lean = 0.8 * noiseAt(w, 8.0);
 		vec2 along = vec2(cos(lean + 0.4), sin(lean + 0.4));
 		vec2 blade = vec2(dot(w, along) * 0.22, dot(w, vec2(-along.y, along.x)));
-		tone *= 1.0 + k.b * (0.7 * noiseAt(blade, 0.25) * resolved(0.25) + 0.7 * noiseAt(blade + 9.0, 0.125) * resolved(0.125) + 0.35 * noiseAt(w, 1.0) * resolved(1.0));
+		tone *= 1.0 + k.b * (0.7 * seenNoise(blade, 0.25) + 0.7 * seenNoise(blade + 9.0, 0.125) + 0.35 * seenNoise(w, 1.0));
 		float green = smoothstep(0.02, 0.09, c.g - c.r);
 		c = mix(c, c * vec3(1.18, 1.12, 0.85), k.b * 0.6 * smoothstep(0.05, 0.4, noiseAt(w + 5.0, 2.0)) * resolved(2.0));
 		vec4 q = cells(w / 0.7);
@@ -545,7 +606,7 @@ vec3 closeUp(vec3 c, vec4 k, vec2 w) {
 	if (k.a > 0.02) {
 		// Snow: wind-packed ripples and drifts.
 		vec2 across = vec2(dot(w, vec2(0.92, 0.39)), 0.3 * dot(w, vec2(-0.39, 0.92)));
-		for (float s = 8.0; s > 0.3; s *= 0.5) bump += k.a * 0.22 * resolved(s) * vec2(0.92, 0.39) * noiseAt(across, s);
+		for (float s = 8.0; s > 0.3; s *= 0.5) bump += k.a * 0.22 * vec2(0.92, 0.39) * seenNoise(across, s);
 	}
 	return c * tone * (1.0 + 0.62 * dot(bump, SUN.xy));
 }
@@ -553,9 +614,12 @@ vec3 closeUp(vec3 c, vec4 k, vec2 w) {
 void main() {
 	mpp = vMpp;
 	vec3 c = texture(uPaint, vUV).rgb;
-	if (uFade < 1.0) c = mix(texture(uPaintOld, uRectOld.xy + vUV * uRectOld.z).rgb, c, uFade);
-	float close = uClose * (1.0 - smoothstep(0.35, 0.9, mpp));
+	// Beyond the drawn trees, the coarser tile's painted woods.
+	float mine = uFade * mix(1.0, treesHere(mpp), uClose);
+	if (mine < 1.0) c = mix(texture(uPaintOld, uRectOld.xy + vUV * uRectOld.z).rgb, c, mine);
+	float close = uClose * (1.0 - smoothstep(0.7, 1.6, mpp));
 	if (close > 0.0) c = mix(c, closeUp(c, texture(uMatter, vUV), uWave + vUV * 256.0 * uPatch.w), close);
+	c *= clouds(uWave + vUV * 256.0 * uPatch.w);
 	outColour = vec4(air(c, uMpp), 1.0);
 }
 `;
@@ -567,7 +631,7 @@ precision highp int;
 in vec2 vUV;
 out vec4 outColour;
 uniform sampler2D uWet;
-uniform sampler2D uPaint; // the bed
+uniform sampler2D uPaint; // the water as it looks when flat
 uniform vec2 uWave;
 uniform vec4 uPatch;
 uniform float uMpp;
@@ -585,35 +649,34 @@ void main() {
 	vec2 m = uWave + vUV * 256.0 * uPatch.w;
 
 	// Wind: drifting slicks on the sea, gusts (cat's paws) sweeping across lakes.
-	float slick = resolved(8192.0) * noiseAt(m + WIND * uDrift, 8192.0) + 0.5 * resolved(4096.0) * noiseAt(m + WIND * uDrift * 1.4, 4096.0);
-	float gust = 0.3 + 1.1 * clamp(noiseAt(m - WIND * uTime * 5.0, 512.0) + noiseAt(m - WIND * uDrift, 4096.0) + 0.5, 0.0, 1.0);
+	float slick = (1.0 - lake) * (seenNoise(m + WIND * uDrift, 8192.0) + 0.5 * seenNoise(m + WIND * uDrift * 1.4, 4096.0));
+	float gust = mpp > 104.0 ? 0.8 : 0.3 + 1.1 * clamp(noiseAt(m - WIND * uTime * 5.0, 512.0) + noiseAt(m - WIND * uDrift, 4096.0) + 0.5, 0.0, 1.0);
 	float hidden;
 	vec2 slope = waveSlope(m, lake, gust, hidden);
 	vec3 n = normalize(vec3(-slope, 1.0));
-	float roughness = 0.0012 + hidden * (1.0 + 0.5 * slick * (1.0 - lake));
+	float roughness = 0.0012 + hidden * (1.0 + 0.5 * slick);
 
-	vec3 bed = texture(uPaint, vUV).rgb * (1.0 + 0.9 * caustics(m) * exp(-depth / 3.0) * (1.0 - 0.6 * lake));
-	vec3 extinction = mix(vec3(2.5, 9.0, 18.0), vec3(1.6, 4.0, 5.5), lake);
-	// Tilted, the light's way through the water is longer.
-	extinction *= max(view.z, 0.35);
-	vec3 deep = mix(vec3(0.07, 0.22, 0.34), vec3(0.1, 0.25, 0.28), lake);
-	vec3 colour = shadeWater(bed, depth, extinction, deep, n, roughness) * (1.0 + 0.05 * slick * (1.0 - lake));
+	vec3 body = texture(uPaint, vUV).rgb;
+	if (depth < 9.0) body *= 1.0 + 0.9 * caustics(m) * exp(-depth / 3.0) * (1.0 - 0.6 * lake);
+	vec3 colour = shadeWater(body, n, roughness) * (1.0 + 0.05 * slick);
 	// Water roughened by waves too small to draw reflects more sky: gusts read as drifting lighter patches.
 	colour = mix(colour, SKY, clamp(hidden * 6.0, 0.0, 0.14));
 
 	// Shore: the water's edge laps up and down the beach; on the sea, breaking waves roll in over the shallows.
 	// Both scale with the pixel size (up to 8x) so they stay visible and moving when zoomed out.
 	float grow = clamp(mpp / 1.5, 1.0, 8.0);
-	float lap = (0.2 + 0.14 * sin(uTime * 0.9 + noiseAt(m, 64.0) * 7.0)) * (1.0 - 0.55 * lake) * grow;
-	float swash = smoothstep(lap, 0.0, depth) * (1.0 - 0.4 * lake);
-	float b = fract(depth / (1.1 * grow) + uTime / 6.0 + noiseAt(m, 128.0) * 1.5);
-	float tail = clamp(1.0 - (b - 0.7) / 0.3, 0.0, 1.0);
-	float surf = smoothstep(0.64, 0.7, b) * tail * tail * smoothstep(3.5 * grow, 0.4, depth) * (1.0 - lake);
+	float foam = 0.0;
+	if (depth < 3.5 * grow) {
+		float lap = (0.2 + 0.14 * sin(uTime * 0.9 + noiseAt(m, 64.0) * 7.0)) * (1.0 - 0.55 * lake) * grow;
+		foam = smoothstep(lap, 0.0, depth) * (1.0 - 0.4 * lake);
+		float b = fract(depth / (1.1 * grow) + uTime / 6.0 + noiseAt(m, 128.0) * 1.5);
+		float tail = clamp(1.0 - (b - 0.7) / 0.3, 0.0, 1.0);
+		foam += smoothstep(0.64, 0.7, b) * tail * tail * smoothstep(3.5 * grow, 0.4, depth) * (1.0 - lake);
+	}
 	// Whitecaps where the waves steepen enough to break (open sea only).
-	float whitecap = smoothstep(0.25, 0.36, length(slope)) * (1.0 - lake);
-	float foam = clamp((swash + surf + whitecap) * foamTexture(m), 0.0, 1.0);
-	colour = mix(colour, FOAM, foam * 0.9);
-	outColour = vec4(air(colour, uMpp), 1.0) * water;
+	foam += smoothstep(0.25, 0.36, length(slope)) * (1.0 - lake);
+	if (foam > 0.0) colour = mix(colour, FOAM, 0.9 * clamp(foam * foamTexture(m), 0.0, 1.0));
+	outColour = vec4(air(colour * clouds(m), uMpp), 1.0) * water;
 }
 `;
 
@@ -685,17 +748,6 @@ export interface TileTextures {
 	near: DataTexture;
 	/** Colour, and on the finest tiles what the ground is made of (rock, stones, turf, snow). */
 	paint: WebGLRenderTarget;
-	/** Any sea or lake on the tile. */
-	water: boolean;
-}
-
-/** Packs per-pixel fields for the shaders: RGBA ocean, lake (255 or 0, so filtering gives smooth shores), depth, rain. */
-export function packWet(tile: TerrainTile): Uint8Array<ArrayBuffer> {
-	const wet = new Uint8Array(tile.cover.length * 4);
-	tile.cover.forEach((cover, p) =>
-		wet.set([cover === 1 ? 255 : 0, cover === 2 ? 255 : 0, tile.depth[p], tile.rain[p]], p * 4)
-	);
-	return wet;
 }
 
 function data(
@@ -711,12 +763,9 @@ function data(
 }
 
 /** A tile's textures; its picture is still to be painted. */
-export function tileTextures(tile: TerrainTile, map: MapInfo, finest: boolean): TileTextures {
-	const size = map.tileSize;
-	const near = new Uint8Array(size * size * 2);
-	for (let p = 0; p < size * size; p++) near.set([tile.hand[p], tile.bank[p]], p * 2);
+export function tileTextures(tile: Prepared, size: number): TileTextures {
 	const paint = new WebGLRenderTarget(PAINT, PAINT, {
-		count: finest ? 2 : 1,
+		count: tile.trees ? 2 : 1,
 		depthBuffer: false,
 		generateMipmaps: true,
 		minFilter: LinearMipmapLinearFilter,
@@ -724,10 +773,9 @@ export function tileTextures(tile: TerrainTile, map: MapInfo, finest: boolean): 
 	});
 	return {
 		elev: data(tile.elevation, size + 2, RedFormat, FloatType),
-		wet: data(packWet(tile), size, RGBAFormat, UnsignedByteType),
-		near: data(near, size, RGFormat, UnsignedByteType),
-		paint,
-		water: tile.cover.some((c) => c !== 0)
+		wet: data(tile.wet, size, RGBAFormat, UnsignedByteType),
+		near: data(tile.near, size, RGFormat, UnsignedByteType),
+		paint
 	};
 }
 
@@ -756,7 +804,3 @@ export function aimPaint(
 
 /** A corner reduced modulo PERIOD in double precision. */
 export const wave = (x: number, y: number) => [x % PERIOD, y % PERIOD];
-
-/** Height of the permanent snowline (m) at map row `y`. */
-export const snowline = (map: MapInfo, y: number) =>
-	map.snowlineNorth + ((map.snowlineSouth - map.snowlineNorth) * y) / map.height;
