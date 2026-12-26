@@ -920,3 +920,8 @@ the world's language, after the names it gave before, so ranges, summits and vol
 to the greater river where two meet; the bends of the rivers moved a little for it. On the map waters are pale and slanting over a dark halo, seas in spaced capitals. A river's
 name lies beside it where it runs straightest in view. The names take about 4 ms of a frame while the view moves (software renderer, phone-sized page), most of it
 writing letters. Stamping letters from a cache saved only a fifth of that and was left out.
+
+**Checked**: all engine tests, web checks and browser tests; screenshots of eight worlds; the QA-004 gallery (48 of 48 worlds load). It showed names of seas running out over the map's
+frame, so a name's line is now shortened until it lies on the map; the gallery was not made again after that, four whole maps were looked at instead.
+**Not checked**: a real phone or graphics card.
+**Next**: PERF-004 (Blake's `?fps` readings); CLIM-003 seasonal weather; names that read better.

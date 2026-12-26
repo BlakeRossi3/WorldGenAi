@@ -51,6 +51,21 @@ export function fitArc(points: ArrayLike<number>): Arc {
 	return { cx, cy, dx, dy, k: den ? num / den : 0, t2, length: Math.max(...ts) - Math.min(...ts) };
 }
 
+/** The point of an arc at t along its axis. */
+function pointOn(arc: Arc, t: number): [number, number] {
+	const u = arc.k * (t * t - arc.t2);
+	return [arc.cx + arc.dx * t - arc.dy * u, arc.cy + arc.dy * t + arc.dx * u];
+}
+
+/** An arc shortened until its ends lie on a map of this size, so a name never runs out over the frame. */
+export function within(arc: Arc, width: number, height: number): Arc {
+	const inside = ([x, y]: [number, number]) => x > 0 && y > 0 && x < width && y < height;
+	let { length } = arc;
+	while (length > 1 && !(inside(pointOn(arc, -length / 2)) && inside(pointOn(arc, length / 2))))
+		length *= 0.95;
+	return { ...arc, length };
+}
+
 /**
  * Centres of glyphs `widths` wide set `gap` apart along an arc, centred on its middle, with the angle of the line at
  * each. The bend is eased so the whole label turns through at most 30° (Imhof: under 60°).
@@ -62,10 +77,7 @@ export function alongArc(
 ): { x: number; y: number; angle: number }[] {
 	const total = widths.reduce((s, w) => s + w, 0) + gap * (widths.length - 1);
 	const k = Math.sign(arc.k) * Math.min(Math.abs(arc.k), Math.tan(Math.PI / 12) / total);
-	const at = (t: number) => {
-		const u = k * (t * t - arc.t2);
-		return [arc.cx + arc.dx * t - arc.dy * u, arc.cy + arc.dy * t + arc.dx * u];
-	};
+	const at = (t: number) => pointOn({ ...arc, k }, t);
 	// Walk the curve in small steps, so letters are spaced by length along it, not along the axis.
 	const out: { x: number; y: number; angle: number }[] = [];
 	const step = total / 400;
@@ -163,7 +175,8 @@ export class MapLabels {
 		this.metresPerUnit = world.map.kilometresPerUnit * 1000;
 		const site = (cell: number) => [mesh.sites[cell * 2], mesh.sites[cell * 2 + 1]];
 		this.canvas.style.cssText = 'position:absolute;inset:0;pointer-events:none';
-		const arcOf = (cells: number[]) => fitArc(cells.flatMap(site));
+		const { width, height } = world.map;
+		const arcOf = (cells: number[]) => within(fitArc(cells.flatMap(site)), width, height);
 		this.areas = [
 			...world.ranges.map(({ name, cells }) => ({
 				name: new Name(
@@ -328,10 +341,7 @@ export function onScreen(
 	arc: Arc,
 	project: (x: number, y: number) => [number, number, number] | null
 ): Arc | null {
-	const at = (t: number) => {
-		const u = arc.k * (t * t - arc.t2);
-		return project(arc.cx + arc.dx * t - arc.dy * u, arc.cy + arc.dy * t + arc.dx * u);
-	};
+	const at = (t: number) => project(...pointOn(arc, t));
 	let [a, b] = [at(-arc.length / 2), at(arc.length / 2)];
 	const middle = at(0);
 	if (!a || !b || !middle || middle[2] > 5) return null;

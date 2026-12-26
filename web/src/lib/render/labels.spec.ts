@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alongArc, fitArc, onScreen, straightest } from './labels.ts';
+import { alongArc, fitArc, onScreen, straightest, within } from './labels.ts';
 
 const line = (degrees: number, from = -50, to = 50) => {
 	const [dx, dy] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
@@ -24,6 +24,16 @@ describe('fitArc', () => {
 		const bowl: number[] = [];
 		for (let x = -50; x <= 50; x += 5) bowl.push(x, 0.01 * x * x);
 		expect(fitArc(bowl).k).toBeCloseTo(0.01);
+	});
+});
+
+describe('within', () => {
+	it('shortens a line that would run off the map, and only that', () => {
+		const arc = fitArc(line(0)); // x from 50 to 150
+		expect(within(arc, 400, 400)).toEqual(arc);
+		const { cx, length } = within(arc, 120, 400);
+		expect(cx + length / 2).toBeLessThan(120);
+		expect(cx + length / 2).toBeGreaterThan(117);
 	});
 });
 
