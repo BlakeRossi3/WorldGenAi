@@ -866,3 +866,9 @@ domes on sticks, conifers taper, and the painted woods beyond them are made from
 
 **Ground close up (RENDER-026)**: turf is drawn from the texture of foliage too (tussocks of two sizes, dry patches), for fewer sums than the noise it replaces.
 Scree is broken rock instead of a smooth grey. Boulders are as pale as the scree they fell from and no longer cling to walls, where they were black dots.
+
+**Rivers (RENDER-027, engine 0.39.0)**: a river's width grows with strength^1.5 instead of strength, so a great river is 150 m wide and bends more
+broadly than a stream. Bends are drawn on along the course as well as swung to its sides, which makes loops of what were zigzags. The channel has a bed:
+deep outside a bend and shallow inside, where it rises into gravel bars. Trees along brooks and rivers end raggedly, not on a contour.
+Low plains were beach however far from the sea (sand in tiger stripes all over two deltas): the engine now knows how much sea lies within
+400 m, and low country without it is wet ground, with woods and fen. Brooks drawn as water were dropped: they run under trees.

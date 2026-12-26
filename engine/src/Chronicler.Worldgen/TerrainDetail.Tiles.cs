@@ -37,6 +37,7 @@ public sealed partial class TerrainDetail
         int octaves = Octaves(2 * pixel), smooth = Octaves(64 * pixel);
         const int Nodes = ((End + ShadowSteps) / Lattice) + 4, Wide = End + ShadowSteps, Values = 10;
         int first = (((x * TileSize) - ShadowSteps) / Lattice) - 1, firstRow = (((y * TileSize) - ShadowSteps) / Lattice) - 1;
+        Func<int, int, double>? salt = null; // only tiles with low country need it
         double[] surface = new double[Wide * Wide], low = new double[Nodes * Nodes * Values], line = new double[Nodes * Values];
         for (int n = 0; n < Nodes * Nodes; n++)
         {
@@ -72,9 +73,15 @@ public sealed partial class TerrainDetail
                     int p = (j * TileSize) + i;
                     (cover[p], rain[p]) = (w, (float)Math.Max(0, r));
                     // Brooks are too narrow to draw, but keep the ground beside them wet, the less of it the drier the country; not
-                    // the sand they run out over at the shore.
-                    double brook = w == Water.Land && ground.Brook < 255 ? 1 + Math.Max(0, ground.Brook) + Math.Max(0, (500 - r) / 20) + Math.Max(0, 12 - ((e - Heightmap.SeaLevel) * MetresPerElevation)) : double.PositiveInfinity;
-                    hand[p] = (float)Math.Min(brook, drain < 0 ? double.PositiveInfinity : Math.Max(0, e - drain) * MetresPerElevation);
+                    // the sand they run out over at the shore. So does the sea the low plains behind the shore.
+                    double metres = (e - Heightmap.SeaLevel) * MetresPerElevation, wet = double.PositiveInfinity;
+                    if (w == Water.Land)
+                    {
+                        wet = ground.Brook < 255 ? 1 + Math.Max(0, ground.Brook) + Math.Max(0, 12 - metres) : wet;
+                        wet = metres < 30 ? Math.Min(wet, 2.4 + (3 * Math.Max(0, metres - 7)) + (50 * Math.Max(0, (salt ??= Salt(x, y, pixel))(i, j) - 0.2))) : wet;
+                        wet += Math.Max(0, (500 - r) / 20);
+                    }
+                    hand[p] = (float)Math.Min(wet, drain < 0 ? double.PositiveInfinity : Math.Max(0, e - drain) * MetresPerElevation);
                     bank[p] = (float)(edge * MetresPerUnit);
                     sand[p] = (float)sandy * Math.Clamp((hand[p] - 5) / 15, 0, 1);
                 }
@@ -82,6 +89,39 @@ public sealed partial class TerrainDetail
         }
         (float[] shadow, float[] sky) = Daylight(surface, Wide, x, y, pixel);
         return new TerrainTile(elevation, depth, cover, rain, hand, bank, shadow, sky, sand);
+    }
+
+    // The share of sea in the country some 400 m around a pixel of tile (x, y), from a grid 250 m wide (four pixels on wide
+    // views). A river's mouth counts for little.
+    private Func<int, int, double> Salt(int x, int y, double pixel)
+    {
+        int spacing = Math.Max(4, (int)Math.Round(250 / (pixel * MetresPerUnit))), side = (TileSize / spacing) + 5, octaves = Octaves(2 * spacing * pixel);
+        (int first, int firstRow) = (Cut(x * TileSize, spacing).Node - 1, Cut(y * TileSize, spacing).Node - 1);
+        bool[] sea = new bool[side * side];
+        for (int n = 0; n < sea.Length; n++)
+        {
+            double px = (((first + (n % side)) * spacing) + 0.5) * pixel, py = (((firstRow + (n / side)) * spacing) + 0.5) * pixel;
+            Country country = CountryAt(px, py);
+            Relief ground = Base(px, py, country);
+            sea[n] = Sample(px, py, ground.H + Detail(px, py, ground, country, default, 0, octaves).H).Cover == Water.Ocean;
+        }
+        double Near(int column, int row)
+        {
+            double share = 0;
+            for (int k = 0; k < 9; k++)
+            {
+                share += sea[((row - 1 + (k / 3)) * side) + column - 1 + (k % 3)] ? (k % 2 == 1 ? 2 : k == 4 ? 4 : 1) / 16.0 : 0;
+            }
+            return share;
+        }
+        return (i, j) =>
+        {
+            (int column, double tx) = Cut((x * TileSize) + i, spacing);
+            (int row, double ty) = Cut((y * TileSize) + j, spacing);
+            (column, row) = (column - first, row - firstRow);
+            return ((1 - ty) * (((1 - tx) * Near(column, row)) + (tx * Near(column + 1, row))))
+                + (ty * (((1 - tx) * Near(column, row + 1)) + (tx * Near(column + 1, row + 1))));
+        };
     }
 
     // Rows of `values` a `stride` apart, from `at` on, read between the second and the third (Catmull-Rom).
@@ -198,7 +238,7 @@ public sealed partial class TerrainDetail
         (marsh, ground) = (marsh && silt > ground, Math.Max(ground, silt));
         (double e, double drain, double bank) = Carve(x, y, ground, inLake > 0.5 || inSea > 0.5);
         // The tide keeps a delta's marsh wet; no river drains the open sea, though its valley runs on into it.
-        drain = marsh && drain < 0 ? Heightmap.SeaLevel : !marsh && inSea > 0.5 && ground <= Heightmap.SeaLevel ? -1 : drain;
+        drain = marsh ? Math.Max(drain, Math.Max(Heightmap.SeaLevel, e - (2.4 / MetresPerElevation))) : !marsh && inSea > 0.5 && ground <= Heightmap.SeaLevel ? -1 : drain;
         drain = inLake > 0.5 || e >= lake ? Math.Max(drain, lake) : drain; // land below a lake, past its dam, does not drain to it
         return e < lake && inLake > 0.5 ? ((float)e, (float)(lake - e), Water.Lake, drain, bank)
             : inSea > 0.5 && (e < Heightmap.SeaLevel || ground <= Heightmap.SeaLevel) ? ((float)e, (float)(Heightmap.SeaLevel - e), Water.Ocean, drain, bank)

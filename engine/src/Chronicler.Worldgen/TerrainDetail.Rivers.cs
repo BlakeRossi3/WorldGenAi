@@ -40,7 +40,7 @@ public sealed partial class TerrainDetail
     private static int Bucket(double position) => (int)Math.Floor(position / BucketSize);
 
     // River width grows with strength: 15 m at a source, at most 300 m (the web draws the same widths).
-    private static double RiverHalfWidth(double strength) => Math.Min(300, 15 * strength) / 2 / MetresPerUnit;
+    private static double RiverHalfWidth(double strength) => Rivers.Width(strength) / 2 / MetresPerUnit;
 
     // Mean of each window of seven values (offset k of each stride-sized group in `values`), clamped at the ends: a
     // bend is about six points, so two passes cancel the meanders and keep the course's large-scale line.

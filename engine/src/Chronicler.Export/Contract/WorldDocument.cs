@@ -22,7 +22,7 @@ public sealed record WorldDocument(
 /// <summary>A river's course.</summary>
 [Description("A river's course, as carved into the terrain tiles.")]
 public sealed record RiverInfo(
-    [property: Description("Flat [x, y, strength] triples. Strength is √(flux / riverFlux): 1 at a source, growing downstream; the river is min(300, 15 × strength) metres wide.")] double[] Points);
+    [property: Description("Flat [x, y, strength] triples. Strength is √(flux / riverFlux): 1 at a source, growing downstream; the river is min(400, 15 × strength^1.5) metres wide.")] double[] Points);
 
 /// <summary>A mountain range.</summary>
 [Description("A mountain range: a connected area of mountain cells.")]

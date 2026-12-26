@@ -369,6 +369,33 @@ public class TerrainDetailTests
         Assert.NotNull(new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed))).Tile(0, 0, 0));
 
     [Fact]
+    public void LowPlainsAwayFromTheSeaAreWetGroundNotBeach()
+    {
+        const int Z = 8, Size = TerrainDetail.TileSize;
+        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(3)));
+        double size = detail.World.Settings.Width / (1 << Z);
+        int far = (int)(1000 / (size / Size * 1250)), plains = 0;
+        foreach (Delta delta in detail.World.Deltas)
+        {
+            TerrainTile tile = detail.Tile(Z, (int)(delta.Apex.X / size), (int)(delta.Apex.Y / size));
+            for (int p = 0; p < tile.Cover.Length; p += 31)
+            {
+                (int x, int y) = (p % Size, p / Size);
+                float metres = (tile.Elevation[TerrainTile.Inside(p)] - Heightmap.SeaLevel) * (float)TerrainDetail.MetresPerElevation;
+                if (tile.Cover[p] != Water.Land || metres > 6 || tile.Rain[p] < 500 || Math.Min(Math.Min(x, y), Size - 1 - Math.Max(x, y)) < far
+                    || Enumerable.Range(0, 4 * far * far).Any(n => tile.Cover[((y - far + (n / (2 * far))) * Size) + x - far + (n % (2 * far))] == Water.Ocean))
+                {
+                    continue;
+                }
+                plains++;
+                Assert.True(tile.Hand[p] <= 4, $"beach at {metres} m with no sea within a kilometre, at ({x}, {y})");
+            }
+        }
+        Assert.True(plains > 20, $"{plains} pixels of plain");
+        Assert.NotNull(detail.Tile(13, (int)(32 * detail.World.Deltas[0].Apex.X / size), (int)(32 * detail.World.Deltas[0].Apex.Y / size)));
+    }
+
+    [Fact]
     public void Neighbouring_tiles_share_their_border()
     {
         TerrainTile left = Detail.Tile(5, 12, 9), right = Detail.Tile(5, 13, 9);

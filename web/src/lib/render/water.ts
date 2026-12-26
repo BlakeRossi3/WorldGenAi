@@ -114,14 +114,14 @@ const riverVertex = /* glsl */ `
 precision highp float;
 precision highp int;
 in vec4 aPosition; // on the course, map units: whole part, then fraction, so nothing is lost to rounding
-in vec3 aFlow;     // metres downstream from the source, across (±1: the banks), width m
+in vec4 aFlow;     // metres downstream from the source, across (±1: the banks), width m, how sharply it bends to +1's side
 in vec2 aTangent;  // downstream direction
 in float aMouth;   // metres left to the mouth
 uniform sampler2D uElev;
 uniform vec4 uPatch; // see terrain.ts
 uniform vec3 uRect;
 uniform vec4 uTile;  // the tile's corner and width, map units, and metres in one
-out vec3 vFlow;
+out vec4 vFlow;
 out vec2 vTangent;
 out vec2 vEdge;
 out vec2 vUV;
@@ -147,7 +147,7 @@ void main() {
 const riverFragment = /* glsl */ `
 precision highp float;
 precision highp int;
-in vec3 vFlow;
+in vec4 vFlow;
 in vec2 vTangent;
 in vec2 vEdge;
 in vec2 vUV;
@@ -219,6 +219,12 @@ void main() {
 	float v = speed * (1.0 - 0.7 * a * a);                      // slower towards the banks
 	float chop = 0.02 + 0.02 * riffle;
 
+	// The bed: deep outside a bend, where the current cuts its bank, and shallow inside, where it drops gravel. 0 at the
+	// water's level, 1 in the middle of a straight reach; where it rises above the water lie bars, islands in broad rivers.
+	float detail = smoothstep(3.0, 12.0, vEdge.x / mpp);
+	float uneven = noiseAt(vec2(vFlow.x / (2.5 * width), 0.8 * across), 1.0) + 0.5 * noiseAt(q, 16.0) * resolved(16.0);
+	float deep = 1.0 - a * a + detail * (1.3 * (uneven - 0.12) - 2.4 * clamp(vFlow.w, -0.4, 0.4) * across);
+
 	// Flow-map advection: two copies of the surface, half a cycle apart, are each carried at the local current for a
 	// cycle and fade out as they restart, so the shear between the middle and the banks never tears the pattern. The
 	// middle moves on continuously; only the shear resets.
@@ -227,8 +233,6 @@ void main() {
 	vec2 slope = vec2(0.0);
 	float lines = 0.0;
 	float weights = 0.0;
-	// Detail on the current fades out as the river narrows to a few pixels, leaving it a clean line.
-	float detail = smoothstep(3.0, 12.0, vEdge.x / mpp);
 	for (int k = 0; k < 2 && detail > 0.0; k++) {
 		float phase = uFlow / CYCLE + 0.5 * float(k);
 		float w = 1.0 - abs(2.0 * fract(phase) - 1.0);
@@ -246,7 +250,7 @@ void main() {
 
 	// Shallow margins show the gravel bed, lit by caustics; the deep middle takes the river's green.
 	vec2 carried = q - vec2(speed * uFlow, 0.0);
-	float depth = (0.4 + width / 40.0) * (1.0 - a * a) * mix(1.3, 0.5, riffle);
+	float depth = (0.4 + width / 40.0) * max(deep, 0.0) * mix(1.3, 0.5, riffle);
 	float stones = noiseAt(q, 8.0) + 0.6 * noiseAt(q, 2.0) * resolved(2.0) + 0.4 * noiseAt(q, 0.5) * resolved(0.5);
 	vec3 bed = vec3(0.42, 0.38, 0.28) * (0.9 + 0.35 * stones);
 	bed *= 1.0 + 0.8 * caustics(carried) * exp(-depth / 1.5);
@@ -257,11 +261,16 @@ void main() {
 	// Foam: white water over the riffles, lines of it carried on down the current (more on big rivers), and a fringe
 	// where the current drags along the banks.
 	float white = riffle * riffle * smoothstep(0.6, 0.95, foamTexture(carried * vec2(0.3, 1.0)) + 0.2 * length(slope) / chop);
-	float bank = smoothstep(0.8, 1.0, a) * 0.5 * foamTexture(carried);
+	float bank = smoothstep(0.25, 0.0, deep) * 0.5 * foamTexture(carried);
 	float foam = clamp((lines / sqrt(weights) * (0.35 + width / 600.0) + 0.7 * white) * detail + bank, 0.0, 1.0);
 	colour = mix(colour, FOAM, foam);
 
+	// Bars of gravel and sand, wet at the water's edge; grass takes them from the land.
+	float dry = smoothstep(-1.0, 1.0, -deep / max(fwidth(deep), 1e-4));
+	vec3 gravel = vec3(0.62, 0.57, 0.47) * (0.9 + 0.3 * stones) * mix(0.62, 1.0, smoothstep(0.0, 0.12, -deep));
+	colour = mix(colour, gravel, dry);
 	float water = 1.0 - smoothstep(1.0 - edgeWidth(), 1.0, abs(across));
+	water *= 1.0 - dry * smoothstep(0.55, 0.95, a + 0.5 * uneven);
 	outColour = vec4(air(colour, uMpp), 1.0) * water * mouth();
 }
 `;
@@ -295,6 +304,7 @@ export const riverMaterial = (uniforms: RawShaderMaterial['uniforms']) =>
  */
 export interface RiverStrips {
 	position: number[];
+	/** Metres downstream, across, width, and how sharply the course bends to the side across points to, in widths. */
 	flow: number[];
 	tangent: number[];
 	mouth: number[];
@@ -303,7 +313,7 @@ export interface RiverStrips {
 
 /**
  * Builds strips along river courses ([x, y, strength] points in map units), in `steps` pieces from point to point.
- * Rivers are min(300, 15 × strength) m wide.
+ * Rivers are min(400, 15 × strength^1.5) m wide.
  */
 export function riverStrips(
 	rivers: { points: number[] }[],
@@ -327,11 +337,14 @@ export function riverStrips(
 			const dy = p[b * 3 + 1] - p[a * 3 + 1];
 			const length = Math.hypot(dx, dy) || 1;
 			const [tx, ty] = [dx / length, dy / length];
-			const width = Math.min(300, 15 * p[k * 3 + 2]);
+			const width = Math.min(400, 15 * p[k * 3 + 2] ** 1.5);
+			const [ux, uy] = [p[k * 3] - p[a * 3], p[k * 3 + 1] - p[a * 3 + 1]];
+			const turn = (ux * dy - uy * dx) / (Math.hypot(ux, uy) * length || 1); // the sine of half the turn
+			const bend = (4 * turn * width) / (length * metresPerUnit);
 			for (const side of [1, -1]) {
 				const [ix, iy] = [Math.floor(p[k * 3]), Math.floor(p[k * 3 + 1])];
 				out.position.push(ix, iy, p[k * 3] - ix, p[k * 3 + 1] - iy);
-				out.flow.push(lengths[k], side, width);
+				out.flow.push(lengths[k], side, width, bend);
 				out.tangent.push(tx, ty);
 				out.mouth.push(along - lengths[k]);
 			}
@@ -358,7 +371,7 @@ export class Rivers {
 			new BufferAttribute(new Float32Array(values), size);
 		this.attributes = {
 			aPosition: attribute(strips.position, 4),
-			aFlow: attribute(strips.flow, 3),
+			aFlow: attribute(strips.flow, 4),
 			aTangent: attribute(strips.tangent, 2),
 			aMouth: attribute(strips.mouth, 1)
 		};

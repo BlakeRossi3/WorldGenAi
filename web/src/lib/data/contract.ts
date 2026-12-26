@@ -4,7 +4,7 @@
 
 export const SCHEMA_VERSION = 14;
 
-export const ENGINE_VERSION = '0.38.0';
+export const ENGINE_VERSION = '0.39.0';
 
 /** Root of an exported world (engine → web contract). */
 export interface WorldDocument {
@@ -114,6 +114,6 @@ export interface VolcanoInfo {
 
 /** A river's course, as carved into the terrain tiles. */
 export interface RiverInfo {
-  /** Flat [x, y, strength] triples. Strength is √(flux / riverFlux): 1 at a source, growing downstream; the river is min(300, 15 × strength) metres wide. */
+  /** Flat [x, y, strength] triples. Strength is √(flux / riverFlux): 1 at a source, growing downstream; the river is min(400, 15 × strength^1.5) metres wide. */
   points: number[];
 }

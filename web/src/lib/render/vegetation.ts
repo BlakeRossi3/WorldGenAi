@@ -362,7 +362,9 @@ function readGround(
 	g.south = dy;
 	g.t = temperature(line, g.metres);
 	g.rain = tile.rain[p] * 16;
-	g.hand = tile.hand[p] === 255 ? Infinity : tile.hand[p];
+	// Valleys have smooth sides; the wet ground at their foot has ragged edges.
+	g.hand =
+		tile.hand[p] === 255 ? Infinity : tile.hand[p] * (0.4 + 1.2 * noise(g.x / 130, g.y / 130, 21));
 	g.bank = tile.bank[p] === 255 ? Infinity : tile.bank[p] / 10;
 	g.sand = g.water ? 0 : tile.depth[p] / 255;
 	// Snow lies up to 500 m lower on shaded north faces, and not on cliffs.

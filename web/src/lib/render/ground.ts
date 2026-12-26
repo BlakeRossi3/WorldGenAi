@@ -198,7 +198,7 @@ Ground ground() {
 	// Rain is dithered over 2×2 blocks (TileExporter): averaged over a sample's width, the filter evens it out to 4 mm.
 	vec2 half_ = vec2(0.5, -0.5) / 256.0;
 	g.rain = 0.25 * (texture(uWet, vUV + half_.xx).a + texture(uWet, vUV + half_.xy).a + texture(uWet, vUV + half_.yx).a + texture(uWet, vUV + half_.yy).a) * 255.0 * 16.0;
-	g.hand = near.r > 254.9 ? 1e9 : near.r;
+	g.hand = near.r > 254.9 ? 1e9 : near.r * (0.4 + 1.2 * mix(0.5, vnoise(g.m / 130.0, 21), smoothstep(2.0, 5.0, 130.0 / mpp)));
 	g.bank = near.g > 254.9 ? 1e9 : near.g / 10.0;
 	g.shadow = near.b / 255.0;
 	g.sky = near.a / 255.0;

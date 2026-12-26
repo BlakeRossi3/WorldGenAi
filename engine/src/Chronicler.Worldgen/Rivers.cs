@@ -18,10 +18,13 @@ public static class Rivers
     /// <summary>Values per point in <see cref="River.Points"/>.</summary>
     public const int Stride = 4;
 
+    /// <summary>Width in metres of a river of this strength: 15 at a source, and big rivers far wider than small ones.</summary>
+    public static double Width(double strength) => Math.Min(400, 15 * strength * Math.Sqrt(strength));
+
     // Bends: about twelve river widths from one to the next of the same side, never under MinWavelength map units
     // (875 m: finer bends would cost more points than they show), swinging up to Swing wavelengths to either side.
-    // Six points a wavelength keep the export small; the renderer curves through them.
-    private const double Wavelength = 12, MinWavelength = 0.7, Swing = 0.22, PointsPerWavelength = 6;
+    // Seven points a wavelength keep the export small; the renderer curves through them.
+    private const double Wavelength = 12, MinWavelength = 0.7, Swing = 0.22, PointsPerWavelength = 7;
 
     /// <summary>
     /// One course per source (a river region nothing drains into), following <see cref="Hydrology.Downstream"/> to
@@ -93,7 +96,7 @@ public static class Rivers
     {
         int n = path.Count / Stride;
         double At(int i, int k) => path[(Math.Clamp(i, 0, n - 1) * Stride) + k];
-        double WavelengthAt(double strength) => Math.Max(MinWavelength, Wavelength * Math.Min(300, 15 * strength) / 1250);
+        double WavelengthAt(double strength) => Math.Max(MinWavelength, Wavelength * Width(strength) / 1250);
 
         // The curve's samples (position, tangent, strength, level, distance along it), a dozen per wavelength.
         var samples = new List<(double X, double Y, double Tx, double Ty, double Strength, double Level, double S)>();
@@ -132,10 +135,12 @@ public static class Rivers
             double size = Math.Clamp(0.7 + (1.6 * noise.Sample(phase / 3, river * 17.1)), 0.1, 1.4);
             double lean = 0.25 * noise.Sample((phase / 4) + 50, river * 17.1);
             double fade = SmoothStep(at / wavelength) * SmoothStep((length - at) / wavelength);
-            double bend = Wave(phase) + (0.15 * Wave(3 * phase)) + (lean * Wave((3 * phase) + 0.25));
+            double bend = Wave(phase) + (0.05 * Wave(3 * phase)) + (lean * Wave((3 * phase) + 0.25));
             double wander = 1.2 * noise.Sample(phase / 5, (river * 17.1) + 300);
             double offset = Swing * wavelength * fade * ((size * bend) + wander);
-            double px = Math.Round(x - (ty * offset), 3, MidpointRounding.ToEven), py = Math.Round(y + (tx * offset), 3, MidpointRounding.ToEven);
+            // Drawn on along the course at every bend, back between them: round loops on steep limbs, not a zigzag.
+            double drawn = -0.05 * wavelength * fade * size * Wave(2 * phase);
+            double px = Math.Round(x - (ty * offset) + (tx * drawn), 3, MidpointRounding.ToEven), py = Math.Round(y + (tx * offset) + (ty * drawn), 3, MidpointRounding.ToEven);
             (output[k * Stride], output[(k * Stride) + 1], output[(k * Stride) + 2], output[(k * Stride) + 3]) = (px, py, Math.Round(strength, 2, MidpointRounding.ToEven), level);
             if (node < n && x == At(node, 0) && y == At(node, 1))
             {
