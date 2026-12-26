@@ -67,6 +67,10 @@ Look:
 - [x] WG-034 Deserts with shape — AC: dunes, mesas, dry riverbeds, salt pans, each where they belong.
 - [x] RENDER-024 Sea and shore — AC: waves without a weave; beaches where the coast is low; no hard cyan outline.
 - [x] PERF-005 Leaner and faster — AC: setup, tiles, paint and frames profiled; the dearest cut; whole-repo trim.
+- [x] RENDER-025 Trees that look like trees — AC: crowns are volumes with leaves at their outline from any side; painted woods look like the drawn ones; no dearer than before (D-050).
+- [ ] RENDER-026 Ground close up — AC: grass, gravel and crags read as such at 0.1–1 m a pixel; no blurry blotches, no black dots on walls.
+- [ ] RENDER-027 Rivers — AC: banks and bars; width that varies; brooks seen close up.
+- [ ] RENDER-028 Wide views — AC: calmer sea; no even pale rim along coasts; no straight edges in deltas.
 
 ### Mesh
 - [x] GEO-001 Boundary points + Lloyd relaxation — AC: optional ring of evenly spaced points just outside the map so edge cells are bounded; `relaxIterations` setting (default 1) moves interior points to Voronoi centroids; property test: min spacing ≥ 0.5r after relaxation; goldens deliberately updated (engine 0.2.0). *Done 2026-12-12 (built after GEO-002, which it depends on).*

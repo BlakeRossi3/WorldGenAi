@@ -205,7 +205,7 @@ export class TileLayer {
 		this.map = world.map;
 		this.metres = this.map.kilometresPerUnit * 1000;
 		this.rivers = [1, 4].map((steps) => new Rivers(riverStrips(world.rivers, this.metres, steps)));
-		this.painter = new Painter(easel, this.map);
+		this.painter = new Painter(easel, this.map, shared.uFoliage);
 		let level: Square[] = [[0, 0, 0]];
 		for (let z = 0; z <= BASE; z++) {
 			this.base.push(...level);

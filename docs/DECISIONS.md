@@ -411,3 +411,9 @@ How rugged, fluted, rolling or rainy a place is changes over tens of kilometres,
 now works these out, with the coarsest noise, on a lattice eight pixels apart and blends between: the same picture for about a third less work.
 Anything that varies over less than a few lattice squares must stay per pixel. The class, 1,300 lines in one file, is now five partial ones by job:
 set-up, `Drainage`, `Ground`, `Rivers` and `Tiles`. They share its grids, so separate classes would only pass those around.
+
+## D-050: Trees are a dark core with boughs that face the eye (2026-12-26, replaces D-035's shells)
+A crown used to be a picture seen from above, draped over a shell; from the side it was a lollipop. Now each tree has a dark core and around it 7, 14 or 36
+boughs by distance: flat cards turned to the eye, with ragged leaves at the edge, lit as if they were their part of a round crown. That is how games draw foliage.
+All leaves come from one 1024 px texture drawn at start-up (leaves in twigs in boughs, as slope, height and a number per bough), which replaces about 400 lines
+of shader. The painted canopy further out reads the same texture with its boughs as large as trees, so the two match where they meet.

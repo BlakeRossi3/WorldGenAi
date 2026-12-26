@@ -118,21 +118,21 @@ const species: Species[] = [
 	// Boreal and mountain conifers.
 	{
 		shape: Shape.conifer,
-		radius: [1.4, 2.5],
+		radius: [2, 3.4],
 		height: [16, 32],
-		colour: 0x2b4636,
+		colour: 0x2f4430,
 		niche: (g) => band(g.t, -0.5, 2.5, 4, 9) * smooth((g.rain - 300) / 200)
 	},
 	{
 		shape: Shape.conifer,
-		radius: [1.6, 2.8],
+		radius: [2.4, 4],
 		height: [22, 38],
-		colour: 0x284a3e,
+		colour: 0x2d4736,
 		niche: (g) => band(g.t, 1.5, 4, 9, 14) * smooth((g.rain - 800) / 500)
 	},
 	{
 		shape: Shape.conifer,
-		radius: [1.4, 2.3],
+		radius: [1.9, 3.1],
 		height: [14, 26],
 		colour: 0x6c8044,
 		niche: (g) => 0.35 * band(g.t, -0.5, 1.5, 2, 6)
@@ -237,7 +237,7 @@ const species: Species[] = [
 		shape: Shape.lobed,
 		radius: [4, 8],
 		height: [25, 40],
-		colour: 0x2f5b28,
+		colour: 0x3a5829,
 		bloom: 0.015,
 		niche: (g) => band(g.t, 16, 20, 40, 45) * smooth((g.rain - 800) / 400)
 	},
@@ -245,7 +245,7 @@ const species: Species[] = [
 		shape: Shape.lobed,
 		radius: [9, 14],
 		height: [45, 60],
-		colour: 0x3e6d2f,
+		colour: 0x486832,
 		bloom: 0.04,
 		niche: (g) => 0.06 * band(g.t, 19, 22, 40, 45) * smooth((g.rain - 1600) / 400)
 	},
@@ -543,7 +543,7 @@ export function plantTrees(
 
 			// Big crowns claim several lattice points.
 			const mean = (sp.radius[0] + sp.radius[1]) / 2;
-			if (u(h3, 0) * Math.PI * mean * mean > 2.6 * cell) continue;
+			if (u(h3, 0) * Math.PI * mean * mean > 1.8 * cell) continue;
 
 			// Stunted towards the treeline; tall trees have the wide crowns.
 			const h4 = hash(h1, 3, seed);

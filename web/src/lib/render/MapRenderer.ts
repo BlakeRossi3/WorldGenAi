@@ -22,6 +22,7 @@ import { rockTexture } from './rock.ts';
 import { Waves } from './sea.ts';
 import { airLibrary, hazeLibrary, placeLibrary, type Shared } from './space.ts';
 import { TileLayer } from './TileLayer.ts';
+import { foliageTexture } from './trees.ts';
 import { library, tickWater } from './water.ts';
 
 /** Where the camera is: map position (map units), metres per screen pixel, tilt and bearing (degrees). */
@@ -72,13 +73,16 @@ export class MapRenderer {
 			uLift: uniform(1),
 			uSharp: uniform(1),
 			uRock: { value: null },
+			uFoliage: { value: null },
 			uSwell: { value: null },
 			uChop: { value: null }
 		};
 		const scene = new Scene();
 		const easel = new Easel(renderer);
 		const rock = rockTexture(easel);
+		const foliage = foliageTexture(easel);
 		shared.uRock.value = rock.texture;
+		shared.uFoliage.value = foliage.texture;
 		const waves = new Waves(easel, shared);
 		const tiles = new TileLayer(world, shared, easel, dpr);
 		const table = frame(shared);
@@ -105,6 +109,7 @@ export class MapRenderer {
 			tiles.destroy();
 			waves.destroy();
 			rock.dispose();
+			foliage.dispose();
 			easel.destroy();
 			table.geometry.dispose();
 			table.material.dispose();

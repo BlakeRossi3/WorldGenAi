@@ -858,3 +858,8 @@ wet ground, which has hard edges, counted sand as mud. Mangroves are rarer, cold
 - Script per frame: 6 ms to under 2 ms over mountains. Each tile now keeps the height ranges of its quarters, sixteenths and so on instead of searching them.
 - The land's own shading hardly counts in a frame any more; the rest is triangles and pixels, which only a real GPU can tell about.
 - No unused exports or public members are left. `TerrainDetail.cs` (1,300 lines) is split by job.
+
+**Trees (RENDER-025, D-050)**: the second plan of the day began with what looked worst, everything close up. Crowns are now masses of leafy boughs instead of smooth
+domes on sticks, conifers taper, and the painted woods beyond them are made from the same leaves, so the line where drawing ends hardly shows.
+- Stands are thinner (a tree used to stand every 3 m), conifers wider, greens less emerald.
+- Frames in software drawing: forest 5 to 10% quicker than before, with about as many triangles; one view, very close to a jungle, 10% slower.

@@ -1,4 +1,5 @@
 import type { MapInfo } from '#lib/data/contract.ts';
+import type { IUniform } from 'three';
 import { picture, type Easel } from './easel.ts';
 import { snowline, TREE_PIXEL, type Square } from './prepare.ts';
 import { cellLibrary } from './rock.ts';
@@ -47,7 +48,7 @@ const colours = Object.entries({
 	FLOOR: 0x36422a, // the shaded ground between trees
 	FOREST0: 0x26392a, // canopy from afar (matched to the drawn forest close up): conifer, broadleaf, tropical, dry
 	FOREST1: 0x384f28,
-	FOREST2: 0x2f4c23,
+	FOREST2: 0x344c26,
 	FOREST3: 0x4e5230,
 	BUSH: 0x72714c,
 	CORAL0: 0x8d7b5b,
@@ -88,6 +89,7 @@ layout(location = 1) out vec4 outMatter;
 uniform sampler2D uElev; // heights, metres, border included; over water, its surface
 uniform sampler2D uWet;  // r ocean, g lake (0 or 1), b sqrt(depth / 1250 m) (on land: blown sand), a rain / 16 mm
 uniform sampler2D uNear; // r metres above drainage, g decimetres from a river's water (255: far), b shadow of the hills, a sky seen
+uniform sampler2D uFoliage;
 uniform float uPixel;    // metres per height sample
 uniform float uTrees;    // 1 on tiles that draw trees
 uniform vec2 uCorner;    // the tile's corner, metres
@@ -295,36 +297,33 @@ vec3 canopyColour(Ground g) {
 	c = mix(c, FOREST3, sat(1.0 - (g.rain - grass) / (0.5 * grass)) * sat((g.t - 10.0) / 6.0));
 	c = mix(c, BUSH, 0.8 * g.arid * sm((g.hand - 2.0) / 6.0));
 	// Rich and dark down by the brooks, thinner and yellower up on the dry spurs.
-	c *= mix(vec3(0.9, 0.95, 1.0), vec3(1.16, 1.07, 0.92), sm((g.hand - 5.0) / 120.0));
-	return c * (1.0 + 0.32 * mosaic(g.m, 5000.0, 110)) * (1.0 + 0.2 * stand * vec3(1.0, 0.45, -0.3));
+	c *= mix(vec3(0.9, 0.95, 1.0), vec3(1.1, 1.05, 0.95), sm((g.hand - 5.0) / 120.0));
+	return c * (1.0 + 0.32 * mosaic(g.m, 5000.0, 110)) * (1.0 + 0.2 * stand * vec3(1.0, 0.6, 0.2));
 }
 
-// Crowns seen from afar: single trees while a pixel can show them, clumps and stands of them as it grows. Turns 'wood',
-// the share of the ground they cover, into covered or bare for each, and returns how they catch the light; 'kind' tells
-// single trees apart (-1 to 1).
+// Crowns seen from afar: clumps and stands of trees, then single ones as a pixel can show them, from the texture of foliage
+// (trees.ts) with its boughs as large as trees. Turns 'wood', the share of the ground they cover, into covered or bare for
+// each, and returns how they catch the light; 'kind' tells single trees apart (-1 to 1).
 float crowns(vec2 w, inout float wood, out float kind) {
 	float share = wood, tone = 1.0;
-	kind = 0.0;
 	mat2 turn = mat2(1.0);
-	w += 5.0 * vec2(noiseAt(w, 32.0), noiseAt(w + 31.0, 32.0));
-	for (float s = 365.6; s > 2.5; s /= 2.6) {
+	vec2 bent = w + 5.0 * vec2(noiseAt(w, 32.0), noiseAt(w + 31.0, 32.0));
+	for (float s = 365.6; s > 20.0; s /= 2.6) {
 		turn = mat2(0.8, 0.6, -0.6, 0.8) * turn; // so the rows of cells never line up
 		float seen = resolved(s);
 		if (seen <= 0.0) break;
-		vec4 q = cells(turn * w / s);
-		if (s < 7.0) { // boughs
-			tone *= 1.0 - 0.9 * seen * dot(q.yz, turn * SUN.xy);
-			break;
-		}
-		bool tree = s < 10.0;
-		float here = smoothstep(0.42, 0.58, share + 0.5 * q.w * (tree ? 1.0 : 0.5));
-		if (tree) here *= max(1.0 - smoothstep(0.4, 0.55, length(q.yz)), smoothstep(0.7, 0.9, share));
-		wood = mix(wood, here, seen);
-		if (tree) kind = seen * q.w;
-		else seen *= 0.4 * (1.0 - smoothstep(12.0, 40.0, s / mpp));
+		vec4 q = cells(turn * bent / s);
+		wood = mix(wood, smoothstep(0.42, 0.58, share + 0.25 * q.w), seen);
+		seen *= 0.4 * (1.0 - smoothstep(12.0, 40.0, s / mpp));
 		tone *= (1.0 - 0.9 * seen * dot(q.yz, turn * SUN.xy)) * (1.0 - 0.35 * seen * (1.0 - smoothstep(0.0, 0.3, q.x))) * (1.0 + 0.26 * seen * q.w);
 	}
-	return tone;
+	// Smaller trees, and here and there larger ones above them.
+	float seen = resolved(8.0);
+	vec4 crown = texture(uFoliage, bent / 64.0), giant = texture(uFoliage, bent.yx / 102.4 + 0.3);
+	if (giant.z + 0.35 * giant.w > crown.z + 0.3) crown = giant.yxzw;
+	kind = seen * (2.0 * crown.w - 1.0);
+	wood = mix(wood, smoothstep(0.42, 0.58, share + 0.5 * kind) * max(smoothstep(0.35, 0.5, crown.z), smoothstep(0.7, 0.9, share)), seen);
+	return tone * mix(1.0, 0.1 + 0.9 * smoothstep(0.1, 0.8, crown.z) - 2.0 * dot(crown.xy - 0.5, SUN.xy), seen) * (1.0 + 0.25 * kind);
 }
 
 // Land colour, unlit; what it is made of (rock, stones and sand, turf, snow) for the close-up; its texture's shading.
@@ -387,7 +386,7 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 			float kind;
 			float tone = crowns(g.w, crowned, kind);
 			// Mixed woods in the warm: dark crowns among lime ones.
-			leaves *= mix(vec3(1.0), vec3(1.0 + 0.32 * kind, 1.0 + 0.24 * kind, 1.0 + 0.05 * kind), sat((g.t - 8.0) / 18.0));
+			leaves *= mix(vec3(1.0), vec3(1.0 + 0.45 * kind, 1.0 + 0.28 * kind, 1.0 + 0.05 * kind), 0.4 + 0.6 * sat((g.t - 8.0) / 18.0));
 			shade *= mix(1.0, 1.15 * tone, crowned);
 		}
 		// From afar, crowns fill more of the ground than their share of it (they are wider than their spacing).
@@ -500,8 +499,11 @@ export class Painter {
 
 	constructor(
 		private readonly easel: Easel,
-		private readonly map: MapInfo
-	) {}
+		private readonly map: MapInfo,
+		foliage: IUniform
+	) {
+		this.material.uniforms.uFoliage = foliage;
+	}
 
 	/** Paints tile (z, x, y) into its textures, and lets go of what only painting needs. */
 	paint(textures: TileTextures, [z, x, y]: Square): void {
