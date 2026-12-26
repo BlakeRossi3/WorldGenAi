@@ -52,6 +52,9 @@ Self-hosted through Fontsource npm packages (no third-party font CDN at runtime)
   scree, then snow. Bare rock on steep faces, sooner up high; snow patchy near its line, ending raggedly on slopes over ~45°,
   blue-grey in shadow. Close up: rock in wavering strata, speckled scree below crags on cold slopes, wet sand and a
   faint wrack line on beaches.
+- Woods follow the land (RENDER-023): dense and dark along brooks, thinner and yellower on dry spurs, opening into meadows with ragged
+  edges. No round clearings, no even carpets.
+- On wide views low hills are drawn less steep than mountains, so the ranges lead.
 - Mountains are clean faces that meet in ridges (WG-031), with rock walls where the stone is hard: accents, about a twentieth
   of the ground. No parallel ledges, no net of fine gullies: a pattern repeated at every size reads as worms.
 - Rivers: true width close up, never thinner than about 1.4 screen pixels.

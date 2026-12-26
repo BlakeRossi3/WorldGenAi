@@ -827,3 +827,7 @@ valleys, and woods follow the brooks and rivers as they do from the air, instead
 - River woods no longer end at a straight line where the valley does: ground dries out away from the river.
 - Fjords have no row of islets down the middle any more: the drowned river's bed was kept above water.
 - New test: brooks run through low country, and wet ground is the low ground.
+
+**Woods (RENDER-023)**: the round clearings are gone. Woods thin out high above the brooks and open where the groves' own pattern is
+thinnest, so every edge is ragged at every size, for four noise lookups fewer per pixel and per tree. Stands differ more in colour, darker by the
+water, yellower on the spurs. On wide views low hills are drawn gentler than mountains, or the new lowlands would drown the ranges.

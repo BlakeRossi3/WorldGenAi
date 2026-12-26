@@ -415,34 +415,19 @@ export const GROVES = [
 	[7300, 0.55, 25],
 	[20000, 0.5, 26]
 ] as const;
-/** Clearings and meadows: size (m), how common, salt. */
-export const CLEARINGS = [
-	[260, 0.17, 3],
-	[2100, 0.27, 27]
-] as const;
 
 /**
  * Tree cover at the spot: `canopy` scattered into denser and thinner patches at every scale (groves on grassland and
- * savanna, thickets and thinner stands in forest) and opened by clearings and meadows. The shader's cover() is the same.
+ * savanna, thickets and thinner stands in forest), thinner high above the brooks, where the ground is dry, and opening
+ * into meadows where it is thinnest. The shader's cover() is the same.
  */
 function cover(g: Ground): number {
 	const c = canopy(g);
 	if (c === 0) return 0;
-	let n = 0;
+	let n = -0.3 * smooth((g.hand - 25) / 130);
 	for (const [size, strength, salt] of GROVES)
 		n += strength * (noise(g.x / size, g.y / size, salt) - 0.5);
-	let local = clamp(c + (0.5 + 2.4 * c * (1 - c)) * n);
-	for (const [size, common, salt] of CLEARINGS)
-		local *=
-			1 -
-			0.85 *
-				smooth(
-					(common -
-						0.6 * noise(g.x / size, g.y / size, salt) -
-						0.4 * noise(g.x / (0.35 * size), g.y / (0.35 * size), salt + 1)) /
-						0.06
-				);
-	return local;
+	return clamp(c + (0.5 + 2.4 * c * (1 - c)) * n) * (1 - 0.9 * smooth((-n - 0.45) / 0.2));
 }
 
 /** Share of the ground's lattice points where a boulder lies: many on scree and among crags, a few on cold open ground. */

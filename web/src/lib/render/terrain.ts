@@ -17,7 +17,7 @@ import type { MapInfo } from '#lib/data/contract.ts';
 import { BORDER } from '#lib/data/tiles.ts';
 import { snowline, TREE_PIXEL, type Prepared } from './prepare.ts';
 import { airLibrary, heightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
-import { CLEARINGS, GROVES } from './vegetation.ts';
+import { GROVES } from './vegetation.ts';
 import { library, PERIOD, waveSum, waveTable } from './water.ts';
 
 /*
@@ -137,7 +137,6 @@ ${cellLibrary}
 ${heightLibrary}
 ${colours}
 ${glslTable('GROVES', GROVES)}
-${glslTable('CLEARINGS', CLEARINGS)}
 
 float sm(float t) { float u = clamp(t, 0.0, 1.0); return u * u * (3.0 - 2.0 * u); }
 float sat(float t) { return clamp(t, 0.0, 1.0); }
@@ -267,28 +266,23 @@ float canopy(Ground g, bool beach, float mangal) {
 	float c = g.rain < dry ? 0.05 * g.rain / dry
 		: g.rain < grass ? open * (0.4 + 0.6 * (g.rain - dry) / (grass - dry))
 		: open + (1.0 - open) * sm((g.rain - grass) / (0.4 * grass));
-	c = max(max(c, 0.85 * riparian(g)), mangal);
+	// Thinner on wide views, where a line of trees narrower than a pixel would look like a dark worm.
+	c = max(max(c, 0.85 * riparian(g) * (1.0 - 0.65 * smoothstep(40.0, 160.0, mpp))), mangal);
 	c += 1.2 * c * (1.0 - c) * clamp(2.0 * g.grad.y, -0.5, 0.5);
 	c *= 1.0 - 0.6 * marsh(g) * (1.0 - mangal);
 	return c * sm((g.t - 1.0) / 3.0) * (1.0 - sm((g.slope - 0.7) / 0.7)) * (1.0 - sm(g.snow / 0.3));
 }
 
-// Tree cover at m: vegetation.ts cover(), patterns under a few pixels across fading into their mean.
-float cover(vec2 m, float c) {
+// Tree cover at m, 'hand' above its brook: vegetation.ts cover(), patterns under a few pixels across fading into their mean.
+float cover(vec2 m, float hand, float c) {
 	if (c == 0.0) return 0.0;
-	float n = 0.0;
+	float n = -0.3 * sm((hand - 25.0) / 130.0);
 	for (int i = 0; i < GROVES.length(); i++) {
 		vec3 k = GROVES[i];
 		float seen = smoothstep(2.0, 5.0, k.x / mpp);
 		if (seen > 0.0) n += seen * k.y * (vnoise(m / k.x, int(k.z)) - 0.5);
 	}
-	float local = sat(c + (0.5 + 2.4 * c * (1.0 - c)) * n);
-	for (int i = 0; i < CLEARINGS.length(); i++) {
-		vec3 k = CLEARINGS[i];
-		float seen = smoothstep(3.0, 8.0, k.x / mpp);
-		if (seen > 0.0) local *= 1.0 - 0.85 * seen * sm((k.y - 0.6 * vnoise(m / k.x, int(k.z)) - 0.4 * vnoise(m / (0.35 * k.x), int(k.z) + 1)) / 0.06);
-	}
-	return local;
+	return sat(c + (0.5 + 2.4 * c * (1.0 - c)) * n) * (1.0 - 0.9 * sm((-n - 0.45) / 0.2));
 }
 
 // Bare ground for the climate: desert, straw to lush grass, fen, tundra, scree. Hollows hold water and ridges dry out,
@@ -319,8 +313,9 @@ vec3 canopyColour(Ground g) {
 	vec3 c = mix(FOREST0, FOREST1, sat((g.t - 1.0) / 6.0 + 0.4 * stand));
 	c = mix(c, FOREST2, sat((g.t - 16.0) / 5.0));
 	c = mix(c, FOREST3, sat(1.0 - (g.rain - grass) / (0.5 * grass)) * sat((g.t - 10.0) / 6.0));
-	float tone = mosaic(g.m, 5000.0, 110);
-	return c * (1.0 + 0.24 * tone) * (1.0 + 0.16 * stand * vec3(1.0, 0.4, -0.3));
+	// Rich and dark down by the brooks, thinner and yellower up on the dry spurs.
+	c *= mix(vec3(0.9, 0.95, 1.0), vec3(1.16, 1.07, 0.92), sm((g.hand - 5.0) / 120.0));
+	return c * (1.0 + 0.32 * mosaic(g.m, 5000.0, 110)) * (1.0 + 0.2 * stand * vec3(1.0, 0.45, -0.3));
 }
 
 // Crowns seen from afar: single trees while a pixel can show them, clumps and stands of them as it grows. Turns 'wood',
@@ -341,7 +336,7 @@ float crowns(vec2 w, inout float wood, out float kind) {
 		if (tree) here *= max(1.0 - smoothstep(0.4, 0.55, length(q.yz)), smoothstep(0.7, 0.9, share));
 		wood = mix(wood, here, seen);
 		if (tree) kind = seen * q.w;
-		else seen *= 0.6 * (1.0 - smoothstep(12.0, 40.0, s / mpp));
+		else seen *= 0.4 * (1.0 - smoothstep(12.0, 40.0, s / mpp));
 		tone *= (1.0 - 0.9 * seen * dot(q.yz, turn * SUN.xy)) * (1.0 - 0.45 * seen * (1.0 - smoothstep(0.0, 0.3, q.x))) * (1.0 + 0.16 * seen * q.w);
 	}
 	return tone;
@@ -386,7 +381,7 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	c = mix(c, c * 0.6 + TUNDRA * 0.3, 0.5 * scree * sat(mosaic(g.m, 90.0, 230)));
 
 	float open = canopy(g, beach, mangal);
-	float wood = cover(g.m, open);
+	float wood = cover(g.m, g.hand, open);
 	// Woods grow up the gullies between the crags of grassy hills, where the tile is too coarse to show each tree.
 	wood = max(wood, 0.7 * sat(3.0 * g.hollow - 0.8) * sm((g.t - 2.0) / 3.0) * sm((g.rain - 0.7 * grassLimit(g.t)) / 250.0) * smoothstep(6.0, 30.0, uPixel) * (1.0 - g.snow));
 	bool trees = uTrees > 0.5;
@@ -394,7 +389,7 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	if (open > 0.0 || wood > 0.0) {
 		// A wood stands above the meadows: its sunward edge is bright, and its shadow falls to the south-east.
 		float reach = max(14.0, 1.5 * mpp);
-		float sunward = cover(g.m - 0.7 * reach, open);
+		float sunward = cover(g.m - 0.7 * reach, g.hand, open);
 		float edge = clamp(sunward - wood, -0.6, 0.6) * smoothstep(120.0, 20.0, mpp);
 		shade *= 1.0 - (trees ? 0.15 : 0.55) * max(edge, 0.0) + 0.5 * max(-edge, 0.0);
 		float crowned = sat(1.5 * wood);
@@ -403,7 +398,7 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 			float kind;
 			float tone = crowns(g.w, crowned, kind);
 			// Mixed woods in the warm: dark crowns among lime ones.
-			leaves *= mix(vec3(1.0), vec3(1.0 + 0.55 * kind, 1.0 + 0.35 * kind, 1.0 - 0.1 * kind), sat((g.t - 8.0) / 18.0));
+			leaves *= mix(vec3(1.0), vec3(1.0 + 0.32 * kind, 1.0 + 0.24 * kind, 1.0 + 0.05 * kind), sat((g.t - 8.0) / 18.0));
 			shade *= mix(1.0, 1.15 * tone, crowned);
 		}
 		// From afar, crowns fill more of the ground than their share of it (they are wider than their spacing).
@@ -487,7 +482,9 @@ void main() {
 	outMatter = vec4(0.0, 1.0, 0.0, 0.0);
 	vec3 c = vec3(0.0);
 	if (g.water < 0.999) {
-		float facing = dot(normalize(vec3(-g.grad * exaggeration(), 1.0)), SUN);
+		// On wide views, low hills are drawn less steep than mountains, or they would drown the ranges.
+		float steeper = exaggeration() * mix(1.0, mix(0.45, 1.1, sm(g.metres / 1500.0)), smoothstep(60.0, 600.0, mpp));
+		float facing = dot(normalize(vec3(-g.grad * steeper, 1.0)), SUN);
 		c = lit(landColour(g, outMatter, shade) * shade, daylight(facing, 1.0 - g.shadow, g.sky));
 	}
 	if (g.water > 0.001) c = mix(c, waterColour(g) * (1.0 - 0.3 * g.shadow), g.water);
