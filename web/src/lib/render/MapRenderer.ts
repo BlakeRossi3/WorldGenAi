@@ -28,7 +28,7 @@ const DEGREE = Math.PI / 180;
 /** Tilt of the 3D button's view. */
 const TILTED = 58 * DEGREE;
 /** Tilt from which the horizon can show: from a high peak the land's far edge lies well below level. */
-const HORIZON = 60 * DEGREE;
+const HORIZON = 50 * DEGREE;
 /** Milliseconds after the view last changed that it counts as still. */
 const STILL = 400;
 /** Fewest milliseconds between frames of a still view: 30 a second are plenty for water, and keep a phone cool. */

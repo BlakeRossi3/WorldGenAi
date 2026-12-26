@@ -356,7 +356,7 @@ function readGround(
 	g.bank = tile.bank[p] === 255 ? Infinity : tile.bank[p] / 10;
 	// Snow lies up to 500 m lower on shaded north faces, and not on cliffs.
 	g.snow =
-		clamp((g.metres - line + 150 + 500 * clamp(dy)) / 300) * (1 - clamp((g.slope - 0.7) / 0.75));
+		clamp((g.metres - line + 150 + 500 * clamp(dy)) / 300) * (1 - clamp((g.slope - 0.8) / 0.3));
 	return g;
 }
 

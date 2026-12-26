@@ -20,8 +20,6 @@ export interface Prepared {
 	wet: Uint8Array<ArrayBuffer>;
 	/** Per pixel: height above drainage, distance from a river's water, shadow of the hills; one spare. */
 	near: Uint8Array<ArrayBuffer>;
-	/** Any cliffs on the tile: ground that climbs as far as it goes, across one of its parts. */
-	steep: boolean;
 	/** Any sea or lake on the tile. */
 	water: boolean;
 	/** plantTrees' output, on the finest tiles. */
@@ -55,12 +53,9 @@ export function prepare(
 		near[p * 4 + 1] = tile.bank[p];
 		near[p * 4 + 2] = tile.shadow[p];
 	}
-	const parts = ranges(tile.elevation, map.tileSize);
-	const across = span / CELLS;
 	return {
 		elevation: tile.elevation,
-		ranges: parts,
-		steep: parts.some((high, k) => k % 2 === 1 && high - parts[k - 1] > across),
+		ranges: ranges(tile.elevation, map.tileSize),
 		wet,
 		near,
 		water: tile.cover.some((c) => c !== 0),

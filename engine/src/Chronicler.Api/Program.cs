@@ -23,7 +23,7 @@ TerrainDetail Detail(WorldSeed seed)
         int at = recent.FindIndex(world => world.Seed == seed.Value);
         // Lazy: requests that arrive together wait for one world instead of each making it.
         detail = at >= 0 ? recent[at].Detail : new(() => new TerrainDetail(WorldGenerator.Generate(seed)));
-        if (at >= 0 || recent.Count == 8)
+        if (at >= 0 || recent.Count == 4)
         {
             recent.RemoveAt(Math.Max(at, 0));
         }

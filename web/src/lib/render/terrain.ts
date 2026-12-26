@@ -205,10 +205,16 @@ float exaggeration() { return clamp(sqrt(mpp / 15.0), 1.0, 6.0); }
 
 float height(vec2 uv) { return heightAt(uElev, uv); }
 
-// How far the ground lies below the mean of four points 'reach' samples away, in units of that distance.
+// The samples there are around uv each way, to half a one past the tile's edge, up to 'reach'.
+vec2 room(vec2 uv, float reach) { return min(256.0 * min(uv, 1.0 - uv) + 0.5, reach); }
+
+// How far the ground lies below the mean of points 'reach' samples away either way, in units of that distance. Near the
+// tile's edge the points across it draw in, so that tiles still meet; smooth ground curves the same from there.
 float dip(vec2 uv, float h, float reach) {
-	vec2 d = vec2(reach / 256.0, 0.0);
-	return (0.25 * (height(uv + d) + height(uv - d) + height(uv + d.yx) + height(uv - d.yx)) - h) / (reach * uPixel);
+	vec2 r = room(uv, reach);
+	vec2 d = r / 256.0;
+	vec2 sides = 0.5 * vec2(height(uv + vec2(d.x, 0.0)) + height(uv - vec2(d.x, 0.0)), height(uv + vec2(0.0, d.y)) + height(uv - vec2(0.0, d.y))) - h;
+	return 0.5 * dot(sides / (r * r), vec2(reach)) / uPixel;
 }
 
 Ground ground() {
@@ -216,13 +222,13 @@ Ground ground() {
 	vec2 span = vUV * 256.0 * uPixel;
 	g.m = uCorner + span;
 	g.w = uWave + span;
-	vec2 d = vec2(1.0 / 256.0, 0.0);
-	g.grad = vec2(height(vUV + d) - height(vUV - d), height(vUV + d.yx) - height(vUV - d.yx)) / (2.0 * uPixel);
+	vec2 r = room(vUV, 1.0);
+	vec3 d = vec3(r / 256.0, 0.0);
+	g.grad = vec2(height(vUV + d.xz) - height(vUV - d.xz), height(vUV + d.zy) - height(vUV - d.zy)) / (2.0 * uPixel * r);
 	g.slope = length(g.grad);
 	g.metres = height(vUV);
-	// Hollows at two scales; near the tile's edge the wider one shrinks to stay inside it, so tiles still meet.
-	float room = 256.0 * min(min(vUV.x, 1.0 - vUV.x), min(vUV.y, 1.0 - vUV.y));
-	g.hollow = clamp(exaggeration() * (4.0 * dip(vUV, g.metres, 1.0) + 5.0 * dip(vUV, g.metres, clamp(room, 1.0, 6.0))), -1.0, 1.0);
+	// Hollows at two scales.
+	g.hollow = clamp(exaggeration() * (4.0 * dip(vUV, g.metres, 1.0) + 5.0 * dip(vUV, g.metres, 6.0)), -1.0, 1.0);
 	g.line = mix(uSnowline.x, uSnowline.y, vUV.y);
 	g.t = -6.0 + 6.5 * (g.line - max(0.0, g.metres)) / 1000.0;
 	vec4 wet = texture(uWet, vUV);
@@ -234,9 +240,9 @@ Ground ground() {
 	g.bank = near.g > 254.9 ? 1e9 : near.g / 10.0;
 	g.shadow = near.b / 255.0;
 	// Snow lies up to 500 m lower on shaded north faces, in patches near its line, gathers in hollows, and does not hold
-	// on slopes over ~40 degrees or on blown ridges.
+	// on slopes over ~45 degrees, more or less, or on blown ridges.
 	float patches = 500.0 * mosaic(g.m, 3000.0, 14) + 350.0 * g.hollow;
-	g.snow = sat((g.metres - g.line + 150.0 + 500.0 * sat(g.grad.y) + patches) / 300.0) * (1.0 - sat((g.slope - 0.7) / 0.75));
+	g.snow = sat((g.metres - g.line + 150.0 + 500.0 * sat(g.grad.y) + patches) / 300.0) * (1.0 - sm((g.slope + 0.3 * mosaic(g.m, 900.0, 30) - 0.8) / 0.3));
 	g.water = smoothstep(0.3, 0.7, wet.r + wet.g);
 	g.lake = wet.g / max(wet.r + wet.g, 0.001);
 	g.depth = wet.b * wet.b * 1250.0;
@@ -377,9 +383,9 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	float region = mosaic(g.m, 60000.0, 200);
 	vec3 stone = mix(mix(ROCK, ROCK1, sm((region - 0.02) / 0.2)), ROCK2, sm((-0.08 - region) / 0.2));
 	float beds = 0.0;
-	for (float bed = 160.0; bed > 6.0; bed *= 0.4)
-		beds += sin(6.2831853 * (g.metres / bed + 1.5 * vnoise(g.m / (12.0 * bed), 19))) * smoothstep(3.0, 7.0, bed / (mpp * max(g.slope, 0.3)));
-	stone *= 1.0 + 0.1 * beds + 0.35 * mosaic(g.m, 400.0, 210);
+	for (float bed = 160.0; bed > 40.0; bed *= 0.4)
+		beds += sin(6.2831853 * (g.metres / bed + 1.5 * vnoise(g.m / (12.0 * bed), 19))) * smoothstep(8.0, 20.0, bed / (mpp * max(g.slope, 0.3)));
+	stone *= 1.0 + 0.1 * beds * sat(0.2 + 2.0 * mosaic(g.m, 5000.0, 205)) + 0.35 * mosaic(g.m, 400.0, 210);
 	c = mix(c, stone, rock);
 	c = mix(c, c * 0.6 + TUNDRA * 0.3, 0.5 * scree * sat(mosaic(g.m, 90.0, 230)));
 

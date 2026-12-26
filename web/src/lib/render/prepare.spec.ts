@@ -42,11 +42,6 @@ describe('prepare', () => {
 		expect(ready.ranges).toHaveLength(CELLS * CELLS * 2);
 	});
 
-	it('finds cliffs', () => {
-		expect(ready.steep).toBe(false);
-		expect(prepare(tile, map, [15, 8000, 9000], 1).steep).toBe(true);
-	});
-
 	it('plants trees on the finest tiles only', () => {
 		expect(ready.trees).toBeNull();
 		expect(prepare(tile, map, [15, 8000, 9000], 1).trees).not.toBeNull();

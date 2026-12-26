@@ -357,9 +357,17 @@ Cells are 12 km across, too coarse for a delta's arms. `Deltas.Build` picks the 
 `TerrainDetail` raises low land along those lines, with lagoons. The cells there still say ocean, as with every bay and
 skerry of the detailed coast. Revisit if settlements (M3) want to stand on one.
 
-## D-042: Cliffs are steps in height along dipping beds of rock (2026-12-26)
+## D-042: Cliffs are steps in height along dipping beds of rock (2026-12-26; replaced by D-043)
 `TerrainDetail.Bedded` remaps the finished height: inside a hard bed it climbs steeply, above it eases into a bench. A remap
 keeps every ridge and valley where it was, needs no neighbours (so no seams), and costs three noise samples. Beds dip,
 come in two thicknesses and are mostly soft, or the land would look like rice terraces. How jagged crests are is a separate
 regional value, raised by height and cold. In the browser a cliff needs a mesh four times finer, so only the 24 steep
 patches nearest the middle of a tilted view get one, eight where frames are slow.
+
+## D-043: Mountainsides are worn by water on a 500 m grid, not drawn by noise (2026-12-26)
+Erosion noise carved gullies equally deep at every size, and the rock beds of D-042 were contour lines: up close that is
+streaks and worms. `TerrainDetail.Wear` now routes water over a 2 km grid and then a 500 m one, and rebuilds the land upwards
+from the rivers by fast marching: an even slope until ~1.4 km² of water has gathered, then ever gentler. Faces come out flat,
+ridges sharp, valleys branched, with no grid directions showing. Cliffs are patches of hard rock with twice the slope. Noise keeps only
+two faint octaves of gullies. The price is about 2.5 s more the first time a world's tiles are asked for, and ~35 MB a
+world, so the API keeps four worlds instead of eight. The finer cliff mesh of D-042 went: broad walls don't need it.

@@ -778,3 +778,35 @@ World output changes: goldens regenerated.
 **Not checked**: a real GPU or phone.
 
 **Next**: PERF-004 Blake's meter readings, a tilted range first; names for seas, lakes and rivers; CLIM-003 seasonal weather.
+
+## 2026-12-26 (cont.) — Clean mountains (engine 0.32.0)
+Blake: the mountains still look a little wormy and streaky (he circled the parallel ledges); change how they are generated.
+
+**Why they did**: the ledges were steps in height repeated every 280 m and 75 m, and the streaks were gullies drawn by noise, as deep
+for their width at 4 km as at 200 m.
+
+**Land (WG-031, D-043)**: water now wears the mountains on a 500 m grid, and slopes are rebuilt evenly from the valleys up. Clean
+faces, sharp ridges, bowls and spurs; rock walls where the stone is hard (about 6% of mountain ground is steeper than 50°). The
+ledges, the fine gullies and the creased crags are deleted.
+
+**Drawing**: snow ends at a ragged edge on steep rock instead of fading; bands in the rock only show when wide enough not to be
+stripes. The finer cliff mesh is gone, so tilted mountain views are back to about 125 ms a frame in software rendering (from ~225).
+
+**Seen on the way** (smooth land shows what rough land hid)
+- Slopes at a tile's edge were read a quarter of a sample short, which drew a thin line around every tile.
+- Exactly level spots kept their height while noise moved the land around them, which left 100 m pillars on summits and saddles.
+- The sky could still be missing in the corners at 60° of tilt: it shows from 50° now.
+
+**Cost**: a world's detail takes about 3.3 s to prepare instead of about 1 s, once per world; tiles are quicker (60–85 ms).
+
+**Tests**: the gully test is back to its original form and limit (1.33; now 1.55 and 1.78), undoing the last entry's loosening. The cliff test
+now counts ground over 50° and compares the craggiest tenth of places with the median, as walls are fewer and bigger.
+
+World output changes: goldens regenerated.
+
+**Screenshots**: `docs/devlog/2026-12-26-clean-mountains.jpg`.
+
+**Checked**: all engine tests (135), web unit tests (50), lint, types, build, the 4 browser smoke tests, the 48-world gallery.
+**Not checked**: a real GPU or phone.
+
+**Next**: PERF-004 Blake's meter readings; names for seas, lakes and rivers; CLIM-003 seasonal weather.
