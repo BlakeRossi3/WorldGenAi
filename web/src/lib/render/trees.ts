@@ -227,6 +227,8 @@ void main() {
 				size *= shape == 5 ? 0.8 : 1.0;
 				at = mix(vec3(0.0, 0.0, H - 0.5 * deep), at, 0.85);
 			}
+			// However tall and slim the tree, its boughs leave no gaps.
+			if (shape == 0 || shape == 5) size.y = max(size.y, 0.2 * deep * aBough.z * aBough.z);
 			at += aBough.x * size.x * across + aBough.y * size.y * along;
 		} else if (leafy) {
 			float core = shape == 1 || shape == 3 ? 0.4 : shape == 0 ? 0.4 : 0.76;

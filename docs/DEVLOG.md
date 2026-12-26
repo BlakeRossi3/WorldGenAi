@@ -863,3 +863,6 @@ wet ground, which has hard edges, counted sand as mud. Mangroves are rarer, cold
 domes on sticks, conifers taper, and the painted woods beyond them are made from the same leaves, so the line where drawing ends hardly shows.
 - Stands are thinner (a tree used to stand every 3 m), conifers wider, greens less emerald.
 - Frames in software drawing: forest 5 to 10% quicker than before, with about as many triangles; one view, very close to a jungle, 10% slower.
+
+**Ground close up (RENDER-026)**: turf is drawn from the texture of foliage too (tussocks of two sizes, dry patches), for fewer sums than the noise it replaces.
+Scree is broken rock instead of a smooth grey. Boulders are as pale as the scree they fell from and no longer cling to walls, where they were black dots.

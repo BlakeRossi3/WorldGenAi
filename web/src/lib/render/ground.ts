@@ -395,7 +395,7 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	// Crowns, tufts and clods too small to draw one by one: a grain that is always a few pixels across.
 	float grain = 0.0;
 	for (float w = 64.0; w >= 2.0; w *= 0.5) grain += (1.0 - smoothstep(14.0, 40.0, w / mpp)) * seenNoise(g.w + w, w);
-	shade *= 1.0 + 0.22 * (1.0 - g.snow) * (1.0 - 0.8 * g.sand) * grain;
+	shade *= 1.0 + (trees ? 0.08 : 0.22) * (1.0 - 0.7 * g.snow) * (1.0 - 0.8 * g.sand) * grain;
 	c = mix(c, SNOW * (1.0 + 0.05 * patchy), g.snow);
 	float loose = max(beach ? 1.0 : bare, max(scree, gravel));
 	matter = vec4(rock, loose, 1.0 - max(rock, loose), g.snow) * vec4(vec3(1.0 - g.snow), 1.0);

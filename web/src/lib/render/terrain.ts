@@ -69,6 +69,7 @@ uniform float uMpp;
 uniform float uClose; // 1 on the finest tiles, which carry what the ground is made of
 uniform vec2 uWave;
 uniform vec4 uPatch;
+uniform sampler2D uFoliage;
 ${library}
 ${cellLibrary()}
 ${airLibrary}
@@ -93,19 +94,14 @@ vec3 closeUp(vec3 c, vec4 k, vec2 w) {
 		tone *= 1.0 + k.g * 0.3 * (seenNoise(w, 0.25) + seenNoise(w, 1.0));
 	}
 	if (k.b > 0.02) {
-		// Turf: tussocks, then blades combed by the wind, bare earth between them, flowers in the green.
-		for (float s = 4.0; s > 0.2; s *= 0.5) bump += k.b * 0.9 * vec2(seenNoise(w, s), seenNoise(w + 47.0, s));
-		float lean = 0.8 * noiseAt(w, 8.0);
-		vec2 along = vec2(cos(lean + 0.4), sin(lean + 0.4));
-		vec2 blade = vec2(dot(w, along) * 0.22, dot(w, vec2(-along.y, along.x)));
-		tone *= 1.0 + k.b * (0.7 * seenNoise(blade, 0.25) + 0.7 * seenNoise(blade + 9.0, 0.125) + 0.35 * seenNoise(w, 1.0));
+		// Turf: tussocks and tufts, dry and yellow in patches, and flowers in the green.
+		vec2 bend = vec2(noiseAt(w, 8.0), noiseAt(w + 31.0, 8.0)); // the texture's rows would show
+		vec4 tuft = texture(uFoliage, w / 7.0 + 0.25 * bend), clump = texture(uFoliage, mat2(0.8, 0.6, -0.6, 0.8) * w / 23.0 + 0.12 * bend);
+		vec2 lean = mat2(0.8, -0.6, 0.6, 0.8) * (clump.xy - 0.5);
+		bump += k.b * (0.7 * (tuft.xy - 0.5) + 1.1 * lean);
+		tone *= 1.0 + k.b * (0.5 * (tuft.z - 0.5) + 0.35 * (clump.z - 0.5) + 0.3 * bend.x);
 		float green = smoothstep(0.02, 0.09, c.g - c.r);
-		c = mix(c, c * vec3(1.18, 1.12, 0.85), k.b * 0.6 * smoothstep(0.05, 0.4, noiseAt(w + 5.0, 2.0)) * resolved(2.0));
-		vec4 q = cells(w / 0.7);
-		float size = 0.3 + 0.35 * fract(q.w * 7.3);
-		float tuft = step(-0.35, q.w) * (1.0 - smoothstep(0.3 * size, size, length(q.yz))) * resolved(0.7) * k.b;
-		bump += 0.9 * tuft * q.yz;
-		tone *= 1.0 + tuft * (0.18 + 0.2 * q.w) - 0.06 * resolved(0.7) * k.b;
+		c = mix(c, c * vec3(1.1, 1.03, 0.9), k.b * smoothstep(0.0, 0.35, noiseAt(w, 24.0) + 0.35 * (clump.z - 0.5)));
 		vec2 i = floor(w / 0.8);
 		vec2 h = hash22(i);
 		float bloom = green * k.b * step(0.55, h.x) * smoothstep(0.1, 0.35, noiseAt(w, 16.0)) * resolved(0.4);
@@ -154,8 +150,10 @@ void main() {
 	if (mine < 1.0) c = mix(texture(uPaintOld, uRectOld.xy + vUV * uRectOld.z).rgb, c, mine);
 	vec2 w = uWave + vUV * 256.0 * uPatch.w;
 	vec4 matter = uClose * texture(uMatter, vUV);
-	c = rock(c, paint.a, matter.r * (1.0 - smoothstep(0.7, 1.6, mpp)), w);
-	float close = uClose * (1.0 - smoothstep(0.35, 0.9, mpp));
+	// Scree is broken rock, and grey, which sand and soil are not.
+	float broken = max(matter.r, 0.8 * matter.g * (1.0 - smoothstep(0.05, 0.15, c.r - c.b)));
+	c = rock(c, paint.a, broken * (1.0 - smoothstep(0.7, 1.6, mpp)), w);
+	float close = uClose * (1.0 - smoothstep(0.7, 1.3, mpp));
 	if (close > 0.0) c = closeUp(c, close * matter, w);
 	c *= clouds(w);
 	outColour = vec4(air(c, uMpp), 1.0);

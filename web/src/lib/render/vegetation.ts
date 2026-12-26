@@ -448,7 +448,7 @@ function cover(g: Ground): number {
 
 /** Share of the ground's lattice points where a boulder lies: many on scree and among crags, a few on cold open ground. */
 const boulders = (g: Ground) =>
-	(0.004 + 0.02 * smooth((4 - g.t) / 8) + 0.16 * band(g.slope, 0.35, 0.6, 0.9, 1.3)) *
+	(0.004 + 0.02 * smooth((4 - g.t) / 8) + 0.16 * band(g.slope, 0.35, 0.6, 0.7, 0.9)) *
 	(1 - g.snow) *
 	(1 - g.sand);
 
@@ -518,7 +518,7 @@ export function plantTrees(
 			if (c <= 0 || u(h2, 0) >= c) {
 				const size = 0.3 + 2.2 * u(h3, 1) ** 4;
 				if (u(h3, 0) < boulders(g) && g.water === 0) {
-					const grey = shaded * (0.42 + 0.16 * u(h2, 1));
+					const grey = shaded * (0.55 + 0.17 * u(h2, 1));
 					trees.push([
 						...[x - x0, y - y0, size, size * (0.6 + 0.5 * u(h2, 0)), Shape.boulder, u(h1, 0), 0, 0],
 						...[grey, grey * 0.97, grey * 0.92, 0, foot - 0.1 * size, east, south]
