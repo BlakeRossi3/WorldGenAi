@@ -63,7 +63,8 @@ Self-hosted through Fontsource npm packages (no third-party font CDN at runtime)
   erosion alone (WG-035); noise only breaks up rock faces.
 - Rivers: true width close up, never thinner than about 1.4 screen pixels.
 - Labels: serif, curved along features, letter-spaced for large regions, zoom-dependent detail, collision-free. Waters slant and are pale
-  over a dark halo; seas in capitals; a river's name lies beside its straightest stretch in view.
+  over a dark halo; seas in capitals; a river's name lies beside its straightest stretch in view. Few names at a time (Blake, 2026-12-26):
+  four to six on a whole map, the biggest first, with wide space between them.
 - Restraint: when in doubt, remove.
 
 ## Resolved with Blake

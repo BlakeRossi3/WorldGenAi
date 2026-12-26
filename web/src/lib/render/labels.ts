@@ -22,6 +22,12 @@ export interface Arc {
 const STEEPEST = Math.PI / 4.5;
 const STEEPEST_RIVER = Math.PI / 2.6; // rivers' names keep to their course
 
+/** Pixels kept free around each kind of name: few names, each easy to read. */
+const APART = { area: 100, river: 60, summit: 20 };
+
+/** A river is named once this many pixels of its course are in view. */
+const RIVER_IN_VIEW = 260;
+
 /** Fits an arc to points [x0, y0, ...]: their principal axis and their bend along it. */
 export function fitArc(points: ArrayLike<number>): Arc {
 	const n = points.length / 2;
@@ -156,8 +162,8 @@ const font = (size: number, italic: boolean) => `${italic ? 'italic ' : ''}${siz
  * Names on the atlas, after Imhof: ranges and seas in spaced capitals along a gentle arc over them, lakes and rivers in
  * italics, a river's along the straightest stretch in view, summits and volcanoes in italics with their height. Drawn
  * over the ground on a canvas of their own, upright and at a constant size however the view tilts or turns; a name shows
- * only where it fits its feature and misses every name of higher rank (ranges, waters and rivers by size, then summits,
- * then volcanoes), so detail grows as you zoom in.
+ * only where it fits its feature and keeps well clear of every name of higher rank (ranges and waters by size,
+ * then rivers, summits and volcanoes), so detail grows as you zoom in.
  */
 export class MapLabels {
 	readonly canvas = document.createElement('canvas');
@@ -184,16 +190,18 @@ export class MapLabels {
 					cells.length >= 150 ? 17 : cells.length >= 40 ? 14 : 12,
 					land
 				),
-				arc: arcOf(cells)
+				arc: arcOf(cells),
+				size: cells.length
 			})),
 			...world.waters.map(({ name, size, cells }) => ({
 				name:
 					size >= 300
 						? new Name(name.toUpperCase(), size >= 1000 ? 19 : 15, water)
 						: new Name(name, size >= 40 ? 15 : 13, water),
-				arc: arcOf(cells)
+				arc: arcOf(cells),
+				size
 			}))
-		];
+		].sort((a, b) => b.size - a.size);
 		this.rivers = world.rivers.flatMap(({ name, points }) =>
 			name ? [{ name: new Name(name, halfway(points) >= 3 ? 15 : 13, water), points }] : []
 		);
@@ -226,44 +234,45 @@ export class MapLabels {
 		this.drawn = key;
 		this.pen.clearRect(0, 0, camera.width, camera.height);
 		const placed: Box[] = [];
-		// Claims the boxes if none overlaps one already claimed.
-		const free = (...boxes: Box[]) =>
-			!boxes.some((box) => placed.some((b) => overlaps(b, box))) && placed.push(...boxes) > 0;
+		// Claims the boxes if they lie `apart` or more from all those already claimed.
+		const free = (apart: number, ...boxes: Box[]) =>
+			!boxes.some(({ left, top, right, bottom }) => {
+				const around = {
+					left: left - apart,
+					top: top - apart,
+					right: right + apart,
+					bottom: bottom + apart
+				};
+				return placed.some((b) => overlaps(b, around));
+			}) && placed.push(...boxes) > 0;
 		const project = (px: number, py: number) =>
 			camera.project(px, py, heightAt(px, py) * camera.lift);
 
 		// Writes a name along an arc if it is free: a box a letter, so a slanting name doesn't claim the whole rectangle
 		// around it.
-		const writeAlong = (name: Name, arc: Arc, widths: number[], gap: number, px: number) => {
+		const writeAlong = (name: Name, arc: Arc, widths: number[], gap: number, apart: number) => {
 			const spots = alongArc(arc, widths, gap);
-			const r = px * 0.6;
+			const r = name.size * 0.6;
 			if (
 				free(
+					apart,
 					...spots.map((s) => ({ left: s.x - r, top: s.y - r, right: s.x + r, bottom: s.y + r }))
 				)
 			)
 				name.letters.forEach((c, i) =>
-					this.write(c, spots[i].x, spots[i].y, px, name.style, spots[i].angle)
+					this.write(c, spots[i].x, spots[i].y, name.size, name.style, spots[i].angle)
 				);
 		};
 
 		for (const { name, arc: ground } of this.areas) {
 			const arc = onScreen(ground, project);
 			if (!arc) continue;
-			// Shrink a long name to its feature, down to 10 px, then space its letters out to 70% of it.
-			const natural = name.measured(this.pen);
-			const px = Math.max(
-				10,
-				Math.min(name.size, (name.size * arc.length * 0.9) / (sum(natural) * 1.15))
-			);
-			const widths = natural.map((w) => (w * px) / name.size);
+			// A name shows once its feature is wide enough for it, its letters spaced out to 70% of the feature.
+			const widths = name.measured(this.pen);
 			const used = sum(widths);
-			const gap = Math.min(
-				0.8 * px,
-				Math.max(0.15 * px, (0.7 * arc.length - used) / Math.max(1, widths.length - 1))
-			);
-			if (used + gap * (widths.length - 1) < 1.3 * arc.length)
-				writeAlong(name, arc, widths, gap, px);
+			if (used * 1.6 > arc.length) continue;
+			const gap = Math.min(0.8 * name.size, (0.7 * arc.length - used) / (widths.length - 1));
+			writeAlong(name, arc, widths, gap, APART.area);
 		}
 
 		// Rivers: beside the water, wherever in view, clear of its edges and the title bar, the course runs straightest.
@@ -276,10 +285,14 @@ export class MapLabels {
 			for (let i = 0; i < points.length; i += stride) {
 				const at =
 					Math.hypot(points[i] - x, points[i + 1] - y) < reach && project(points[i], points[i + 1]);
-				const inView =
+				const seen =
 					at && at[0] > 20 && at[0] < camera.width - 20 && at[1] > 80 && at[1] < camera.height - 20;
-				course.push(inView ? at[0] : NaN, inView ? at[1] : NaN);
+				course.push(seen ? at[0] : NaN, seen ? at[1] : NaN);
 			}
+			let inView = 0;
+			for (let i = 2; i < course.length; i += 2)
+				inView += Math.hypot(course[i] - course[i - 2], course[i + 1] - course[i - 1]) || 0;
+			if (inView < RIVER_IN_VIEW) continue;
 			const arc = straightest(course, sum(widths) + gap * widths.length);
 			if (!arc) continue;
 			const beside = 0.75 * name.size + Math.min(400, 15 * halfway(points) ** 1.5) / 2 / mpp;
@@ -288,7 +301,7 @@ export class MapLabels {
 				{ ...arc, cx: arc.cx + arc.dy * beside, cy: arc.cy - arc.dx * beside },
 				widths,
 				gap,
-				name.size
+				APART.river
 			);
 		}
 
@@ -303,7 +316,9 @@ export class MapLabels {
 				[sx, pitch > 0.4 ? sy - 40 : sy + 2],
 				[sx + 14 + half, sy - 26],
 				[sx - 14 - half, sy - 26]
-			].find(([cx, top]) => free({ left: cx - half, top, right: cx + half, bottom: top + 32 }));
+			].find(([cx, top]) =>
+				free(APART.summit, { left: cx - half, top, right: cx + half, bottom: top + 32 })
+			);
 			if (!spot) continue;
 			this.write(name, spot[0], spot[1] + 9, 15, summit);
 			this.write(height, spot[0], spot[1] + 24, 11, { ...summit, ink: atlas.inkFaded });
