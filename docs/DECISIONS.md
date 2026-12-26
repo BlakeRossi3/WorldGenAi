@@ -399,3 +399,9 @@ a wave along the world's wind, warped by noise, and mesas where layered noise pa
 how far past it is. Only gentle, arid country pays for it. The browser must know where the sand is, to draw it smooth and bare: the depth plane says
 nothing on land, so there it carries the share of sand, and a tile grows by nothing. Riverbeds need no new data: they are where the ground lies
 close to the brooks the engine already routes, which in a desert run dry.
+
+## D-048: The sea's waves are two small textures, summed anew each frame (2026-12-26)
+Every sea pixel used to add up ten waves; that few make a visible weave, and more would cost every pixel more. Now 64 waves, of deep water's speeds, are
+added up once a frame into two 256 px textures that repeat (swell 1 km across, chop 100 m), each read twice, turned, so the repeat doesn't show. This is what
+games do with an FFT; at this size a plain sum is as quick and far shorter. The textures also keep the slopes' squares, so their averaged copies tell how rough
+the waves too small to see leave the water: that widens the sun's glitter with distance.

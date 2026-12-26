@@ -6,38 +6,27 @@ import {
 	Group,
 	Matrix4,
 	Mesh,
-	OrthographicCamera,
-	PlaneGeometry,
-	Scene,
 	Vector3,
-	type RawShaderMaterial,
-	type WebGLRenderTarget,
-	type WebGLRenderer
+	type RawShaderMaterial
 } from 'three';
 import type { MapInfo, WorldDocument } from '#lib/data/contract.ts';
 import { BORDER } from '#lib/data/tiles.ts';
 import type { Camera } from './camera.ts';
-import {
-	aimPaint,
-	paintMaterial,
-	patchMaterials,
-	patchUniforms,
-	rockTexture,
-	tileTextures,
-	wave,
-	type TileTextures
-} from './terrain.ts';
+import type { Easel } from './easel.ts';
+import { Painter } from './ground.ts';
+import { patchMaterials, patchUniforms, tileTextures, type TileTextures } from './terrain.ts';
 import { CELLS, TREE_PIXEL, type Prepared, type Square } from './prepare.ts';
 import type { Shared } from './space.ts';
 import type { TileRequest } from './tile.worker.ts';
 import { treeMeshes, type Trees } from './trees.ts';
-import { riverMaterial, riverStrips, Rivers } from './water.ts';
+import { riverMaterial, riverStrips, Rivers, wrapped } from './water.ts';
 
 interface Tile {
 	square: Square;
 	heights: Float32Array;
 	ranges: Float32Array;
 	water: boolean;
+	land: boolean;
 	textures: TileTextures;
 	rivers: BufferGeometry | null;
 	trees: Trees | null;
@@ -156,6 +145,8 @@ const CACHE = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 ?
 const FAR = 3;
 /** Quads across a patch: a few pixels each, and finer on the closest tiles, which grow as you go on zooming in. */
 const [GRID, FINE_GRID] = [32, 64];
+/** The same where water covers all of a tile, and is level. */
+const WATER_GRID = 8;
 /** Metres around a tile whose rivers may reach into it: half the widest, 300 m. */
 const RIVER_REACH = 150;
 
@@ -198,29 +189,23 @@ export class TileLayer {
 	private readonly patches: Patch[] = [];
 	private readonly grid = grid(GRID);
 	private readonly fineGrid = grid(FINE_GRID);
-	private readonly easel = new Scene();
-	private readonly eye = new OrthographicCamera(); // the paint shader ignores it
-	private readonly paint = paintMaterial();
-	private readonly canvas = new Mesh(new PlaneGeometry(2, 2), this.paint);
-	private readonly rock = rockTexture();
+	private readonly waterGrid = grid(WATER_GRID);
+	private readonly painter: Painter;
+	/** Whether any sea or lake is in view. */
+	water = false;
 	private mpp = 0;
 	private zoomedAt = 0;
 
 	constructor(
 		private readonly world: WorldDocument,
 		private readonly shared: Shared,
-		private readonly renderer: WebGLRenderer,
+		easel: Easel,
 		private readonly dpr: number
 	) {
 		this.map = world.map;
 		this.metres = this.map.kilometresPerUnit * 1000;
 		this.rivers = [1, 4].map((steps) => new Rivers(riverStrips(world.rivers, this.metres, steps)));
-		this.canvas.frustumCulled = false;
-		this.easel.add(this.canvas);
-		this.canvas.material = this.rock.material;
-		this.print(this.rock.target);
-		this.canvas.material = this.paint;
-		shared.uRock.value = this.rock.target.texture;
+		this.painter = new Painter(easel, this.map);
 		let level: Square[] = [[0, 0, 0]];
 		for (let z = 0; z <= BASE; z++) {
 			this.base.push(...level);
@@ -240,7 +225,10 @@ export class TileLayer {
 		const settled = now - this.zoomedAt >= SETTLE;
 		let painted = 0;
 		for (const tile of this.tiles.values())
-			if (!tile.born && painted++ < (settled ? 2 : 1)) this.paintTile(tile, now);
+			if (!tile.born && painted++ < (settled ? 2 : 1)) {
+				this.painter.paint(tile.textures, tile.square);
+				tile.born = now;
+			}
 
 		const range = (s: Square) => this.range(s);
 		const wanted = select(this.map, camera, this.dpr, DETAIL, range);
@@ -255,6 +243,7 @@ export class TileLayer {
 		this.patches.forEach((p, k) => {
 			if (k >= used) p.land.visible = p.river.visible = p.sea.visible = false;
 		});
+		this.water = this.patches.some((p) => p.sea.visible);
 
 		this.request(wanted, camera, range, settled);
 		// Evict the tiles shown longest ago beyond the cache size; never the base.
@@ -287,10 +276,8 @@ export class TileLayer {
 			for (const m of [p.land, p.river, p.sea]) (m.material as RawShaderMaterial).dispose();
 		this.grid.dispose();
 		this.fineGrid.dispose();
-		this.canvas.geometry.dispose();
-		this.paint.dispose();
-		this.rock.material.dispose();
-		this.rock.target.dispose();
+		this.waterGrid.dispose();
+		this.painter.destroy();
 	}
 
 	/** Lowest and highest ground (metres) of square `s`, judged from the finest ready tile holding it. */
@@ -341,7 +328,7 @@ export class TileLayer {
 		u.uPatch.value = [east(x * size), south(y * size), size * this.metres, pixel];
 		u.uRect.value = within(s, z - tz);
 		u.uTile.value = [tx * tileSize, ty * tileSize, tileSize, this.metres];
-		u.uWave.value = wave(tx * span, ty * span);
+		u.uWave.value = wrapped(tx * span, ty * span);
 		u.uFoot.value = Math.min(1, this.map.height / tileSize - ty);
 		u.uClose.value = pixel < TREE_PIXEL ? 1 : 0;
 		const { elev, wet, paint } = tile.textures;
@@ -358,8 +345,9 @@ export class TileLayer {
 			u.uRectOld.value = within(tile.square, tz - old.square[0]);
 			old.shown = now;
 		}
-		patch.land.geometry = patch.sea.geometry = pixel < TREE_PIXEL ? this.fineGrid : this.grid;
-		patch.land.visible = true;
+		patch.land.geometry = pixel < TREE_PIXEL ? this.fineGrid : this.grid;
+		patch.sea.geometry = tile.land ? patch.land.geometry : this.waterGrid;
+		patch.land.visible = tile.land;
 		patch.sea.visible = tile.water;
 		patch.river.visible = tile.rivers !== null;
 		if (tile.rivers) patch.river.geometry = tile.rivers;
@@ -451,25 +439,13 @@ export class TileLayer {
 			heights: tile.elevation,
 			ranges: tile.ranges,
 			water: tile.water,
+			land: tile.land,
 			textures: tileTextures(tile, map.tileSize),
 			rivers: this.rivers[z <= FAR ? 0 : 1].within(x * size, y * size, size, reach),
 			trees,
 			born: 0,
 			shown: performance.now()
 		});
-	}
-
-	private paintTile(tile: Tile, now: number): void {
-		aimPaint(this.paint, tile.textures, this.map, ...tile.square);
-		this.print(tile.textures.paint);
-		tile.textures.near.dispose();
-		tile.born = now;
-	}
-
-	private print(target: WebGLRenderTarget): void {
-		this.renderer.setRenderTarget(target);
-		this.renderer.render(this.easel, this.eye);
-		this.renderer.setRenderTarget(null);
 	}
 
 	private remove(k: string, tile: Tile): void {

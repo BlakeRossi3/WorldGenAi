@@ -15,8 +15,11 @@ import { Camera } from './camera.ts';
 import { cellEdges } from './cells.ts';
 import { Controls } from './controls.ts';
 import { MapLabels } from './labels.ts';
+import { Easel } from './easel.ts';
 import { Pace } from './pace.ts';
 import { atlas } from './palette.ts';
+import { rockTexture } from './rock.ts';
+import { Waves } from './sea.ts';
 import { airLibrary, hazeLibrary, placeLibrary, type Shared } from './space.ts';
 import { TileLayer } from './TileLayer.ts';
 import { library, tickWater } from './water.ts';
@@ -68,10 +71,16 @@ export class MapRenderer {
 			uDist: uniform(1),
 			uLift: uniform(1),
 			uSharp: uniform(1),
-			uRock: { value: null }
+			uRock: { value: null },
+			uSwell: { value: null },
+			uChop: { value: null }
 		};
 		const scene = new Scene();
-		const tiles = new TileLayer(world, shared, renderer, dpr);
+		const easel = new Easel(renderer);
+		const rock = rockTexture(easel);
+		shared.uRock.value = rock.texture;
+		const waves = new Waves(easel, shared);
+		const tiles = new TileLayer(world, shared, easel, dpr);
 		const table = frame(shared);
 		const heaven = sky(shared);
 		const lines = (this.lines = meshLines(world, metres));
@@ -94,6 +103,9 @@ export class MapRenderer {
 			observer.disconnect();
 			controls.destroy();
 			tiles.destroy();
+			waves.destroy();
+			rock.dispose();
+			easel.destroy();
 			table.geometry.dispose();
 			table.material.dispose();
 			heaven.geometry.dispose();
@@ -157,6 +169,7 @@ export class MapRenderer {
 			shared.uDist.value = camera.distance;
 			shared.uLift.value = camera.lift;
 			settled = tiles.update(camera);
+			if (tiles.water) waves.draw();
 			host.dataset.settled = String(settled); // for the gallery and benchmarks
 			table.material.uniforms.uMap.value = [
 				-camera.x * metres,

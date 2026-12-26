@@ -97,12 +97,19 @@ function mangrove(g: Ground): number {
 		smooth((g.rain - 1300) / 400) *
 		(1 - smooth((g.metres - 1.5) / 1.5)) *
 		(1 - smooth((g.slope - 0.03) / 0.05));
-	return m && m * smooth((noise(g.x / 900, g.y / 900, 7) - 0.45) / 0.15);
+	return m && m * smooth((noise(g.x / 900, g.y / 900, 7) - 0.55) / 0.1);
 }
 
-/** Sand at the water's edge (not where mangroves grow, nor in basins below the sea's level). */
+/**
+ * Sand at the water's edge, further up in some places than in others (not where mangroves grow, on rivers' mud, nor in
+ * basins below the sea's level).
+ */
 const beach = (g: Ground) =>
-	g.water === 0 && Math.abs(g.metres - 1.5) < 2.5 && g.hand > 4 && mangrove(g) < 0.5;
+	g.water === 0 &&
+	g.metres > -1 &&
+	g.metres < 2.5 + 4 * noise(g.x / 90, g.y / 90, 18) &&
+	g.hand > 4 &&
+	mangrove(g) < 0.5;
 
 // Species by region, from forestry and ecology references (D-022): tall dark spires in the cold north, broad domes in
 // temperate forest, cypress, olive and stone pine where it is warm and dry, palms on warm coasts and at desert water,
@@ -179,8 +186,8 @@ const species: Species[] = [
 		shape: Shape.willow,
 		radius: [2.5, 4.5],
 		height: [8, 16],
-		colour: 0x83936a,
-		niche: (g) => 2.5 * riparian(g) * band(g.t, 0.5, 3.5, 22, 27)
+		colour: 0x74854f,
+		niche: (g) => 2.5 * riparian(g) * band(g.t, 0.5, 3.5, 17, 21)
 	},
 	{
 		shape: Shape.lobed,

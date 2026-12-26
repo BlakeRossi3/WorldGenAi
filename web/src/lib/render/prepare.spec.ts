@@ -35,6 +35,7 @@ describe('prepare', () => {
 		expect([...ready.wet.slice(0, 12)]).toEqual([255, 0, 7, 10, 0, 255, 8, 20, 0, 0, 0, 30]);
 		expect([...ready.near.slice(0, 12)]).toEqual([1, 4, 7, 1, 2, 5, 8, 1, 3, 6, 9, 2]);
 		expect(ready.water).toBe(true);
+		expect(ready.land).toBe(true);
 	});
 
 	it('gives each part the range of its heights and those just beyond it', () => {

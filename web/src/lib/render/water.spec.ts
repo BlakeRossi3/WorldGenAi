@@ -1,18 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PERIOD, Rivers, riverStrips, subdivide, waveTable } from './water.ts';
-
-describe('waveTable', () => {
-	it('uses periodic wave vectors near the requested lengths, with deep-water dispersion', () => {
-		for (const w of waveTable()) {
-			expect(Number.isInteger(w.a) && Number.isInteger(w.b)).toBe(true);
-			expect(w.wavelength).toBeCloseTo(PERIOD / Math.hypot(w.a, w.b), 6);
-			// ω² = g k: a 100 m wave has a period of about 8 s.
-			expect((2 * Math.PI * w.hertz) ** 2).toBeCloseTo((9.81 * 2 * Math.PI) / w.wavelength, 6);
-		}
-		const lakes = waveTable().filter((w) => w.lakeSlope > 0);
-		expect(Math.max(...lakes.map((w) => w.wavelength))).toBeLessThan(40);
-	});
-});
+import { Rivers, riverStrips, subdivide } from './water.ts';
 
 describe('riverStrips', () => {
 	// A straight river running east, 2 units (2.5 km) long, widening downstream.

@@ -731,8 +731,9 @@ public sealed class TerrainDetail
                 {
                     int p = (j * TileSize) + i;
                     (cover[p], rain[p]) = (w, (float)Math.Max(0, r));
-                    // Brooks are too narrow to draw, but keep the ground beside them wet, the less of it the drier the country.
-                    double brook = w == Water.Land && ground.Brook < 255 ? 1 + Math.Max(0, ground.Brook) + Math.Max(0, (500 - r) / 20) : double.PositiveInfinity;
+                    // Brooks are too narrow to draw, but keep the ground beside them wet, the less of it the drier the country; not
+                    // the sand they run out over at the shore.
+                    double brook = w == Water.Land && ground.Brook < 255 ? 1 + Math.Max(0, ground.Brook) + Math.Max(0, (500 - r) / 20) + Math.Max(0, 12 - ((e - Heightmap.SeaLevel) * MetresPerElevation)) : double.PositiveInfinity;
                     hand[p] = (float)Math.Min(brook, drain < 0 ? double.PositiveInfinity : Math.Max(0, e - drain) * MetresPerElevation);
                     bank[p] = (float)(edge * MetresPerUnit);
                     sand[p] = (float)sandy * Math.Clamp((hand[p] - 5) / 15, 0, 1);

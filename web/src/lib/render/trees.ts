@@ -92,6 +92,7 @@ vec2 crownOffset() {
 
 const crownVertex = /* glsl */ `${vertexHead}
 out vec2 vP;
+out float vDrop; // metres below the crown's top
 flat out vec2 vSun;
 flat out vec3 vColour;
 flat out float vBloom;
@@ -132,6 +133,7 @@ void main() {
 		// The shell's outer ring closes the crown from below, drawn in a little.
 		float reach = r > 1.0 && r < 1.4 ? (1.0 - 0.5 * (r - 1.0)) / r : 1.0;
 		gl_Position = place(base + grown * (top + reach * aPosition.xy * aTree.z), aGround.x + grown * shell(shape, r) / uLift);
+		vDrop = aTree.w - shell(shape, r);
 	}
 	// The crown is drawn in its own turned frame, so the sun is turned with it.
 	vP = turn * aPosition.xy;
@@ -148,6 +150,7 @@ void main() {
 const crownFragment = /* glsl */ `${common}
 ${lightLibrary}
 in vec2 vP;
+in float vDrop;
 flat in vec2 vSun;
 flat in vec3 vColour;
 flat in float vBloom;
@@ -189,11 +192,10 @@ void lobes(vec2 p, float count, float spread, float size, float flatness, out fl
 	}
 }
 
-// Leaf clumps: a bumpy normal at roughly 'scale' metres, fading with detail.
-vec3 clumps(vec3 n, vec2 p, float scale, float strength) {
-	vec2 m = p * vRadius / scale + vSeed * 97.0;
-	vec2 bump = vec2(vnoise(m) - 0.5, vnoise(m + 17.3) - 0.5);
-	return normalize(n + vec3(bump * strength * detail, 0.0));
+// Leaf clumps: a bumpy normal at roughly 'scale' metres, 'm' metres over the crown, fading with detail.
+vec3 clumps(vec3 n, vec2 m, float scale, float strength) {
+	m /= scale;
+	return normalize(n + vec3(vnoise(m) - 0.5, vnoise(m + 17.3) - 0.5, 0.0) * strength * detail);
 }
 
 void main() {
@@ -217,7 +219,8 @@ void main() {
 	}
 	float th = atan(p.y, p.x);
 	vec3 sun = vec3(vSun * 0.8191, SUN.z);
-	vec2 metres = (under > 0.0 ? vec2(th * vRadius, under * 0.4 * vHeight) : p * vRadius) + vSeed * 131.0;
+	// Over the crown's surface, out from its top and down its sides, so that nothing on it smears.
+	vec2 metres = p * vRadius * (1.0 + min(vDrop / vRadius, 1.7) / max(length(p), 0.05)) + vSeed * 131.0;
 
 	float d;            // signed distance to the crown's outline, radii
 	vec3 n;             // surface normal
@@ -258,7 +261,7 @@ void main() {
 		float branch;
 		lobes(p, count, shape == 4 ? 0.38 : 0.45, size, shape == 8 ? 0.6 : 0.8, d, n, h, c, branch);
 		d += (vnoise(metres * 1.7) - 0.5) * 0.14 * detail;
-		n = clumps(n, p, shape == 3 ? 0.35 : 0.7, shape == 8 ? 1.0 : 0.8);
+		n = clumps(n, metres, shape == 3 ? 0.35 : 0.7, shape == 8 ? 1.0 : 0.8);
 		tone = mix(1.0, 0.8 + 0.4 * vnoise(metres * 1.3 + 7.0), detail);
 		if (shape == 3) {
 			// Sky through small leaves and fine twigs.
@@ -300,13 +303,13 @@ void main() {
 		d = lq - 0.85 - (vnoise(vec2(th * 5.0, vSeed * 8.0)) - 0.5) * 0.15 * detail;
 		h = 1.0 - lq;
 		n = normalize(vec3(q / max(sqrt(max(0.72 - lq * lq, 0.0)), 0.1) * 0.9, 1.0));
-		n = clumps(n, p, 0.3, 1.1);
+		n = clumps(n, metres, 0.3, 1.1);
 		tone = mix(1.0, 0.75 + 0.45 * vnoise(vec2(th * 4.0, lq * 10.0)), detail);
 	} else if (shape == 6) {
 		// Umbrella: a flat, wide top of foliage clusters with gaps; the rim's underside in shade.
 		d = r - (0.82 + 0.16 * vnoise(vec2(th * 1.6 + vSeed * 20.0, 0.0)) + 0.05 * (vnoise(vec2(th * 12.0, vSeed)) - 0.5) * detail);
 		h = 0.9;
-		n = clumps(vec3(0.0, 0.0, 1.0), p, 0.9, 1.2);
+		n = clumps(vec3(0.0, 0.0, 1.0), metres, 0.9, 1.2);
 		float cluster = 0.6 * vnoise(metres * 0.9) + 0.4 * vnoise(metres * 2.7);
 		alpha = mix(0.95, smoothstep(0.22, 0.36, cluster), detail);
 		tone = mix(1.0, 0.75 + 0.45 * cluster, detail) * (0.8 + 0.2 * smoothstep(1.0, 0.6, r));
@@ -372,7 +375,7 @@ void main() {
 		d = under - 0.75 + 0.6 * (vnoise(metres / 0.8) - 0.5);
 		n = normalize(vec3(p, 0.35));
 		h = 0.5 - 0.5 * under;
-	}
+	} else n = normalize(n + vec3(side * r * p, 0.0)); // its roundness
 	float soft = clamp(0.7 * fwidth(d), 1e-4, 0.15); // a pixel's worth of d, more on the shell's steep sides
 	float edge = 1.0 - smoothstep(-soft, soft, d);
 	alpha *= edge * GROW;

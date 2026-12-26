@@ -843,3 +843,10 @@ sides, in some regions; in others red rock stands in mesas. Dry riverbeds run th
 level, which were painted as beaches, are salt pans.
 - About a tenth of a desert is sand sea, the rest stony plain, as on Earth, where it is about a fifth.
 - New test: dunes fall more steeply than they rise along the wind, and a small share of the ground stands in walls.
+
+**Sea and shore (RENDER-024, D-048, engine 0.37.0)**: the sea was a weave of ten waves; it is now a wind sea of 64, with swell in groups, whitecaps on the crests that
+heap up, and a glitter path under the sun. Low coasts have beaches with a ragged edge, not a strip that ended in a straight line: the brooks' map of
+wet ground, which has hard edges, counted sand as mud. Mangroves are rarer, cold coasts lost their tropical turquoise rim.
+- Open sea is four times quicker (603 to 144 ms a frame in software drawing): the sea bed was drawn in full under water nobody can see through.
+- Crowns no longer look draped: leaves are laid over a crown's surface instead of straight down. Pale willows no longer grow in rainforest.
+- `terrain.ts` did four jobs in 900 lines; it is now `ground.ts` (the paint), `rock.ts`, `sea.ts`, `easel.ts` (drawing into textures) and 230 lines of its own.

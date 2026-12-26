@@ -14,65 +14,13 @@ import { airLibrary, heightLibrary, lightLibrary, placeLibrary, type Shared } fr
 /** Metres after which every water pattern repeats (a power of two, so noise wavelengths divide it). */
 export const PERIOD = 131072;
 
-const GRAVITY = 9.81;
-
-/** One sine wave: integer wave numbers across PERIOD (so it is periodic), frequency, and slopes per water body. */
-export interface Wave {
-	/** Wave numbers: whole cycles across PERIOD in x and y. */
-	a: number;
-	b: number;
-	wavelength: number;
-	hertz: number;
-	oceanSlope: number;
-	lakeSlope: number;
-}
-
-// Two waves per band, spread to either side of the wind (east-north-east) as a real sea is, from 260 m swell down to
-// 2 m chop; lakes keep only the short wind ripples. [wavelength m, direction ° (0 = east, y down), ocean, lake slope]
-const spectrum: [number, number, number, number][] = [
-	[260, 12, 0.03, 0],
-	[230, 48, 0.025, 0],
-	[170, -20, 0.035, 0],
-	[140, 35, 0.035, 0],
-	[105, 70, 0.04, 0],
-	[90, 0, 0.045, 0],
-	[66, 27, 0.05, 0],
-	[58, -45, 0.04, 0],
-	[42, 55, 0.05, 0],
-	[37, 8, 0.055, 0],
-	[27, -28, 0.055, 0.012],
-	[24, 40, 0.055, 0.015],
-	[17, 80, 0.05, 0.025],
-	[15, 15, 0.055, 0.03],
-	[11, -50, 0.05, 0.04],
-	[9.4, 30, 0.05, 0.04],
-	[7, 62, 0.045, 0.05],
-	[6, -10, 0.045, 0.05],
-	[4.4, 45, 0.04, 0.05],
-	[3.7, -35, 0.04, 0.045],
-	[2.7, 20, 0.035, 0.045],
-	[2.2, 75, 0.035, 0.04]
-];
-
-/** The wave set: each wave snapped to the nearest periodic wave vector, with deep-water dispersion ω = √(g k). */
-export function waveTable(): Wave[] {
-	return spectrum.map(([length, degrees, oceanSlope, lakeSlope]) => {
-		const n = PERIOD / length;
-		const angle = (degrees * Math.PI) / 180;
-		const a = Math.round(n * Math.cos(angle));
-		const b = Math.round(n * Math.sin(angle));
-		const wavelength = PERIOD / Math.hypot(a, b);
-		const hertz = Math.sqrt((GRAVITY * 2 * Math.PI) / wavelength) / (2 * Math.PI);
-		return { a, b, wavelength, hertz, oceanSlope, lakeSlope };
-	});
-}
-
-const glslFloat = (v: number) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
+/** A position in metres reduced modulo PERIOD, in double precision. */
+export const wrapped = (x: number, y: number) => [x % PERIOD, y % PERIOD];
 
 /** GLSL shared by every water shader (and the terrain's): noise, resolution fades, and how water is lit. */
 export const library = /* glsl */ `
 const float TAU = 6.28318530718;
-const float PERIOD = ${glslFloat(PERIOD)};
+const float PERIOD = ${PERIOD}.0;
 ${lightLibrary}
 const vec3 SKY = vec3(0.74, 0.83, 0.9);
 const vec2 WIND = vec2(0.92, 0.39);            // wind towards the east-north-east, like the swell
@@ -125,13 +73,13 @@ vec3 shadeWater(vec3 body, vec3 n, float roughness) {
 	// Diffuse light and sky reflection use the slopes tripled: from above, a real sea shows its waves mostly through
 	// the sky they mirror, which a top-down camera with one sky colour would otherwise lose.
 	vec3 s = normalize(vec3(n.xy * 3.0, n.z));
-	body *= 0.6 + 0.7 * dot(s, SUN);
+	body *= 0.77 + 0.4 * dot(s, SUN);
 	vec3 colour = mix(body, SKY, 0.02 + 0.98 * pow(1.0 - clamp(dot(s, view), 0.0, 1.0), 3.0));
 	vec3 h = normalize(SUN + view);
 	float c = max(dot(n, h), 0.05);
 	float tan2 = (1.0 - c * c) / (c * c);
 	float glint = exp(-tan2 / (2.0 * roughness)) / (TAU * roughness * c * c * c * c);
-	return colour + vec3(1.0, 0.96, 0.88) * min(glint * 0.05, 0.7);
+	return colour + mix(SKY, vec3(1.0, 0.96, 0.88), min(glint * 0.1, 1.0)) * min(glint * 0.05, 0.7);
 }
 
 // Sunlight focused by the waves onto a shallow bed: bright lines where the noise crosses zero, never thinner than
@@ -161,42 +109,6 @@ vec3 clouds(vec2 m) {
 	return mix(vec3(1.0), vec3(0.66, 0.72, 0.82), seen * smoothstep(0.08, 0.42, n));
 }
 `;
-
-/** Slope variance of all the waves at their mean strength. */
-const steepness = (waves: Wave[], kind: 'oceanSlope' | 'lakeSlope') =>
-	Number(waves.reduce((sum, w) => sum + (0.7 * w[kind]) ** 2 / 2, 0).toFixed(6));
-
-// The wave sum, unrolled with the table baked in as constants.
-export function waveSum(waves: Wave[]): string {
-	const calls = waves.map(
-		(w) =>
-			`\twave(m, vec2(${glslFloat(w.a)}, ${glslFloat(w.b)}), ${w.hertz.toFixed(6)}, ${w.wavelength.toFixed(4)}, mix(${glslFloat(w.oceanSlope)} * ${w.wavelength > 30 ? 'swell' : 'chop'}, ${glslFloat(w.lakeSlope)} * gust, lake), g, hidden);`
-	);
-	return /* glsl */ `
-void wave(vec2 m, vec2 ab, float hertz, float wavelength, float slope, inout vec2 g, inout float hidden) {
-	float seen = resolved(wavelength);
-	hidden += (1.0 - seen) * slope * slope * 0.5;
-	if (seen > 0.0) g -= (slope * seen * sin(TAU * fract(dot(ab, m * (1.0 / PERIOD)) - hertz * uTime)) / length(ab)) * ab;
-}
-
-// Surface slope at m (metres), and the slope variance of the waves too small to draw. Waves come in groups: their
-// strength swells and fades in patches that travel with them.
-vec2 waveSlope(vec2 m, float lake, float gust, out float hidden) {
-	vec2 g = vec2(0.0);
-	if (mpp > 104.0) { // even the longest swell is under 2.5 pixels: no wave to sum
-		hidden = mix(${glslFloat(steepness(waves, 'oceanSlope'))}, ${glslFloat(steepness(waves, 'lakeSlope'))}, lake);
-		return g;
-	}
-	hidden = 0.0;
-	// Crests bend and break up; straight ones cross in a weave like cloth.
-	m += 90.0 * vec2(noiseAt(m, 512.0), noiseAt(m + 77.0, 512.0)) + 16.0 * noiseAt(m, 64.0);
-	float swell = 0.45 + 1.1 * clamp(noiseAt(m - WIND * uTime * 6.0, 1024.0) + 0.5, 0.0, 1.0);
-	float chop = 0.35 * gust + 0.4 * clamp(noiseAt(m - WIND * uTime * 3.0, 128.0) + 0.6, 0.0, 1.2);
-${calls.join('\n')}
-	return g;
-}
-`;
-}
 
 const riverVertex = /* glsl */ `
 precision highp float;

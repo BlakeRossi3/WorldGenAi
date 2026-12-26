@@ -22,6 +22,8 @@ export interface Prepared {
 	near: Uint8Array<ArrayBuffer>;
 	/** Any sea or lake on the tile. */
 	water: boolean;
+	/** Any ground above water. */
+	land: boolean;
 	/** plantTrees' output, on the finest tiles. */
 	trees: Float32Array | null;
 }
@@ -60,6 +62,7 @@ export function prepare(
 		wet,
 		near,
 		water: tile.cover.some((c) => c !== 0),
+		land: tile.cover.includes(0),
 		trees: pixel < TREE_PIXEL ? plantTrees(tile, map, x * span, y * span, pixel, lines, seed) : null
 	};
 }
