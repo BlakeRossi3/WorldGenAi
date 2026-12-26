@@ -38,6 +38,7 @@ drifting with the sea's wind. Glow is a touch: lava, the sun on water, never sno
 
 Air (RENDER-018): haze thickens with distance and over low country, a clear pale blue that takes the ground's blue light first, warmer towards the sun in the
 north-west; fair-weather cloud shadows drift over views of 4 to 700 m per pixel; a blue sky from 50° of tilt.
+Mist (RENDER-031) lies on valley floors and level ground where it rains enough, in drifting banks: clear in a tilted view, a breath from above, nothing close by; never on dry country or peaks.
 
 Rule: colors are hand-tuned and stored as data. Never random.
 

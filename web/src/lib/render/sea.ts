@@ -8,6 +8,7 @@ import {
 	type Texture
 } from 'three';
 import { picture, type Easel } from './easel.ts';
+import { mistLibrary } from './mist.ts';
 import { airLibrary, type Shared } from './space.ts';
 import { library } from './water.ts';
 
@@ -136,6 +137,7 @@ uniform vec4 uPatch;
 uniform float uMpp;
 ${library}
 ${airLibrary}
+${mistLibrary}
 uniform sampler2D uSwell;
 uniform sampler2D uChop;
 
@@ -209,6 +211,7 @@ void main() {
 	foam += 1.4 * smoothstep(0.27, 0.36, crest) * (1.0 - lake);
 	foam *= paint.a;
 	if (foam > 0.0) colour = mix(colour, FOAM, 0.9 * clamp(foam * foamTexture(m), 0.0, 1.0));
+	if (lake > 0.5) colour = misty(colour, vUV, m, wet.a, 0.0);
 	outColour = vec4(air(shown(colour * clouds(m)), uMpp), 1.0) * water;
 }
 `;

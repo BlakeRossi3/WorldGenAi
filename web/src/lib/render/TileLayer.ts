@@ -332,9 +332,10 @@ export class TileLayer {
 		u.uWave.value = wrapped(tx * span, ty * span);
 		u.uFoot.value = Math.min(1, this.map.height / tileSize - ty);
 		u.uClose.value = pixel < TREE_PIXEL ? 1 : 0;
-		const { elev, wet, paint } = tile.textures;
+		const { elev, wet, near, paint } = tile.textures;
 		u.uElev.value = elev;
 		u.uWet.value = wet;
+		u.uNear.value = near;
 		u.uPaint.value = paint.textures[0];
 		u.uMatter.value = paint.textures[1] ?? null;
 		const old = tz ? this.nearest([tz - 1, tx >> 1, ty >> 1]) : undefined;

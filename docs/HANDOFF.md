@@ -13,12 +13,12 @@ of [DEVLOG](DEVLOG.md).
 - Blake prefers short answers: what to do, the commands, the result. He is often on his phone.
 
 ## Where things stand
-Engine **0.41.0**. The map is one 3D scene from the whole continent down to single trees (`#mapX,mapY,mpp,pitch,bearing`).
+Engine **0.43.0**. The map is one 3D scene from the whole continent down to single trees (`#mapX,mapY,mpp,pitch,bearing`).
 - **Land**: plates and uplift → coarse mesh; `TerrainDetail` adds the relief water leaves, at ~2 km, ~700 m and ~140 m (WG-035,
   D-051), then small noise close up. `.Drainage.cs` wears the land, `.Ground.cs` gives height and slope at a point, `.Tiles.cs`
   makes tiles.
 - **Look**: `web/src/lib/render/`: `ground.ts` and `rock.ts` colour the land, `sea.ts` and `water.ts` the water, `trees.ts` and
-  `vegetation.ts` the woods, `space.ts` haze and sky, `TileLayer.ts` and `prepare.ts` load tiles (in a worker).
+  `vegetation.ts` the woods, `space.ts` light, haze and sky, `volcanoes.ts` lava and smoke, `glow.ts` the glow (D-055), `mist.ts` mist, `TileLayer.ts` and `prepare.ts` load tiles (in a worker).
 - Never measured on a real phone or graphics card since the 3D map came (PERF-004): Blake's `?fps` readings decide what to speed up.
 
 ## Open decisions for Blake (ask, don't assume)
@@ -77,6 +77,7 @@ Map units: 1 unit = 1.25 km.
 - Some generated names read oddly ("Uych Mountains", "Schugpazh Peaks"); the rules in `NamingLanguage.Allowed` can be tightened. It shows more now that waters have names too.
 - A few pools behind the shore are still drawn as sea: those behind bars thinner than the ~375 m grid the sea is traced on (D-052).
 - Worlds without a 12-cell mountain area (e.g. seed 10) have no range names.
+- How high ground stands above its river (`Hand`) jumps where the river's valley ends on flat land; anything drawn from it can show that edge (mist did).
 - The limit of the spur test (1.15) is close to what the terrain scores (1.16); ground without spurs has 1.11.
 
 ## Next (proposed to Blake)

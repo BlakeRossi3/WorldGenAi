@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, GLSL3, RawShaderMaterial } from 'three';
+import { mistLibrary } from './mist.ts';
 import { airLibrary, heightLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
 
 /**
@@ -163,6 +164,10 @@ uniform float uMpp;
 out vec4 outColour;
 ${library}
 ${airLibrary}
+${mistLibrary}
+uniform sampler2D uWet;
+uniform vec2 uWave;
+uniform vec4 uPatch;
 
 // Water's edge antialiased over ~1.5 screen pixels (in units of across), and the fade into the sea or lake at the mouth.
 float edgeWidth() {
@@ -278,6 +283,7 @@ void main() {
 	colour = mix(colour, gravel, dry);
 	float water = 1.0 - smoothstep(1.0 - edgeWidth(), 1.0, abs(across));
 	water *= 1.0 - dry * smoothstep(0.55, 0.95, a + 0.5 * uneven);
+	colour = misty(colour, vUV, uWave + vUV * 256.0 * uPatch.w, texture(uWet, vUV).a, 0.0);
 	outColour = vec4(air(shown(colour), uMpp), 1.0) * water * mouth();
 }
 `;

@@ -956,3 +956,16 @@ of glow spills from lava and from the sun on water. A volcano that is its range'
 ![Mount Islos and others](devlog/2026-12-26-volcanoes.jpg)
 
 Speed in the software renderer: no measurable difference in ordinary views; the glow, forced on, adds up to 12 ms to a 175 ms frame.
+
+## 2026-12-26 (session 7) — Mist
+
+**Mist (RENDER-031)**: it lies up to 200 m deep over brooks and on level ground, in banks that drift with the wind, where more than ~400 mm of rain falls a year. The amount in the way grows as the view tilts. Rivers and
+lakes lie under it too. Close by there is none, so drawn trees never stand out of it. First tries: height above the brook alone gave thin veins in the mountains and, on plains, a hard edge
+where a river's valley ends; the rain limit began at 80 mm, which put mist over dry country. Each tile now keeps its drainage picture on the graphics card (256 KB a tile).
+
+![A forest valley, plains, a lake country and rainforest](devlog/2026-12-26-mist.jpg)
+
+Speed in the software renderer: about 5% more a frame in tilted views.
+
+**Not checked**: a real phone or graphics card; everything in this session was seen on a software renderer. The glow is the first thing to go if a device falls behind, then sharpness.
+**Next**: PERF-004 (Blake's `?fps` readings, now with more to draw); CLIM-003 seasonal weather; names that read better.

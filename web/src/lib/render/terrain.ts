@@ -12,6 +12,7 @@ import {
 } from 'three';
 import { BORDER } from '#lib/data/tiles.ts';
 import { material } from './easel.ts';
+import { mistLibrary } from './mist.ts';
 import type { Prepared } from './prepare.ts';
 import { cellLibrary, rockLibrary } from './rock.ts';
 import { seaFragment } from './sea.ts';
@@ -77,6 +78,7 @@ ${library}
 ${cellLibrary()}
 ${lavaLibrary}
 ${airLibrary}
+${mistLibrary}
 ${treeLibrary}
 ${rockLibrary}
 
@@ -189,7 +191,7 @@ void main() {
 	}
 	vec2 fire = uPatch.xy + (vUV - uRect.xy) * 256.0 * uPatch.w - uFire.xy;
 	if (uFire.z > 0.0 && dot(fire, fire) < 4e6) c = burnt(c, fire);
-	c *= clouds(w);
+	c = misty(c, vUV, w, wet.a, length(vRise)) * clouds(w);
 	outColour = vec4(air(shown(c), uMpp), 1.0);
 }
 `;
@@ -200,6 +202,7 @@ export const patchUniforms = (shared: Shared) => ({
 	uElev: { value: null as DataTexture | null },
 	uElevOld: { value: null as DataTexture | null },
 	uWet: { value: null as DataTexture | null },
+	uNear: { value: null as DataTexture | null },
 	uPaint: { value: null as unknown },
 	uPaintOld: { value: null as unknown },
 	uMatter: { value: null as unknown },
@@ -228,7 +231,6 @@ export const patchMaterials = (uniforms: ReturnType<typeof patchUniforms>) =>
 export interface TileTextures {
 	elev: DataTexture;
 	wet: DataTexture;
-	/** Only for painting: dropped from the graphics card once that is done. */
 	near: DataTexture;
 	/** Colour, and on the finest tiles what the ground is made of (rock, stones, snow) and its share of the sun. */
 	paint: WebGLRenderTarget;

@@ -79,7 +79,7 @@ Look:
 - [x] RENDER-029 Surfaces and light — AC: rock and ground close up are lit by how they lie, not by painted light and dark; snow, wet sand, rock and water each shine their own way, mirroring our sky; bright things roll off to white, never clip (D-054). *Done 2026-12-26.*
 - [x] WG-038 Volcanoes with craters — AC: every volcano is a steep cone with a crater, gullied flanks and no spoked wheel; its foot joins the worn land around it. *Done 2026-12-26 (engine 0.43.0).*
 - [x] RENDER-030 Living volcanoes — AC: active volcanoes have a glowing crater and smoke that drifts; a touch of glow around very bright things; sleeping ones have neither; steps down when frames are slow. *Done 2026-12-26 (D-055).*
-- [ ] RENDER-031 Mist in the valleys — AC: thin mist lies low in valleys, clearest in the tilted view; peaks stand clear of it; no visible cost.
+- [x] RENDER-031 Mist in the valleys — AC: thin mist lies low in valleys, clearest in the tilted view; peaks stand clear of it; no visible cost. *Done 2026-12-26.*
 
 ### Mesh
 - [x] GEO-001 Boundary points + Lloyd relaxation — AC: optional ring of evenly spaced points just outside the map so edge cells are bounded; `relaxIterations` setting (default 1) moves interior points to Voronoi centroids; property test: min spacing ≥ 0.5r after relaxation; goldens deliberately updated (engine 0.2.0). *Done 2026-12-12 (built after GEO-002, which it depends on).*

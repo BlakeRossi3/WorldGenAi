@@ -503,7 +503,7 @@ export class Painter {
 		this.material.uniforms.uFoliage = foliage;
 	}
 
-	/** Paints tile (z, x, y) into its textures, and lets go of what only painting needs. */
+	/** Paints tile (z, x, y) into its textures. */
 	paint(textures: TileTextures, [z, x, y]: Square): void {
 		const { map } = this;
 		const size = map.width / 2 ** z;
@@ -520,7 +520,6 @@ export class Painter {
 		u.uWave.value = wrapped(...corner);
 		u.uSnowline.value = [snowline(map, y * size), snowline(map, (y + 1) * size)];
 		this.easel.paint(this.material, textures.paint);
-		textures.near.dispose();
 	}
 
 	destroy(): void {
