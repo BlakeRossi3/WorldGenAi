@@ -712,6 +712,45 @@ public class RiverValleyTests
     }
 
     [Theory]
+    [InlineData(3)]
+    [InlineData(21)]
+    public void Deserts_have_dunes_steep_in_the_lee_and_rock_walls(uint seed)
+    {
+        // At 15 m pixels (zoom 9), around 60 cells of desert plain: a tenth to three quarters of them sandy, dunes falling
+        // more steeply than they rise along the wind, and up to 5% of the rest standing in walls (WG-034).
+        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
+        GeneratedWorld world = detail.World;
+        const int Z = 9, Side = TerrainDetail.TileSize + (2 * TerrainTile.Border);
+        double size = world.Settings.Width / (1 << Z), run = 2 * size / TerrainDetail.TileSize * TerrainDetail.KilometresPerUnit * 1000;
+        int[] deserts = [.. Enumerable.Range(0, world.Mesh.SolidRegionCount).Where(r => world.Biomes[r] == Biome.Desert && world.Land.Landforms[r] == Landform.Plains)];
+        int land = 0, sandy = 0, rises = 0, falls = 0, walls = 0;
+        for (int k = 0; k < deserts.Length; k += Math.Max(1, deserts.Length / 60))
+        {
+            Vec2 at = world.Mesh.RegionPosition(deserts[k]);
+            TerrainTile tile = detail.Tile(Z, (int)(at.X / size), (int)(at.Y / size));
+            for (int p = 0; p < tile.Cover.Length; p++)
+            {
+                if (tile.Cover[p] != Water.Land)
+                {
+                    continue;
+                }
+                int n = TerrainTile.Inside(p);
+                double east = (tile.Elevation[n + 1] - tile.Elevation[n - 1]) * TerrainDetail.MetresPerElevation / run;
+                double south = (tile.Elevation[n + Side] - tile.Elevation[n - Side]) * TerrainDetail.MetresPerElevation / run;
+                double along = (east * world.Climate.Wind.X) + (south * world.Climate.Wind.Y);
+                bool sand = tile.Sand[p] > 0.5;
+                land++;
+                sandy += sand ? 1 : 0;
+                (rises, falls) = (rises + (sand && along > 0.25 ? 1 : 0), falls + (sand && along < -0.25 ? 1 : 0));
+                walls += !sand && (east * east) + (south * south) > 1 ? 1 : 0;
+            }
+        }
+        Assert.InRange((double)sandy / land, 0.1, 0.75);
+        Assert.True(falls > 2 * rises, $"{falls} steep falls, {rises} steep rises");
+        Assert.InRange((double)walls / land, 0.0005, 0.05);
+    }
+
+    [Theory]
     [InlineData(1)]
     [InlineData(42)]
     public void Ground_level_with_a_river_lies_beside_its_water(uint seed)

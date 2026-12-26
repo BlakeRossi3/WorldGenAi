@@ -62,6 +62,9 @@ public static class Biomes
     // Marsh is flat land at most this high (metres) on a river or beside a lake.
     private const double MarshHeight = 80;
 
+    /// <summary>Annual rainfall (mm) below which land is desert, at a mean temperature (°C).</summary>
+    internal static double DryLimit(double celsius) => 250 + (12 * Math.Max(0, celsius));
+
     /// <summary>A biome per mesh region: Whittaker-style from mean temperature and rainfall (drier thresholds where
     /// warmth evaporates more), with ice above the snowline, alpine on cold mountains and marsh on wet lowland.</summary>
     public static Biome[] Classify(DualMesh mesh, float[] elevation, Hydrology water, Geography land, Climate climate)
@@ -81,7 +84,7 @@ public static class Biomes
                 : land.Landforms[r] == Landform.Mountains && t < 3 ? Biome.Alpine
                 : t < -2 ? Biome.Tundra
                 : land.Landforms[r] == Landform.Plains && metres < MarshHeight && wet && rain >= 600 ? Biome.Marsh
-                : rain < 250 + (12 * warm) ? Biome.Desert
+                : rain < DryLimit(t) ? Biome.Desert
                 : rain < 500 + (25 * warm) ? (t < 18 ? Biome.Grassland : Biome.Savanna)
                 : t < 3 ? Biome.BorealForest
                 : t < 18 ? (rain >= 1700 ? Biome.TemperateRainforest : Biome.TemperateForest)

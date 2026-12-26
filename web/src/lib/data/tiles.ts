@@ -9,7 +9,7 @@ export interface TerrainTile {
 	elevation: Float32Array<ArrayBuffer>;
 	/** size² water codes (0 land, 1 ocean, 2 lake), row-major. */
 	cover: Uint8Array;
-	/** size² water depths as √(depth / 1,250 m) × 255 (0 on land). */
+	/** size² water depths as √(depth / 1,250 m) × 255; on land, how sandy it is × 255. */
 	depth: Uint8Array;
 	/** size² annual rainfall in 16 mm steps. */
 	rain: Uint8Array;

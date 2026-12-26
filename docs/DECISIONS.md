@@ -392,3 +392,10 @@ Tiles are painted from above, so in a tilted view a wall shows a few pixels of p
 takes only the broad colour from the paint there and draws rock on the wall itself, over height and east or south ("triplanar" mapping).
 The rock is tilted blocks within blocks, too dear to work out per pixel, so it is drawn once at start into a 1024 px texture that repeats, and
 read at whichever scale puts the blocks a few to a few dozen pixels across: it is as sharp at 4 m a pixel as at 40.
+
+## D-047: Desert landforms are added per pixel, and sand travels in the depth plane (2026-12-26)
+Dunes and mesas are too small for the relief grid (500 m), so `TerrainDetail.Desert` adds them to the ground when a tile is made: dunes at three sizes as
+a wave along the world's wind, warped by noise, and mesas where layered noise passes a threshold, with a wall and a talus slope as functions of
+how far past it is. Only gentle, arid country pays for it. The browser must know where the sand is, to draw it smooth and bare: the depth plane says
+nothing on land, so there it carries the share of sand, and a tile grows by nothing. Riverbeds need no new data: they are where the ground lies
+close to the brooks the engine already routes, which in a desert run dry.

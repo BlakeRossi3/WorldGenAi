@@ -16,7 +16,7 @@ export interface Prepared {
 	elevation: Float32Array<ArrayBuffer>;
 	/** Lowest and highest ground (metres) of each of the tile's CELLS × CELLS parts. */
 	ranges: Float32Array;
-	/** Per pixel: ocean, lake (255 or 0, so filtering gives smooth shores), depth, rain. */
+	/** Per pixel: ocean, lake (255 or 0, so filtering gives smooth shores), depth (on land: blown sand), rain. */
 	wet: Uint8Array<ArrayBuffer>;
 	/** Per pixel: height above drainage, distance from a river's water, shadow of the hills, sky seen. */
 	near: Uint8Array<ArrayBuffer>;

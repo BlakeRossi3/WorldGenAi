@@ -27,6 +27,9 @@ sea. Hard rock stands in walls; young, high and icy ranges are steeper, old ones
 ranges, and broke cold coasts into fjords and skerries; warm, flat coasts are smooth.
 
 ## Landforms (WG-010..012)
+Dry countries have **sand seas** with dunes as high as 120 m across the prevailing wind, **mesas** of red rock, dry riverbeds that hold
+water under their gravel (bushes mark them), and **salt pans**. A great river through one is a green ribbon.
+
 Every world has **mountains**; many have **plateaus** (flat high tablelands with steep
 escarpments: natural fortresses); some have **volcanoes** (active or dormant; most common in archipelagos); warm
 shallow seas have **coral reefs** (rich fishing, dangerous for ships). Weather follows from latitude, elevation, wind

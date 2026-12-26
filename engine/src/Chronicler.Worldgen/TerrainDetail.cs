@@ -17,7 +17,8 @@ namespace Chronicler.Worldgen;
 /// <see cref="BankReach"/>); interior pixels.</param>
 /// <param name="Shadow">Share of the sun that hills and mountains hide, 0 to 1; interior pixels (RENDER-021).</param>
 /// <param name="Sky">Share of the sky seen from the ground, 1 in the open; interior pixels (RENDER-022).</param>
-public sealed record TerrainTile(float[] Elevation, float[] Depth, Water[] Cover, float[] Rain, float[] Hand, float[] Bank, float[] Shadow, float[] Sky)
+/// <param name="Sand">How deep the land lies under blown sand, 0 to 1; interior pixels (WG-034).</param>
+public sealed record TerrainTile(float[] Elevation, float[] Depth, Water[] Cover, float[] Rain, float[] Hand, float[] Bank, float[] Shadow, float[] Sky, float[] Sand)
 {
     /// <summary>Pixels of <see cref="Elevation"/> beyond each edge of the tile.</summary>
     public const int Border = 8;
@@ -95,6 +96,7 @@ public sealed class TerrainDetail
     private const double LevelGround = 0.004; // slope of the mesh's surface below which relief fades, elevation per map unit (~1°)
     private const double FjordTemperature = 11, FjordDepth = 2.5; // °C at sea level below which ice shaped the coast; how much deeper it dug
     private const int FjordSteps = 64; // relief grid nodes a fjord reaches inland (~30 km)
+    private static readonly (double Spacing, double Height)[] Dunes = [(1.1, 120), (0.17, 13), (0.03, 1.5)]; // map units, metres
     private const double LowGround = 350 / MetresPerElevation;
     private const double ValleyWidening = 90, GorgeWall = 0.04; // map units of valley side per elevation unit it climbs, up to walls of ~200 m, higher ones being steeper
 
@@ -674,7 +676,7 @@ public sealed class TerrainDetail
         const int N = TileSize + (2 * TerrainTile.Border), End = TileSize + TerrainTile.Border;
         float[] elevation = new float[N * N], depth = new float[N * N];
         var cover = new Water[TileSize * TileSize];
-        float[] rain = new float[TileSize * TileSize], hand = new float[TileSize * TileSize], bank = new float[TileSize * TileSize];
+        float[] rain = new float[TileSize * TileSize], hand = new float[TileSize * TileSize], bank = new float[TileSize * TileSize], sand = new float[TileSize * TileSize];
 
         // Octaves wider than 64 pixels vary slowly: they are summed on a lattice every Lattice pixels and read back
         // bicubically, so only the finest few are summed per pixel. Lattice nodes sit at whole multiples of Lattice in
@@ -716,7 +718,8 @@ public sealed class TerrainDetail
                 }
                 double px = (x * size) + ((i + 0.5) * pixel), py = (y * size) + ((j + 0.5) * pixel);
                 Relief ground = Base(px, py);
-                (float e, float d, Water w, double drain, double edge) = Sample(px, py, ground.H + Detail(px, py, ground, detail, smooth, octaves).H);
+                (double desert, double sandy) = Desert(px, py, ground, r, 2 * pixel);
+                (float e, float d, Water w, double drain, double edge) = Sample(px, py, ground.H + Detail(px, py, ground, detail, smooth, octaves).H + desert);
                 surface[((j + ShadowSteps) * Wide) + i + ShadowSteps] = e + d;
                 if (i < -TerrainTile.Border || j < -TerrainTile.Border)
                 {
@@ -732,11 +735,12 @@ public sealed class TerrainDetail
                     double brook = w == Water.Land && ground.Brook < 255 ? 1 + Math.Max(0, ground.Brook) + Math.Max(0, (500 - r) / 20) : double.PositiveInfinity;
                     hand[p] = (float)Math.Min(brook, drain < 0 ? double.PositiveInfinity : Math.Max(0, e - drain) * MetresPerElevation);
                     bank[p] = (float)(edge * MetresPerUnit);
+                    sand[p] = (float)sandy * Math.Clamp((hand[p] - 5) / 15, 0, 1);
                 }
             }
         }
         (float[] shadow, float[] sky) = Daylight(surface, Wide, x, y, pixel);
-        return new TerrainTile(elevation, depth, cover, rain, hand, bank, shadow, sky);
+        return new TerrainTile(elevation, depth, cover, rain, hand, bank, shadow, sky, sand);
     }
 
     // A position on the zoom's global pixel grid as the node before it, every `spacing` pixels, and how far on it is.
@@ -983,7 +987,51 @@ public sealed class TerrainDetail
     private double Ground(double x, double y, double minWavelength)
     {
         Relief ground = Base(x, y);
-        return ground.H + Detail(x, y, ground, default, 0, Octaves(minWavelength)).H;
+        return ground.H + Detail(x, y, ground, default, 0, Octaves(minWavelength)).H + Desert(x, y, ground, Smooth(_rain, x, y).H, minWavelength).Rise;
+    }
+
+    // What a desert adds to the ground (WG-034), and how sandy it is there: on its gentle country, away from the shore, wind has
+    // heaped dunes in some regions, and in others hard beds of rock stand as mesas over the plain the rest has worn down to.
+    private (double Rise, double Sand) Desert(double x, double y, Relief ground, double rain, double minWavelength)
+    {
+        double metres = (ground.H - Heightmap.SeaLevel) * MetresPerElevation;
+        if (rain > 600 || metres < 10)
+        {
+            return (0, 0);
+        }
+        double celsius = World.Climate.AtSeaLevel(Math.Clamp(y / World.Settings.Height, 0, 1)) - (0.0065 * metres);
+        double arid = Math.Clamp(4 * (0.95 - (rain / Biomes.DryLimit(celsius))), 0, 1);
+        double gentle = 1 - Ease((Math.Sqrt(Square(ground.X) + Square(ground.Y)) - 0.01) / 0.03);
+        double here = arid * gentle * Math.Min(1, (metres - 10) / 40);
+        if (here == 0)
+        {
+            return (0, 0);
+        }
+        double region = _noise.Sample((x / 45) + 27.4, (y / 45) - 3.8), rise = 0, sand = here * Ease((region + 0.1) / 0.2);
+        if (sand > 0)
+        {
+            foreach ((double spacing, double height) in Dunes)
+            {
+                rise += spacing > 2 * minWavelength ? sand * height * Dune(x / spacing, y / spacing) : 0;
+            }
+        }
+        double beds = region < -0.1 ? _noise.Fractal((x / 9) - 71.2, (y / 9) + 33.6, 7) - (0.4 * (1 - (here * Ease((-0.1 - region) / 0.2)))) : 0;
+        return ((rise + Mesa(beds - 0.1, 130) + Mesa(beds - 0.32, 90)) / MetresPerElevation, sand);
+
+        // Rock that stands `height` metres where `inside` is positive, over a wall and the slope of what fell from it.
+        static double Mesa(double inside, double height) =>
+            height * ((0.35 * Square(Math.Clamp(1 + (inside / 0.06), 0, 1))) + (0.65 * Ease(inside / 0.012)));
+    }
+
+    // Dunes one apart, 0 to 1 high: long crests across the wind that bend and fork, rising gently from windward and falling
+    // off steeply in the lee.
+    private double Dune(double x, double y)
+    {
+        Vec2 wind = World.Climate.Wind;
+        double along = (x * wind.X) + (y * wind.Y) + (0.75 * _noise.Sample((x / 3.4) + 5.1, (y / 3.4) + 7.7)) + (0.1 * _noise.Sample(x - 9.4, y + 2.2));
+        double phase = along - Math.Floor(along), lee = 0.7;
+        double profile = phase < lee ? Ease(phase / lee) : Square((1 - phase) / (1 - lee));
+        return profile * Math.Clamp(0.65 + (0.6 * _noise.Sample((x / 5.3) - 15.3, (y / 5.3) + 41.9)), 0.3, 1);
     }
 
     // How jagged the mountains at (x, y) are, 0 (old and worn round) to 1 (horns and knife edges), in regions of ~100 km,

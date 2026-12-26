@@ -837,3 +837,9 @@ leaves them. Scree gathers in the hollows under crags instead of lying everywher
 rock is drawn on the wall itself, angular blocks within blocks, at every distance.
 - Cost: walls add about half to a frame in software drawing; elsewhere nothing. On a real GPU it is one to three texture reads.
 - The gallery now fails when a shader doesn't compile: the map would just stay empty, and no other check would notice.
+
+**Deserts (WG-034, D-047, engine 0.36.0)**: they were flat tan ground, 10 to 20% of the land in many worlds. Now wind heaps sand into long dunes with steep lee
+sides, in some regions; in others red rock stands in mesas. Dry riverbeds run through both, lined with bushes, and basins below the sea's
+level, which were painted as beaches, are salt pans.
+- About a tenth of a desert is sand sea, the rest stony plain, as on Earth, where it is about a fifth.
+- New test: dunes fall more steeply than they rise along the wind, and a small share of the ground stands in walls.

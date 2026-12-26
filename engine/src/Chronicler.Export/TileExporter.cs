@@ -9,7 +9,7 @@ namespace Chronicler.Export;
 /// plane below it, D-032) as 14-bit levels over the tile's own range,
 /// each stored as its difference from the prediction left + up − up-left (left on the top row, up in the left column,
 /// 0 first), an int16 split into a plane of low bytes and then one of high bytes; then seven planes of
-/// <c>TileSize²</c> bytes: water cover (0 land, 1 ocean, 2 lake), √(water depth / 1,250 m) × 255, rainfall in 16 mm
+/// <c>TileSize²</c> bytes: water cover (0 land, 1 ocean, 2 lake), √(water depth / 1,250 m) × 255 (on land, how sandy it is × 255), rainfall in 16 mm
 /// steps, height above the nearest drainage in metres, distance from a river's water in decimetres (255 beyond
 /// 25 m), each capped at 255 (D-022), and the shares of the sun that hills hide and of the sky seen × 255 (D-040, D-044). Scaling per tile keeps steps far below a pixel: close up a tile spans metres,
 /// not the whole 5 km relief; 14 bits keep the light on smooth snow free of steps, and the predicted differences
@@ -46,7 +46,7 @@ public static class TileExporter
         {
             double depth = tile.Depth[TerrainTile.Inside(i, size)] * TerrainDetail.MetresPerElevation;
             bytes[offset + i] = (byte)tile.Cover[i];
-            bytes[offset + plane + i] = Byte(Math.Sqrt(Math.Min(depth, 1250) / 1250) * 255);
+            bytes[offset + plane + i] = Byte((tile.Cover[i] == Water.Land ? tile.Sand[i] : Math.Sqrt(Math.Min(depth, 1250) / 1250)) * 255);
             // Rain in 16 mm steps, dithered over each 2×2 block, so the block's mean keeps 4 mm (the shader reads it there).
             double dither = ((i / size) % 2 == 0 ? (i % 2 == 0 ? 0.125 : 0.625) : (i % 2 == 0 ? 0.875 : 0.375)) - 0.5;
             bytes[offset + (2 * plane) + i] = Byte(Math.Max(0, (tile.Rain[i] / 16) + dither));

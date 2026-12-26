@@ -54,6 +54,8 @@ Self-hosted through Fontsource npm packages (no third-party font CDN at runtime)
   faint wrack line on beaches.
 - Woods follow the land (RENDER-023): dense and dark along brooks, thinner and yellower on dry spurs, opening into meadows with ragged
   edges. No round clearings, no even carpets.
+- Deserts (WG-034): sand from pale gold to orange by region, its dust tinting the plains around; long dunes across the wind, smooth, no grain
+  but light; red rock walls; pale washes lined with olive bushes; white salt in basins without water.
 - On wide views low hills are drawn less steep than mountains, so the ranges lead.
 - Mountains are clean faces that meet in ridges (WG-031), with rock walls where the stone is hard: accents, about a twentieth
   of the ground. No parallel ledges, no net of fine gullies: a pattern repeated at every size reads as worms.

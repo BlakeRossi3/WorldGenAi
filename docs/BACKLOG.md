@@ -64,7 +64,7 @@ Look:
 - [x] WG-032 Lowlands shaped by water — AC: plains have low valleys, hills and wooded brooks (D-045); no lowland flooded by it; drowned fjords without a dike of islets.
 - [x] WG-033 Mountains, round two — AC: rock on walls not stretched when tilted; scree aprons under them; trough valleys where ice was.
 - [x] RENDER-023 Woods that follow the land — AC: no round clearings; edges follow streams, slope, wetness and aspect.
-- [ ] WG-034 Deserts with shape — AC: dunes, mesas, dry riverbeds, salt pans, each where they belong.
+- [x] WG-034 Deserts with shape — AC: dunes, mesas, dry riverbeds, salt pans, each where they belong.
 - [ ] RENDER-024 Sea and shore — AC: waves without a weave; beaches where the coast is low; no hard cyan outline.
 - [ ] PERF-005 Leaner and faster — AC: setup, tiles, paint and frames profiled; the dearest cut; whole-repo trim.
 

@@ -48,6 +48,10 @@ const colours = Object.entries({
 	TUNDRA: 0x8a8a6c,
 	DESERT0: 0xcdb489, // sand, stony ground
 	DESERT1: 0xb99d78,
+	DUNE0: 0xdcc08c,
+	DUNE1: 0xc99865,
+	REDROCK: 0xa9694a,
+	SALT: 0xe8e2d6,
 	STRAW0: 0xa59d6c, // cool steppe, warm savanna
 	STRAW1: 0xbca86c,
 	LUSH0: 0x6a874c, // cool meadow, tropical grass
@@ -62,6 +66,7 @@ const colours = Object.entries({
 	FOREST1: 0x384f28,
 	FOREST2: 0x2f4c23,
 	FOREST3: 0x4e5230,
+	BUSH: 0x72714c,
 	CORAL0: 0x8d7b5b,
 	CORAL1: 0x5f8a7d,
 	CORAL2: 0xb08a7e,
@@ -126,7 +131,7 @@ in vec2 vUV;
 layout(location = 0) out vec4 outColour;
 layout(location = 1) out vec4 outMatter;
 uniform sampler2D uElev; // heights, metres, border included; over water, its surface
-uniform sampler2D uWet;  // r ocean, g lake (0 or 1), b sqrt(depth / 1250 m), a rain / 16 mm
+uniform sampler2D uWet;  // r ocean, g lake (0 or 1), b sqrt(depth / 1250 m) (on land: blown sand), a rain / 16 mm
 uniform sampler2D uNear; // r metres above drainage, g decimetres from a river's water (255: far), b shadow of the hills, a sky seen
 uniform float uPixel;    // metres per height sample
 uniform float uTrees;    // 1 on tiles that draw trees
@@ -200,6 +205,9 @@ struct Ground {
 	float water;  // 0 land .. 1 sea or lake, smooth across the shore
 	float lake;   // share of the water that is lake
 	float depth;  // m
+	float sand;   // share of the ground under blown sand
+	float arid;   // 0 where grass grows .. 1 desert
+	float wash;   // m above the dry bed of its brook, in a desert
 };
 
 // Relief is drawn stronger as pixels grow (1x to 15 m a pixel, 6x from 540), so ranges read from afar.
@@ -212,6 +220,8 @@ float dip(vec2 uv, float h, float reach) {
 	vec2 d = vec2(reach / 256.0, 0.0);
 	return (0.25 * (height(uv + d) + height(uv - d) + height(uv + d.yx) + height(uv - d.yx)) - h) / (reach * uPixel);
 }
+
+float dryLimit(float t) { return 250.0 + 12.0 * max(0.0, t); }
 
 Ground ground() {
 	Ground g;
@@ -242,10 +252,12 @@ Ground ground() {
 	g.water = smoothstep(0.3, 0.7, wet.r + wet.g);
 	g.lake = wet.g / max(wet.r + wet.g, 0.001);
 	g.depth = wet.b * wet.b * 1250.0;
+	g.sand = wet.b * (1.0 - g.water);
+	g.arid = sat(4.0 * (0.95 - g.rain / dryLimit(g.t)));
+	g.wash = g.arid > 0.0 ? g.hand - 1.0 - max(0.0, (500.0 - g.rain) / 20.0) : 1e9;
 	return g;
 }
 
-float dryLimit(float t) { return 250.0 + 12.0 * max(0.0, t); }
 float grassLimit(float t) { return 500.0 + 25.0 * max(0.0, t); }
 float riparian(Ground g) { return max(1.0 - sm((g.hand - 1.0) / 5.0), 1.0 - sm((g.bank - 4.0) / 16.0)); }
 float marsh(Ground g) {
@@ -269,6 +281,7 @@ float canopy(Ground g, bool beach, float mangal) {
 		: open + (1.0 - open) * sm((g.rain - grass) / (0.4 * grass));
 	// Thinner on wide views, where a line of trees narrower than a pixel would look like a dark worm.
 	c = max(max(c, 0.85 * riparian(g) * (1.0 - 0.65 * smoothstep(40.0, 160.0, mpp))), mangal);
+	c = max(c, 0.24 * g.arid * sat(g.metres) * (1.0 - sm((g.wash - 1.0) / 5.0))) * (1.0 - g.sand);
 	c += 1.2 * c * (1.0 - c) * clamp(2.0 * g.grad.y, -0.5, 0.5);
 	c *= 1.0 - 0.6 * marsh(g) * (1.0 - mangal);
 	return c * sm((g.t - 1.0) / 3.0) * (1.0 - sm((g.slope - 0.7) / 0.7)) * (1.0 - sm(g.snow / 0.3));
@@ -295,9 +308,20 @@ vec3 grassland(Ground g, out float bare) {
 	float rain = g.rain * (1.0 + 0.35 * mosaic(g.m, 60000.0, 40) + 0.4 * g.hollow);
 	vec3 straw = mix(STRAW0, STRAW1, warm);
 	vec3 c = rain < dry
-		? mix(mix(DESERT0, DESERT1, sat(0.5 + 0.7 * mosaic(g.m, 9000.0, 3))), straw, sat((rain - 0.6 * dry) / (0.4 * dry)))
+		? mix(mix(DESERT0, DESERT1, sat(0.5 + 0.5 * mosaic(g.m, 30000.0, 3))), straw, sat((rain - 0.6 * dry) / (0.4 * dry)))
 		: mix(straw, mix(LUSH0, LUSH1, warm), pow(sat((rain - dry) / (1.6 * grass - dry)), 1.2));
 	c = mix(c, LUSH1, 0.4 * riparian(g));
+	if (g.arid > 0.0) {
+		// Deserts (WG-034): dunes, stony plains, the pale gravel of dry riverbeds, and salt where their water dries up.
+		// Its dust colours the country around.
+		vec3 dune = mix(DUNE0, DUNE1, smoothstep(0.35, 0.7, vnoise(g.m / 150000.0, 45)));
+		c = mix(c, dune, max(0.4 * g.arid, g.sand));
+		float wash = g.wash + 1.5 * mosaic(g.m, 400.0, 46);
+		c = mix(c, vec3(0.82, 0.73, 0.57), 0.7 * g.arid * (1.0 - sm((wash - 1.0) / 2.5)));
+		float pan = (1.0 - sm((g.slope - 0.006) / 0.01)) * (1.0 - sm((wash - 5.0) / 3.0)) * sm(4.0 * mosaic(g.m, 40000.0, 47) - 0.3);
+		pan = max(pan, 1.0 - sm(0.5 * g.metres + 1.0)); // basins below the sea's level
+		c = mix(c, SALT, 0.85 * g.arid * pan);
+	}
 	c = mix(c, FEN, marsh(g));
 	// Above the treeline (RENDER-012): alpine meadow, then scree towards the snowline.
 	c = mix(TUNDRA, c, sat((g.t - 0.5 + 2.0 * mosaic(g.m, 2000.0, 60)) / 3.0));
@@ -314,6 +338,7 @@ vec3 canopyColour(Ground g) {
 	vec3 c = mix(FOREST0, FOREST1, sat((g.t - 1.0) / 6.0 + 0.4 * stand));
 	c = mix(c, FOREST2, sat((g.t - 16.0) / 5.0));
 	c = mix(c, FOREST3, sat(1.0 - (g.rain - grass) / (0.5 * grass)) * sat((g.t - 10.0) / 6.0));
+	c = mix(c, BUSH, 0.8 * g.arid * sm((g.hand - 2.0) / 6.0));
 	// Rich and dark down by the brooks, thinner and yellower up on the dry spurs.
 	c *= mix(vec3(0.9, 0.95, 1.0), vec3(1.16, 1.07, 0.92), sm((g.hand - 5.0) / 120.0));
 	return c * (1.0 + 0.32 * mosaic(g.m, 5000.0, 110)) * (1.0 + 0.2 * stand * vec3(1.0, 0.45, -0.3));
@@ -346,16 +371,16 @@ float crowns(vec2 w, inout float wood, out float kind) {
 // Land colour, unlit; what it is made of (rock, stones and sand, turf, snow) for the close-up; its texture's shading.
 vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	float mangal = mangrove(g);
-	bool beach = g.metres < 4.0 && g.hand > 4.0 && mangal < 0.5 && uPixel < 200.0;
+	bool beach = abs(g.metres - 1.5) < 2.5 && g.hand > 4.0 && mangal < 0.5 && uPixel < 200.0;
 	float t = sat((g.t + 5.0) / 30.0);
 	float bare;
 	vec3 c = grassland(g, bare);
 	if (beach) c = t < 0.6 ? mix(SAND0, SAND1, t / 0.6) : mix(SAND1, SAND2, (t - 0.6) / 0.4);
 	c = mix(c, MUD, mangal);
 	// Light and dark, warm and cool patches down to a few metres.
-	float patchy = mosaic(g.m, 700.0, 130);
+	float patchy = mosaic(g.m, 700.0, 130) * (1.0 - 0.4 * g.arid) * (1.0 - 0.7 * g.sand);
 	c *= 1.0 + (beach ? 0.06 : 0.15) * patchy;
-	if (!beach) c = mix(c, c * vec3(1.08, 1.0, 0.86), sat(mosaic(g.m + 50.0, 300.0, 150)));
+	if (!beach) c = mix(c, c * vec3(1.08, 1.0, 0.86), sat(mosaic(g.m + 50.0, 300.0, 150)) * (1.0 - g.sand));
 	// Beaches: wet sand below a wavering waterline, and a faint line of wrack where the high tide left it.
 	float lapped = 1.0 - sm((g.metres - 0.5 - 0.4 * vnoise(g.m / 30.0, 16)) / 0.3);
 	float wrack = 1.0 - sat(abs(g.metres - 1.7 - 0.5 * vnoise(g.m / 60.0, 17)) / 0.12);
@@ -368,8 +393,8 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	// Coarser samples smooth slopes away, so they count for more.
 	float steep = g.slope * (1.0 + 0.1 * log2(max(1.0, uPixel / 4.0))) + 0.22 * mosaic(g.m, 1200.0, 180) - 0.16 * g.hollow;
 	float cold = sat((4.0 - g.t) / 7.0);
-	float rock = sm((steep - 0.68 + 0.25 * cold) / 0.3) * sm((g.bank - 2.0) / 12.0); // river banks are earth
-	float scree = sm((steep - 0.42 + 0.15 * cold) / 0.25) * (1.0 - rock) * (0.35 + 0.65 * cold);
+	float rock = sm((steep - 0.68 + 0.25 * cold) / 0.3) * sm((g.bank - 2.0) / 12.0) * (1.0 - g.sand); // river banks are earth
+	float scree = sm((steep - 0.42 + 0.15 * cold) / 0.25) * (1.0 - rock) * (1.0 - g.sand) * (0.35 + 0.65 * cold);
 	// What falls off the crags gathers in the hollows at their feet.
 	scree = max(scree, (1.0 - rock) * sm(3.0 * g.hollow - 0.5) * sm((steep - 0.3 + 0.1 * cold) / 0.25) * sm((8.0 - g.t) / 6.0));
 	c = mix(c, SCREE * mix(vec3(1.0), vec3(1.05, 0.98, 0.88), patchy), scree);
@@ -379,7 +404,8 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	float beds = 0.0;
 	for (float bed = 160.0; bed > 40.0; bed *= 0.4)
 		beds += sin(6.2831853 * (g.metres / bed + 1.5 * vnoise(g.m / (12.0 * bed), 19))) * smoothstep(8.0, 20.0, bed / (mpp * max(g.slope, 0.3)));
-	stone *= 1.0 + 0.1 * beds * sat(0.2 + 2.0 * mosaic(g.m, 5000.0, 205)) + 0.35 * mosaic(g.m, 400.0, 210);
+	stone = mix(stone, REDROCK, 0.85 * g.arid * sm((g.t + 2.0) / 6.0));
+	stone *= 1.0 + 0.1 * (1.0 + g.arid) * beds * sat(0.2 + 2.0 * mosaic(g.m, 5000.0, 205)) + 0.35 * mosaic(g.m, 400.0, 210);
 	c = mix(c, stone, rock);
 	c = mix(c, c * 0.6 + TUNDRA * 0.3, 0.5 * scree * sat(mosaic(g.m, 90.0, 230)));
 
@@ -410,7 +436,7 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	// Crowns, tufts and clods too small to draw one by one: a grain that is always a few pixels across.
 	float grain = 0.0;
 	for (float w = 64.0; w >= 2.0; w *= 0.5) grain += (1.0 - smoothstep(14.0, 40.0, w / mpp)) * seenNoise(g.w + w, w);
-	shade *= 1.0 + 0.22 * (1.0 - g.snow) * grain;
+	shade *= 1.0 + 0.22 * (1.0 - g.snow) * (1.0 - 0.8 * g.sand) * grain;
 	c = mix(c, SNOW * (1.0 + 0.05 * patchy), g.snow);
 	float loose = max(beach ? 1.0 : bare, max(scree, gravel));
 	matter = vec4(rock, loose, 1.0 - max(rock, loose), g.snow) * vec4(vec3(1.0 - g.snow), 1.0);
@@ -493,7 +519,7 @@ void main() {
 	if (g.water > 0.001) c = mix(c, waterColour(g) * (1.0 - 0.3 * g.shadow), g.water);
 	// Bright snow rolls off instead of burning out.
 	c = min(c, 0.82) + 0.16 * (1.0 - exp(-max(c - 0.82, 0.0) / 0.16));
-	outColour = vec4(c, 1.0 - silty(g)); // the sea's surf, in the alpha
+	outColour = vec4(c, 1.0 - silty(g) - g.sand); // the alpha: at sea its surf, on land its share free of sand
 }
 `;
 
@@ -611,8 +637,8 @@ float facets(vec2 p, float pixel) {
 
 // Bare rock, drawn on the face itself: on level ground over east and south, on walls over height and east or south. In a
 // tilted view the paint, made from above, is stretched down the walls, so only its broad colour is taken there.
-vec3 rock(vec3 c, float bare, vec2 w) {
-	float wall = smoothstep(0.65, 0.9, length(vRise));
+vec3 rock(vec3 c, float firm, float bare, vec2 w) {
+	float wall = firm * smoothstep(0.65, 0.9, length(vRise));
 	if (vView.z < 0.96 * length(vView) && mpp < 90.0 && wall > 0.0) {
 		c = mix(c, textureLod(uPaint, vUV, 3.5).rgb, 0.9 * wall);
 		bare = max(bare, wall * (1.0 - smoothstep(0.0, 0.06, c.g - max(c.r, c.b))) * (1.0 - smoothstep(0.6, 0.8, c.b)));
@@ -631,13 +657,14 @@ vec3 rock(vec3 c, float bare, vec2 w) {
 
 void main() {
 	mpp = vMpp;
-	vec3 c = texture(uPaint, vUV).rgb;
+	vec4 paint = texture(uPaint, vUV);
+	vec3 c = paint.rgb;
 	// Beyond the drawn trees, the coarser tile's painted woods.
 	float mine = uFade * mix(1.0, treesHere(mpp), uClose);
 	if (mine < 1.0) c = mix(texture(uPaintOld, uRectOld.xy + vUV * uRectOld.z).rgb, c, mine);
 	vec2 w = uWave + vUV * 256.0 * uPatch.w;
 	vec4 matter = uClose * texture(uMatter, vUV);
-	c = rock(c, matter.r * (1.0 - smoothstep(0.7, 1.6, mpp)), w);
+	c = rock(c, paint.a, matter.r * (1.0 - smoothstep(0.7, 1.6, mpp)), w);
 	float close = uClose * (1.0 - smoothstep(0.35, 0.9, mpp));
 	if (close > 0.0) c = closeUp(c, close * matter, w);
 	c *= clouds(w);

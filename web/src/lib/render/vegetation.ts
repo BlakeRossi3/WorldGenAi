@@ -33,6 +33,8 @@ export interface Ground {
 	south: number;
 	/** Snow cover, 0–1. */
 	snow: number;
+	/** Share of the ground under blown sand. */
+	sand: number;
 }
 
 /** Crown forms the tree shader draws (trees.ts). */
@@ -98,8 +100,9 @@ function mangrove(g: Ground): number {
 	return m && m * smooth((noise(g.x / 900, g.y / 900, 7) - 0.45) / 0.15);
 }
 
-/** Sand at the water's edge (not where mangroves grow). */
-const beach = (g: Ground) => g.water === 0 && g.metres < 4 && g.hand > 4 && mangrove(g) < 0.5;
+/** Sand at the water's edge (not where mangroves grow, nor in basins below the sea's level). */
+const beach = (g: Ground) =>
+	g.water === 0 && Math.abs(g.metres - 1.5) < 2.5 && g.hand > 4 && mangrove(g) < 0.5;
 
 // Species by region, from forestry and ecology references (D-022): tall dark spires in the cold north, broad domes in
 // temperate forest, cypress, olive and stone pine where it is warm and dry, palms on warm coasts and at desert water,
@@ -354,6 +357,7 @@ function readGround(
 	g.rain = tile.rain[p] * 16;
 	g.hand = tile.hand[p] === 255 ? Infinity : tile.hand[p];
 	g.bank = tile.bank[p] === 255 ? Infinity : tile.bank[p] / 10;
+	g.sand = g.water ? 0 : tile.depth[p] / 255;
 	// Snow lies up to 500 m lower on shaded north faces, and not on cliffs.
 	g.snow =
 		clamp((g.metres - line + 150 + 500 * clamp(dy)) / 300) * (1 - clamp((g.slope - 0.8) / 0.3));
@@ -372,7 +376,8 @@ export const ground = (): Ground => ({
 	metres: 0,
 	slope: 0,
 	south: 0,
-	snow: 0
+	snow: 0,
+	sand: 0
 });
 
 /**
@@ -394,6 +399,10 @@ export function canopy(g: Ground): number {
 				: open + (1 - open) * smooth((g.rain - grass) / (0.4 * grass));
 	const mangal = mangrove(g);
 	c = Math.max(c, 0.85 * riparian(g), mangal);
+	// Bushes find water under the dry riverbeds of deserts, but not under dunes or salt.
+	const wash = g.hand - 1 - Math.max(0, (500 - g.rain) / 20);
+	const arid = clamp(4 * (0.95 - g.rain / dry));
+	c = Math.max(c, 0.24 * arid * clamp(g.metres) * (1 - smooth((wash - 1) / 5))) * (1 - g.sand);
 	c += 1.2 * c * (1 - c) * Math.min(0.5, Math.max(-0.5, 2 * g.south)); // shaded slopes keep their water
 	c *= 1 - 0.6 * marsh(g) * (1 - mangal);
 	return (
@@ -432,7 +441,9 @@ function cover(g: Ground): number {
 
 /** Share of the ground's lattice points where a boulder lies: many on scree and among crags, a few on cold open ground. */
 const boulders = (g: Ground) =>
-	(0.004 + 0.02 * smooth((4 - g.t) / 8) + 0.16 * band(g.slope, 0.35, 0.6, 0.9, 1.3)) * (1 - g.snow);
+	(0.004 + 0.02 * smooth((4 - g.t) / 8) + 0.16 * band(g.slope, 0.35, 0.6, 0.9, 1.3)) *
+	(1 - g.snow) *
+	(1 - g.sand);
 
 /** Metres between neighbouring points of the lattice trees grow on. */
 const SPACING = 3.2;
