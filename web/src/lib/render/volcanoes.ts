@@ -146,7 +146,7 @@ export class Volcanoes {
 		for (const { x, y, smoke } of this.craters) {
 			const [east, south] = [x - camera.x, y - camera.y].map((d) => d * camera.metresPerUnit);
 			const away = Math.hypot(east, south);
-			smoke.material.uniforms.uCrater.value.splice(0, 2, east, south);
+			(smoke.material.uniforms.uCrater.value as number[]).splice(0, 2, east, south);
 			smoke.visible = camera.mpp < 500 && away < 40 * camera.distance;
 			if (away < nearest) [nearest, this.shared.uFire.value] = [away, [east, south, 1]];
 		}
