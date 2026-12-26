@@ -96,6 +96,7 @@ describe('loadWorld', () => {
 		},
 		ranges: [],
 		volcanoes: [],
+		waters: [],
 		reefs: [],
 		rivers: []
 	};

@@ -74,12 +74,13 @@ Map units: 1 unit = 1.25 km.
 - typescript-eslint rejects comparing numbers with `const enum` members; use plain constants.
 
 ## Known weak spots
-- Some generated names read oddly ("Uych Mountains", "Schugpazh Peaks"); the rules in `NamingLanguage.Allowed` can be tightened.
+- Some generated names read oddly ("Uych Mountains", "Schugpazh Peaks"); the rules in `NamingLanguage.Allowed` can be tightened. It shows more now that waters have names too.
+- A few pools behind the shore are still drawn as sea: those behind bars thinner than the ~375 m grid the sea is traced on (D-052).
 - Worlds without a 12-cell mountain area (e.g. seed 10) have no range names.
 - The limit of the spur test (1.15) is close to what the terrain scores (1.16); ground without spurs has 1.11.
 
 ## Next (proposed to Blake)
 1. PERF-004: Blake's `?fps` readings on his phone.
-2. Names for seas, lakes and rivers with the same naming language (realm names wait for M3 cultures).
-3. CLIM-003 seasonal weather.
+2. CLIM-003 seasonal weather.
+3. Names that read better (see the weak spots).
 Then the hosting decision above whenever Blake wants the phone to work without the computer.

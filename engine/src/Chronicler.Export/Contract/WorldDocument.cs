@@ -17,11 +17,20 @@ public sealed record WorldDocument(
     [property: Description("Mountain ranges, largest first.")] RangeInfo[] Ranges,
     [property: Description("Volcanoes, by cell.")] VolcanoInfo[] Volcanoes,
     [property: Description("Cells holding coral reefs (warm, shallow sea near land), ascending.")] int[] Reefs,
+    [property: Description("Named bodies of water: lakes, then parts of the sea, largest first of each.")] WaterInfo[] Waters,
     [property: Description("River courses, source first.")] RiverInfo[] Rivers);
+
+/// <summary>A named body of water.</summary>
+[Description("A named body of water: a lake, or a part of the sea.")]
+public sealed record WaterInfo(
+    [property: Description("Its name, e.g. \"Gulf of Ossakar\".")] string Name,
+    [property: Description("How many cells it covers.")] int Size,
+    [property: Description("The cells of its widest part, where its name belongs, ascending.")] int[] Cells);
 
 /// <summary>A river's course.</summary>
 [Description("A river's course, as carved into the terrain tiles.")]
 public sealed record RiverInfo(
+    [property: Description("Its name, or null for a brook or an arm of a delta.")] string? Name,
     [property: Description("Flat [x, y, strength] triples. Strength is √(flux / riverFlux): 1 at a source, growing downstream; the river is min(400, 15 × strength^1.5) metres wide.")] double[] Points);
 
 /// <summary>A mountain range.</summary>
@@ -78,5 +87,5 @@ public sealed record CellMesh(
 public static class ContractInfo
 {
     /// <summary>Current version of the JSON shape. Bump on any breaking or additive change to the records.</summary>
-    public const int SchemaVersion = 14;
+    public const int SchemaVersion = 15;
 }

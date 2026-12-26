@@ -65,6 +65,7 @@ public sealed partial class TerrainDetail
                 Relief ground = near ? new Relief(v[6], v[7], v[8], v[9], v[10]) : Base(px, py, spurs);
                 (double desert, double sandy) = Desert(px, py, ground, r, 2 * pixel);
                 (float e, float d, Water w, double drain, double edge) = Sample(px, py, ground.H + Detail(px, py, ground, country, detail, smooth, octaves).H + desert);
+                (w, drain) = IsPool(px, py, w, drain, pixel) ? (Water.Lake, Heightmap.SeaLevel) : (w, drain);
                 surface[((j + ShadowSteps) * Wide) + i + ShadowSteps] = e + d;
                 if (i < -TerrainTile.Border || j < -TerrainTile.Border)
                 {
@@ -95,7 +96,7 @@ public sealed partial class TerrainDetail
         return new TerrainTile(elevation, depth, cover, rain, hand, bank, shadow, sky, sand);
     }
 
-    // The share of sea in the country some 400 m around a pixel of tile (x, y), from a grid 250 m wide (four pixels on wide
+    // The share of open sea in the country some 400 m around a pixel of tile (x, y), from a grid 250 m wide (four pixels on wide
     // views). A river's mouth counts for little.
     private Func<int, int, double> Salt(int x, int y, double pixel)
     {
@@ -107,7 +108,8 @@ public sealed partial class TerrainDetail
             double px = (((first + (n % side)) * spacing) + 0.5) * pixel, py = (((firstRow + (n / side)) * spacing) + 0.5) * pixel;
             Country country = CountryAt(px, py);
             Relief ground = Base(px, py);
-            sea[n] = Sample(px, py, ground.H + Detail(px, py, ground, country, default, 0, octaves).H).Cover == Water.Ocean;
+            (_, _, Water cover, double drain, _) = Sample(px, py, ground.H + Detail(px, py, ground, country, default, 0, octaves).H);
+            sea[n] = cover == Water.Ocean && !IsPool(px, py, cover, drain, pixel);
         }
         double Near(int column, int row)
         {

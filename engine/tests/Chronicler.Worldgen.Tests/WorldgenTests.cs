@@ -682,6 +682,67 @@ public class MountainReliefTests
     }
 }
 
+public class WatersTests
+{
+    [Fact]
+    public void The_sea_parts_where_it_narrows_into_seas_bays_and_straits()
+    {
+        // A band of land across the map, with a strait through it, widest in the middle, and a round bay in its southern coast.
+        const double Size = 1000;
+        DualMesh mesh = DualMeshBuilder.Build(BoundaryPoints.Generate(Size, Size, 14), PoissonDiscSampler.Sample(new Pcg32(1, 1), Size, Size, 14));
+        static bool Dry(Vec2 p) => p.Y is > 400 and < 700 && Math.Abs(p.X - 250) > 70 - (0.35 * Math.Abs(p.Y - 550))
+            && ((p.X - 700) * (p.X - 700)) + ((p.Y - 580) * (p.Y - 580)) > 90 * 90 && (p.Y < 580 || Math.Abs(p.X - 700) > 30);
+        Water[] cover = [.. Enumerable.Range(0, mesh.SolidRegionCount).Select(r => !mesh.IsBoundaryRegion(r) && Dry(mesh.RegionPosition(r)) ? Water.Land : Water.Ocean)];
+        int[] landmass = [.. cover.Select((c, r) => c == Water.Ocean ? -1 : mesh.RegionPosition(r).X < 250 ? 1 : 0)];
+        WaterBody[] waters = [.. Waters.Find(mesh, cover, landmass)];
+        Assert.Equal([WaterKind.Sea, WaterKind.Sea, WaterKind.Bay, WaterKind.Strait], waters.Select(w => w.Kind));
+        Assert.All(waters[2].Heart, r => Assert.InRange(mesh.RegionPosition(r).X, 600, 800));
+    }
+}
+
+public class PoolTests
+{
+    [Fact]
+    public void Water_drawn_as_open_sea_reaches_the_open_sea()
+    {
+        // Around the delta of seed 3 (62 km wide, 60 m pixels): sea that does not reach the edge of the view is a lake, or a
+        // lagoon of the delta, which drains (WG-036). Pools behind a bar thinner than the traced grid may slip through.
+        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(3)));
+        const int Z = 7, Tiles = 4, Side = Tiles * TerrainDetail.TileSize;
+        double size = detail.World.Settings.Width / (1 << Z);
+        Vec2 apex = detail.World.Deltas[0].Apex;
+        (int left, int top) = ((int)(apex.X / size) - (Tiles / 2), (int)(apex.Y / size) - (Tiles / 2));
+        bool[] sea = new bool[Side * Side], open = new bool[sea.Length];
+        for (int tile = 0; tile < Tiles * Tiles; tile++)
+        {
+            TerrainTile t = detail.Tile(Z, left + (tile % Tiles), top + (tile / Tiles));
+            for (int p = 0; p < t.Cover.Length; p++)
+            {
+                int n = (((tile / Tiles * TerrainDetail.TileSize) + (p / TerrainDetail.TileSize)) * Side) + (tile % Tiles * TerrainDetail.TileSize) + (p % TerrainDetail.TileSize);
+                (sea[n], open[n]) = (t.Cover[p] == Water.Ocean, t.Hand[p] > 50);
+            }
+        }
+        var reached = new Stack<int>(Enumerable.Range(0, sea.Length).Where(n => sea[n] && (n < Side || n >= sea.Length - Side || n % Side is 0 or Side - 1)));
+        Assert.NotEmpty(reached);
+        while (reached.TryPop(out int n))
+        {
+            if (sea[n])
+            {
+                (sea[n], open[n]) = (false, false);
+                foreach (int m in new[] { n - 1, n + 1, n - Side, n + Side })
+                {
+                    if (m >= 0 && m < sea.Length && (m % Side == n % Side || m / Side == n / Side))
+                    {
+                        reached.Push(m);
+                    }
+                }
+            }
+        }
+        int pools = open.Where((drawn, n) => drawn && sea[n]).Count();
+        Assert.True(pools < 100, $"{pools} pixels of open sea that land shuts off"); // 6,342 without IsPool
+    }
+}
+
 public class RiverValleyTests
 {
     [Theory]
@@ -845,6 +906,22 @@ public class RiverValleyTests
 
 public class RiverTests
 {
+    [Fact]
+    public void The_first_course_is_the_greatest_river_from_its_farthest_great_source()
+    {
+        GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(21));
+        Hydrology water = world.Water;
+        int[] land = [.. Enumerable.Range(0, water.Cover.Length).Where(r => water.Cover[r] == Water.Land && water.Flux[r] >= Hydrology.RiverFlux)];
+        ILookup<int, int> above = land.ToLookup(r => water.Downstream[r]);
+        int at = land.MaxBy(r => water.Flux[r]);
+        while (above[at].Any())
+        {
+            at = above[at].MaxBy(r => water.Flux[r]);
+        }
+        Vec2 source = world.Mesh.RegionPosition(at);
+        Assert.Equal((source.X, source.Y), (world.Rivers[0].Points[0], world.Rivers[0].Points[1]), (a, b) => Math.Abs(a.Item1 - b.Item1) + Math.Abs(a.Item2 - b.Item2) < 0.01);
+    }
+
     [Fact]
     public void Courses_start_at_a_source_and_their_surface_never_rises()
     {

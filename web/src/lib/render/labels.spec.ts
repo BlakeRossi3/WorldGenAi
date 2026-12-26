@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alongArc, fitArc, onScreen } from './labels.ts';
+import { alongArc, fitArc, onScreen, straightest } from './labels.ts';
 
 const line = (degrees: number, from = -50, to = 50) => {
 	const [dx, dy] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
@@ -57,5 +57,19 @@ describe('alongArc', () => {
 		const turn = spots[spots.length - 1].angle - spots[0].angle;
 		expect(Math.abs(turn)).toBeLessThanOrEqual(Math.PI / 6 + 0.02);
 		expect(Math.abs(turn)).toBeGreaterThan(Math.PI / 8);
+	});
+});
+
+describe('straightest', () => {
+	it('puts a river’s name on the stretch in view that bends least', () => {
+		const course: number[] = [];
+		for (let x = 0; x <= 600; x += 5)
+			course.push(x < 20 ? NaN : x, 300 + (x < 300 ? 25 * Math.sin(x / 12) : 0)); // winds, then runs straight
+		const arc = straightest(course, 80)!;
+		expect(arc.cx).toBeGreaterThan(300);
+		expect(arc.cy).toBeCloseTo(300);
+		expect(arc.length).toBeCloseTo(80);
+		expect(straightest(course.slice(0, 100), 80)).toBeNull(); // only the winding part
+		expect(straightest(course, 700)).toBeNull(); // longer than the river
 	});
 });

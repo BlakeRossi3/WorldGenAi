@@ -27,9 +27,11 @@ public static class Rivers
     private const double Wavelength = 12, MinWavelength = 0.7, Swing = 0.22, PointsPerWavelength = 7;
 
     /// <summary>
-    /// One course per source (a river region nothing drains into), following <see cref="Hydrology.Downstream"/> to
-    /// the middle of the sea or lake region it runs into (its water stands level from halfway there, so it meets the shore
-    /// wherever the detail draws it), or onto the river it joins. Courses are smooth curves through the cells that meander, with bends of irregular size from <paramref name="rng"/>.
+    /// One course per source (a river region nothing drains into), the greatest river first: where two meet, the one with
+    /// more water runs on and the other ends there. It follows <see cref="Hydrology.Downstream"/> to the middle of the sea
+    /// or lake region it runs into (its water stands level from halfway there, so it meets the shore wherever the detail
+    /// draws it), or onto the river it joins. Courses are smooth curves through the cells that meander, with bends of
+    /// irregular size from <paramref name="rng"/>.
     /// </summary>
     public static List<River> Trace(DualMesh mesh, Hydrology water, Pcg32 rng)
     {
@@ -39,13 +41,23 @@ public static class Rivers
         var noise = new SimplexNoise(rng);
         bool IsRiver(int r) => water.Cover[r] == Water.Land && water.Flux[r] >= Hydrology.RiverFlux && water.Downstream[r] >= 0;
         double Strength(int r) => Math.Sqrt(water.Flux[r] / Hydrology.RiverFlux);
-        bool[] fed = new bool[count];
+        int[] main = new int[count]; // the river region upstream of each that brings it the most water, or -1
+        Array.Fill(main, -1);
         for (int r = 0; r < count; r++)
         {
-            if (IsRiver(r))
+            if (IsRiver(r) && water.Downstream[r] is int d && (main[d] < 0 || water.Flux[r] > water.Flux[main[d]]))
             {
-                fed[water.Downstream[r]] = true;
+                main[d] = r;
             }
+        }
+        // How much water a source's river has where it ends, in a larger one or the sea.
+        float Greatest(int r)
+        {
+            while (water.Cover[water.Downstream[r]] == Water.Land && main[water.Downstream[r]] == r)
+            {
+                r = water.Downstream[r];
+            }
+            return water.Flux[r];
         }
 
         // Where each traced region's course passes, so a tributary ends on the meandering river it joins.
@@ -53,12 +65,8 @@ public static class Rivers
         var rivers = new List<River>();
         var path = new List<double>();
         var regions = new List<int>();
-        for (int source = 0; source < count; source++)
+        foreach (int source in Enumerable.Range(0, count).Where(r => IsRiver(r) && main[r] < 0).OrderByDescending(Greatest))
         {
-            if (!IsRiver(source) || fed[source])
-            {
-                continue;
-            }
             path.Clear();
             regions.Clear();
             for (int r = source; ; r = water.Downstream[r])

@@ -26,7 +26,8 @@ public static class WorldExporter
             [.. world.Land.Ranges.Select((r, i) => new RangeInfo(names.Ranges[i], [.. r.Regions.Select(c => c - boundary)], r.Peak - boundary, names.Peaks[i]))],
             [.. world.Volcanoes.Select((v, i) => new VolcanoInfo(names.Volcanoes[i], v.Region - boundary, v.Active))],
             [.. world.Reefs.Select(r => r - boundary)],
-            [.. world.Rivers.Select(r => new RiverInfo([.. r.Points.Where((_, i) => i % Rivers.Stride != 3)]))]);
+            [.. world.Land.Waters.Select((w, i) => new WaterInfo(names.Waters[i], w.Size, [.. w.Heart.Select(c => c - boundary)]))],
+            [.. world.Rivers.Select((river, i) => new RiverInfo(names.Rivers[i], [.. river.Points.Where((_, k) => k % Rivers.Stride != 3)]))]);
     }
 
     /// <summary>Serializes a document to compact UTF-8 JSON. Byte-identical for identical documents.</summary>

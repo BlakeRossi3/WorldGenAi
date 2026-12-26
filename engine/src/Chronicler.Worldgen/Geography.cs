@@ -30,7 +30,8 @@ public sealed record MountainRange(int[] Regions, int Peak);
 /// for ocean to the nearest land. 1 means on the coast.</param>
 /// <param name="Landforms">Plains, hills, mountains or plateau for land; water otherwise.</param>
 /// <param name="Ranges">Mountain ranges, largest first.</param>
-public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes, int[] CoastDistance, Landform[] Landforms, IReadOnlyList<MountainRange> Ranges)
+/// <param name="Waters">Lakes and the parts of the sea (see <see cref="Worldgen.Waters.Find"/>).</param>
+public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes, int[] CoastDistance, Landform[] Landforms, IReadOnlyList<MountainRange> Ranges, IReadOnlyList<WaterBody> Waters)
 {
     /// <summary>Islands smaller than this are sunk by <see cref="CleanCoast"/>.</summary>
     public const int MinIslandCells = 3;
@@ -82,7 +83,7 @@ public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes,
         int[] toLand = Distances(mesh, r => cover[r] != Water.Ocean);
         int[] coast = [.. Enumerable.Range(0, cover.Length).Select(r => cover[r] == Water.Ocean ? toLand[r] : toOcean[r])];
         Landform[] forms = Classify(mesh, elevation, cover);
-        return new Geography(landmass, [.. bySize.Select(i => sizes[i])], coast, forms, FindRanges(mesh, elevation, forms));
+        return new Geography(landmass, [.. bySize.Select(i => sizes[i])], coast, forms, FindRanges(mesh, elevation, forms), Worldgen.Waters.Find(mesh, cover, landmass));
     }
 
     private static MountainRange[] FindRanges(DualMesh mesh, float[] elevation, Landform[] forms)
@@ -192,7 +193,7 @@ public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes,
     }
 
     // Breadth-first steps from the nearest source region (0 at sources).
-    private static int[] Distances(DualMesh mesh, Func<int, bool> source)
+    internal static int[] Distances(DualMesh mesh, Func<int, bool> source)
     {
         int[] distance = new int[mesh.SolidRegionCount];
         var queue = new Queue<int>();

@@ -13,6 +13,7 @@ Overlay (names, frame, page): `web/src/app.css` and `web/src/lib/render/palette.
 | Token | Hex | Use |
 |---|---|---|
 | parchment | `#efe3c8` | page background, label halos |
+| water name / its halo | `#e4eef0` / `#1d3a4c` | names of seas, lakes and rivers |
 | ink | `#3b2f24` | text, frame |
 | ink-faded | `#8a7558` | secondary text, frames, cell outlines |
 | sea | `#c9d3c4` | the canvas around the map |
@@ -61,7 +62,8 @@ Self-hosted through Fontsource npm packages (no third-party font CDN at runtime)
   of the ground. No parallel ledges, no net of fine gullies: a pattern repeated at every size reads as worms. Shape comes from
   erosion alone (WG-035); noise only breaks up rock faces.
 - Rivers: true width close up, never thinner than about 1.4 screen pixels.
-- Labels: serif, curved along features, letter-spaced for large regions, zoom-dependent detail, collision-free.
+- Labels: serif, curved along features, letter-spaced for large regions, zoom-dependent detail, collision-free. Waters slant and are pale
+  over a dark halo; seas in capitals; a river's name lies beside its straightest stretch in view.
 - Restraint: when in doubt, remove.
 
 ## Resolved with Blake

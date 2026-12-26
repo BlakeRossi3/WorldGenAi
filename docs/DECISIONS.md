@@ -424,3 +424,13 @@ Between the 500 m relief grid and the pixels, gullies were drawn by noise; and t
 the one before it. The finest is far too much for a whole world, so it is made in blocks of ~36 km when a tile first needs one; neighbours fade into
 each other, as two blocks can settle on different, equally good valleys. A first try added all three sizes up and looked like crumpled cloth: a finer run must
 begin smooth and be given little noise of its own, or it wears that down instead of the mountain. All the noise gullies are gone.
+
+## D-052: Water that cannot reach the open sea is a lake, found block by block (2026-12-26)
+Any ground below the sea near a coast was sea, so hollows behind the shore had surf and tropical beaches. How low the land lies can't tell them from bays, so the sea is
+traced on a grid of ~375 m and what it does not reach is a lake. Tracing the whole coast would add a second or more to every world, so blocks of ~24 km are traced
+when a tile first needs them, each with 15 km around it: a pool wider than that may count as sea. A delta's lagoons drain and are calm already, so they stay as they are.
+
+## D-053: The sea is parted where it narrows (2026-12-26)
+Seas have no edges of their own, so they are found by width: cells are filled from the widest places (farthest from any shore) outwards, and where two parts meet they
+stay apart if both are clearly wider than the place between them. A part that one land folds around is a bay or gulf, one between two lands and nowhere wide is a strait, the rest are
+seas; small parts go unnamed. The name lies over the widest part.

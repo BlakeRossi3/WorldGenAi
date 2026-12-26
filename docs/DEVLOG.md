@@ -908,3 +908,15 @@ Left for later (WG-036): pools that a delta cuts off from the sea are still draw
 surf and cloud change); screenshots of six worlds from about 8 to 300 m/px.
 **Not checked**: a real phone or graphics card. Everything here was seen on a software renderer, so frame rates are unknown (PERF-004).
 **Next**: PERF-004 (Blake's `?fps` readings); names for seas, lakes and rivers; CLIM-003 seasonal weather.
+
+## 2026-12-26 (session 6) — Pools and names of waters
+
+**Pools (WG-036, D-052, engine 0.42.0)**: hollows behind the shore that lie below the sea were drawn as sea, with surf and white beaches in the middle of plains. Water
+that cannot reach the open sea is now a lake. In 39 windows of 62 km on the coasts of seven worlds, such false sea fell from about 350 to 20 km²; what is left lies behind bars
+thinner than the ~375 m grid. Tiles take as long to make as before.
+
+**Names of waters (WG-037, contract v15)**: `Waters` finds the lakes and parts the sea into seas, gulfs, bays and straits; `Placenames` names them and the larger rivers in
+the world's language, after the names it gave before, so ranges, summits and volcanoes keep theirs. A river's course now follows the branch with the most water, so the name belongs
+to the greater river where two meet; the bends of the rivers moved a little for it. On the map waters are pale and slanting over a dark halo, seas in spaced capitals. A river's
+name lies beside it where it runs straightest in view. The names take about 4 ms of a frame while the view moves (software renderer, phone-sized page), most of it
+writing letters. Stamping letters from a cache saved only a fifth of that and was left out.

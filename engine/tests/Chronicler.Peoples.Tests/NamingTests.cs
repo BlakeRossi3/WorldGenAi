@@ -31,16 +31,19 @@ public class NamingTests
     }
 
     [Fact]
-    public void Every_range_summit_and_volcano_gets_its_own_name()
+    public void Every_great_feature_gets_its_own_name()
     {
         GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(5));
         Placenames names = Placenames.Name(world);
         Assert.Equal(world.Land.Ranges.Count, names.Ranges.Count);
         Assert.Equal(world.Land.Ranges.Count, names.Peaks.Count);
         Assert.Equal(world.Volcanoes.Count, names.Volcanoes.Count);
-        string[] all = [.. names.Ranges, .. names.Peaks, .. names.Volcanoes];
-        Assert.Equal(all.Length, all.Distinct().Count());
-        Placenames again = Placenames.Name(world);
-        Assert.Equal<string>(all, [.. again.Ranges, .. again.Peaks, .. again.Volcanoes]);
+        Assert.Equal(world.Land.Waters.Count, names.Waters.Count);
+        Assert.Equal(world.Rivers.Count, names.Rivers.Count);
+        Assert.Contains(names.Rivers, name => name is null); // brooks
+        static string[] All(Placenames n) => [.. n.Ranges, .. n.Peaks, .. n.Volcanoes, .. n.Waters, .. n.Rivers.OfType<string>()];
+        Assert.True(All(names).Length > (world.Land.Ranges.Count * 2) + world.Volcanoes.Count + world.Land.Waters.Count, "no river is named");
+        Assert.Equal(All(names).Length, All(names).Distinct().Count());
+        Assert.Equal<string>(All(names), All(Placenames.Name(world)));
     }
 }

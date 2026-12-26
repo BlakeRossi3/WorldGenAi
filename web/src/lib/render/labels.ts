@@ -20,6 +20,7 @@ export interface Arc {
 
 /** Labels slope at most this much (radians), so they stay readable. */
 const STEEPEST = Math.PI / 4.5;
+const STEEPEST_RIVER = Math.PI / 2.6; // rivers' names keep to their course
 
 /** Fits an arc to points [x0, y0, ...]: their principal axis and their bend along it. */
 export function fitArc(points: ArrayLike<number>): Arc {
@@ -96,42 +97,93 @@ interface Box {
 const overlaps = (a: Box, b: Box) =>
 	a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-/** A range's name. */
-interface RangeLabel {
-	arc: Arc;
-	size: number;
-	letters: string[];
-	widths: number[];
+/** How names are written: dark over parchment on land, slanting and pale over dark on water. */
+interface Lettering {
+	ink: number;
+	halo: number;
+	italic: boolean;
+}
+const land: Lettering = { ink: atlas.ink, halo: atlas.parchment, italic: false };
+const summit: Lettering = { ...land, italic: true };
+const water: Lettering = { ink: atlas.waterName, halo: atlas.waterDeep, italic: true };
+
+/** A name written letter by letter along a line. */
+class Name {
+	readonly letters: string[];
+	private widths: number[] = [];
+
+	constructor(
+		text: string,
+		readonly size: number,
+		readonly style: Lettering
+	) {
+		this.letters = [...text];
+	}
+
+	/** The letters' widths at `size`, measured when first needed: by then the font has loaded. */
+	measured(pen: CanvasRenderingContext2D): number[] {
+		if (!this.widths.length) {
+			pen.font = font(this.size, this.style.italic);
+			this.widths = this.letters.map((c) =>
+				c === ' ' ? 0.3 * this.size : pen.measureText(c).width
+			);
+		}
+		return this.widths;
+	}
 }
 
+/** A river's strength halfway down its course. */
+const halfway = (points: number[]) => points[3 * Math.floor(points.length / 6) + 2];
+
+const sum = (values: number[]) => values.reduce((s, v) => s + v, 0);
 const css = (c: number, alpha = 1) =>
 	`rgb(${(c >> 16) & 255} ${(c >> 8) & 255} ${c & 255} / ${alpha})`;
 const font = (size: number, italic: boolean) => `${italic ? 'italic ' : ''}${size}px "EB Garamond"`;
 
 /**
- * Names on the atlas, after Imhof: ranges in spaced capitals along a gentle arc over the range, summits and volcanoes
- * in italics with their height. Drawn over the ground on a canvas of their own, upright and at a constant size however
- * the view tilts or turns; a name shows only where it fits its range and misses every name of higher rank (ranges by
- * size, then summits, then volcanoes), so detail grows as you zoom in.
+ * Names on the atlas, after Imhof: ranges and seas in spaced capitals along a gentle arc over them, lakes and rivers in
+ * italics, a river's along the straightest stretch in view, summits and volcanoes in italics with their height. Drawn
+ * over the ground on a canvas of their own, upright and at a constant size however the view tilts or turns; a name shows
+ * only where it fits its feature and misses every name of higher rank (ranges, waters and rivers by size, then summits,
+ * then volcanoes), so detail grows as you zoom in.
  */
 export class MapLabels {
 	readonly canvas = document.createElement('canvas');
 	private readonly pen = this.canvas.getContext('2d')!;
-	private readonly ranges: RangeLabel[];
+	private readonly areas: { name: Name; arc: Arc }[];
+	/** `points`: the course as flat [x, y, strength]. */
+	private readonly rivers: { name: Name; points: number[] }[];
+	private readonly metresPerUnit: number;
 	private points: { x: number; y: number; name: string; height: string }[] = [];
 	/** What the last drawing showed; the same view needs no new one. */
 	private drawn = '';
 
 	constructor(world: WorldDocument) {
 		const { mesh } = world;
+		this.metresPerUnit = world.map.kilometresPerUnit * 1000;
 		const site = (cell: number) => [mesh.sites[cell * 2], mesh.sites[cell * 2 + 1]];
 		this.canvas.style.cssText = 'position:absolute;inset:0;pointer-events:none';
-		this.ranges = world.ranges.map((range) => ({
-			arc: fitArc(range.cells.flatMap(site)),
-			size: range.cells.length >= 150 ? 17 : range.cells.length >= 40 ? 14 : 12,
-			letters: [...range.name.toUpperCase()],
-			widths: []
-		}));
+		const arcOf = (cells: number[]) => fitArc(cells.flatMap(site));
+		this.areas = [
+			...world.ranges.map(({ name, cells }) => ({
+				name: new Name(
+					name.toUpperCase(),
+					cells.length >= 150 ? 17 : cells.length >= 40 ? 14 : 12,
+					land
+				),
+				arc: arcOf(cells)
+			})),
+			...world.waters.map(({ name, size, cells }) => ({
+				name:
+					size >= 300
+						? new Name(name.toUpperCase(), size >= 1000 ? 19 : 15, water)
+						: new Name(name, size >= 40 ? 15 : 13, water),
+				arc: arcOf(cells)
+			}))
+		];
+		this.rivers = world.rivers.flatMap(({ name, points }) =>
+			name ? [{ name: new Name(name, halfway(points) >= 3 ? 15 : 13, water), points }] : []
+		);
 		const names = [...world.ranges.map((r) => r.peakName), ...world.volcanoes.map((v) => v.name)];
 		// Summits show once the engine has found them.
 		void loadSummits(world.seed).then((summits) => {
@@ -167,34 +219,64 @@ export class MapLabels {
 		const project = (px: number, py: number) =>
 			camera.project(px, py, heightAt(px, py) * camera.lift);
 
-		for (const label of this.ranges) {
-			const { size, letters } = label;
-			const arc = onScreen(label.arc, project);
+		// Writes a name along an arc if it is free: a box a letter, so a slanting name doesn't claim the whole rectangle
+		// around it.
+		const writeAlong = (name: Name, arc: Arc, widths: number[], gap: number, px: number) => {
+			const spots = alongArc(arc, widths, gap);
+			const r = px * 0.6;
+			if (
+				free(
+					...spots.map((s) => ({ left: s.x - r, top: s.y - r, right: s.x + r, bottom: s.y + r }))
+				)
+			)
+				name.letters.forEach((c, i) =>
+					this.write(c, spots[i].x, spots[i].y, px, name.style, spots[i].angle)
+				);
+		};
+
+		for (const { name, arc: ground } of this.areas) {
+			const arc = onScreen(ground, project);
 			if (!arc) continue;
-			if (!label.widths.length) {
-				this.pen.font = font(size, false);
-				label.widths = letters.map((c) => (c === ' ' ? 0.3 * size : this.pen.measureText(c).width));
-			}
-			// Shrink a long name to its range, down to 10 px, then space its letters out to 70% of the range.
-			const natural = label.widths.reduce((s, w) => s + w, 0) * 1.15;
-			const px = Math.max(10, Math.min(size, (size * arc.length * 0.9) / natural));
-			const widths = label.widths.map((w) => (w * px) / size);
-			const used = widths.reduce((s, w) => s + w, 0);
+			// Shrink a long name to its feature, down to 10 px, then space its letters out to 70% of it.
+			const natural = name.measured(this.pen);
+			const px = Math.max(
+				10,
+				Math.min(name.size, (name.size * arc.length * 0.9) / (sum(natural) * 1.15))
+			);
+			const widths = natural.map((w) => (w * px) / name.size);
+			const used = sum(widths);
 			const gap = Math.min(
 				0.8 * px,
 				Math.max(0.15 * px, (0.7 * arc.length - used) / Math.max(1, widths.length - 1))
 			);
-			if (used + gap * (widths.length - 1) >= 1.3 * arc.length) continue;
-			const spots = alongArc(arc, widths, gap);
-			// A box a letter, so a slanting name doesn't claim the whole rectangle around it.
-			const r = px * 0.6;
-			if (
-				!free(
-					...spots.map((s) => ({ left: s.x - r, top: s.y - r, right: s.x + r, bottom: s.y + r }))
-				)
-			)
-				continue;
-			letters.forEach((c, i) => this.write(c, spots[i].x, spots[i].y, px, false, spots[i].angle));
+			if (used + gap * (widths.length - 1) < 1.3 * arc.length)
+				writeAlong(name, arc, widths, gap, px);
+		}
+
+		// Rivers: beside the water, wherever in view, clear of its edges and the title bar, the course runs straightest.
+		const reach = ((camera.width + camera.height) * mpp) / this.metresPerUnit;
+		for (const { name, points } of this.rivers) {
+			const widths = name.measured(this.pen);
+			const gap = 0.1 * name.size;
+			const course: number[] = [];
+			const stride = 3 * 2 ** Math.max(0, Math.round(Math.log2(mpp / 25)));
+			for (let i = 0; i < points.length; i += stride) {
+				const at =
+					Math.hypot(points[i] - x, points[i + 1] - y) < reach && project(points[i], points[i + 1]);
+				const inView =
+					at && at[0] > 20 && at[0] < camera.width - 20 && at[1] > 80 && at[1] < camera.height - 20;
+				course.push(inView ? at[0] : NaN, inView ? at[1] : NaN);
+			}
+			const arc = straightest(course, sum(widths) + gap * widths.length);
+			if (!arc) continue;
+			const beside = 0.75 * name.size + Math.min(400, 15 * halfway(points) ** 1.5) / 2 / mpp;
+			writeAlong(
+				name,
+				{ ...arc, cx: arc.cx + arc.dy * beside, cy: arc.cy - arc.dx * beside },
+				widths,
+				gap,
+				name.size
+			);
 		}
 
 		// Summits and volcanoes: named in the clearing in front of the peak, or over it in a tilted view, else beside it.
@@ -210,29 +292,28 @@ export class MapLabels {
 				[sx - 14 - half, sy - 26]
 			].find(([cx, top]) => free({ left: cx - half, top, right: cx + half, bottom: top + 32 }));
 			if (!spot) continue;
-			this.write(name, spot[0], spot[1] + 9, 15, true);
-			this.write(height, spot[0], spot[1] + 24, 11, true, 0, atlas.inkFaded);
+			this.write(name, spot[0], spot[1] + 9, 15, summit);
+			this.write(height, spot[0], spot[1] + 24, 11, { ...summit, ink: atlas.inkFaded });
 		}
 	}
 
-	/** Writes `text` centred on (x, y), over a halo of parchment. */
+	/** Writes `text` centred on (x, y), over a halo. */
 	private write(
 		text: string,
 		x: number,
 		y: number,
 		size: number,
-		italic: boolean,
-		angle = 0,
-		colour: number = atlas.ink
+		{ ink, halo, italic }: Lettering,
+		angle = 0
 	): void {
 		const { pen } = this;
 		pen.save();
 		pen.translate(x, y);
 		pen.rotate(angle);
 		pen.font = font(size, italic);
-		pen.strokeStyle = css(atlas.parchment, 0.85);
+		pen.strokeStyle = css(halo, 0.85);
 		pen.lineWidth = size / 3.2;
-		pen.fillStyle = css(colour);
+		pen.fillStyle = css(ink);
 		pen.strokeText(text, 0, 0.33 * size);
 		pen.fillText(text, 0, 0.33 * size);
 		pen.restore();
@@ -263,4 +344,33 @@ export function onScreen(
 	// How far the middle bows out of the line between the ends, along the normal (−dy, dx).
 	const bow = -(middle[0] - (a[0] + b[0]) / 2) * dy + (middle[1] - (a[1] + b[1]) / 2) * dx;
 	return { cx: middle[0], cy: middle[1], dx, dy, k: (-4 * bow) / length ** 2, t2: 0, length };
+}
+
+/**
+ * The arc of the stretch of a course (screen points [x0, y0, ...], NaN out of view), `length` pixels long, that bends least
+ * away from an arc; null if none is long enough, or fit to write along.
+ */
+export function straightest(course: number[], length: number): Arc | null {
+	let best: Arc | null = null;
+	let least = 4; // pixels the course may stray from the name's line
+	for (let from = 0; from + 4 <= course.length; from += 2) {
+		let [to, run] = [from, 0];
+		while (run < length && to + 4 <= course.length) {
+			run += Math.hypot(course[to + 2] - course[to], course[to + 3] - course[to + 1]);
+			to += 2;
+		}
+		if (!(run >= length)) continue; // too short, or partly out of view
+		const stretch = course.slice(from, to + 2);
+		const arc = fitArc(stretch);
+		if (arc.length < 0.8 * length || Math.abs(Math.atan2(arc.dy, arc.dx)) > STEEPEST_RIVER)
+			continue;
+		let stray = 0;
+		for (let i = 0; i < stretch.length; i += 2) {
+			const [x, y] = [stretch[i] - arc.cx, stretch[i + 1] - arc.cy];
+			const [t, u] = [x * arc.dx + y * arc.dy, y * arc.dx - x * arc.dy];
+			stray = Math.max(stray, Math.abs(u - arc.k * (t * t - arc.t2)));
+		}
+		if (stray < least) [best, least] = [arc, stray];
+	}
+	return best;
 }
