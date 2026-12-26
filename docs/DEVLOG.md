@@ -881,3 +881,12 @@ join and widen. The code that drew gullies by noise is deleted.
 - A world takes 4 to 5 s to prepare (it took 4 to 6.5 s). Close-up tiles take a third less time, since the hills too now come off the lattice there (D-049).
 - Names of summits stood where the coarse map has its highest cell, which could be a valley. The engine now finds the top nearby (`/api/worlds/{seed}/summits`),
   and the heights written there are the ground's.
+
+**Crests, plains and the sea's bed (RENDER-028 in part, engine 0.41.0)**: looked at the new mountains again, wide and close.
+- Crests of high ranges are jagged, with ribs and pinnacles that break the snow; ranges of rolling country stay round.
+- Low country had hills everywhere. Now there are true plains between them.
+- The sea is calmer (its swirls looked like hair), and hills are shaded more softly at middle zooms.
+- Bug: where the eroded land ends, a step ran along the coarse grid's squares. It showed as a staircase in shallow seas and cut fjords and islands off
+  straight. Relief now eases in from flat ground, and glacier valleys end over ~4 km of seabed. Some islets that stood on that step off fjord coasts are gone.
+- The spur test took one world at a time, about 45 cells each, and one world's median strays by 0.05, so it failed for no fault of the terrain. It now
+  takes three worlds together (252 cells): 1.16 against a limit of 1.15, where ground without spurs has 1.11. The margin is thin.

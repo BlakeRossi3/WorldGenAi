@@ -100,14 +100,17 @@ public sealed partial class TerrainDetail
         double amplitude = low * 0.04 / (1 << from), wavelength = 2 * World.Settings.Spacing / (1 << from);
         (double h, double sx, double sy, _, _) = sum;
         const double Rise = MetresPerElevation / MetresPerUnit; // metres per metre in an elevation unit per map unit
-        double crags = 12 * Ease(1.6 * ((Rise * Rise * (Square(ground.X) + Square(ground.Y))) - 0.3)); // ribs and ledges on the steepest faces
+        // Ribs, ledges and pinnacles: on the steepest faces, and along the crests of high mountains, but for
+        // those of rolling country, which are round.
+        double crest = 0.8 * Ease((ground.Brook - 250) / 350) * Ease((high - 0.25) / 0.2) * Ease(1.6 - (1.8 * country.Rolling));
+        double crags = 14 * Math.Max(crest, Ease(1.6 * ((Rise * Rise * (Square(ground.X) + Square(ground.Y))) - 0.3)));
         for (int octave = from; octave < to; octave++)
         {
             double steep2 = Rise * Rise * (Square(ground.X + sx) + Square(ground.Y + sy));
             double rough = 0.25 + (octave < 7 ? 0 : 1.2 * high) + (octave is >= 2 and < 8 ? country.Rolling * (1 - high) * (octave < 5 ? 1.8 : 0.8) : 0);
             (double n, double gx, double gy) = _noise.SampleWithGradient((x / wavelength) + (octave * 31.7), (y / wavelength) - (octave * 17.3));
             double strength = amplitude * rough / (1 + (Damping * 20 * steep2));
-            if (octave >= 7 && crags > 0)
+            if (octave >= 6 && crags > 0)
             {
                 strength = n > 0 ? strength - (crags * amplitude) : strength + (crags * amplitude); // sharp where the noise crosses 0
             }

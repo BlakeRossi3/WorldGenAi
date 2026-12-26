@@ -36,7 +36,7 @@ public sealed partial class TerrainDetail
     private readonly int _reliefColumns, _reliefRows;
     private readonly float[] _relief; // hills and valleys (see DrainageRelief), on their own finer grid with the same two-node border
     private readonly float[] _brook; // per node of that grid: metres above the brook it drains to, at most NoBrook
-    private readonly byte[] _steep; // per node of that grid: how steep its faces are, SteepScale to one
+    private readonly float[] _steep; // per node of that grid: how steep its faces are, elevation per map unit
     private readonly ConcurrentDictionary<(int Column, int Row), Lazy<(float[] H, float[] Brook)?>> _spurs = new(); // blocks of finer relief, made when first seen
     private readonly double[] _segments; // valley and channel segments: ax, ay, bx, by, floor half-width, reach, surface at a, b, box x0, y0, x1, y1
     private readonly List<int>[] _buckets; // valley segments whose reach overlaps each BucketSize square

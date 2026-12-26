@@ -154,7 +154,7 @@ public sealed partial class TerrainDetail
     // one of these).
     private (float[] Shadow, float[] Sky) Daylight(double[] surface, int side, int x, int y, double pixel)
     {
-        double steeper = Math.Clamp(Math.Sqrt(pixel * MetresPerUnit / 30), 1, 6), fall = SunSlope * Math.Sqrt(2) * pixel / steeper;
+        double steeper = Math.Clamp(Math.Sqrt(pixel * MetresPerUnit / 50), 1, 6), fall = SunSlope * Math.Sqrt(2) * pixel / steeper;
         double rise = steeper * MetresPerElevation / (pixel * MetresPerUnit); // of a pixel's step per unit of elevation
         double[] line = new double[TileSize * TileSize], sky = new double[line.Length];
         static int Own(int p, int side) => (((p / TileSize) + ShadowSteps) * side) + (p % TileSize) + ShadowSteps; // the pixel in `surface`

@@ -168,7 +168,7 @@ struct Ground {
 };
 
 // Relief is drawn stronger as pixels grow (1x to 15 m a pixel, 6x from 540), so ranges read from afar.
-float exaggeration() { return clamp(sqrt(mpp / 15.0), 1.0, 6.0); }
+float exaggeration() { return clamp(sqrt(mpp / 25.0), 1.0, 6.0); }
 
 float height(vec2 uv) { return heightAt(uElev, uv); }
 
@@ -428,10 +428,10 @@ float currents(vec2 m) {
 	m += 26000.0 * (vec2(vnoise(m / 45000.0, 332), vnoise(m / 45000.0, 333)) - 0.5);
 	m += 7000.0 * (vec2(vnoise(m / 14000.0, 330), vnoise(m / 14000.0, 331)) - 0.5);
 	m = vec2(dot(m, WIND), 2.5 * dot(m, vec2(-WIND.y, WIND.x)));
-	float sum = 0.0, strength = 1.1;
+	float sum = 0.0, strength = 1.25;
 	for (float w = 18000.0; w > 40.0; w *= 0.37) {
 		sum += strength * smoothstep(3.0, 9.0, w / mpp / 2.5) * (vnoise(m / w, 300) - 0.5);
-		strength *= 0.68;
+		strength *= 0.48;
 	}
 	return clamp(sum, -1.0, 1.0);
 }

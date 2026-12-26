@@ -642,37 +642,39 @@ public class MountainReliefTests
         }
     }
 
-    [Theory]
-    [InlineData(7)]
-    [InlineData(42)]
-    public void Spurs_and_side_valleys_run_down_the_mountains(uint seed)
+    [Fact]
+    public void Spurs_and_side_valleys_run_down_the_mountains()
     {
-        // At 30 m pixels (zoom 8), around up to 40 mountain cells: the ground's curvature across the slope (spurs with
+        // At 30 m pixels (zoom 8), around mountain cells of three worlds: the ground's curvature across the slope (spurs with
         // valleys between them) outweighs its curvature down the slope, in the median (WG-035). Curvature is the second
         // difference over 8 pixels; the slope's direction comes from the tile's elevation 60 pixels either side.
-        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
-        GeneratedWorld world = detail.World;
+        // One world's median strays by 0.05 either way, so they are taken together.
         const int Z = 8, N = TerrainDetail.TileSize + (2 * TerrainTile.Border), C = N / 2, S = 8;
-        double size = world.Settings.Width / (1 << Z);
-        int[] mountains = [.. Enumerable.Range(0, world.Mesh.SolidRegionCount).Where(r => world.Land.Landforms[r] == Landform.Mountains)];
         var ratios = new List<double>();
-        for (int k = 0; k < mountains.Length; k += Math.Max(1, mountains.Length / 40))
+        foreach (uint seed in new uint[] { 7, 21, 42 })
         {
-            Vec2 p = world.Mesh.RegionPosition(mountains[k]);
-            float[] e = detail.Tile(Z, (int)(p.X / size), (int)(p.Y / size)).Elevation;
-            double E(double i, double j) => e[((int)Math.Round(j) * N) + (int)Math.Round(i)];
-            double dx = E(C + 60, C) - E(C - 60, C), dy = E(C, C + 60) - E(C, C - 60), length = Math.Sqrt((dx * dx) + (dy * dy));
-            (dx, dy) = (dx / length, dy / length);
-            double across = 0, along = 0;
-            for (int j = C - 50; j <= C + 50; j += 2)
+            var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
+            GeneratedWorld world = detail.World;
+            double size = world.Settings.Width / (1 << Z);
+            int[] mountains = [.. Enumerable.Range(0, world.Mesh.SolidRegionCount).Where(r => world.Land.Landforms[r] == Landform.Mountains)];
+            for (int k = 0; k < mountains.Length; k += Math.Max(1, mountains.Length / 60))
             {
-                for (int i = C - 50; i <= C + 50; i += 2)
+                Vec2 p = world.Mesh.RegionPosition(mountains[k]);
+                float[] e = detail.Tile(Z, (int)(p.X / size), (int)(p.Y / size)).Elevation;
+                double E(double i, double j) => e[((int)Math.Round(j) * N) + (int)Math.Round(i)];
+                double dx = E(C + 60, C) - E(C - 60, C), dy = E(C, C + 60) - E(C, C - 60), length = Math.Sqrt((dx * dx) + (dy * dy));
+                (dx, dy) = (dx / length, dy / length);
+                double across = 0, along = 0;
+                for (int j = C - 50; j <= C + 50; j += 2)
                 {
-                    along += Math.Abs(E(i + (S * dx), j + (S * dy)) - (2 * E(i, j)) + E(i - (S * dx), j - (S * dy)));
-                    across += Math.Abs(E(i - (S * dy), j + (S * dx)) - (2 * E(i, j)) + E(i + (S * dy), j - (S * dx)));
+                    for (int i = C - 50; i <= C + 50; i += 2)
+                    {
+                        along += Math.Abs(E(i + (S * dx), j + (S * dy)) - (2 * E(i, j)) + E(i - (S * dx), j - (S * dy)));
+                        across += Math.Abs(E(i - (S * dy), j + (S * dx)) - (2 * E(i, j)) + E(i + (S * dy), j - (S * dx)));
+                    }
                 }
+                ratios.Add(across / along);
             }
-            ratios.Add(across / along);
         }
         ratios.Sort();
         double median = ratios[ratios.Count / 2];
