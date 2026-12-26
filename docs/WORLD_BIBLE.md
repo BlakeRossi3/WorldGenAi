@@ -23,7 +23,8 @@ islands, middling ones and many islets, 15–40% land, as real island groups mix
 ## How the land came to be (WG-026..028)
 Each world has plates that drift. Where they close, ranges rise, or island arcs out at sea with volcanoes behind them; where
 they part, rifts open. Rivers then wear the land down over geological time, so ranges branch and valleys grade to the
-sea. Ice broke cold coasts into fjords and skerries; warm, flat coasts are smooth.
+sea. Hard beds of rock stand out as cliffs with benches above them; young, high and icy ranges are jagged, old ones worn
+round. Ice broke cold coasts into fjords and skerries; warm, flat coasts are smooth.
 
 ## Landforms (WG-010..012)
 Every world has **mountains**; many have **plateaus** (flat high tablelands with steep

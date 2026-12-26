@@ -45,6 +45,7 @@ World:
 - [x] WG-027 Rivers carve the land — AC: stream-power erosion over geological time on the mesh, so ranges branch, valleys grade to the sea, and lakes are fewer and sit where they should; generation p95 still under 200 ms (met on first rolls; 200–300 ms with rerolls).
 - [x] WG-028 Coasts by climate — AC: fjords and skerries where it is cold and steep, smooth sandy coasts where it is flat and warm (deltas: WG-029).
 - [x] WG-029 River deltas — AC: big rivers split over low fans they build out into shallow, ice-free seas; the drawn arms follow; marsh and lagoons between them (D-041).
+- [x] WG-030 Mountains with cliffs and character (Blake, 2026-12-26: "some cliffs, sharper edges, more variety", without losing the clean look) — AC: cliffs where hard rock crops out; sharp crests in some ranges, worn round ones in others; tested; reviewed near and far in several worlds (D-042).
 Speed:
 - [x] PERF-001 Resolution that adapts — AC: pixel ratio follows the measured frame time with hysteresis; full sharpness when still; `?fps` shows a meter Blake can read on his phone.
 - [x] PERF-002 Tiles prepared off the main thread — AC: decoding, height ranges and packing in a worker; no long task from an arriving tile.

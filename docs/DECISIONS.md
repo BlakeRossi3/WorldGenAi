@@ -356,3 +356,10 @@ Cells are 12 km across, too coarse for a delta's arms. `Deltas.Build` picks the 
 9 °C or warmer, since ice dug the colder coasts out), adds the arms to the world's rivers, and keeps their straight lines;
 `TerrainDetail` raises low land along those lines, with lagoons. The cells there still say ocean, as with every bay and
 skerry of the detailed coast. Revisit if settlements (M3) want to stand on one.
+
+## D-042: Cliffs are steps in height along dipping beds of rock (2026-12-26)
+`TerrainDetail.Bedded` remaps the finished height: inside a hard bed it climbs steeply, above it eases into a bench. A remap
+keeps every ridge and valley where it was, needs no neighbours (so no seams), and costs three noise samples. Beds dip,
+come in two thicknesses and are mostly soft, or the land would look like rice terraces. How jagged crests are is a separate
+regional value, raised by height and cold. In the browser a cliff needs a mesh four times finer, so only the 24 steep
+patches nearest the middle of a tilted view get one, eight where frames are slow.

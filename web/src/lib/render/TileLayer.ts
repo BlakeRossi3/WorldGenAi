@@ -34,6 +34,7 @@ interface Tile {
 	square: Square;
 	heights: Float32Array;
 	ranges: Float32Array;
+	steep: boolean;
 	water: boolean;
 	textures: TileTextures;
 	rivers: BufferGeometry | null;
@@ -151,8 +152,12 @@ const BASE = 2;
 const CACHE = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 ? 64 : 160;
 /** The finest zoom whose pixels hide the corners of rivers drawn straight from point to point. */
 const FAR = 3;
-/** Quads across a patch: a few pixels each, and finer on the closest tiles, which grow as you go on zooming in. */
-const [GRID, FINE_GRID] = [32, 64];
+/**
+ * Quads across a patch: a few pixels each, finer on the closest tiles, which grow as you go on zooming in, and finest on
+ * cliffs seen from the side, which coarse ones cut into teeth: on the CLIFFS patches nearest the middle, or a third
+ * of them while Pace finds the device too slow.
+ */
+const [GRID, FINE_GRID, CLIFF_GRID, CLIFFS] = [32, 64, 128, 24];
 /** Metres around a tile whose rivers may reach into it: half the widest, 300 m. */
 const RIVER_REACH = 150;
 
@@ -195,6 +200,7 @@ export class TileLayer {
 	private readonly patches: Patch[] = [];
 	private readonly grid = grid(GRID);
 	private readonly fineGrid = grid(FINE_GRID);
+	private readonly cliffGrid = grid(CLIFF_GRID);
 	private readonly easel = new Scene();
 	private readonly eye = new OrthographicCamera(); // the paint shader ignores it
 	private readonly paint = paintMaterial();
@@ -279,6 +285,7 @@ export class TileLayer {
 			for (const m of [p.land, p.river, p.sea]) (m.material as RawShaderMaterial).dispose();
 		this.grid.dispose();
 		this.fineGrid.dispose();
+		this.cliffGrid.dispose();
 		this.canvas.geometry.dispose();
 		this.paint.dispose();
 	}
@@ -348,7 +355,10 @@ export class TileLayer {
 			u.uRectOld.value = within(tile.square, tz - old.square[0]);
 			old.shown = now;
 		}
-		patch.land.geometry = patch.sea.geometry = pixel < TREE_PIXEL ? this.fineGrid : this.grid;
+		patch.sea.geometry = pixel < TREE_PIXEL ? this.fineGrid : this.grid;
+		const cliff =
+			tile.steep && camera.pitch && slot < (this.shared.uSharp.value < 1 ? CLIFFS / 3 : CLIFFS);
+		patch.land.geometry = cliff ? this.cliffGrid : patch.sea.geometry;
 		patch.land.visible = true;
 		patch.sea.visible = tile.water;
 		patch.river.visible = tile.rivers !== null;
@@ -440,6 +450,7 @@ export class TileLayer {
 			square,
 			heights: tile.elevation,
 			ranges: tile.ranges,
+			steep: tile.steep,
 			water: tile.water,
 			textures: tileTextures(tile, map.tileSize),
 			rivers: this.rivers[z <= FAR ? 0 : 1].within(x * size, y * size, size, reach),

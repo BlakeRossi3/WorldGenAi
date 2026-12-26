@@ -565,17 +565,50 @@ public class MountainReliefTests
     }
 
     [Theory]
+    [InlineData(3)]
+    [InlineData(21)]
+    [InlineData(1337)]
+    public void Mountains_have_cliffs_and_differ_from_place_to_place(uint seed)
+    {
+        // At 7.6 m pixels (zoom 10), around up to 40 mountain cells: the share of the ground steeper than 55° (WG-030). A
+        // good part of it is cliff in every world, but nowhere near all, and craggy places have far more than smooth ones.
+        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
+        GeneratedWorld world = detail.World;
+        const int Z = 10, N = TerrainDetail.TileSize + 2;
+        double size = world.Settings.Width / (1 << Z), across = 2 * size / TerrainDetail.TileSize * TerrainDetail.KilometresPerUnit * 1000;
+        int[] mountains = [.. Enumerable.Range(0, world.Mesh.SolidRegionCount).Where(r => world.Land.Landforms[r] == Landform.Mountains)];
+        var shares = new List<double>();
+        for (int k = 0; k < mountains.Length; k += Math.Max(1, mountains.Length / 40))
+        {
+            Vec2 p = world.Mesh.RegionPosition(mountains[k]);
+            float[] e = detail.Tile(Z, (int)(p.X / size), (int)(p.Y / size)).Elevation;
+            int cliffs = 0;
+            for (int n = N + 1; n < e.Length - N - 1; n++)
+            {
+                double dx = e[n + 1] - e[n - 1], dy = e[n + N] - e[n - N];
+                cliffs += Math.Sqrt((dx * dx) + (dy * dy)) * TerrainDetail.MetresPerElevation > 1.43 * across ? 1 : 0;
+            }
+            shares.Add((double)cliffs / e.Length);
+        }
+        shares.Sort();
+        double mean = shares.Average(), smooth = shares[shares.Count / 4], craggy = shares[shares.Count * 3 / 4];
+        Assert.True(mean is > 0.06 and < 0.2 && craggy - smooth > 0.08, $"cliffs: {mean:P1} of the ground, {smooth:P1} to {craggy:P1} by place");
+    }
+
+    [Theory]
     [InlineData(7)]
     [InlineData(42)]
     public void Mountain_slopes_are_gullied_downhill(uint seed)
     {
         // At 7.6 m pixels (zoom 10), around up to 40 mountain cells: the ground's curvature across the slope (a gully's
-        // V) outweighs its curvature down the slope by at least a third, in the median (WG-021). Curvature is the second
-        // difference over 8 pixels; the slope's direction comes from the tile's elevation 60 pixels either side.
+        // V) outweighs its curvature down the slope by at least 15%, in the median (WG-021, WG-030). Curvature is the second
+        // difference over 8 pixels; the slope's direction comes from the tile's elevation 60 pixels either side. Cliffs (over
+        // 50° down the slope) bend sharply down it by nature, so the ground between them is measured.
         var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
         GeneratedWorld world = detail.World;
         const int Z = 10, N = TerrainDetail.TileSize + 2, C = N / 2, S = 8;
         double size = world.Settings.Width / (1 << Z);
+        double cliff = 1.2 * S * size / TerrainDetail.TileSize * TerrainDetail.KilometresPerUnit * 1000 / TerrainDetail.MetresPerElevation;
         int[] mountains = [.. Enumerable.Range(0, world.Mesh.SolidRegionCount).Where(r => world.Land.Landforms[r] == Landform.Mountains)];
         var ratios = new List<double>();
         for (int k = 0; k < mountains.Length; k += Math.Max(1, mountains.Length / 40))
@@ -590,15 +623,20 @@ public class MountainReliefTests
             {
                 for (int i = C - 50; i <= C + 50; i += 2)
                 {
-                    along += Math.Abs(E(i + (S * dx), j + (S * dy)) - (2 * E(i, j)) + E(i - (S * dx), j - (S * dy)));
-                    across += Math.Abs(E(i - (S * dy), j + (S * dx)) - (2 * E(i, j)) + E(i + (S * dy), j - (S * dx)));
+                    double here = E(i, j), above = E(i + (S * dx), j + (S * dy)) - here, below = E(i - (S * dx), j - (S * dy)) - here;
+                    if (Math.Max(Math.Abs(above), Math.Abs(below)) > cliff)
+                    {
+                        continue;
+                    }
+                    along += Math.Abs(above + below);
+                    across += Math.Abs(E(i - (S * dy), j + (S * dx)) - (2 * here) + E(i + (S * dy), j - (S * dx)));
                 }
             }
             ratios.Add(across / along);
         }
         ratios.Sort();
         double median = ratios[ratios.Count / 2];
-        Assert.True(median >= 1.33, $"median across / along curvature {median:F2} over {ratios.Count} mountain cells");
+        Assert.True(median >= 1.15, $"median across / along curvature {median:F2} over {ratios.Count} mountain cells");
     }
 }
 

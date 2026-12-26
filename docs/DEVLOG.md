@@ -747,3 +747,34 @@ World output changes (new rivers, coasts and tile format): goldens regenerated.
 **Not checked**: a real GPU or phone.
 
 **Next**: PERF-004 Blake's meter readings; names for seas, lakes and rivers; CLIM-003 seasonal weather.
+
+## 2026-12-26 — Mountains with cliffs and character (engine 0.31.0)
+Blake: the mountains look clean, and should stay so, but need more realism: some cliffs, sharper edges, more variety.
+
+**Land (WG-030, D-042)**
+- Cliffs, up to ~280 m high, where hard beds of rock crop out, with benches above them. The beds dip and give out after a few
+  kilometres. Ground steeper than 55° went from about 3% to about 12% of the mountains, 2–4% in the smooth places and 18–20% in the craggy ones.
+- Ranges differ: some have knife-edge crests over scooped valleys, others stay worn and round, in regions of ~100 km, sharper
+  up high and in the cold.
+
+**Drawing**: rock shows on steep faces with thin snow on ledges, shaded faces are less black, close-up rock looks less like
+tiles, and cliffs near the middle of a tilted view get a finer mesh. High peaks no longer show black where the sky should be.
+
+**Seen on the way**: sharp crests grew rows of spikes. A crest's slope flips at its edge, and finer gullies were steered by it, so
+the two sides did not meet; they follow the rounded slope now.
+
+**Cost**: a tile takes 76–85 ms to make instead of 60–75. Tilted mountain views draw several times more triangles, which nearly
+doubled their frame time in software rendering with 8 fine patches (the slow-device setting); a phone's is unknown (PERF-004).
+
+**Test changed**: `Mountain_slopes_are_gullied_downhill` now leaves cliffs out, and its limit went from 1.33 to 1.15. The new land
+measures 1.28 and 1.19 (the old 1.50 and 1.43), because benches and sharp crests bend slopes lengthwise too; without gullies it
+is about 0.8. New test: every world has cliffs, and craggy places have far more than smooth ones.
+
+World output changes: goldens regenerated.
+
+**Screenshots**: `docs/devlog/2026-12-26-mountains.jpg`.
+
+**Checked**: all engine tests (135), web unit tests (51), lint, types, build, the 4 browser smoke tests, the 48-world gallery.
+**Not checked**: a real GPU or phone.
+
+**Next**: PERF-004 Blake's meter readings, a tilted range first; names for seas, lakes and rivers; CLIM-003 seasonal weather.

@@ -236,7 +236,7 @@ Ground ground() {
 	// Snow lies up to 500 m lower on shaded north faces, in patches near its line, gathers in hollows, and does not hold
 	// on slopes over ~40 degrees or on blown ridges.
 	float patches = 500.0 * mosaic(g.m, 3000.0, 14) + 350.0 * g.hollow;
-	g.snow = sat((g.metres - g.line + 150.0 + 500.0 * sat(g.grad.y) + patches) / 300.0) * (1.0 - sat((g.slope - 0.75) / 0.45));
+	g.snow = sat((g.metres - g.line + 150.0 + 500.0 * sat(g.grad.y) + patches) / 300.0) * (1.0 - sat((g.slope - 0.7) / 0.75));
 	g.water = smoothstep(0.3, 0.7, wet.r + wet.g);
 	g.lake = wet.g / max(wet.r + wet.g, 0.001);
 	g.depth = wet.b * wet.b * 1250.0;
@@ -479,10 +479,11 @@ vec3 waterColour(Ground g) {
 }
 
 // Sunlight from the north-west, 45 degrees up, with the sky's light on slopes that face away or lie in the shadow of a
-// hill (RENDER-021), and shade gathering in hollows. Contrast grows with height (RENDER-011): soft on the plains, crisp on the peaks.
+// hill (RENDER-021), more on steep faces, which the bright country across from them lights, and shade gathering in
+// hollows. Contrast grows with height (RENDER-011): soft on the plains, crisp on the peaks.
 float light(Ground g) {
 	vec3 n = normalize(vec3(-g.grad * exaggeration(), 1.0));
-	float l = 0.42 + 0.16 * n.z + 0.6 * max(0.0, dot(n, SUN)) * (1.0 - 0.85 * g.shadow);
+	float l = 0.42 + 0.1 * sat(g.slope - 0.3) + 0.16 * n.z + 0.6 * max(0.0, dot(n, SUN)) * (1.0 - 0.85 * g.shadow);
 	return 0.95 + (l - 0.95) * (0.85 + 0.4 * sat(g.metres / 2500.0)) - 0.2 * g.hollow;
 }
 
@@ -568,9 +569,9 @@ vec3 closeUp(vec3 c, vec4 k, vec2 w) {
 		for (float s = 24.0; s > 0.2; s *= 0.37) {
 			float seen = resolved(s) * k.r;
 			if (seen <= 0.0) break;
-			vec4 q = cells((w + 1.5 * vec2(noiseAt(w, 4.0), noiseAt(w + 31.0, 4.0))) / s * vec2(1.0, 0.72));
+			vec4 q = cells((w + 1.5 * vec2(noiseAt(w, 4.0), noiseAt(w + 31.0, 4.0))) / s * vec2(1.0, 0.6));
 			bump += seen * 0.75 * vec2(q.w, fract(q.w * 7.7) * 2.0 - 1.0);
-			tone *= 1.0 - seen * 0.35 * (1.0 - smoothstep(0.0, max(0.07, 1.5 * mpp / s), q.x)) * step(-0.3, q.w);
+			tone *= 1.0 - seen * 0.35 * (1.0 - smoothstep(0.0, max(0.07, 1.5 * mpp / s), q.x)) * smoothstep(-0.1, 0.35, noiseAt(w + s, 1.5 * s));
 		}
 		tone *= 1.0 + k.r * 0.35 * seenNoise(w, 1.0);
 		c = mix(c, c * vec3(0.93, 0.98, 0.84), k.r * smoothstep(0.1, 0.4, noiseAt(w, 2.0)) * resolved(2.0)); // lichen

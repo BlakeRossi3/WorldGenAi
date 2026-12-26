@@ -61,6 +61,7 @@ public sealed class TerrainDetail
     private const int SegmentStride = 12, ValleyStep = 6; // ValleyStep: course points between valley segments
     private const int ChannelPieces = 4; // channel pieces per step of a course
     private const int Lattice = 8; // pixels between the nodes of the smooth-detail lattice
+    private const double CrestWidth = 0.12; // of a gully's wave: any sharper, and the lattice would draw a jagged ridge as a row of beads
     private const double FloorRelief = 0.45; // share of the relief kept on valley floors...
     private const double FloodplainHeight = 8 / MetresPerElevation; // ...easing off towards at most this above the river
     private const double ChannelBank = TerrainTile.BankReach / MetresPerUnit, ChannelCell = 0.1; // bank width; channel grid square (map units)
@@ -70,6 +71,7 @@ public sealed class TerrainDetail
     private const double Damping = 0.35; // how strongly slope damps the finer octaves of the noise
     private const int ErosionFrom = 3; // the first octave of gullies, ~4 km apart: wider valleys are the drainage relief's job
     private const int CragsFrom = 7; // octaves of ~230 m and less
+    private const int BedsFrom = 6; // the first octave, ~500 m, that cliffs hardly bend to
     private const double CragDepth = 1.6; // depth of a crease between crags, in wavelengths, over the octave: finer ones are shallower
     private const double GullyDepth = 0.13; // depth of a gully on a steep slope, in spacings
     private const double EstuaryDepth = 7 / MetresPerElevation;
@@ -299,7 +301,7 @@ public sealed class TerrainDetail
                 double x = origin + (i * step), y = origin + (j * step);
                 Relief coarse = Smooth(_coarse, x, y);
                 double rough = 1 + (0.6 * _noise.Sample((x / (3 * step)) + 5.5, (y / (3 * step)) - 81.2)); // bends the channels off the grid
-                grade[n] = ReliefSlope * step * rough * (coarse.H < Heightmap.SeaLevel ? 0 : Math.Max(
+                grade[n] = ReliefSlope * step * rough * (0.8 + (0.3 * Jagged(x, y, coarse.H))) * (coarse.H < Heightmap.SeaLevel ? 0 : Math.Max(
                     Math.Clamp((coarse.H - Heightmap.SeaLevel - 0.1) / 0.5, 0, 1) * Level(coarse), 0.3 * Cold(y) * Math.Clamp(5 * Smooth(coastal, x, y).H, 0, 1)));
                 h[n] = coarse.H + (0.02 * _noise.Sample((x / (4 * step)) - 47.3, (y / (4 * step)) + 12.9));
             }
@@ -374,8 +376,9 @@ public sealed class TerrainDetail
         float[] relief = new float[count];
         for (int n = 0; n < count; n++)
         {
-            // A node's blur softens the grid's steps; it eases in where the range begins.
-            relief[n] = (float)((sharp[n] - blurred[n]) * Math.Min(1, grade[n] / (0.1 * ReliefSlope * step)));
+            // A node's blur softens the grid's steps, less where peaks are jagged; it eases in where the range begins.
+            double keen = 0.45 * Jagged(origin + (n % columns * step), origin + (n / columns * step), sharp[n]);
+            relief[n] = (float)((sharp[n] + (keen * (h[n] - sharp[n])) - blurred[n]) * Math.Min(1, grade[n] / (0.1 * ReliefSlope * step)));
         }
         for (int n = columns + 1; n < count - columns - 1; n++)
         {
@@ -505,13 +508,13 @@ public sealed class TerrainDetail
                     {
                         double weight = wy * CatmullRom(tx, column);
                         ref readonly (Relief Detail, double Rain) node = ref low[((ny + row) * Nodes) + nx + column];
-                        detail = new Relief(detail.H + (weight * node.Detail.H), detail.X + (weight * node.Detail.X), detail.Y + (weight * node.Detail.Y));
+                        detail = new Relief(detail.H + (weight * node.Detail.H), detail.X + (weight * node.Detail.X), detail.Y + (weight * node.Detail.Y), detail.Broad + (weight * node.Detail.Broad));
                         r += weight * node.Rain;
                     }
                 }
                 double px = (x * size) + ((i - 0.5) * pixel), py = (y * size) + ((j - 0.5) * pixel);
                 Relief ground = Base(px, py);
-                (float e, float d, Water w, double drain, double edge) = Sample(px, py, ground.H + Detail(px, py, ground, detail, smooth, octaves).H);
+                (float e, float d, Water w, double drain, double edge) = Sample(px, py, Bedded(px, py, ground, Detail(px, py, ground, detail, smooth, octaves), octaves));
                 surface[((j + ShadowSteps) * Wide) + i + ShadowSteps] = e + d;
                 if (i < 0 || j < 0)
                 {
@@ -567,7 +570,7 @@ public sealed class TerrainDetail
                 double px = (((first - ShadowSteps + (n % columns)) * spacing) - 0.5) * pixel;
                 double py = (((firstRow - ShadowSteps + (n / columns)) * spacing) - 0.5) * pixel;
                 Relief ground = Base(px, py);
-                (float e, float d, _, _, _) = Sample(px, py, ground.H + Detail(px, py, ground, default, 0, octaves).H);
+                (float e, float d, _, _, _) = Sample(px, py, Bedded(px, py, ground, Detail(px, py, ground, default, 0, octaves), octaves));
                 hills[n] = e + d;
             }
             for (int n = 0; n < lines.Length; n++)
@@ -596,8 +599,8 @@ public sealed class TerrainDetail
     private static int Bucket(double position) => (int)Math.Floor(position / BucketSize);
 
 
-    // A height with its slope, in elevation per map unit east and south.
-    private readonly record struct Relief(double H, double X, double Y);
+    // A height with its slope, in elevation per map unit east and south; of detail, also its height without the octaves from BedsFrom.
+    private readonly record struct Relief(double H, double X, double Y, double Broad = 0);
 
     // Each node's value over the nodes within `radius`: `mean` of their sum and count, or without it their maximum.
     private float[] Around(float[] grid, int radius, Func<float, int, float>? mean)
@@ -724,7 +727,42 @@ public sealed class TerrainDetail
     private double Ground(double x, double y, double minWavelength)
     {
         Relief ground = Base(x, y);
-        return ground.H + Detail(x, y, ground, default, 0, Octaves(minWavelength)).H;
+        int octaves = Octaves(minWavelength);
+        return Bedded(x, y, ground, Detail(x, y, ground, default, 0, octaves), octaves);
+    }
+
+    // How jagged the mountains at (x, y) are, 0 (old and worn round) to 1 (horns and knife edges), in regions of ~100 km,
+    // more so where ice has been at them: up high and in the cold.
+    private double Jagged(double x, double y, double height) =>
+        Math.Clamp(0.15 + (1.6 * _noise.Sample((x / 75) - 33.4, (y / 75) + 19.7)) + (0.7 * (height - Heightmap.SeaLevel)) + (0.2 * Cold(y)), 0, 1);
+
+    // The height of `ground` with its `detail`, stepped where hard beds of rock crop out in mountains (WG-030): each stands as
+    // a cliff with a bench of softer rock above it. Beds of two thicknesses dip and waver; most are soft, and a hard one
+    // runs a few kilometres before it gives out.
+    // Moving a height by little but its own value keeps every ridge and valley where it was. The small gullies only nick a
+    // cliff's edge, or it would hang in pleats.
+    private double Bedded(double x, double y, Relief ground, Relief detail, int octaves)
+    {
+        double h = ground.H + detail.H, level = ground.H + (0.75 * detail.Broad) + (0.25 * detail.H);
+        double high = Math.Clamp((h - Heightmap.SeaLevel - 0.04) / 0.12, 0, 1) * Level(ground);
+        if (high <= 0)
+        {
+            return h;
+        }
+        double folds = 0.35 * _noise.Fractal((x / 16) + 61.3, (y / 16) - 7.9, 3); // the beds dip up to ~20°, either way
+        double slope = MetresPerElevation / MetresPerUnit * Math.Sqrt(Square(ground.X) + Square(ground.Y));
+        double steep = Math.Clamp(5 * slope, 0, 1);
+        double face = Math.Min(0.24 + (0.45 * slope), 0.8); // share of a bed its cliff takes: more where the mountain is steep already
+        double soft = 0.7 - (0.8 * _noise.Sample((x / 70) + 3.1, (y / 70) + 44.8)); // the country's rock
+        for (int k = 0; k < 2 && octaves > 8 + (2 * k); k++) // no cliff thinner than a pixel
+        {
+            double thick = (k == 0 ? 280 : 75) / MetresPerElevation, spread = 9 - (6 * k);
+            double bed = (level + folds) / thick, number = Math.Floor(bed), t = bed - number;
+            double hard = Math.Clamp((2.5 * _noise.Sample((x / spread) + (9.7 * number), (y / spread) - (5.3 * number) + (30.2 * k))) - soft, 0, 1);
+            double step = thick * high * steep * hard * (Ease(((t - 0.5) / face) + 0.5) - t);
+            (h, level) = (h + step, level + step);
+        }
+        return h;
     }
 
     // Octaves [from, to) of detail over the smooth `ground`, added to the coarser octaves' `sum`; amplitude halves with
@@ -740,8 +778,9 @@ public sealed class TerrainDetail
         // Low country near sea level is gentle, or its hollows would lie under the sea.
         // Coasts are rough right to the shore, those that ice has broken up the most: skerries and inlets.
         double low = Math.Clamp(Math.Abs(ground.H - Heightmap.SeaLevel) / LowGround, 0.12 + (0.7 * Smooth(_ragged, x, y).H), 1);
+        double jagged = high > 0 ? Jagged(x, y, ground.H) : 0;
         double amplitude = low * 0.04 / (1 << from), wavelength = 2 * World.Settings.Spacing / (1 << from);
-        (double h, double sx, double sy) = sum;
+        (double h, double sx, double sy, double broad) = sum;
         const double Rise = MetresPerElevation / MetresPerUnit; // metres per metre in an elevation unit per map unit
         for (int octave = from; octave < to; octave++)
         {
@@ -754,19 +793,24 @@ public sealed class TerrainDetail
             if (octave >= CragsFrom)
             {
                 // Under ~250 m running water gives way to broken rock and scree: creased lumps on steep ground.
-                double depth = CragDepth / octave * Math.Clamp((steep - 0.3) * 1.5, 0, 1) * wavelength / Rise, crease = n > 0 ? -depth : depth;
+                double depth = CragDepth / octave * Math.Clamp((steep - 0.3) * 1.5, 0, 1) / (1 + (0.5 * steep2)) * wavelength / Rise, crease = n > 0 ? -depth : depth;
                 (h, sx, sy) = (h + (crease * n), sx + (crease * gx / wavelength), sy + (crease * gy / wavelength));
             }
             else if (octave >= ErosionFrom && slope > 1e-9)
             {
                 (double cos, double sin) = Stripes(x / wavelength, y / wavelength, -dy / slope, dx / slope, octave);
-                double depth = GullyDepth * wavelength / Rise * (1.2 * steep * (steep + 0.1) / (steep + 0.3)), push = -Tau * depth / wavelength * sin / slope;
-                (h, sx, sy) = (h + (depth * cos), sx - (push * dy), sy + (push * dx));
+                // Worn ridges are as round as their valleys; jagged ones come to an edge over valleys that ice scooped out. The
+                // slope that steers finer gullies stays the round one's: at an edge it would flip, and the two sides not meet.
+                double half = Math.Sqrt((Math.Max(0, 1 - cos) / 2) + (CrestWidth * CrestWidth)), edge = 1.29 - (2 * half);
+                double depth = GullyDepth * (1 + (0.6 * jagged)) * wavelength / Rise * (1.2 * steep * (steep + 0.1) / (steep + 0.3)) / (1 + (0.5 * steep2));
+                double push = -Tau * depth / wavelength * sin / slope;
+                (h, sx, sy) = (h + (depth * (cos + (jagged * (edge - cos)))), sx - (push * dy), sy + (push * dx));
             }
+            broad = octave < BedsFrom ? h : broad;
             amplitude *= 0.5;
             wavelength *= 0.5;
         }
-        return new Relief(h, sx, sy);
+        return new Relief(h, sx, sy, broad);
     }
 
     private const double Tau = 6.283185307179586;

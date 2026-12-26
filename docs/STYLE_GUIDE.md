@@ -28,7 +28,7 @@ cold wet lowlands, green in the warm, else clear blue; never one colour for all.
 Light comes from the north-west. Hills cast shadows to the south-east (RENDER-021), cooler rather than black.
 
 Air (RENDER-018): haze thickens with distance and over low country, cool blue-grey, warmer towards the sun in the
-north-west; fair-weather cloud shadows drift over views of 4 to 700 m per pixel; a blue sky from 70° of tilt.
+north-west; fair-weather cloud shadows drift over views of 4 to 700 m per pixel; a blue sky from 60° of tilt.
 
 Rule: colors are hand-tuned and stored as data. Never random.
 
@@ -47,9 +47,11 @@ Self-hosted through Fontsource npm packages (no third-party font CDN at runtime)
 - Relief by hillshade from the north-west, exaggerated as the view widens (1× up to 30 m per pixel, at most 6×), with
   more contrast the higher the ground.
 - Altitude belts: forest up to the treeline (~1,300 m below the snowline, trees stunted towards it), alpine meadow,
-  scree, then snow. Bare rock on steep faces, sooner up high; snow patchy near its line, absent on slopes over ~40°,
+  scree, then snow. Bare rock on steep faces, sooner up high; snow patchy near its line, thin on slopes over ~35° and gone at ~55°,
   blue-grey in shadow. Close up: rock in wavering strata, speckled scree below crags on cold slopes, wet sand and a
   faint wrack line on beaches.
+- Mountains differ by region (WG-030): knife edges and banded cliffs in some, worn round shoulders in others. Cliffs are
+  accents on clean slopes, about a tenth of the ground, never stripes over a whole range.
 - Rivers: true width close up, never thinner than about 1.4 screen pixels.
 - Labels: serif, curved along features, letter-spaced for large regions, zoom-dependent detail, collision-free.
 - Restraint: when in doubt, remove.
