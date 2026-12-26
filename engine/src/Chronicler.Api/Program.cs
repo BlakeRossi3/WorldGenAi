@@ -78,12 +78,8 @@ app.MapGet("/api/worlds/{seed}/summits", (string seed, HttpContext http) =>
     TerrainDetail detail = Recall(worldSeed).Detail.Value;
     GeneratedWorld world = detail.World;
     Cacheable(http, $"{worldSeed}-summits");
-    return Results.Ok(world.Land.Ranges.Select(r => r.Peak).Concat(world.Volcanoes.Select(v => v.Region)).Select(region =>
-    {
-        Vec2 site = world.Mesh.RegionPosition(region);
-        (double x, double y, double metres) = detail.Summit(site.X, site.Y);
-        return new[] { x, y, metres };
-    }));
+    return Results.Ok(world.Land.Ranges.Select(r => world.Mesh.RegionPosition(r.Peak)).Select(site => detail.Summit(site.X, site.Y))
+        .Concat(detail.Volcanoes).Select(at => new[] { at.X, at.Y, at.Metres }));
 });
 
 app.Run();

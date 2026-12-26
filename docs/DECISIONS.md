@@ -440,3 +440,9 @@ Full physically based shading would light every pixel anew from normals, roughne
 why frames are cheap, so close up the shader works out how the light on the tilted grain differs from the light on the slope it was painted with, multiplies by that, and adds what
 snow, rock and wet sand mirror. The "image" of image-based light is our sky's formula, so nothing is stored or read. High range needs no 16-bit buffers: a curve
 (`shown`) folds light above 0.8 into the top fifth of eight bits and `beyond` unfolds it. Left out: shadow maps (hills' shadows are painted), planar reflections, clear coat.
+
+## D-055: Glow works on a copy of the finished picture; smoke has no memory (2026-12-26)
+The usual way to bloom draws the whole scene into a 16-bit buffer first, which costs a phone its cheap smooth edges. Here the canvas is drawn as before, copied, and what `beyond`
+(D-054) reads as brighter than white is blurred at a quarter of the size and added on top. It fades out while `Pace` draws coarser than full, so a phone that falls behind loses the glow first.
+Each puff of smoke is a card whose place, size and age follow from its number and the clock, worked out on the graphics card: nothing to store or update, 48 cards a volcano.
+The lava needs the crater nearest to the view only, so the ground's shader knows of one.

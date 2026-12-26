@@ -16,6 +16,7 @@ import type { Prepared } from './prepare.ts';
 import { cellLibrary, rockLibrary } from './rock.ts';
 import { seaFragment } from './sea.ts';
 import { airLibrary, heightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
+import { lavaLibrary } from './volcanoes.ts';
 import { library } from './water.ts';
 
 /** Width of a tile's painted texture, pixels: two to a height sample. */
@@ -70,8 +71,11 @@ uniform float uClose; // 1 on the finest tiles, which carry what the ground is m
 uniform vec2 uWave;
 uniform vec4 uPatch;
 uniform sampler2D uFoliage;
+uniform vec3 uRect;
+uniform vec3 uFire;
 ${library}
 ${cellLibrary()}
+${lavaLibrary}
 ${airLibrary}
 ${treeLibrary}
 ${rockLibrary}
@@ -183,6 +187,8 @@ void main() {
 		}
 		c = sqrt(c * c * min(change, 2.5) + shine); // lit(), near enough, for a tenth of the work
 	}
+	vec2 fire = uPatch.xy + (vUV - uRect.xy) * 256.0 * uPatch.w - uFire.xy;
+	if (uFire.z > 0.0 && dot(fire, fire) < 4e6) c = burnt(c, fire);
 	c *= clouds(w);
 	outColour = vec4(air(shown(c), uMpp), 1.0);
 }

@@ -1,5 +1,4 @@
 import type { WorldDocument } from '#lib/data/contract.ts';
-import { loadSummits } from '#lib/data/world.ts';
 import type { Camera } from './camera.ts';
 import { atlas } from './palette.ts';
 
@@ -172,11 +171,13 @@ export class MapLabels {
 	/** `points`: the course as flat [x, y, strength]. */
 	private readonly rivers: { name: Name; points: number[] }[];
 	private readonly metresPerUnit: number;
-	private points: { x: number; y: number; name: string; height: string }[] = [];
+	/** Summits; a volcano's name keeps off its crater, `wide` metres from the middle to beyond the rim. */
+	private points: { x: number; y: number; name: string; height: string; wide: number }[] = [];
 	/** What the last drawing showed; the same view needs no new one. */
 	private drawn = '';
 
-	constructor(world: WorldDocument) {
+	/** `summits` as loadSummits gives them. */
+	constructor(world: WorldDocument, summits: Promise<number[][]>) {
 		const { mesh } = world;
 		this.metresPerUnit = world.map.kilometresPerUnit * 1000;
 		const site = (cell: number) => [mesh.sites[cell * 2], mesh.sites[cell * 2 + 1]];
@@ -207,10 +208,14 @@ export class MapLabels {
 		);
 		const names = [...world.ranges.map((r) => r.peakName), ...world.volcanoes.map((v) => v.name)];
 		// Summits show once the engine has found them.
-		void loadSummits(world.seed).then((summits) => {
-			this.points = summits.map(([x, y, metres], i) => {
+		void summits.then((all) => {
+			const craters = all.slice(world.ranges.length);
+			this.points = all.flatMap(([x, y, metres], i) => {
+				const volcano = i >= world.ranges.length;
+				// A volcano that is its range's highest peak goes by its own name.
+				if (!volcano && craters.some((c) => Math.hypot(c[0] - x, c[1] - y) < 2)) return [];
 				const height = `${(Math.round(metres / 10) * 10).toLocaleString('en-US')} m`;
-				return { x, y, name: names[i], height };
+				return [{ x, y, name: names[i], height, wide: volcano ? 500 : 0 }];
 			});
 			this.drawn = '';
 		});
@@ -306,16 +311,17 @@ export class MapLabels {
 		}
 
 		// Summits and volcanoes: named in the clearing in front of the peak, or over it in a tilted view, else beside it.
-		for (const { x, y, name, height } of this.points) {
+		for (const { x, y, name, height, wide } of this.points) {
 			const at = project(x, y);
 			if (!at || at[2] * mpp > 1000 || at[2] > 5) continue;
 			const [sx, sy] = at;
 			this.pen.font = font(15, true);
 			const half = this.pen.measureText(name).width / 2 + 3;
+			const clear = wide / mpp / at[2];
 			const spot = [
-				[sx, pitch > 0.4 ? sy - 40 : sy + 2],
-				[sx + 14 + half, sy - 26],
-				[sx - 14 - half, sy - 26]
+				[sx, pitch > 0.4 ? sy - 40 - clear : sy + 2 + clear],
+				[sx + 14 + clear + half, sy - 26],
+				[sx - 14 - clear - half, sy - 26]
 			].find(([cx, top]) =>
 				free(APART.summit, { left: cx - half, top, right: cx + half, bottom: top + 32 })
 			);

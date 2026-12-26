@@ -16,7 +16,7 @@ public sealed partial class TerrainDetail
         Math.Clamp(0.45 + (1.1 * _noise.Sample((x / 90) + 11.7, (y / 90) - 64.2)), 0, 1),
         Smooth(_ragged, x, y).H);
 
-    // The mesh's smooth surface with the mountains' drainage relief (see DrainageRelief), before any detail.
+    // The mesh's smooth surface with the mountains' drainage relief (see DrainageRelief) and the volcanoes, before any detail.
     private Relief Base(double x, double y, bool spurs = false)
     {
         Relief coarse = Smooth(_coarse, x, y);
@@ -44,7 +44,7 @@ public sealed partial class TerrainDetail
             }
             drainage = drainage with { Brook = brook + ((1 - shares) * drainage.Brook) };
         }
-        return new Relief(coarse.H + drainage.H, coarse.X + drainage.X, coarse.Y + drainage.Y, Level(coarse), drainage.Brook);
+        return Volcanic(x, y, new Relief(coarse.H + drainage.H, coarse.X + drainage.X, coarse.Y + drainage.Y, Level(coarse), drainage.Brook));
     }
 
     /// <summary>The highest ground within ~10 km of (<paramref name="x"/>, <paramref name="y"/>): where it lies, and metres above the sea.</summary>

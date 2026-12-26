@@ -943,3 +943,16 @@ the map showed through.
 
 Speed in the software renderer: the whole-range and wide views take a few per cent to a fifth longer a frame, bare rock close up about a fifth (~297 to ~357 ms on four processor cores). A graphics
 card does this kind of sum far more easily, but that is a guess until PERF-004; if a phone falls behind, `Pace` draws the moving view coarser, as before.
+
+## 2026-12-26 (session 7) — Living volcanoes
+
+**Volcanoes with craters (WG-038, engine 0.43.0)**: volcanoes were worn peaks like any other. Each now stands as a steep cone with a crater ~800 m wide and ~240 m deep on the worn mountain. The first try
+had straight gullies out to 9 km and looked like a spoked wheel; the cone now ends 6.5 km out, its gullies fewer and bent, and the real valleys start below it.
+Only ground near volcanoes changed. `/summits` gives a volcano's crater instead of the highest point near it.
+
+**Fire and smoke (RENDER-030, D-055)**: active volcanoes hold a lake of lava under a drifting crust, light their crater's walls red, and have melted the snow around it to ash. Smoke drifts ~5 km downwind. A touch
+of glow spills from lava and from the sun on water. A volcano that is its range's highest peak showed two names; it now goes by its own.
+
+![Mount Islos and others](devlog/2026-12-26-volcanoes.jpg)
+
+Speed in the software renderer: no measurable difference in ordinary views; the glow, forced on, adds up to 12 ms to a 175 ms frame.

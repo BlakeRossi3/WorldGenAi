@@ -444,7 +444,7 @@ public class TerrainDetailTests
     [Theory]
     [InlineData(5)] // hills shade this tile from tiles far off here...
     [InlineData(8)] // ...and from three scales of steps here
-    public void Hills_hide_the_sun_and_sky_without_seams_between_tiles(int z)
+    public void Hills_hide_the_sun_and_sky_withoffseams_between_tiles(int z)
     {
         var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(3)));
         double size = detail.World.Settings.Width / (1 << z);
@@ -640,6 +640,41 @@ public class MountainReliefTests
             Assert.InRange((e[at] - Heightmap.SeaLevel) * TerrainDetail.MetresPerElevation, metres - 80, metres + 80); // give or take crags
             Assert.True((e.Max() - Heightmap.SeaLevel) * TerrainDetail.MetresPerElevation < metres + 80);
         }
+    }
+
+    [Fact]
+    public void Volcanoes_are_steep_cones_with_a_crater()
+    {
+        // The middle of the crater lies well below the rim all around, and the flanks fall away from it on most sides.
+        const int Z = 11, Side = TerrainDetail.TileSize + (2 * TerrainTile.Border);
+        int seen = 0;
+        foreach (uint seed in new uint[] { 1, 5, 8 })
+        {
+            var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
+            double size = detail.World.Settings.Width / (1 << Z);
+            var tiles = new Dictionary<(int Column, int Row), TerrainTile>();
+            double Metres(double x, double y)
+            {
+                (int column, int row) = ((int)(x / size), (int)(y / size));
+                (int i, int j) = ((int)((x - (column * size)) / size * TerrainDetail.TileSize), (int)((y - (row * size)) / size * TerrainDetail.TileSize));
+                if (!tiles.TryGetValue((column, row), out TerrainTile? tile))
+                {
+                    tiles[(column, row)] = tile = detail.Tile(Z, column, row);
+                }
+                float e = tile.Elevation[((j + TerrainTile.Border) * Side) + i + TerrainTile.Border];
+                return (e - Heightmap.SeaLevel) * TerrainDetail.MetresPerElevation;
+            }
+            foreach ((double x, double y, double metres) in detail.Volcanoes)
+            {
+                (int east, int south)[] ways = [(1, 0), (0, 1), (-1, 0), (0, -1)];
+                double floor = Metres(x, y);
+                double rim = ways.Min(way => Enumerable.Range(25, 20).Max(off => Metres(x + (way.east * off / 100.0), y + (way.south * off / 100.0)))); // 310 to 550 m out
+                double foot = ways.Average(way => Metres(x + (way.east * 2), y + (way.south * 2))); // 2.5 km out
+                Assert.True(rim - floor > 100 && metres - foot > 600, $"seed {seed}: floor {floor:F0}, lowest rim {rim:F0}, top {metres:F0}, foot {foot:F0} m");
+                seen++;
+            }
+        }
+        Assert.Equal(4, seen);
     }
 
     [Fact]
@@ -967,7 +1002,7 @@ public class MeanderTests
     [Theory]
     [InlineData(3)]
     [InlineData(1337)] // island rivers (seeds 1, 42) reach the sea alone, with no confluence to check
-    public void Courses_wind_without_crossing_themselves_and_tributaries_end_on_the_river_they_join(uint seed)
+    public void Courses_wind_withoffcrossing_themselves_and_tributaries_end_on_the_river_they_join(uint seed)
     {
         IReadOnlyList<River> rivers = WorldGenerator.Generate(new WorldSeed(seed)).Rivers;
         int joined = 0;
@@ -1029,7 +1064,7 @@ public class HydrologyTests
     private static readonly GeneratedWorld World = WorldGenerator.Generate(new WorldSeed(42));
 
     [Fact]
-    public void Every_land_or_lake_cell_drains_to_the_ocean_without_cycles()
+    public void Every_land_or_lake_cell_drains_to_the_ocean_withoffcycles()
     {
         Hydrology h = World.Water;
         for (int r = 0; r < h.Cover.Length; r++)

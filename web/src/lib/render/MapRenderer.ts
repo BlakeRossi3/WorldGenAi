@@ -11,11 +11,13 @@ import {
 	WebGLRenderer
 } from 'three';
 import type { WorldDocument } from '#lib/data/contract.ts';
+import { loadSummits } from '#lib/data/world.ts';
 import { Camera } from './camera.ts';
 import { cellEdges } from './cells.ts';
 import { Controls } from './controls.ts';
 import { MapLabels } from './labels.ts';
 import { Easel } from './easel.ts';
+import { Glow } from './glow.ts';
 import { Pace } from './pace.ts';
 import { atlas } from './palette.ts';
 import { rockTexture } from './rock.ts';
@@ -23,6 +25,7 @@ import { Waves } from './sea.ts';
 import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
 import { TileLayer } from './TileLayer.ts';
 import { foliageTexture } from './trees.ts';
+import { Volcanoes } from './volcanoes.ts';
 import { library, tickWater } from './water.ts';
 
 /** Where the camera is: map position (map units), metres per screen pixel, tilt and bearing (degrees). */
@@ -75,7 +78,8 @@ export class MapRenderer {
 			uRock: { value: null },
 			uFoliage: { value: null },
 			uSwell: { value: null },
-			uChop: { value: null }
+			uChop: { value: null },
+			uFire: { value: [0, 0, 0] }
 		};
 		const scene = new Scene();
 		const easel = new Easel(renderer);
@@ -89,8 +93,12 @@ export class MapRenderer {
 		const heaven = sky(shared);
 		const lines = (this.lines = meshLines(world, metres));
 		lines.visible = showMesh;
-		scene.add(tiles.group, table, heaven, lines);
-		const labels = new MapLabels(world);
+		const summits = loadSummits(world.seed);
+		const volcanoes = new Volcanoes(world, summits, shared);
+		const glow = new Glow(easel, renderer);
+		let glowing = 1;
+		scene.add(tiles.group, volcanoes.group, table, heaven, lines);
+		const labels = new MapLabels(world, summits);
 		host.append(renderer.domElement, labels.canvas);
 		const meter = new URLSearchParams(location.search).has('fps') ? fpsMeter(host) : null;
 
@@ -108,6 +116,8 @@ export class MapRenderer {
 			controls.destroy();
 			tiles.destroy();
 			waves.destroy();
+			volcanoes.destroy();
+			glow.destroy();
 			rock.dispose();
 			foliage.dispose();
 			easel.destroy();
@@ -176,6 +186,7 @@ export class MapRenderer {
 			shared.uDist.value = camera.distance;
 			shared.uLift.value = camera.lift;
 			settled = tiles.update(camera);
+			volcanoes.update(camera);
 			if (tiles.water) waves.draw();
 			host.dataset.settled = String(settled); // for the gallery and benchmarks
 			table.material.uniforms.uMap.value = [
@@ -187,6 +198,9 @@ export class MapRenderer {
 			lines.position.set(-camera.x * metres, camera.y * metres, 0);
 			heaven.visible = camera.pitch > HORIZON;
 			renderer.render(scene, camera.view);
+			// The glow goes out on a device that is falling behind.
+			glowing += ((pace.scale === 1 ? 1 : 0) - glowing) * (1 - Math.exp(-3 * dt));
+			if (glowing > 0.02) glow.draw(glowing);
 			if (tiles.charted) {
 				charted();
 				labels.draw(camera, (x, y) => tiles.heightAt(x, y));

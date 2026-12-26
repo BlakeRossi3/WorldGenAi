@@ -8,7 +8,10 @@ export type Shared = Record<
 	'uTime' | 'uDrift' | 'uMpp' | 'uFlow' | 'uDist' | 'uLift' | 'uSharp',
 	IUniform<number>
 > &
-	Record<'uRock' | 'uFoliage' | 'uSwell' | 'uChop', IUniform<Texture | null>>;
+	Record<'uRock' | 'uFoliage' | 'uSwell' | 'uChop', IUniform<Texture | null>> & {
+		/** The nearest active crater: metres east and south of the point looked at, and 1, or 0 if there is none. */
+		uFire: IUniform<number[]>;
+	};
 
 /**
  * Places ground for drawing: `place(p, metres)` puts a point `p` metres east and south of the point looked at on screen,

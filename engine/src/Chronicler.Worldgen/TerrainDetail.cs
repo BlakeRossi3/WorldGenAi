@@ -102,6 +102,7 @@ public sealed partial class TerrainDetail
         (_reliefColumns, _reliefRows) = GridSize(_reliefStep);
         static float Share(float sum, int count) => sum / count;
         (_relief, _brook, _steep) = DrainageRelief(Around(Around(Around(sea, 2, Share), 2, Share), 2, Share));
+        _cones = [.. world.Volcanoes.Select(v => world.Mesh.RegionPosition(v.Region)).Select(at => Cone(at.X, at.Y))];
 
         DrownFjords(sea);
         _inSea = Around(sea, 1, Share);
