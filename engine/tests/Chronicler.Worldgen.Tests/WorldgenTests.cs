@@ -642,28 +642,34 @@ public class MountainReliefTests
         }
     }
 
+    // Metres above the sea at a point of the map, from the tiles of zoom 11 (4 m a pixel).
+    private static Func<double, double, double> Heights(TerrainDetail detail)
+    {
+        const int Z = 11, Side = TerrainDetail.TileSize + (2 * TerrainTile.Border);
+        double size = detail.World.Settings.Width / (1 << Z);
+        var tiles = new Dictionary<(int Column, int Row), TerrainTile>();
+        return (x, y) =>
+        {
+            (int column, int row) = ((int)(x / size), (int)(y / size));
+            (int i, int j) = ((int)((x - (column * size)) / size * TerrainDetail.TileSize), (int)((y - (row * size)) / size * TerrainDetail.TileSize));
+            if (!tiles.TryGetValue((column, row), out TerrainTile? tile))
+            {
+                tiles[(column, row)] = tile = detail.Tile(Z, column, row);
+            }
+            float e = tile.Elevation[((j + TerrainTile.Border) * Side) + i + TerrainTile.Border];
+            return (e - Heightmap.SeaLevel) * TerrainDetail.MetresPerElevation;
+        };
+    }
+
     [Fact]
     public void Volcanoes_are_steep_cones_with_a_crater()
     {
         // The middle of the crater lies well below the rim all around, and the flanks fall away from it on most sides.
-        const int Z = 11, Side = TerrainDetail.TileSize + (2 * TerrainTile.Border);
         int seen = 0;
         foreach (uint seed in new uint[] { 1, 5, 8 })
         {
             var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
-            double size = detail.World.Settings.Width / (1 << Z);
-            var tiles = new Dictionary<(int Column, int Row), TerrainTile>();
-            double Metres(double x, double y)
-            {
-                (int column, int row) = ((int)(x / size), (int)(y / size));
-                (int i, int j) = ((int)((x - (column * size)) / size * TerrainDetail.TileSize), (int)((y - (row * size)) / size * TerrainDetail.TileSize));
-                if (!tiles.TryGetValue((column, row), out TerrainTile? tile))
-                {
-                    tiles[(column, row)] = tile = detail.Tile(Z, column, row);
-                }
-                float e = tile.Elevation[((j + TerrainTile.Border) * Side) + i + TerrainTile.Border];
-                return (e - Heightmap.SeaLevel) * TerrainDetail.MetresPerElevation;
-            }
+            Func<double, double, double> Metres = Heights(detail);
             foreach ((double x, double y, double metres) in detail.Volcanoes)
             {
                 (int east, int south)[] ways = [(1, 0), (0, 1), (-1, 0), (0, -1)];
@@ -675,6 +681,25 @@ public class MountainReliefTests
             }
         }
         Assert.Equal(4, seen);
+    }
+
+    [Fact]
+    public void Lava_runs_down_the_flanks_and_never_uphill()
+    {
+        foreach (uint seed in new uint[] { 3, 21 })
+        {
+            var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
+            (double x, double y, _) = detail.Volcanoes.First();
+            List<List<Vec2>> flows = detail.LavaFlows(0);
+            Func<double, double, double> metres = Heights(detail);
+            Assert.InRange(flows.Count, 2, 6);
+            foreach (List<Vec2> flow in flows)
+            {
+                Assert.True(flow[0].DistanceSquaredTo(new Vec2(x, y)) < flow[^1].DistanceSquaredTo(new Vec2(x, y)));
+                double[] heights = [.. flow.Select(at => metres(at.X, at.Y))];
+                Assert.All(heights.Zip(heights.Skip(10)), pair => Assert.True(pair.Second < pair.First, $"{pair}")); // 400 m on: the course knows nothing of small bumps
+            }
+        }
     }
 
     [Fact]

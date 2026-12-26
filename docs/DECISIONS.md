@@ -446,3 +446,8 @@ The usual way to bloom draws the whole scene into a 16-bit buffer first, which c
 (D-054) reads as brighter than white is blurred at a quarter of the size and added on top. It fades out while `Pace` draws coarser than full, so a phone that falls behind loses the glow first.
 Each puff of smoke is a card whose place, size and age follow from its number and the clock, worked out on the graphics card: nothing to store or update, 48 cards a volcano.
 The lava needs the crater nearest to the view only, so the ground's shader knows of one.
+
+## D-056: The engine traces lava's courses, the browser draws a map of them (2026-12-26)
+Lava must follow the ground, which only the engine knows whole, so `/api/worlds/{seed}/lava` gives each volcano's courses (steepest descent with some momentum). It is worked out when asked
+and is no part of the world document or its tiles, so neither version changed. The browser turns the lines into a small picture around each crater (how far off, how far down), which the ground's shader
+and the trees both read: no ribbons of mesh to keep on the ground at every zoom. It is blended by hand, as some phones can't filter float textures.

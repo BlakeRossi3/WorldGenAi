@@ -18,7 +18,7 @@ Engine **0.43.0**. The map is one 3D scene from the whole continent down to sing
   D-051), then small noise close up. `.Drainage.cs` wears the land, `.Ground.cs` gives height and slope at a point, `.Tiles.cs`
   makes tiles.
 - **Look**: `web/src/lib/render/`: `ground.ts` and `rock.ts` colour the land, `sea.ts` and `water.ts` the water, `trees.ts` and
-  `vegetation.ts` the woods, `space.ts` light, haze and sky, `volcanoes.ts` lava and smoke, `glow.ts` the glow (D-055), `mist.ts` mist, `TileLayer.ts` and `prepare.ts` load tiles (in a worker).
+  `vegetation.ts` the woods, `space.ts` light, haze and sky, `lava.ts` lava, `volcanoes.ts` its smoke and sparks, `glow.ts` the glow (D-055), `mist.ts` mist, `TileLayer.ts` and `prepare.ts` load tiles (in a worker).
 - Never measured on a real phone or graphics card since the 3D map came (PERF-004): Blake's `?fps` readings decide what to speed up.
 
 ## Open decisions for Blake (ask, don't assume)

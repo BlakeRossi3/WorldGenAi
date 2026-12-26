@@ -11,7 +11,7 @@ import {
 	WebGLRenderer
 } from 'three';
 import type { WorldDocument } from '#lib/data/contract.ts';
-import { loadSummits } from '#lib/data/world.ts';
+import { loadLava, loadSummits } from '#lib/data/world.ts';
 import { Camera } from './camera.ts';
 import { cellEdges } from './cells.ts';
 import { Controls } from './controls.ts';
@@ -79,6 +79,7 @@ export class MapRenderer {
 			uFoliage: { value: null },
 			uSwell: { value: null },
 			uChop: { value: null },
+			uLava: { value: null },
 			uFire: { value: [0, 0, 0] }
 		};
 		const scene = new Scene();
@@ -94,7 +95,7 @@ export class MapRenderer {
 		const lines = (this.lines = meshLines(world, metres));
 		lines.visible = showMesh;
 		const summits = loadSummits(world.seed);
-		const volcanoes = new Volcanoes(world, summits, shared);
+		const volcanoes = new Volcanoes(world, summits, loadLava(world.seed), shared);
 		const glow = new Glow(easel, renderer);
 		let glowing = 1;
 		scene.add(tiles.group, volcanoes.group, table, heaven, lines);

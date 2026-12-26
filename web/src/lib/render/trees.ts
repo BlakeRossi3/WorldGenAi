@@ -19,6 +19,7 @@ import { picture, type Easel } from './easel.ts';
 import { cellLibrary } from './rock.ts';
 import { library } from './water.ts';
 import { TREE_STRIDE } from './vegetation.ts';
+import { lavaMapLibrary } from './lava.ts';
 import { airLibrary, lightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
 
 /*
@@ -146,10 +147,20 @@ uniform float uGrown; // 0 to 1 as a new tile's trees spring up
 ${placeLibrary}
 ${treeLibrary}
 ${depthLibrary}
+${lavaMapLibrary}
 flat out float vShape;
 flat out float vSeed;
 flat out float vRadius;
 flat out float vHeight;
+
+// How tall it stands now: nothing grows from afar, on lava or by a crater.
+float grownHere() {
+	float grown = uGrown * treesHere(vMpp);
+	vec2 fire = uCorner + aTree.xy - uFire.xy;
+	if (grown == 0.0 || !nearFire(fire)) return grown;
+	vec4 lava = lavaAt(fire);
+	return length(fire) > 1200.0 && lava.w > 15.0 && lava.x > 3.0 * flowWidth(lava.z) + 15.0 ? grown : 0.0;
+}
 
 // Where the crown's top stands relative to the trunk's base: its lean, swaying a little in the wind.
 vec2 crownOffset() {
@@ -170,7 +181,7 @@ flat out float vTrunk;
 
 void main() {
 	gl_Position = place(uCorner + aTree.xy, aGround.x);
-	float grown = uGrown * treesHere(vMpp);
+	float grown = grownHere();
 	if (grown == 0.0) return;
 	int shape = int(aLook.x + 0.5);
 	bool palm = shape == 7 || shape == 9;
@@ -377,7 +388,7 @@ out vec2 vQ;
 flat out vec2 vLean;
 void main() {
 	gl_Position = place(uCorner + aTree.xy, aGround.x);
-	float grown = uGrown * treesHere(vMpp);
+	float grown = grownHere();
 	if (grown == 0.0) return;
 	vec2 top = crownOffset() + SUN * aTree.w; // the crown's top, cast to the south-east
 	vec2 low = min(vec2(0.0), top) - aTree.z * 1.3;

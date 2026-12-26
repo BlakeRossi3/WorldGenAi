@@ -969,3 +969,14 @@ Speed in the software renderer: about 5% more a frame in tilted views.
 
 **Not checked**: a real phone or graphics card; everything in this session was seen on a software renderer. The glow is the first thing to go if a device falls behind, then sharpness.
 **Next**: PERF-004 (Blake's `?fps` readings, now with more to draw); CLIM-003 seasonal weather; names that read better.
+
+## 2026-12-26 (session 7) — Lava
+
+**Lava (RENDER-032)**, after Blake's "Lava could be way better". The lake was an even net of bright lines in pink walls. Now rafts of crust drift from where the melt wells up to the far shore; some break into slabs, gas
+tears holes, the edges stay open. Melt is coloured by its heat, the walls are sooty and lit where they face the lake, and sparks fly over the spring. Two streams run down the gullies and crust over on their
+way; up to four older flows lie black. Trees keep off all of them.
+
+![A volcano with streams, the lake from above, a snowy cone, a crater](devlog/2026-12-26-lava.jpg)
+
+Speed in the software renderer: a volcano in view costs about 10% more a frame, straight over the lake about 13%; elsewhere nothing to speak of. **Not checked** on a phone or graphics card.
+**Next**: PERF-004 (Blake's `?fps` readings); names that read better and stay on the map; CLIM-003 seasonal weather.

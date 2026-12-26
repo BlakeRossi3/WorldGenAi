@@ -79,6 +79,7 @@ Look:
 - [x] RENDER-029 Surfaces and light — AC: rock and ground close up are lit by how they lie, not by painted light and dark; snow, wet sand, rock and water each shine their own way, mirroring our sky; bright things roll off to white, never clip (D-054). *Done 2026-12-26.*
 - [x] WG-038 Volcanoes with craters — AC: every volcano is a steep cone with a crater, gullied flanks and no spoked wheel; its foot joins the worn land around it. *Done 2026-12-26 (engine 0.43.0).*
 - [x] RENDER-030 Living volcanoes — AC: active volcanoes have a glowing crater and smoke that drifts; a touch of glow around very bright things; sleeping ones have neither; steps down when frames are slow. *Done 2026-12-26 (D-055).*
+- [x] RENDER-032 Lava worth looking at (Blake: "Lava could be way better") — AC: the lake is no even net of cracks; walls lit by it; streams run down the flanks along the ground, cooling as they go, with no trees in them; readable without the glow; little extra cost. *Done 2026-12-26 (D-056).*
 - [x] RENDER-031 Mist in the valleys — AC: thin mist lies low in valleys, clearest in the tilted view; peaks stand clear of it; no visible cost. *Done 2026-12-26.*
 
 ### Mesh

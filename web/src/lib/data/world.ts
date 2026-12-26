@@ -54,8 +54,13 @@ export async function loadWorld(
 	return doc;
 }
 
+const loadPlaces = async <T>(seed: number, what: string): Promise<T[]> => {
+	const response = await fetch(`/api/worlds/${seed}/${what}`).catch(() => null);
+	return response?.ok ? ((await response.json()) as T[]) : [];
+};
+
 /** Fetches where the summits stand (x, y, metres): the ranges', then the volcanoes'; none if the engine fails to answer. */
-export async function loadSummits(seed: number): Promise<number[][]> {
-	const response = await fetch(`/api/worlds/${seed}/summits`).catch(() => null);
-	return response?.ok ? ((await response.json()) as number[][]) : [];
-}
+export const loadSummits = (seed: number) => loadPlaces<number[]>(seed, 'summits');
+
+/** Fetches where lava has run: for each volcano its flows, the longest first, each x, y, x, y ... in map units; or none. */
+export const loadLava = (seed: number) => loadPlaces<number[][]>(seed, 'lava');

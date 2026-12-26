@@ -12,12 +12,12 @@ import {
 } from 'three';
 import { BORDER } from '#lib/data/tiles.ts';
 import { material } from './easel.ts';
+import { lavaLibrary } from './lava.ts';
 import { mistLibrary } from './mist.ts';
 import type { Prepared } from './prepare.ts';
 import { cellLibrary, rockLibrary } from './rock.ts';
 import { seaFragment } from './sea.ts';
 import { airLibrary, heightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
-import { lavaLibrary } from './volcanoes.ts';
 import { library } from './water.ts';
 
 /** Width of a tile's painted texture, pixels: two to a height sample. */
@@ -73,11 +73,10 @@ uniform vec2 uWave;
 uniform vec4 uPatch;
 uniform sampler2D uFoliage;
 uniform vec3 uRect;
-uniform vec3 uFire;
 ${library}
 ${cellLibrary()}
-${lavaLibrary}
 ${airLibrary}
+${lavaLibrary}
 ${mistLibrary}
 ${treeLibrary}
 ${rockLibrary}
@@ -171,8 +170,11 @@ void main() {
 		bare = max(matter.r, 0.8 * matter.g * (1.0 - smoothstep(0.05, 0.15, c.r - c.b))) * (1.0 - smoothstep(0.7, 1.6, mpp));
 		damp = matter.g * smoothstep(0.9, 0.3, vHigh); // sand the waves have just left
 	}
-	c = rock(c, paint.a, bare, w, tilt);
-	float close = uClose * (1.0 - smoothstep(0.7, 1.3, mpp));
+	vec2 fire = uPatch.xy + (vUV - uRect.xy) * 256.0 * uPatch.w - uFire.xy;
+	bool hidden = nearFire(fire) && dot(fire, fire) < 20000.0; // under the lake of lava
+	if (hidden) bare = snow = damp = 0.0;
+	else c = rock(c, paint.a, bare, w, tilt);
+	float close = hidden ? 0.0 : uClose * (1.0 - smoothstep(0.7, 1.3, mpp));
 	if (close > 0.0) c = closeUp(c, close * vec3(matter.g, max(0.0, 1.0 - snow - max(matter.r, matter.g)), snow), w, tilt);
 
 	// The paint is lit as the tile's slopes lie. Here the light changes by how the grain tilts them, and shines off (RENDER-029).
@@ -189,8 +191,7 @@ void main() {
 		}
 		c = sqrt(c * c * min(change, 2.5) + shine); // lit(), near enough, for a tenth of the work
 	}
-	vec2 fire = uPatch.xy + (vUV - uRect.xy) * 256.0 * uPatch.w - uFire.xy;
-	if (uFire.z > 0.0 && dot(fire, fire) < 4e6) c = burnt(c, fire);
+	if (nearFire(fire)) c = burnt(c, fire, vRise);
 	c = misty(c, vUV, w, wet.a, length(vRise)) * clouds(w);
 	outColour = vec4(air(shown(c), uMpp), 1.0);
 }

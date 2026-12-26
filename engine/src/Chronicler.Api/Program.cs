@@ -82,6 +82,18 @@ app.MapGet("/api/worlds/{seed}/summits", (string seed, HttpContext http) =>
         .Concat(detail.Volcanoes).Select(at => new[] { at.X, at.Y, at.Metres }));
 });
 
+// Where lava has run, for each volcano: its flows, the longest first, each a line of x, y (map units).
+app.MapGet("/api/worlds/{seed}/lava", (string seed, HttpContext http) =>
+{
+    if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed))
+    {
+        return BadSeed();
+    }
+    TerrainDetail detail = Recall(worldSeed).Detail.Value;
+    Cacheable(http, $"{worldSeed}-lava");
+    return Results.Ok(detail.Volcanoes.Select((_, i) => detail.LavaFlows(i).Select(flow => flow.SelectMany(at => new[] { Math.Round(at.X, 4), Math.Round(at.Y, 4) }))));
+});
+
 app.Run();
 
 static IResult BadSeed() => Results.BadRequest(new { error = "Seed must be an integer from 0 to 4294967295." });

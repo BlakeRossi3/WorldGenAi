@@ -33,8 +33,9 @@ deep and blue, never black.
 Shine (RENDER-029): snow, bare rock and sand the waves have just left mirror the sun and our own sky, each by its roughness; grass, soil and leaves are matt
 (shine turned treetops to grey dust). Light brighter than a screen can show rolls off to white. Rock's relief is a normal map, seen from a few to a few dozen pixels a block.
 
-Fire (RENDER-030): only active volcanoes. A dark crust in slow plates with orange melt between, red light on the crater's walls, ash where snow would lie, grey smoke
-drifting with the sea's wind. Glow is a touch: lava, the sun on water, never snow or haze. Names keep off the crater.
+Fire (RENDER-030, RENDER-032): only active volcanoes. A lake of lava: dark, wrinkled rafts of all sizes that drift and tear, never an even net of cracks; melt takes its colour from its
+heat, dull red to yellow, white only by the glow. Sooty walls, lit where they face the lake; sparks where the melt wells up. Two streams run down the gullies, open at the top and crusted
+over at the foot, between banks of black rock; older flows lie cold. Ash where snow would lie, grey smoke drifting with the sea's wind. Glow is a touch: lava, the sun on water, never snow or haze. Names keep off the crater.
 
 Air (RENDER-018): haze thickens with distance and over low country, a clear pale blue that takes the ground's blue light first, warmer towards the sun in the
 north-west; fair-weather cloud shadows drift over views of 4 to 700 m per pixel; a blue sky from 50° of tilt.

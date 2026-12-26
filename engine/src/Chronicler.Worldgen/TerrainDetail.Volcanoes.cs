@@ -1,3 +1,5 @@
+using Chronicler.Geometry;
+
 namespace Chronicler.Worldgen;
 
 // Volcanoes (WG-038): a steep cone, hollow at the top, stands on the worn mountain that the world's shape has there.
@@ -25,6 +27,48 @@ public sealed partial class TerrainDetail
 
     // How far a flank with slope 1 at the top has come down `r` metres out.
     private static double Flank(double r) => r * ConeCurve / (r + ConeCurve);
+
+    /// <summary>
+    /// Where lava has run down the flanks of volcano <paramref name="index"/>, the longest first: courses of points (map units)
+    /// 40 m apart, each from below the rim down the steepest way, along the gullies, to the sea, level ground or 5 km out.
+    /// </summary>
+    public List<List<Vec2>> LavaFlows(int index)
+    {
+        const double Step = 40 / MetresPerUnit, Out = 5000 / MetresPerUnit, Apart = 1500 / MetresPerUnit;
+        var middle = new Vec2(_cones[index].X, _cones[index].Y);
+        var courses = new List<List<Vec2>>();
+        for (int side = 0; side < 49; side++)
+        {
+            (double wayX, double wayY) = ((side % 7) - 3, (side / 7) - 3);
+            if (Math.Max(Math.Abs(wayX), Math.Abs(wayY)) < 3)
+            {
+                continue; // the 24 ways on the edge of a square
+            }
+            double length = Math.Sqrt(Square(wayX) + Square(wayY)), start = 1.5 * CraterRadius / MetresPerUnit, last = double.MaxValue;
+            (wayX, wayY) = (wayX / length, wayY / length);
+            var at = new Vec2(middle.X + (start * wayX), middle.Y + (start * wayY));
+            var course = new List<Vec2>();
+            while (at.DistanceSquaredTo(middle) < Square(Out) && Base(at.X, at.Y, true) is var ground && ground.H > Heightmap.SeaLevel && ground.H < last)
+            {
+                course.Add(at);
+                double slope = Math.Sqrt(Square(ground.X) + Square(ground.Y)) + 1e-9;
+                (wayX, wayY) = ((0.6 * wayX) - (0.4 * ground.X / slope), (0.6 * wayY) - (0.4 * ground.Y / slope)); // it has some momentum
+                length = Math.Sqrt(Square(wayX) + Square(wayY)) + 1e-9;
+                (wayX, wayY, last) = (wayX / length, wayY / length, ground.H);
+                at = new Vec2(at.X + (Step * wayX), at.Y + (Step * wayY));
+            }
+            courses.Add(course);
+        }
+        var kept = new List<List<Vec2>>();
+        foreach (List<Vec2> course in courses.Where(c => c.Count > 10).OrderByDescending(c => c.Count))
+        {
+            if (kept.Count < 6 && kept.TrueForAll(k => k[^1].DistanceSquaredTo(course[^1]) > Square(Apart)))
+            {
+                kept.Add(course);
+            }
+        }
+        return kept;
+    }
 
     // `ground` with the volcanoes on it.
     private Relief Volcanic(double x, double y, Relief ground)
