@@ -11,6 +11,7 @@ import {
 	Scene,
 	Vector3,
 	type RawShaderMaterial,
+	type WebGLRenderTarget,
 	type WebGLRenderer
 } from 'three';
 import type { MapInfo, WorldDocument } from '#lib/data/contract.ts';
@@ -21,6 +22,7 @@ import {
 	paintMaterial,
 	patchMaterials,
 	patchUniforms,
+	rockTexture,
 	tileTextures,
 	wave,
 	type TileTextures
@@ -200,6 +202,7 @@ export class TileLayer {
 	private readonly eye = new OrthographicCamera(); // the paint shader ignores it
 	private readonly paint = paintMaterial();
 	private readonly canvas = new Mesh(new PlaneGeometry(2, 2), this.paint);
+	private readonly rock = rockTexture();
 	private mpp = 0;
 	private zoomedAt = 0;
 
@@ -214,6 +217,10 @@ export class TileLayer {
 		this.rivers = [1, 4].map((steps) => new Rivers(riverStrips(world.rivers, this.metres, steps)));
 		this.canvas.frustumCulled = false;
 		this.easel.add(this.canvas);
+		this.canvas.material = this.rock.material;
+		this.print(this.rock.target);
+		this.canvas.material = this.paint;
+		shared.uRock.value = this.rock.target.texture;
 		let level: Square[] = [[0, 0, 0]];
 		for (let z = 0; z <= BASE; z++) {
 			this.base.push(...level);
@@ -282,6 +289,8 @@ export class TileLayer {
 		this.fineGrid.dispose();
 		this.canvas.geometry.dispose();
 		this.paint.dispose();
+		this.rock.material.dispose();
+		this.rock.target.dispose();
 	}
 
 	/** Lowest and highest ground (metres) of square `s`, judged from the finest ready tile holding it. */
@@ -452,11 +461,15 @@ export class TileLayer {
 
 	private paintTile(tile: Tile, now: number): void {
 		aimPaint(this.paint, tile.textures, this.map, ...tile.square);
-		this.renderer.setRenderTarget(tile.textures.paint);
-		this.renderer.render(this.easel, this.eye);
-		this.renderer.setRenderTarget(null);
+		this.print(tile.textures.paint);
 		tile.textures.near.dispose();
 		tile.born = now;
+	}
+
+	private print(target: WebGLRenderTarget): void {
+		this.renderer.setRenderTarget(target);
+		this.renderer.render(this.easel, this.eye);
+		this.renderer.setRenderTarget(null);
 	}
 
 	private remove(k: string, tile: Tile): void {

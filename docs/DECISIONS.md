@@ -386,3 +386,9 @@ fjords they may drown, rivers included. The same sweep tells each point its heig
 "height above nearest drainage"), which goes into the tiles' `Hand` plane: woods and wet ground follow brooks too narrow to
 draw. Three times the ground is worn, yet preparing a world went from 3.3 s to 4 s: nodes packed into one 16-byte struct,
 queued once while hollows fill, coarse grids read row by row, cliff noise only where there are mountains.
+
+## D-046: Rock is one tiling texture drawn onto the face it lies on (2026-12-26)
+Tiles are painted from above, so in a tilted view a wall shows a few pixels of paint pulled out into long streaks. The ground shader now
+takes only the broad colour from the paint there and draws rock on the wall itself, over height and east or south ("triplanar" mapping).
+The rock is tilted blocks within blocks, too dear to work out per pixel, so it is drawn once at start into a 1024 px texture that repeats, and
+read at whichever scale puts the blocks a few to a few dozen pixels across: it is as sharp at 4 m a pixel as at 40.

@@ -4,7 +4,7 @@
 //
 // Needs the API and a web server running (dev or preview) and `npm install` in web/ (Playwright comes from there).
 // Writes gallery.html (self-contained) and gallery.png; prints each seed's load time. Random seeds change per run and
-// are printed, so a bad one can be reopened at /w/<seed>. Exits 1 if any world failed to load.
+// are printed, so a bad one can be reopened at /w/<seed>. Exits 1 if any world failed to load or a shader didn't compile.
 const path = require('node:path');
 const fs = require('node:fs');
 const { chromium } = require(path.join(__dirname, '../../web/node_modules/playwright'));
@@ -23,6 +23,8 @@ const random = Array.from({ length: 24 }, () => String(Math.floor(Math.random() 
   const queue = [...fixed, ...random];
   async function worker() {
     const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
+    let error = '';
+    page.on('console', (m) => m.text().includes('Shader Error') && (error = m.text().split('\n')[0]));
     for (let seed; (seed = queue.shift()) !== undefined; ) {
       const started = Date.now();
       let note = '';
@@ -34,6 +36,7 @@ const random = Array.from({ length: 24 }, () => String(Math.floor(Math.random() 
         image = (await page.screenshot({ type: 'jpeg', quality: 80, timeout: 120000 })).toString('base64');
         failed = (await page.locator('[role=alert]').count()) > 0;
         note = await page.locator(failed ? '[role=alert] p' : 'header .archetype').innerText();
+        if (error) [failed, note, error] = [true, error, ''];
       } catch (e) {
         note = e.message.split('\n')[0];
       }

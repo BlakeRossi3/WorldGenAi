@@ -6,6 +6,7 @@ import {
 	LinearMipmapLinearFilter,
 	RawShaderMaterial,
 	RedFormat,
+	RepeatWrapping,
 	RGBAFormat,
 	UnsignedByteType,
 	WebGLRenderTarget,
@@ -87,7 +88,7 @@ const colours = Object.entries({
 	.map(([name, c]) => `const vec3 ${name} = ${vec3(c)};`)
 	.join('\n');
 
-const cellLibrary = /* glsl */ `
+const cellLibrary = (at = 'i + o') => /* glsl */ `
 // Cells around scattered points: x the distance to the nearest edge between two, yz the way to its point, w its number.
 vec4 cells(vec2 p) {
 	vec2 i = floor(p), f = p - i;
@@ -96,7 +97,7 @@ vec4 cells(vec2 p) {
 	for (int y = -1; y <= 1; y++)
 		for (int x = -1; x <= 1; x++) {
 			vec2 o = vec2(x, y);
-			vec2 h = hash22(i + o);
+			vec2 h = hash22(${at});
 			vec2 r = o + 0.5 + 0.42 * h - f;
 			float d = dot(r, r) + 0.12 * (1.0 + h.y); // some cells large, some small
 			if (d < d1) { d2 = d1; d1 = d; best = r; id = h.x; }
@@ -133,7 +134,7 @@ uniform vec2 uCorner;    // the tile's corner, metres
 uniform vec2 uWave;      // the corner modulo PERIOD, for the water library's periodic noise
 uniform vec2 uSnowline;  // snowline (m) at the tile's top and bottom edge
 ${library}
-${cellLibrary}
+${cellLibrary()}
 ${heightLibrary}
 ${colours}
 ${glslTable('GROVES', GROVES)}
@@ -369,6 +370,8 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	float cold = sat((4.0 - g.t) / 7.0);
 	float rock = sm((steep - 0.68 + 0.25 * cold) / 0.3) * sm((g.bank - 2.0) / 12.0); // river banks are earth
 	float scree = sm((steep - 0.42 + 0.15 * cold) / 0.25) * (1.0 - rock) * (0.35 + 0.65 * cold);
+	// What falls off the crags gathers in the hollows at their feet.
+	scree = max(scree, (1.0 - rock) * sm(3.0 * g.hollow - 0.5) * sm((steep - 0.3 + 0.1 * cold) / 0.25) * sm((8.0 - g.t) / 6.0));
 	c = mix(c, SCREE * mix(vec3(1.0), vec3(1.05, 0.98, 0.88), patchy), scree);
 	// The country's stone: grey limestone, tan sandstone, dark basalt, in regions; bedded in bands that waver.
 	float region = mosaic(g.m, 60000.0, 200);
@@ -507,6 +510,7 @@ uniform vec3 uRectOld; // the tile in the older tile
 uniform float uFade;  // 0 all older tile .. 1 all this one
 uniform float uFoot;  // where the map ends, down the tile
 out vec2 vUV;
+out vec2 vRise; // of the ground, east and south
 ${heightLibrary}
 ${placeLibrary}
 void main() {
@@ -516,12 +520,17 @@ void main() {
 	vUV.y = down;
 	float h = heightAt(uElev, vUV);
 	if (uFade < 1.0) h = mix(heightAt(uElevOld, uRectOld.xy + vUV * uRectOld.z), h, uFade);
+	vec2 d = vec2(max(uRect.z / 32.0, 1.0 / 256.0), 0.0);
+	vRise = vec2(heightAt(uElev, vUV + d) - heightAt(uElev, vUV - d), heightAt(uElev, vUV + d.yx) - heightAt(uElev, vUV - d.yx)) / (512.0 * d.x * uPatch.w);
 	gl_Position = place(p, h - aGrid.z * (6.0 * uPatch.w + 2.0));
 #ifdef SEA
 	gl_Position = lifted(gl_Position, uPatch.w * uLift); // over the bed, also where tiles meet
 #endif
 }
 `;
+
+/** Side of the texture of rock, pixels. */
+const ROCK_SIDE = 1024;
 
 const landFragment = /* glsl */ `
 precision highp float;
@@ -535,38 +544,19 @@ uniform vec3 uRectOld;
 uniform float uFade;
 uniform float uMpp;
 uniform float uClose; // 1 on the finest tiles, which carry what the ground is made of
+in vec2 vRise;
+uniform sampler2D uRock;
 uniform vec2 uWave;
 uniform vec4 uPatch;
-uniform sampler2D uElev;
 ${library}
-${cellLibrary}
+${cellLibrary()}
 ${airLibrary}
 ${treeLibrary}
-${heightLibrary}
 
 // The ground's grain from about a metre a pixel inwards (RENDER-015), as a slope to light and a tone.
 vec3 closeUp(vec3 c, vec4 k, vec2 w) {
 	vec2 bump = vec2(0.0);
 	float tone = 1.0;
-	k.gba *= 1.0 - smoothstep(0.35, 0.9, mpp); // finer than rock
-	if (k.r > 0.02) {
-		// Rock: blocks within blocks, each face tilted its own way, dark cracks between. Measured along the slope, not
-		// from above, so cliffs aren't smeared (RENDER-019).
-		vec2 flat_ = w;
-		vec2 d = vec2(1.0 / 256.0, 0.0);
-		vec2 rise = vec2(heightAt(uElev, vUV + d) - heightAt(uElev, vUV - d), heightAt(uElev, vUV + d.yx) - heightAt(uElev, vUV - d.yx));
-		w += abs(rise.x) > abs(rise.y) ? vec2(sign(rise.x) * vHigh, 0.0) : vec2(0.0, sign(rise.y) * vHigh);
-		for (float s = 24.0; s > 0.2; s *= 0.37) {
-			float seen = resolved(s) * k.r;
-			if (seen <= 0.0) break;
-			vec4 q = cells((w + 1.5 * vec2(noiseAt(w, 4.0), noiseAt(w + 31.0, 4.0))) / s * vec2(1.0, 0.6));
-			bump += seen * 0.75 * vec2(q.w, fract(q.w * 7.7) * 2.0 - 1.0);
-			tone *= 1.0 - seen * 0.35 * (1.0 - smoothstep(0.0, max(0.07, 1.5 * mpp / s), q.x)) * smoothstep(-0.1, 0.35, noiseAt(w + s, 1.5 * s));
-		}
-		tone *= 1.0 + k.r * 0.35 * seenNoise(w, 1.0);
-		c = mix(c, c * vec3(0.93, 0.98, 0.84), k.r * smoothstep(0.1, 0.4, noiseAt(w, 2.0)) * resolved(2.0)); // lichen
-		w = flat_;
-	}
 	if (k.g > 0.02) {
 		// Stones and shingle of a few sizes, scattered over grit and sand.
 		for (float s = 0.9; s > 0.08; s *= 0.45) {
@@ -608,15 +598,49 @@ vec3 closeUp(vec3 c, vec4 k, vec2 w) {
 	return c * tone * (1.0 + 0.62 * dot(bump, SUN.xy));
 }
 
+// How rock catches the light at p on its face (metres), from rockFragment's blocks: a few to a few dozen pixels large, at
+// any distance.
+float facets(vec2 p, float pixel) {
+	float level = 0.5 * log2(300.0 * pixel), near = exp2(2.0 * floor(level)), t = smoothstep(0.35, 0.65, fract(level));
+	float lod = log2(${ROCK_SIDE}.0 * pixel / near);
+	float light = -0.5;
+	if (t < 1.0) light += (1.0 - t) * textureLod(uRock, p / near, lod).r;
+	if (t > 0.0) light += t * textureLod(uRock, 0.25 * p / near + 0.37, lod - 2.0).r;
+	return light / sqrt(1.0 - 2.0 * t * (1.0 - t));
+}
+
+// Bare rock, drawn on the face itself: on level ground over east and south, on walls over height and east or south. In a
+// tilted view the paint, made from above, is stretched down the walls, so only its broad colour is taken there.
+vec3 rock(vec3 c, float bare, vec2 w) {
+	float wall = smoothstep(0.65, 0.9, length(vRise));
+	if (vView.z < 0.96 * length(vView) && mpp < 90.0 && wall > 0.0) {
+		c = mix(c, textureLod(uPaint, vUV, 3.5).rgb, 0.9 * wall);
+		bare = max(bare, wall * (1.0 - smoothstep(0.0, 0.06, c.g - max(c.r, c.b))) * (1.0 - smoothstep(0.6, 0.8, c.b)));
+	}
+	if (bare < 0.02) return c;
+	float east = smoothstep(0.4, 0.6, vRise.x * vRise.x / dot(vRise, vRise));
+	// Metres a pixel covers on the face, by how squarely it meets the eye.
+	float squarely = dot(normalize(vec3(-vRise, 1.0)), normalize(vView));
+	float pixel = uMpp * vAway / sqrt(max(squarely, 0.15));
+	float light = 0.0;
+	if (wall < 1.0) light += (1.0 - wall) * facets(w, pixel);
+	if (wall * east > 0.0) light += wall * east * facets(vec2(w.y, 0.7 * vHigh), pixel);
+	if (wall * east < wall) light += wall * (1.0 - east) * facets(vec2(w.x, 0.7 * vHigh), pixel);
+	return c * (1.0 + 1.2 * bare * light);
+}
+
 void main() {
 	mpp = vMpp;
 	vec3 c = texture(uPaint, vUV).rgb;
 	// Beyond the drawn trees, the coarser tile's painted woods.
 	float mine = uFade * mix(1.0, treesHere(mpp), uClose);
 	if (mine < 1.0) c = mix(texture(uPaintOld, uRectOld.xy + vUV * uRectOld.z).rgb, c, mine);
-	float close = uClose * (1.0 - smoothstep(0.7, 1.6, mpp));
-	if (close > 0.0) c = mix(c, closeUp(c, texture(uMatter, vUV), uWave + vUV * 256.0 * uPatch.w), close);
-	c *= clouds(uWave + vUV * 256.0 * uPatch.w);
+	vec2 w = uWave + vUV * 256.0 * uPatch.w;
+	vec4 matter = uClose * texture(uMatter, vUV);
+	c = rock(c, matter.r * (1.0 - smoothstep(0.7, 1.6, mpp)), w);
+	float close = uClose * (1.0 - smoothstep(0.35, 0.9, mpp));
+	if (close > 0.0) c = closeUp(c, close * matter, w);
+	c *= clouds(w);
 	outColour = vec4(air(c, uMpp), 1.0);
 }
 `;
@@ -722,6 +746,41 @@ export const patchMaterials = (uniforms: ReturnType<typeof patchUniforms>) =>
 			depthWrite: false
 		})
 	] as const;
+
+/** Blocks of rock within blocks, each a flat face tilted its own way, as light and dark: a tile that repeats. */
+const rockFragment = /* glsl */ `
+precision highp float;
+precision highp int;
+in vec2 vUV;
+out vec4 outColour;
+float wrap;
+${library}
+${cellLibrary('mod(i + o, wrap)')}
+void main() {
+	float sum = 0.0;
+	for (int k = 0; k < 6; k++) {
+		wrap = floor(6.0 * pow(2.2, float(k)));
+		float bends = floor(0.7 * wrap);
+		vec2 bend = vec2(pnoise(vUV * bends, bends), pnoise(vUV * bends + 0.5, bends));
+		vec4 q = cells(vUV * wrap + 0.3 * bend);
+		sum += 0.9 * q.w - 1.1 * dot(q.yz, vec2(0.7, -0.7)) * (0.5 + 0.5 * fract(q.w * 5.3));
+	}
+	outColour = vec4(0.5 + 0.2 * sum);
+}
+`;
+
+/** The texture of rock (rockFragment), once `material` is drawn into it. */
+export function rockTexture(): { target: WebGLRenderTarget; material: RawShaderMaterial } {
+	const target = new WebGLRenderTarget(ROCK_SIDE, ROCK_SIDE, {
+		format: RedFormat,
+		depthBuffer: false,
+		generateMipmaps: true,
+		minFilter: LinearMipmapLinearFilter,
+		wrapS: RepeatWrapping,
+		wrapT: RepeatWrapping
+	});
+	return { target, material: material(paintVertex, rockFragment, {}, { depthTest: false }) };
+}
 
 /** Paints tiles: draw a full-screen triangle with it into the target tileTextures made. */
 export const paintMaterial = () =>

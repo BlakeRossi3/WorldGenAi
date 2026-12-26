@@ -50,7 +50,7 @@ Self-hosted through Fontsource npm packages (no third-party font CDN at runtime)
   more contrast the higher the ground.
 - Altitude belts: forest up to the treeline (~1,300 m below the snowline, trees stunted towards it), alpine meadow,
   scree, then snow. Bare rock on steep faces, sooner up high; snow patchy near its line, ending raggedly on slopes over ~45°,
-  blue-grey in shadow. Close up: rock in wavering strata, speckled scree below crags on cold slopes, wet sand and a
+  blue-grey in shadow. Rock is angular blocks within blocks, drawn on the face it lies on; scree gathers in the hollows under crags; close up, wet sand and a
   faint wrack line on beaches.
 - Woods follow the land (RENDER-023): dense and dark along brooks, thinner and yellower on dry spurs, opening into meadows with ragged
   edges. No round clearings, no even carpets.

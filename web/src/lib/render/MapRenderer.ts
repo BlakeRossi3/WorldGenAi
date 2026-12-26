@@ -67,7 +67,8 @@ export class MapRenderer {
 			uMpp: uniform(1),
 			uDist: uniform(1),
 			uLift: uniform(1),
-			uSharp: uniform(1)
+			uSharp: uniform(1),
+			uRock: { value: null }
 		};
 		const scene = new Scene();
 		const tiles = new TileLayer(world, shared, renderer, dpr);

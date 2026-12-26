@@ -831,3 +831,9 @@ valleys, and woods follow the brooks and rivers as they do from the air, instead
 **Woods (RENDER-023)**: the round clearings are gone. Woods thin out high above the brooks and open where the groves' own pattern is
 thinnest, so every edge is ragged at every size, for four noise lookups fewer per pixel and per tree. Stands differ more in colour, darker by the
 water, yellower on the spurs. On wide views low hills are drawn gentler than mountains, or the new lowlands would drown the ranges.
+
+**Mountains (WG-033, D-046, engine 0.35.0)**: where it is cold, valleys are troughs with broad floors and steep sides, and their heads are bowls, as ice
+leaves them. Scree gathers in the hollows under crags instead of lying everywhere. Walls are no longer paint stretched downwards:
+rock is drawn on the wall itself, angular blocks within blocks, at every distance.
+- Cost: walls add about half to a frame in software drawing; elsewhere nothing. On a real GPU it is one to three texture reads.
+- The gallery now fails when a shader doesn't compile: the map would just stay empty, and no other check would notice.

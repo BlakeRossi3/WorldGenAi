@@ -60,7 +60,7 @@ public sealed class TerrainDetail
     private readonly double _reliefStep;
     private readonly int _reliefColumns, _reliefRows;
     private readonly float[] _relief; // hills and valleys (see DrainageRelief), on their own finer grid with the same two-node border
-    private readonly float[] _brook; // per node of that grid: metres above the brook it drains to, at most 255
+    private readonly float[] _brook; // per node of that grid: metres above the brook it drains to, at most NoBrook
     private readonly double[] _segments; // valley and channel segments: ax, ay, bx, by, floor half-width, reach, surface at a, b, box x0, y0, x1, y1
     private readonly List<int>[] _buckets; // valley segments whose reach overlaps each BucketSize square
     private readonly Dictionary<long, List<int>> _channels = []; // channel segments overlapping each ChannelCell square
@@ -89,6 +89,8 @@ public sealed class TerrainDetail
     private const double ReliefSlope = 0.18; // slope of a mountainside that gathers little water (36°), elevation per map unit
     private const double LowlandSlope = 0.28; // of low country's steepest hillsides, as a share of a mountain's
     private const double BrookArea = 2; // square map units (~3 km²) that must drain together for a brook to run all year
+    private const float NoBrook = 5000;
+    private const double TroughHeight = 500; // metres above its floor to which a glacier cut its valley's sides back
     private const double GatherArea = 0.9; // square map units (~1.4 km²) that must drain together to cut a valley
     private const double LevelGround = 0.004; // slope of the mesh's surface below which relief fades, elevation per map unit (~1°)
     private const double FjordTemperature = 11, FjordDepth = 2.5; // °C at sea level below which ice shaped the coast; how much deeper it dug
@@ -333,6 +335,16 @@ public sealed class TerrainDetail
         float[] brook = Wear(fine, steep, _reliefColumns, _reliefRows, _reliefStep, 1);
         for (int n = 0; n < fine.Length; n++)
         {
+            // Where glaciers were, valleys are troughs: a broad floor between walls cut back steep (WG-033).
+            double celsius = brook[n] < TroughHeight ? World.Climate.AtSeaLevel(Math.Clamp(((n / _reliefColumns) - 2) * _reliefStep / World.Settings.Height, 0, 1)) - (0.0065 * (fine[n] - Heightmap.SeaLevel) * MetresPerElevation) : 10;
+            if (celsius < 6)
+            {
+                float cut = (float)(brook[n] * Math.Min(1, (6 - celsius) / 3) * (1 - Ease(0.2 + (0.8 * brook[n] / TroughHeight))));
+                (fine[n], brook[n]) = (fine[n] - (cut / (float)MetresPerElevation), brook[n] - cut);
+            }
+        }
+        for (int n = 0; n < fine.Length; n++)
+        {
             int at = Holder(n);
             (mean[at], nodes[at]) = (mean[at] + fine[n], nodes[at] + 1);
         }
@@ -406,7 +418,7 @@ public sealed class TerrainDetail
 
     // Wears the surface `h` down where it may `rise` at all (elevation per map unit, on faces that gather little water): each
     // pass routes the water over it, then builds it anew from the rivers and the ranges' foot, whose heights stay. Returns how
-    // high each node stands above the brook or river it drains to, metres, at most 255.
+    // high each node stands above the brook or river it drains to, metres, at most NoBrook.
     private float[] Wear(float[] h, float[] rise, int columns, int rows, double step, int passes)
     {
         var spots = new Spot[h.Length]; // what a visit needs, side by side in memory
@@ -521,7 +533,7 @@ public sealed class TerrainDetail
         for (int n = 0; n < h.Length; n++)
         {
             h[n] = spots[n].H;
-            brook[n] = spots[n].Water < 0 ? 255 : (float)Math.Min(255, (h[n] - spots[n].Water) * MetresPerElevation);
+            brook[n] = spots[n].Water < 0 ? NoBrook : (float)Math.Min(NoBrook, (h[n] - spots[n].Water) * MetresPerElevation);
         }
         return brook;
 
@@ -717,7 +729,7 @@ public sealed class TerrainDetail
                     int p = (j * TileSize) + i;
                     (cover[p], rain[p]) = (w, (float)Math.Max(0, r));
                     // Brooks are too narrow to draw, but keep the ground beside them wet, the less of it the drier the country.
-                    double brook = w == Water.Land && ground.Brook < 250 ? 1 + Math.Max(0, ground.Brook) + Math.Max(0, (500 - r) / 20) : double.PositiveInfinity;
+                    double brook = w == Water.Land && ground.Brook < 255 ? 1 + Math.Max(0, ground.Brook) + Math.Max(0, (500 - r) / 20) : double.PositiveInfinity;
                     hand[p] = (float)Math.Min(brook, drain < 0 ? double.PositiveInfinity : Math.Max(0, e - drain) * MetresPerElevation);
                     bank[p] = (float)(edge * MetresPerUnit);
                 }

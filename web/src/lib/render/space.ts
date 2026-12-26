@@ -1,13 +1,13 @@
-import type { IUniform } from 'three';
+import type { IUniform, Texture } from 'three';
 import { BORDER } from '#lib/data/tiles.ts';
 
 /* Puts things on the ground in the view (D-033): GLSL shared by land, water and trees. */
 
-/** Uniforms every material shares: the camera's scale, exaggeration and haze, and the water's clock. */
+/** Uniforms every material shares: the camera's scale, exaggeration and haze, the water's clock and rock's texture. */
 export type Shared = Record<
 	'uTime' | 'uDrift' | 'uMpp' | 'uFlow' | 'uDist' | 'uLift' | 'uSharp',
 	IUniform<number>
->;
+> & { uRock: IUniform<Texture | null> };
 
 /**
  * Places ground for drawing: `place(p, metres)` puts a point `p` metres east and south of the point looked at on screen,
