@@ -893,12 +893,16 @@ join and widen. The code that drew gullies by noise is deleted.
 
 **Surf and clouds from afar (RENDER-028)**: surf was drawn up to 8 times too wide when zoomed out, an even white line around every coast. Past ~50 m/px only
 some stretches show it, and past ~400 m/px none does. The shadows of large clouds could have a dead straight side: gradient noise follows its own
-squares. The small clouds now lie askew to the large ones and bend them (one more noise lookup a pixel at 4 to 700 m/px; its cost on a real
-graphics card is not measured).
+squares. The small clouds now lie askew to the large ones and bend them, with as many noise lookups as before.
 
 ![Worn mountains, a range with snow, a desert coast, a delta](devlog/2026-12-26-worn-mountains.jpg)
 
 Trim: no unused functions, uniforms or C# members found; an empty `lib/index.ts` deleted; HANDOFF brought up from engine 0.19 to 0.41.
+
+Speed, engine 0.41.0: a world takes 4.3 to 5.9 s to prepare, a run-to-run spread of up to 0.9 s; the seabed pass makes no measurable difference. Tiles take as long
+as at 0.40.0, and so do frames in the software renderer.
+
+Left for later (WG-036): pools that a delta cuts off from the sea are still drawn as sea, with surf and beaches.
 
 **Checked**: all engine tests, web checks and browser tests; the QA-004 gallery at engine 0.41.0 (48 of 48 worlds load, none looks broken; made just before the
 surf and cloud change); screenshots of six worlds from about 8 to 300 m/px.

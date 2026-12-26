@@ -72,6 +72,7 @@ Look:
 - [x] RENDER-027 Rivers — AC: banks and bars; width that varies; brooks seen close up.
 - [x] WG-035 Mountains made by one erosion at every size — AC: ranges, ridges, spurs and side valleys that join as real ones do; nothing follows a grid's lines; no slower (D-051). Summits' names stand on the summits.
 - [x] RENDER-028 Wide views — AC: calmer sea; no even pale rim along coasts; no straight edges in deltas. *Done 2026-12-26: surf breaks up and fades with distance; relief has no step at its edge.*
+- [ ] WG-036 Pools cut off from the sea — AC: a pool with no way to the open sea is a lake or marsh, without surf or a tropical beach. Seen in the delta of world 3 (1152, 690): 167 closed pools in 62 km. Most lie where the coarse map has sea, so the height of the land can't tell them; it takes tracing which water reaches the open sea.
 
 ### Mesh
 - [x] GEO-001 Boundary points + Lloyd relaxation — AC: optional ring of evenly spaced points just outside the map so edge cells are bounded; `relaxIterations` setting (default 1) moves interior points to Voronoi centroids; property test: min spacing ≥ 0.5r after relaxation; goldens deliberately updated (engine 0.2.0). *Done 2026-12-12 (built after GEO-002, which it depends on).*
