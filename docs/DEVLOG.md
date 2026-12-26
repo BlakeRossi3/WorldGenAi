@@ -928,3 +928,18 @@ before it; a river needs 260 px of its course in view. The biggest come first, s
 frame, so a name's line is now shortened until it lies on the map; the gallery was not made again after that, four whole maps were looked at instead.
 **Not checked**: a real phone or graphics card.
 **Next**: PERF-004 (Blake's `?fps` readings); CLIM-003 seasonal weather; names that read better.
+
+## 2026-12-26 (session 7) — Surfaces and light
+
+**Surfaces (RENDER-029, D-054)**: close up, rock was a picture of light and dark that looked the same from every side. It is now a normal map: each block leans its own way and is lit
+by the real sun and sky, in the shade by the sky alone. The grain of grass, gravel and snow is lit the same way. Snow, rock and sand wetted by the waves shine, and they and the sea mirror our
+own sky by direction where they had one constant colour. Light from the sky is blue from above and olive from the side, where land throws it back. Bright snow and glints
+roll off to white instead of clipping. Leaves were tried with a shine and lost it again: it looked like grey dust.
+
+**Bug, older than this**: crowns hanging over the shore glowed pale green. The land left those pixels see-through for the sea to fill, but the crown kept the sea out, so the page behind
+the map showed through.
+
+![Rock and sea, before (left) and after](devlog/2026-12-26-surfaces.jpg)
+
+Speed in the software renderer: the whole-range and wide views take a few per cent to a fifth longer a frame, bare rock close up about a fifth (~297 to ~357 ms on four processor cores). A graphics
+card does this kind of sum far more easily, but that is a guess until PERF-004; if a phone falls behind, `Pace` draws the moving view coarser, as before.

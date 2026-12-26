@@ -76,14 +76,15 @@ ${airLibrary}
 ${treeLibrary}
 ${rockLibrary}
 
-// The ground's grain from about a metre a pixel inwards (RENDER-015), as a slope to light and a tone.
-vec3 closeUp(vec3 c, vec4 k, vec2 w) {
+// The ground's grain from about a metre a pixel inwards (RENDER-015): its colour, and how it tilts the
+// surface. k: stones, turf, snow.
+vec3 closeUp(vec3 c, vec3 k, vec2 w, inout vec3 tilt) {
 	vec2 bump = vec2(0.0);
 	float tone = 1.0;
-	if (k.g > 0.02) {
+	if (k.x > 0.02) {
 		// Stones and shingle of a few sizes, scattered over grit and sand.
 		for (float s = 0.9; s > 0.08; s *= 0.45) {
-			float seen = resolved(s) * k.g;
+			float seen = resolved(s) * k.x;
 			if (seen <= 0.0) break;
 			vec4 q = cells(w / s);
 			float r = 0.16 + 0.24 * fract(q.w * 9.7);
@@ -91,34 +92,35 @@ vec3 closeUp(vec3 c, vec4 k, vec2 w) {
 			bump += seen * stone * 1.6 * q.yz / r * 0.5;
 			tone *= 1.0 + seen * stone * 0.3 * (q.w - 0.4);
 		}
-		tone *= 1.0 + k.g * 0.3 * (seenNoise(w, 0.25) + seenNoise(w, 1.0));
+		tone *= 1.0 + k.x * 0.3 * (seenNoise(w, 0.25) + seenNoise(w, 1.0));
 	}
-	if (k.b > 0.02) {
+	if (k.y > 0.02) {
 		// Turf: tussocks and tufts, dry and yellow in patches, and flowers in the green.
 		vec2 bend = vec2(noiseAt(w, 8.0), noiseAt(w + 31.0, 8.0)); // the texture's rows would show
 		vec4 tuft = texture(uFoliage, w / 7.0 + 0.25 * bend), clump = texture(uFoliage, mat2(0.8, 0.6, -0.6, 0.8) * w / 23.0 + 0.12 * bend);
 		vec2 lean = mat2(0.8, -0.6, 0.6, 0.8) * (clump.xy - 0.5);
-		bump += k.b * (0.7 * (tuft.xy - 0.5) + 1.1 * lean);
-		tone *= 1.0 + k.b * (0.5 * (tuft.z - 0.5) + 0.35 * (clump.z - 0.5) + 0.3 * bend.x);
+		bump += k.y * (0.7 * (tuft.xy - 0.5) + 1.1 * lean);
+		tone *= 1.0 + k.y * (0.5 * (tuft.z - 0.5) + 0.35 * (clump.z - 0.5) + 0.3 * bend.x);
 		float green = smoothstep(0.02, 0.09, c.g - c.r);
-		c = mix(c, c * vec3(1.1, 1.03, 0.9), k.b * smoothstep(0.0, 0.35, noiseAt(w, 24.0) + 0.35 * (clump.z - 0.5)));
+		c = mix(c, c * vec3(1.1, 1.03, 0.9), k.y * smoothstep(0.0, 0.35, noiseAt(w, 24.0) + 0.35 * (clump.z - 0.5)));
 		vec2 i = floor(w / 0.8);
 		vec2 h = hash22(i);
-		float bloom = green * k.b * step(0.55, h.x) * smoothstep(0.1, 0.35, noiseAt(w, 16.0)) * resolved(0.4);
+		float bloom = green * k.y * step(0.55, h.x) * smoothstep(0.1, 0.35, noiseAt(w, 16.0)) * resolved(0.4);
 		float petal = smoothstep(0.1, 0.05, length(w / 0.8 - i - 0.5 - 0.35 * h.yx));
 		c = mix(c, h.y > 0.3 ? vec3(0.92, 0.88, 0.7) : h.y > -0.3 ? vec3(0.9, 0.75, 0.22) : vec3(0.62, 0.45, 0.75), bloom * petal);
 	}
-	if (k.a > 0.02) {
+	if (k.z > 0.02) {
 		// Snow: wind-packed ripples and drifts.
 		vec2 across = vec2(dot(w, vec2(0.92, 0.39)), 0.3 * dot(w, vec2(-0.39, 0.92)));
-		for (float s = 8.0; s > 0.3; s *= 0.5) bump += k.a * 0.22 * vec2(0.92, 0.39) * seenNoise(across, s);
+		for (float s = 8.0; s > 0.3; s *= 0.5) bump += k.z * 0.22 * vec2(0.92, 0.39) * seenNoise(across, s);
 	}
-	return c * tone * (1.0 + 0.62 * dot(bump, SUN.xy));
+	tilt.xy += 1.2 * bump;
+	return c * tone;
 }
 
 // Bare rock, drawn on the face itself: on level ground over east and south, on walls over height and east or south. In a
 // tilted view the paint, made from above, is stretched down the walls, so only its broad colour is taken there.
-vec3 rock(vec3 c, float firm, float bare, vec2 w) {
+vec3 rock(vec3 c, float firm, inout float bare, vec2 w, inout vec3 tilt) {
 	float wall = firm * smoothstep(0.65, 0.9, length(vRise));
 	if (vView.z < 0.96 * length(vView) && mpp < 90.0 && wall > 0.0) {
 		c = mix(c, textureLod(uPaint, vUV, 3.5).rgb, 0.9 * wall);
@@ -129,11 +131,13 @@ vec3 rock(vec3 c, float firm, float bare, vec2 w) {
 	// Metres a pixel covers on the face, by how squarely it meets the eye.
 	float squarely = dot(normalize(vec3(-vRise, 1.0)), normalize(vView));
 	float pixel = uMpp * vAway / sqrt(max(squarely, 0.15));
-	float light = 0.0;
-	if (wall < 1.0) light += (1.0 - wall) * facets(w, pixel);
-	if (wall * east > 0.0) light += wall * east * facets(vec2(w.y, 0.7 * vHigh), pixel);
-	if (wall * east < wall) light += wall * (1.0 - east) * facets(vec2(w.x, 0.7 * vHigh), pixel);
-	return c * (1.0 + 1.2 * bare * light);
+	vec3 lean = vec3(0.0);
+	float tone = 0.0;
+	if (wall < 1.0) { vec3 f = (1.0 - wall) * facets(w, pixel); lean.xy += f.xy; tone += f.z; }
+	if (wall * east > 0.0) { vec3 f = wall * east * facets(vec2(w.y, 0.7 * vHigh), pixel); lean.yz += f.xy; tone += f.z; }
+	if (wall * east < wall) { vec3 f = wall * (1.0 - east) * facets(vec2(w.x, 0.7 * vHigh), pixel); lean.xz += f.xy; tone += f.z; }
+	tilt += 3.2 * bare * lean;
+	return c * (1.0 + 1.4 * bare * tone);
 }
 
 void main() {
@@ -141,22 +145,46 @@ void main() {
 	vec4 paint = texture(uPaint, vUV);
 	vec3 c = paint.rgb;
 	vec4 wet = texture(uWet, vUV);
-	if (wet.r + wet.g > 0.75) { // under water, which hides it
-		outColour = vec4(0.0);
+	if (wet.r + wet.g > 0.75) { // under water, which hides it; opaque, for a tree may hang over it
+		outColour = vec4(0.0, 0.0, 0.0, 1.0);
 		return;
 	}
 	// Beyond the drawn trees, the coarser tile's painted woods.
 	float mine = uFade * mix(1.0, treesHere(mpp), uClose);
 	if (mine < 1.0) c = mix(texture(uPaintOld, uRectOld.xy + vUV * uRectOld.z).rgb, c, mine);
+	c = beyond(c);
 	vec2 w = uWave + vUV * 256.0 * uPatch.w;
-	vec4 matter = uClose * texture(uMatter, vUV);
-	// Scree is broken rock, and grey, which sand and soil are not.
-	float broken = max(matter.r, 0.8 * matter.g * (1.0 - smoothstep(0.05, 0.15, c.r - c.b)));
-	c = rock(c, paint.a, broken * (1.0 - smoothstep(0.7, 1.6, mpp)), w);
+	// What it is made of. Coarser tiles don't say, but nothing else is as bright as snow in the sun.
+	vec4 matter = texture(uMatter, vUV);
+	float bare = 0.0, sun = 1.0, damp = 0.0, snow = smoothstep(0.7, 0.85, c.b);
+	vec3 tilt = vec3(0.0);
+	if (uClose > 0.0) {
+		sun = matter.b;
+		snow = matter.a;
+		// Scree is broken rock, and grey, which sand and soil are not.
+		bare = max(matter.r, 0.8 * matter.g * (1.0 - smoothstep(0.05, 0.15, c.r - c.b))) * (1.0 - smoothstep(0.7, 1.6, mpp));
+		damp = matter.g * smoothstep(0.9, 0.3, vHigh); // sand the waves have just left
+	}
+	c = rock(c, paint.a, bare, w, tilt);
 	float close = uClose * (1.0 - smoothstep(0.7, 1.3, mpp));
-	if (close > 0.0) c = closeUp(c, close * matter, w);
+	if (close > 0.0) c = closeUp(c, close * vec3(matter.g, max(0.0, 1.0 - snow - max(matter.r, matter.g)), snow), w, tilt);
+
+	// The paint is lit as the tile's slopes lie. Here the light changes by how the grain tilts them, and shines off (RENDER-029).
+	float gloss = max(max(snow, damp), 0.6 * bare);
+	if (gloss + close > 0.01) {
+		vec3 even = normalize(vec3(-vRise, 1.0)), n = normalize(even + tilt);
+		sun *= smoothstep(0.0, 0.25, dot(even, SUN)); // a slope turned away keeps its grain in the shade
+		vec3 change = daylight(dot(n, SUN), n.z, sun, 1.0) / daylight(dot(even, SUN), even.z, sun, 1.0);
+		vec3 shine = vec3(0.0);
+		if (gloss > 0.01) {
+			vec3 eye = normalize(vView);
+			float rough = mix(mix(0.6, 0.45, snow), 0.15, damp);
+			shine = gloss * (sun * glint(n, eye, rough, 0.04) + skyGlint(n, eye, rough, 0.04));
+		}
+		c = sqrt(c * c * min(change, 2.5) + shine); // lit(), near enough, for a tenth of the work
+	}
 	c *= clouds(w);
-	outColour = vec4(air(c, uMpp), 1.0);
+	outColour = vec4(air(shown(c), uMpp), 1.0);
 }
 `;
 
@@ -196,7 +224,7 @@ export interface TileTextures {
 	wet: DataTexture;
 	/** Only for painting: dropped from the graphics card once that is done. */
 	near: DataTexture;
-	/** Colour, and on the finest tiles what the ground is made of (rock, stones, turf, snow). */
+	/** Colour, and on the finest tiles what the ground is made of (rock, stones, snow) and its share of the sun. */
 	paint: WebGLRenderTarget;
 }
 

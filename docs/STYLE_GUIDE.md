@@ -30,6 +30,9 @@ Light (RENDER-022): a slightly warm sun in the north-west, 35° up, a blue sky o
 ground, added up in linear light. Hills cast shadows to the south-east (RENDER-021), and valleys and gorges see less sky: shade is
 deep and blue, never black.
 
+Shine (RENDER-029): snow, bare rock and sand the waves have just left mirror the sun and our own sky, each by its roughness; grass, soil and leaves are matt
+(shine turned treetops to grey dust). Light brighter than a screen can show rolls off to white. Rock's relief is a normal map, seen from a few to a few dozen pixels a block.
+
 Air (RENDER-018): haze thickens with distance and over low country, a clear pale blue that takes the ground's blue light first, warmer towards the sun in the
 north-west; fair-weather cloud shadows drift over views of 4 to 700 m per pixel; a blue sky from 50° of tilt.
 

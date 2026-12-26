@@ -20,7 +20,7 @@ import { Pace } from './pace.ts';
 import { atlas } from './palette.ts';
 import { rockTexture } from './rock.ts';
 import { Waves } from './sea.ts';
-import { airLibrary, hazeLibrary, placeLibrary, type Shared } from './space.ts';
+import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
 import { TileLayer } from './TileLayer.ts';
 import { foliageTexture } from './trees.ts';
 import { library, tickWater } from './water.ts';
@@ -294,6 +294,7 @@ in vec2 vOut;
 out vec4 outColour;
 uniform vec4 uMap;
 uniform float uMpp;
+${lightLibrary}
 ${airLibrary}
 float rule(float d, float width) { return clamp(0.5 * width - abs(d) + 0.5, 0.0, 1.0); }
 void main() {
@@ -337,11 +338,10 @@ precision highp int;
 in vec3 vRay;
 out vec4 outColour;
 ${library}
-${hazeLibrary}
 void main() {
 	vec3 ray = normalize(vRay);
 	float up = max(ray.z, 0.0);
-	vec3 c = mix(haze(ray.xy), vec3(0.36, 0.55, 0.78), 1.0 - exp(-4.5 * up));
+	vec3 c = skyTowards(ray);
 	vec2 p = ray.xy / (up + 0.06) * vec2(0.5, 1.0) - WIND * uTime * 0.004; // on a layer overhead, drawn out by the wind
 	float n = pnoise(p, 512.0) + 0.5 * pnoise(p * 2.0 + 3.0, 512.0) + 0.25 * pnoise(p * 4.0 + 7.0, 512.0);
 	c = mix(c, vec3(1.0, 0.99, 0.97), 0.7 * smoothstep(0.0, 0.7, n) * smoothstep(0.02, 0.14, up));

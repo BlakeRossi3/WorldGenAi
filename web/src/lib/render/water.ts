@@ -67,19 +67,24 @@ float seenNoise(vec2 m, float wavelength) {
 	return seen > 0.0 ? seen * noiseAt(m, wavelength) : 0.0;
 }
 
-// Light on water of the colour 'body': slopes facing the sun scatter more light; Fresnel sky reflection; sun glints from
+// Light on water of the colour 'body': slopes facing the sun scatter more light; the sky mirrored; sun glints from
 // a Beckmann lobe whose width ('roughness', slope variance) also holds the waves too small to draw.
 vec3 shadeWater(vec3 body, vec3 n, float roughness) {
 	// Diffuse light and sky reflection use the slopes tripled: from above, a real sea shows its waves mostly through
-	// the sky they mirror, which a top-down camera with one sky colour would otherwise lose.
+	// the sky they mirror.
 	vec3 s = normalize(vec3(n.xy * 3.0, n.z));
 	body *= 0.77 + 0.4 * dot(s, SUN);
-	vec3 colour = mix(body, SKY, 0.02 + 0.98 * pow(1.0 - clamp(dot(s, view), 0.0, 1.0), 3.0));
+	vec3 mirrored = reflect(-view, s);
+	// A wave seen edge on turns towards the eye, and mirrors the horizon and never the sea: no flat patches.
+	mirrored.z = 0.5 * (mirrored.z + sqrt(mirrored.z * mirrored.z + 0.05));
+	float square = dot(s, view);
+	square = min(0.5 * (square + sqrt(square * square + 0.1)), 1.0);
+	vec3 colour = mix(body, skyTowards(mirrored), 0.02 + 0.98 * pow(1.0 - square, 3.0));
 	vec3 h = normalize(SUN + view);
 	float c = max(dot(n, h), 0.05);
 	float tan2 = (1.0 - c * c) / (c * c);
 	float glint = exp(-tan2 / (2.0 * roughness)) / (TAU * roughness * c * c * c * c);
-	return colour + mix(SKY, vec3(1.0, 0.96, 0.88), min(glint * 0.1, 1.0)) * min(glint * 0.05, 0.7);
+	return colour + mix(SKY, vec3(1.0, 0.96, 0.88), min(glint * 0.1, 1.0)) * min(glint * 0.05, 3.0);
 }
 
 // Sunlight focused by the waves onto a shallow bed: bright lines where the noise crosses zero, never thinner than
@@ -273,7 +278,7 @@ void main() {
 	colour = mix(colour, gravel, dry);
 	float water = 1.0 - smoothstep(1.0 - edgeWidth(), 1.0, abs(across));
 	water *= 1.0 - dry * smoothstep(0.55, 0.95, a + 0.5 * uneven);
-	outColour = vec4(air(colour, uMpp), 1.0) * water * mouth();
+	outColour = vec4(air(shown(colour), uMpp), 1.0) * water * mouth();
 }
 `;
 

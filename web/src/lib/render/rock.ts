@@ -1,4 +1,4 @@
-import { LinearMipmapLinearFilter, RedFormat, RepeatWrapping, WebGLRenderTarget } from 'three';
+import { LinearMipmapLinearFilter, RepeatWrapping, WebGLRenderTarget } from 'three';
 import { picture, type Easel } from './easel.ts';
 import { library } from './water.ts';
 
@@ -28,19 +28,19 @@ const ROCK_SIDE = 1024;
 /** Reads the texture of rock. */
 export const rockLibrary = /* glsl */ `
 uniform sampler2D uRock;
-// How rock catches the light at p on its face (metres), from rockFragment's blocks: a few to a few dozen pixels large, at
-// any distance.
-float facets(vec2 p, float pixel) {
+// How rock's face tilts at p on it (metres; xy, along p's axes) and how light it is (z, dark in cracks), from rockFragment's
+// blocks: a few to a few dozen pixels large, at any distance.
+vec3 facets(vec2 p, float pixel) {
 	float level = 0.5 * log2(300.0 * pixel), near = exp2(2.0 * floor(level)), t = smoothstep(0.35, 0.65, fract(level));
 	float lod = log2(${ROCK_SIDE}.0 * pixel / near);
-	float light = -0.5;
-	if (t < 1.0) light += (1.0 - t) * textureLod(uRock, p / near, lod).r;
-	if (t > 0.0) light += t * textureLod(uRock, 0.25 * p / near + 0.37, lod - 2.0).r;
-	return light / sqrt(1.0 - 2.0 * t * (1.0 - t));
+	vec3 face = vec3(-0.5);
+	if (t < 1.0) face += (1.0 - t) * textureLod(uRock, p / near, lod).rgb;
+	if (t > 0.0) face += t * textureLod(uRock, 0.25 * p / near + 0.37, lod - 2.0).rgb;
+	return face / sqrt(1.0 - 2.0 * t * (1.0 - t));
 }
 `;
 
-/** Blocks of rock within blocks, each a flat face tilted its own way, as light and dark: a tile that repeats. */
+/** Blocks of rock within blocks, each a face tilted its own way, with cracks between: a normal map that repeats. */
 const rockFragment = /* glsl */ `
 precision highp float;
 precision highp int;
@@ -50,22 +50,25 @@ float wrap;
 ${library}
 ${cellLibrary('mod(i + o, wrap)')}
 void main() {
-	float sum = 0.0;
+	vec2 tilt = vec2(0.0);
+	float tone = 0.0;
 	for (int k = 0; k < 6; k++) {
 		wrap = floor(6.0 * pow(2.2, float(k)));
 		float bends = floor(0.7 * wrap);
 		vec2 bend = vec2(pnoise(vUV * bends, bends), pnoise(vUV * bends + 0.5, bends));
 		vec4 q = cells(vUV * wrap + 0.3 * bend);
-		sum += 0.9 * q.w - 1.1 * dot(q.yz, vec2(0.7, -0.7)) * (0.5 + 0.5 * fract(q.w * 5.3));
+		float turn = 40.0 * q.w;
+		float weight = 1.4 * pow(0.8, float(k)); // broad faces tell more than the grit on them
+		tilt += weight * (0.55 * vec2(cos(turn), sin(turn)) - 0.8 * q.yz * (0.5 + 0.5 * fract(q.w * 5.3)));
+		tone += 0.7 * q.w + 0.6 * smoothstep(0.0, 0.14, q.x) - 0.48; // which leaves the average alone
 	}
-	outColour = vec4(0.5 + 0.2 * sum);
+	outColour = vec4(0.5 + 0.2 * vec3(tilt, tone), 1.0);
 }
 `;
 
 /** The texture of rock, drawn once. */
 export function rockTexture(easel: Easel): WebGLRenderTarget {
 	const target = new WebGLRenderTarget(ROCK_SIDE, ROCK_SIDE, {
-		format: RedFormat,
 		depthBuffer: false,
 		generateMipmaps: true,
 		minFilter: LinearMipmapLinearFilter,

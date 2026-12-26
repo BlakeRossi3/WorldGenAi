@@ -66,34 +66,53 @@ float heightAt(sampler2D tile, vec2 uv) {
 `;
 
 /**
- * Light (RENDER-022): the sun in the north-west, 35 degrees up and a little warm; the sky, blue, on whatever sees it; and a
- * little thrown back by the ground. It adds up in linear light, as real light does, so shade is deep but never black.
+ * Light (RENDER-022, RENDER-029): the sun in the north-west, 35 degrees up and a little warm; the sky, blue from above and
+ * warm where it is thrown back by the ground. It adds up in linear light, as real light does, and may grow brighter than a
+ * screen can show: shown() rolls that off towards white, so eight bits hold it, and beyond() reads it back.
  */
 export const lightLibrary = /* glsl */ `
-const vec3 SUN = vec3(-0.5792, -0.5792, 0.5736);
-// On ground that faces the sun by 'facing' (the cosine) and has this share of the sun and of the sky; 1 on open level ground.
-vec3 daylight(float facing, float sun, float sky) {
-	return 1.2 * sun * max(facing, 0.0) * vec3(1.06, 1.0, 0.88) + 0.3 * sky * vec3(0.76, 0.97, 1.3) + 0.03;
-}
-vec3 lit(vec3 colour, vec3 light) { return pow(pow(colour, vec3(2.2)) * light, vec3(1.0 / 2.2)); }
-`;
+const vec3 SUN = vec3(-0.5792, -0.5792, 0.5736), SUNLIGHT = 1.2 * vec3(1.06, 1.0, 0.88);
+vec3 shown(vec3 c) { return min(c, 0.8) + 0.2 * (1.0 - exp(-max(c - 0.8, 0.0) / 0.2)); }
+vec3 beyond(vec3 c) { return min(c, 0.8) - 0.2 * log(max(1.0 - max(c - 0.8, 0.0) / 0.2, 0.02)); }
 
-/** The air's colour along a way of looking: warmer towards the sun in the north-west. */
-export const hazeLibrary = /* glsl */ `
+// Light on ground that faces the sun by 'facing' and the zenith by 'up' (cosines) and has this share of the sun and of the
+// sky; about 1 on open level ground. What hides the sky is land, and most of that is sunlit.
+vec3 daylight(float facing, float up, float sun, float sky) {
+	vec3 above = mix(vec3(0.14, 0.15, 0.1), vec3(0.24, 0.325, 0.44), 0.5 + 0.5 * up);
+	return sun * max(facing, 0.0) * SUNLIGHT + mix(vec3(0.1, 0.095, 0.075), above, sky);
+}
+vec3 lit(vec3 colour, vec3 light, vec3 shine) { return pow(pow(colour, vec3(2.2)) * light + shine, vec3(1.0 / 2.2)); }
+
+// The air's colour along a way of looking (east, south): warmer towards the sun in the north-west; and the clear sky's.
 vec3 haze(vec2 along) {
 	float towards = clamp(-0.70710678 * (along.x + along.y), 0.0, 1.0);
 	return mix(vec3(0.69, 0.79, 0.89), vec3(0.93, 0.87, 0.78), 0.7 * towards * towards);
 }
+vec3 skyTowards(vec3 ray) { return mix(haze(ray.xy), vec3(0.36, 0.55, 0.78), 1.0 - exp(-4.5 * max(ray.z, 0.0))); }
+
+// The sun mirrored by a surface facing n, seen from 'eye': 'rough' 0 (a mirror) to 1, 'f0' the share it mirrors head on.
+// GGX, as Karis shortened it for phones.
+vec3 glint(vec3 n, vec3 eye, float rough, float f0) {
+	vec3 h = normalize(SUN + eye);
+	float a2 = rough * rough * rough * rough, nh = max(dot(n, h), 0.0), lh = max(dot(SUN, h), 0.3), d = nh * nh * (a2 - 1.0) + 1.0;
+	return max(dot(n, SUN), 0.0) * a2 / (d * d * lh * lh * (4.0 * rough + 2.0)) * f0 * SUNLIGHT;
+}
+
+// The sky mirrored by it, all the more the flatter the look along it.
+vec3 skyGlint(vec3 n, vec3 eye, float rough, float f0) {
+	float edge = f0 + max(1.0 - rough - f0, 0.0) * pow(1.0 - min(abs(dot(n, eye)), 1.0), 5.0);
+	vec3 sky = skyTowards(reflect(-eye, n));
+	return edge * (1.0 - rough) * (1.0 - rough) * sky * sky;
+}
 `;
 
-/** Reads fragment inputs left by place(), and the air between the eye and the ground. */
+/** Reads fragment inputs left by place(), and the air between the eye and the ground; needs lightLibrary. */
 export const airLibrary = /* glsl */ `
 in float vMpp;
 in float vAway;
 in float vHigh;
 in vec3 vView;
 uniform float uDist;
-${hazeLibrary}
 // Aerial perspective (RENDER-010, RENDER-018): the far view, and in a tilted one the distance, are seen through more air,
 // thickest over low country, so ranges stand out of it. It takes the blue out of the ground's light and adds its own first.
 vec3 air(vec3 c, float mppAhead) {

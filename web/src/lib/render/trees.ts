@@ -317,7 +317,7 @@ float palm(vec2 p, int shape, inout vec3 n, inout vec3 colour, inout float tone)
 void main() {
 	if (vTrunk > 0.5) {
 		if (vRadius < 2.0 * vMpp) discard;
-		outColour = vec4(air(lit(vec3(0.36, 0.3, 0.25), daylight(dot(normalize(vNormal), SUN), 0.6, 0.6)), vMpp), 1.0);
+		outColour = vec4(air(lit(vec3(0.36, 0.3, 0.25), daylight(dot(normalize(vNormal), SUN), 0.0, 0.6, 0.6), vec3(0.0)), vMpp), 1.0);
 		return;
 	}
 	int shape = int(vShape + 0.5);
@@ -368,7 +368,7 @@ void main() {
 	// Leaves let some light through, so a crown's far side isn't black.
 	float face = shape == 10 ? dot(n, SUN) : (dot(n, SUN) + 0.25) / 1.25;
 	// Alpha becomes the share of the pixel's samples covered, so crowns need no sorting.
-	outColour = vec4(air(lit(colour * tone, daylight(face, sun, sky)), vMpp), alpha);
+	outColour = vec4(air(shown(lit(colour * tone, daylight(face, n.z, sun, sky), vec3(0.0))), vMpp), alpha);
 }
 `;
 

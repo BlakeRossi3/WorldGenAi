@@ -326,7 +326,7 @@ float crowns(vec2 w, inout float wood, out float kind) {
 	return tone * mix(1.0, 0.1 + 0.9 * smoothstep(0.1, 0.8, crown.z) - 2.0 * dot(crown.xy - 0.5, SUN.xy), seen) * (1.0 + 0.25 * kind);
 }
 
-// Land colour, unlit; what it is made of (rock, stones and sand, turf, snow) for the close-up; its texture's shading.
+// Land colour, unlit; what it is made of (rock, stones and sand, snow; b its share of the sun) for the close-up; its texture's shading.
 vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	float mangal = mangrove(g);
 	float over = g.metres - 2.5 - 4.0 * vnoise(g.m / 90.0, 18);
@@ -398,7 +398,7 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	shade *= 1.0 + (trees ? 0.08 : 0.22) * (1.0 - 0.7 * g.snow) * (1.0 - 0.8 * g.sand) * grain;
 	c = mix(c, SNOW * (1.0 + 0.05 * patchy), g.snow);
 	float loose = max(beach ? 1.0 : bare, max(scree, gravel));
-	matter = vec4(rock, loose, 1.0 - max(rock, loose), g.snow) * vec4(vec3(1.0 - g.snow), 1.0);
+	matter = vec4(rock * (1.0 - g.snow), loose * (1.0 - g.snow), 1.0 - g.shadow, g.snow);
 	return c;
 }
 
@@ -469,18 +469,16 @@ void main() {
 	mpp = 0.5 * uPixel; // two painted pixels to a height sample
 	Ground g = ground();
 	float shade = 1.0;
-	outMatter = vec4(0.0, 1.0, 0.0, 0.0);
+	outMatter = vec4(0.0, 1.0, 1.0, 0.0);
 	vec3 c = vec3(0.0);
 	if (g.water < 0.999) {
 		// On wide views, low hills are drawn less steep than mountains, or they would drown the ranges.
 		float steeper = exaggeration() * mix(1.0, mix(0.45, 1.1, sm(g.metres / 1500.0)), smoothstep(60.0, 600.0, mpp));
-		float facing = dot(normalize(vec3(-g.grad * steeper, 1.0)), SUN);
-		c = lit(landColour(g, outMatter, shade) * shade, daylight(facing, 1.0 - g.shadow, g.sky));
+		vec3 n = normalize(vec3(-g.grad * steeper, 1.0));
+		c = lit(landColour(g, outMatter, shade) * shade, daylight(dot(n, SUN), n.z, 1.0 - g.shadow, g.sky), vec3(0.0));
 	}
 	if (g.water > 0.001) c = mix(c, waterColour(g) * (1.0 - 0.3 * g.shadow), g.water);
-	// Bright snow rolls off instead of burning out.
-	c = min(c, 0.82) + 0.16 * (1.0 - exp(-max(c - 0.82, 0.0) / 0.16));
-	outColour = vec4(c, 1.0 - silty(g) - g.sand); // the alpha: at sea its surf, on land its share free of sand
+	outColour = vec4(shown(c), 1.0 - silty(g) - g.sand); // the alpha: at sea its surf, on land its share free of sand
 }
 `;
 

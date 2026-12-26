@@ -434,3 +434,9 @@ when a tile first needs them, each with 15 km around it: a pool wider than that 
 Seas have no edges of their own, so they are found by width: cells are filled from the widest places (farthest from any shore) outwards, and where two parts meet they
 stay apart if both are clearly wider than the place between them. A part that one land folds around is a bay or gulf, one between two lands and nowhere wide is a strait, the rest are
 seas; small parts go unnamed. The name lies over the widest part.
+
+## D-054: The ground stays painted; only what differs from the paint is lit each frame (2026-12-26, extends D-034)
+Full physically based shading would light every pixel anew from normals, roughness and maps of the surroundings. The ground is painted once per tile with its light in it, which is
+why frames are cheap, so close up the shader works out how the light on the tilted grain differs from the light on the slope it was painted with, multiplies by that, and adds what
+snow, rock and wet sand mirror. The "image" of image-based light is our sky's formula, so nothing is stored or read. High range needs no 16-bit buffers: a curve
+(`shown`) folds light above 0.8 into the top fifth of eight bits and `beyond` unfolds it. Left out: shadow maps (hills' shadows are painted), planar reflections, clear coat.
