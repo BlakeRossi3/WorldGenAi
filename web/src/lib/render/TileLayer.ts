@@ -15,7 +15,7 @@ import type { Camera } from './camera.ts';
 import type { Easel } from './easel.ts';
 import { Painter } from './ground.ts';
 import { patchMaterials, patchUniforms, tileTextures, type TileTextures } from './terrain.ts';
-import { CELLS, TREE_PIXEL, type Prepared, type Square } from './prepare.ts';
+import { CELLS, rangeAt, TREE_PIXEL, type Prepared, type Square } from './prepare.ts';
 import type { Shared } from './space.ts';
 import type { TileRequest } from './tile.worker.ts';
 import { treeMeshes, type Trees } from './trees.ts';
@@ -256,6 +256,11 @@ export class TileLayer {
 		return wanted.length > 0 && wanted.every((s) => now - (this.ready(s)?.born ?? now) > FADE);
 	}
 
+	/** Whether there is ground to show yet. */
+	get charted(): boolean {
+		return this.ready([0, 0, 0]) !== undefined;
+	}
+
 	/** Height of the ground (metres) at map point (x, y), from the finest tile there; 0 until one is ready. */
 	heightAt(x: number, y: number): number {
 		const { width, height, maxZoom, tileSize } = this.map;
@@ -284,14 +289,10 @@ export class TileLayer {
 	private range([z, x, y]: Square): [number, number] {
 		const tile = this.nearest([z, x, y]);
 		if (!tile) return [0, 0];
-		const [u, v, w] = within([z, x, y], z - tile.square[0]).map((t) => t * CELLS);
-		let [low, high] = [Infinity, -Infinity];
-		for (let j = Math.floor(v); j < v + w; j++)
-			for (let i = Math.floor(u); i < u + w; i++) {
-				low = Math.min(low, tile.ranges[(j * CELLS + i) * 2]);
-				high = Math.max(high, tile.ranges[(j * CELLS + i) * 2 + 1]);
-			}
-		return [low, high];
+		const [u, v, w] = within([z, x, y], z - tile.square[0]);
+		const n = Math.min(CELLS, 1 / w);
+		const at = 2 * rangeAt(n, Math.floor(u * n), Math.floor(v * n));
+		return [tile.ranges[at], tile.ranges[at + 1]];
 	}
 
 	private ready(s: Square): Tile | undefined {

@@ -66,7 +66,7 @@ Look:
 - [x] RENDER-023 Woods that follow the land — AC: no round clearings; edges follow streams, slope, wetness and aspect.
 - [x] WG-034 Deserts with shape — AC: dunes, mesas, dry riverbeds, salt pans, each where they belong.
 - [x] RENDER-024 Sea and shore — AC: waves without a weave; beaches where the coast is low; no hard cyan outline.
-- [ ] PERF-005 Leaner and faster — AC: setup, tiles, paint and frames profiled; the dearest cut; whole-repo trim.
+- [x] PERF-005 Leaner and faster — AC: setup, tiles, paint and frames profiled; the dearest cut; whole-repo trim.
 
 ### Mesh
 - [x] GEO-001 Boundary points + Lloyd relaxation — AC: optional ring of evenly spaced points just outside the map so edge cells are bounded; `relaxIterations` setting (default 1) moves interior points to Voronoi centroids; property test: min spacing ≥ 0.5r after relaxation; goldens deliberately updated (engine 0.2.0). *Done 2026-12-12 (built after GEO-002, which it depends on).*

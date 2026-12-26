@@ -7,14 +7,14 @@ export type Square = readonly [z: number, x: number, y: number];
 
 /** Trees are drawn on tiles with pixels finer than this (metres): zoom 13. Coarser tiles paint forest as canopy. */
 export const TREE_PIXEL = 1.5;
-/** Parts across a tile whose range of heights is kept. */
+/** The most parts across a tile whose range of heights is kept, a power of two. */
 export const CELLS = 64;
 
 /** A tile ready for the graphics card. */
 export interface Prepared {
 	/** (size + 2 BORDER)² heights, metres, border included; over water, its surface. */
 	elevation: Float32Array<ArrayBuffer>;
-	/** Lowest and highest ground (metres) of each of the tile's CELLS × CELLS parts. */
+	/** Lowest and highest ground (metres) of the tile and its parts, down to CELLS × CELLS of them (see rangeAt). */
 	ranges: Float32Array;
 	/** Per pixel: ocean, lake (255 or 0, so filtering gives smooth shores), depth (on land: blown sand), rain. */
 	wet: Uint8Array<ArrayBuffer>;
@@ -68,19 +68,30 @@ export function prepare(
 }
 
 function ranges(heights: Float32Array, size: number): Float32Array {
-	const out = new Float32Array(CELLS * CELLS * 2);
+	const out = new Float32Array(2 * rangeAt(2 * CELLS, 0, 0));
 	const step = size / CELLS;
-	for (let j = 0; j < CELLS; j++)
-		for (let i = 0; i < CELLS; i++) {
-			let [low, high] = [Infinity, -Infinity];
-			// One sample beyond on each side: the ground between samples of neighbouring parts.
-			for (let b = j * step - 1; b <= (j + 1) * step; b++)
-				for (let a = i * step - 1; a <= (i + 1) * step; a++) {
-					const h = heights[(b + BORDER) * (size + 2 * BORDER) + a + BORDER];
-					if (h < low) low = h;
-					if (h > high) high = h;
-				}
-			out.set([low, high], (j * CELLS + i) * 2);
-		}
+	for (let n = CELLS; n; n >>= 1)
+		for (let j = 0; j < n; j++)
+			for (let i = 0; i < n; i++) {
+				let [low, high] = [Infinity, -Infinity];
+				if (n === CELLS) {
+					// One sample beyond on each side: the ground between samples of neighbouring parts.
+					for (let b = j * step - 1; b <= (j + 1) * step; b++)
+						for (let a = i * step - 1; a <= (i + 1) * step; a++) {
+							const h = heights[(b + BORDER) * (size + 2 * BORDER) + a + BORDER];
+							if (h < low) low = h;
+							if (h > high) high = h;
+						}
+				} else
+					for (let k = 0; k < 4; k++) {
+						const p = rangeAt(2 * n, 2 * i + (k & 1), 2 * j + (k >> 1));
+						low = Math.min(low, out[2 * p]);
+						high = Math.max(high, out[2 * p + 1]);
+					}
+				out.set([low, high], 2 * rangeAt(n, i, j));
+			}
 	return out;
 }
+
+/** Where a tile's ranges hold part (i, j) of it cut n × n: after those of it whole, cut 2 × 2, 4 × 4 and so on. */
+export const rangeAt = (n: number, i: number, j: number) => (n * n - 1) / 3 + j * n + i;

@@ -14,22 +14,22 @@ var app = builder.Build();
 app.UseResponseCompression();
 app.UseCors(DevCors);
 
-var recent = new List<(uint Seed, Lazy<TerrainDetail> Detail)>(); // the worlds last asked for, newest at the end
-TerrainDetail Detail(WorldSeed seed)
+var recent = new List<(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail)>(); // the worlds last asked for, newest at the end
+(Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail) Recall(WorldSeed seed)
 {
-    Lazy<TerrainDetail> detail;
     lock (recent)
     {
-        int at = recent.FindIndex(world => world.Seed == seed.Value);
+        int at = recent.FindIndex(entry => entry.Seed == seed.Value);
         // Lazy: requests that arrive together wait for one world instead of each making it.
-        detail = at >= 0 ? recent[at].Detail : new(() => new TerrainDetail(WorldGenerator.Generate(seed)));
+        var world = new Lazy<GeneratedWorld>(() => WorldGenerator.Generate(seed));
+        var entry = at >= 0 ? recent[at] : (seed.Value, world, new(() => new TerrainDetail(world.Value)));
         if (at >= 0 || recent.Count == 4)
         {
             recent.RemoveAt(Math.Max(at, 0));
         }
-        recent.Add((seed.Value, detail));
+        recent.Add(entry);
+        return (entry.World, entry.Detail);
     }
-    return detail.Value;
 }
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok", engineVersion = EngineInfo.EngineVersion }));
@@ -42,7 +42,9 @@ app.MapGet("/api/worlds/{seed}", (string seed, HttpContext http) =>
         return BadSeed();
     }
     Cacheable(http, $"{worldSeed}");
-    return Results.Bytes(WorldExporter.ToJsonBytes(WorldExporter.ToDocument(Detail(worldSeed).World)), "application/json");
+    (Lazy<GeneratedWorld> world, Lazy<TerrainDetail> detail) = Recall(worldSeed);
+    _ = Task.Run(() => detail.Value); // takes seconds: under way by the time the map asks for its tiles
+    return Results.Bytes(WorldExporter.ToJsonBytes(WorldExporter.ToDocument(world.Value)), "application/json");
 });
 
 app.MapGet("/api/worlds/{seed}/tiles/{z:int}/{x:int}/{y:int}", (string seed, int z, int x, int y, HttpContext http) =>
@@ -51,7 +53,7 @@ app.MapGet("/api/worlds/{seed}/tiles/{z:int}/{x:int}/{y:int}", (string seed, int
     {
         return BadSeed();
     }
-    TerrainDetail detail = Detail(worldSeed);
+    TerrainDetail detail = Recall(worldSeed).Detail.Value;
     if (z < 0 || z > TerrainDetail.MaxZoom || x < 0 || x >= 1 << z || y < 0 || y >= detail.Rows(z))
     {
         return Results.NotFound();

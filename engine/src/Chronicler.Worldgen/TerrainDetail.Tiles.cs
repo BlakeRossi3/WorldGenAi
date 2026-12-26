@@ -1,0 +1,255 @@
+using Chronicler.Geometry;
+
+namespace Chronicler.Worldgen;
+
+// Tiles, their waters and their daylight.
+public sealed partial class TerrainDetail
+{
+    private const int Lattice = 8; // pixels between the nodes of the smooth-detail lattice
+    private const double SunSlope = 0.5 * MetresPerUnit / MetresPerElevation; // fall of a shadow away from its hill, elevation per map unit: the sun 27° up
+    private const int ShadowSteps = 16, ShadowScale = 8; // steps towards the sun at each scale; how much longer the next scale's are
+    private const double DamHeight = 40 / MetresPerElevation; // how far the ground rises past the edge of a lake's basin
+    private const double DeltaHeight = 1.1; // metres above the sea
+
+    /// <summary>Number of tile rows at zoom <paramref name="z"/> (the map is wider than tall).</summary>
+    public int Rows(int z) => (int)Math.Ceiling(World.Settings.Height / TileWidth(z));
+
+    /// <summary>Generates tile (<paramref name="z"/>, <paramref name="x"/>, <paramref name="y"/>).</summary>
+    public TerrainTile Tile(int z, int x, int y)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(z);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(z, MaxZoom);
+        ArgumentOutOfRangeException.ThrowIfNegative(x);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(x, 1 << z);
+        ArgumentOutOfRangeException.ThrowIfNegative(y);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(y, Rows(z));
+
+        double size = TileWidth(z), pixel = size / TileSize;
+        const int N = TileSize + (2 * TerrainTile.Border), End = TileSize + TerrainTile.Border;
+        float[] elevation = new float[N * N], depth = new float[N * N];
+        var cover = new Water[TileSize * TileSize];
+        float[] rain = new float[TileSize * TileSize], hand = new float[TileSize * TileSize], bank = new float[TileSize * TileSize], sand = new float[TileSize * TileSize];
+
+        // Octaves wider than 64 pixels vary slowly, as do the country's traits: they are worked out on a lattice every Lattice
+        // pixels and read back bicubically, so only the finest few octaves are summed per pixel. Lattice nodes sit at whole
+        // multiples of Lattice in the zoom's global pixel index, so neighbouring tiles read identical nodes.
+        // The grid reaches ShadowSteps pixels further north and west, towards the sun, for the hills that shade this tile.
+        int octaves = Octaves(2 * pixel), smooth = Octaves(64 * pixel);
+        const int Nodes = ((End + ShadowSteps) / Lattice) + 4, Wide = End + ShadowSteps, Values = 10;
+        int first = (((x * TileSize) - ShadowSteps) / Lattice) - 1, firstRow = (((y * TileSize) - ShadowSteps) / Lattice) - 1;
+        double[] surface = new double[Wide * Wide], low = new double[Nodes * Nodes * Values], line = new double[Nodes * Values];
+        for (int n = 0; n < Nodes * Nodes; n++)
+        {
+            double nx = (((first + (n % Nodes)) * Lattice) + 0.5) * pixel, ny = (((firstRow + (n / Nodes)) * Lattice) + 0.5) * pixel;
+            Country country = CountryAt(nx, ny);
+            Relief sum = Detail(nx, ny, Base(nx, ny, country), country, default, 0, smooth);
+            new ReadOnlySpan<double>([sum.H, sum.X, sum.Y, Smooth(_rain, nx, ny).H, country.East, country.South, country.Rolling, country.Jagged, country.Fluted, country.Ragged])
+                .CopyTo(low.AsSpan(n * Values));
+        }
+        Span<double> v = stackalloc double[Values];
+        for (int j = -ShadowSteps; j < End; j++)
+        {
+            (int row, double ty) = Cut((y * TileSize) + j, Lattice);
+            Blend(low, (row - firstRow - 1) * Nodes * Values, Nodes * Values, ty, line);
+            for (int i = -ShadowSteps; i < End; i++)
+            {
+                (int column, double tx) = Cut((x * TileSize) + i, Lattice);
+                Blend(line, (column - first - 1) * Values, Values, tx, v);
+                (var detail, double r, var country) = (new Relief(v[0], v[1], v[2]), v[3], new Country(v[4], v[5], v[6], v[7], v[8], v[9]));
+                double px = (x * size) + ((i + 0.5) * pixel), py = (y * size) + ((j + 0.5) * pixel);
+                Relief ground = Base(px, py, country);
+                (double desert, double sandy) = Desert(px, py, ground, r, 2 * pixel);
+                (float e, float d, Water w, double drain, double edge) = Sample(px, py, ground.H + Detail(px, py, ground, country, detail, smooth, octaves).H + desert);
+                surface[((j + ShadowSteps) * Wide) + i + ShadowSteps] = e + d;
+                if (i < -TerrainTile.Border || j < -TerrainTile.Border)
+                {
+                    continue;
+                }
+                int n = ((j + TerrainTile.Border) * N) + i + TerrainTile.Border;
+                (elevation[n], depth[n]) = (e, d);
+                if (i >= 0 && j >= 0 && i < TileSize && j < TileSize)
+                {
+                    int p = (j * TileSize) + i;
+                    (cover[p], rain[p]) = (w, (float)Math.Max(0, r));
+                    // Brooks are too narrow to draw, but keep the ground beside them wet, the less of it the drier the country; not
+                    // the sand they run out over at the shore.
+                    double brook = w == Water.Land && ground.Brook < 255 ? 1 + Math.Max(0, ground.Brook) + Math.Max(0, (500 - r) / 20) + Math.Max(0, 12 - ((e - Heightmap.SeaLevel) * MetresPerElevation)) : double.PositiveInfinity;
+                    hand[p] = (float)Math.Min(brook, drain < 0 ? double.PositiveInfinity : Math.Max(0, e - drain) * MetresPerElevation);
+                    bank[p] = (float)(edge * MetresPerUnit);
+                    sand[p] = (float)sandy * Math.Clamp((hand[p] - 5) / 15, 0, 1);
+                }
+            }
+        }
+        (float[] shadow, float[] sky) = Daylight(surface, Wide, x, y, pixel);
+        return new TerrainTile(elevation, depth, cover, rain, hand, bank, shadow, sky, sand);
+    }
+
+    // Rows of `values` a `stride` apart, from `at` on, read between the second and the third (Catmull-Rom).
+    private static void Blend(double[] rows, int at, int stride, double t, Span<double> values)
+    {
+        double a = CatmullRom(t, -1), b = CatmullRom(t, 0), c = CatmullRom(t, 1), d = CatmullRom(t, 2);
+        for (int k = 0; k < values.Length; k++)
+        {
+            int n = at + k;
+            values[k] = (a * rows[n]) + (b * rows[n + stride]) + (c * rows[n + (2 * stride)]) + (d * rows[n + (3 * stride)]);
+        }
+    }
+
+    // A position on the zoom's global pixel grid as the node before it, every `spacing` pixels, and how far on it is.
+    private static (int Node, double Share) Cut(int position, int spacing)
+    {
+        int node = (int)Math.Floor((double)position / spacing);
+        return (node, ((double)position / spacing) - node);
+    }
+
+    // How far each pixel of tile (x, y) lies in the shadow of the land to its north-west, where the sun is, and how much of the
+    // sky it sees over the land around it. The line from the hills' tops falls with the sun; a pixel below it is dark. Up to
+    // ShadowSteps pixels away the hills are the tile's own `surface`, further off a grid ShadowScale times coarser, and so on, each
+    // on nodes and distances that don't depend on the tile, so shadows cross from tile to tile without a seam. Relief counts for
+    // more the coarser the pixels, as the ground is drawn steeper then (exaggeration() in terrain.ts, at its two pixels to
+    // one of these).
+    private (float[] Shadow, float[] Sky) Daylight(double[] surface, int side, int x, int y, double pixel)
+    {
+        double steeper = Math.Clamp(Math.Sqrt(pixel * MetresPerUnit / 30), 1, 6), fall = SunSlope * Math.Sqrt(2) * pixel / steeper;
+        double rise = steeper * MetresPerElevation / (pixel * MetresPerUnit); // of a pixel's step per unit of elevation
+        double[] line = new double[TileSize * TileSize], sky = new double[line.Length];
+        static int Own(int p, int side) => (((p / TileSize) + ShadowSteps) * side) + (p % TileSize) + ShadowSteps; // the pixel in `surface`
+        for (int p = 0; p < line.Length; p++)
+        {
+            int n = Own(p, side);
+            for (int step = 1; step <= ShadowSteps; step++)
+            {
+                line[p] = Math.Max(line[p], surface[n - (step * (side + 1))] - (step * fall));
+            }
+            sky[p] = Open(surface, side, n, rise, [1, 2, 3, 5, 8]);
+        }
+        const int Nearest = ShadowSteps / ShadowScale; // where the finer scale ends
+        for (int spacing = ShadowScale; Nearest * spacing * fall < 1 - Heightmap.SeaLevel; spacing *= ShadowScale)
+        {
+            int receivers = (TileSize / spacing) + 2, columns = receivers + (2 * ShadowSteps), octaves = Octaves(2 * spacing * pixel);
+            (int first, int firstRow) = (Cut(x * TileSize, spacing).Node, Cut(y * TileSize, spacing).Node);
+            double[] hills = new double[columns * columns], lines = new double[receivers * receivers], open = new double[lines.Length];
+            for (int n = 0; n < hills.Length; n++)
+            {
+                double px = (((first - ShadowSteps + (n % columns)) * spacing) + 0.5) * pixel;
+                double py = (((firstRow - ShadowSteps + (n / columns)) * spacing) + 0.5) * pixel;
+                Country country = CountryAt(px, py);
+                Relief ground = Base(px, py, country);
+                (float e, float d, _, _, _) = Sample(px, py, ground.H + Detail(px, py, ground, country, default, 0, octaves).H);
+                hills[n] = e + d;
+            }
+            for (int n = 0; n < lines.Length; n++)
+            {
+                int at = (((n / receivers) + ShadowSteps) * columns) + (n % receivers) + ShadowSteps;
+                for (int step = Nearest; step <= ShadowSteps; step++)
+                {
+                    lines[n] = Math.Max(lines[n], hills[at - (step * (columns + 1))] - (step * spacing * fall));
+                }
+                open[n] = Open(hills, columns, at, rise / spacing, [2, 3, 4, 6, 8, 12, 16]);
+            }
+            for (int p = 0; p < line.Length; p++)
+            {
+                (int i, double tx) = Cut((x * TileSize) + (p % TileSize), spacing);
+                (int j, double ty) = Cut((y * TileSize) + (p / TileSize), spacing);
+                int n = ((j - firstRow) * receivers) + i - first;
+                double Between(double[] grid) =>
+                    ((1 - ty) * (((1 - tx) * grid[n]) + (tx * grid[n + 1]))) + (ty * (((1 - tx) * grid[n + receivers]) + (tx * grid[n + receivers + 1])));
+                line[p] = Math.Max(line[p], Between(lines));
+                sky[p] *= Between(open);
+            }
+        }
+        // The shadow's edge is soft over about three pixels.
+        return ([.. line.Select((level, p) => (float)Math.Clamp(((level - surface[Own(p, side)]) / (2 * fall)) + 0.5, 0, 1))], [.. sky.Select(share => (float)share)]);
+    }
+
+    // Share of the sky seen from node `at` of a grid over the land up to so many `steps` away in eight directions; `rise` is
+    // the slope of a unit of elevation over one step.
+    private static double Open(double[] ground, int columns, int at, double rise, ReadOnlySpan<int> steps)
+    {
+        double hidden = 0;
+        for (int k = 0; k < 8; k++)
+        {
+            int way = Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * columns);
+            double top = 0;
+            foreach (int step in steps)
+            {
+                top = Math.Max(top, (ground[at + (step * way)] - ground[at]) / step);
+            }
+            top *= rise * (k < 4 ? 1 : 0.7071);
+            hidden += top / Math.Sqrt(1 + (top * top));
+        }
+        return 1 - (hidden / 8);
+    }
+
+    private double TileWidth(int z) => World.Settings.Width / (1 << z);
+
+    // Elevation, depth and cover at (x, y) given the ground there before any water, with the surface of the
+    // drainage there (a lake nearby, else the lowest river whose valley reaches the point; -1 if none) and the distance from
+    // a river's water (map units).
+    private (float Elevation, float Depth, Water Cover, double Drain, double Bank) Sample(double x, double y, double ground)
+    {
+        // Under a lake's surface near its cells is lake; at or below sea level near the ocean is sea. Shores are therefore
+        // smooth contour lines, not cell edges.
+        double lake = _lake[Node(x, y)];
+        double inLake = lake < 0 ? 0 : Basin(_inLake, x, y), inSea = Basin(_inSea, x, y);
+        ground = lake < 0 ? ground : Contain(ground, lake, inLake);
+        ground = Contain(ground, Heightmap.SeaLevel, inSea);
+        (double silt, bool marsh) = Fan(x, y, inSea > 0.5);
+        (marsh, ground) = (marsh && silt > ground, Math.Max(ground, silt));
+        (double e, double drain, double bank) = Carve(x, y, ground, inLake > 0.5 || inSea > 0.5);
+        // The tide keeps a delta's marsh wet; no river drains the open sea, though its valley runs on into it.
+        drain = marsh && drain < 0 ? Heightmap.SeaLevel : !marsh && inSea > 0.5 && ground <= Heightmap.SeaLevel ? -1 : drain;
+        drain = inLake > 0.5 || e >= lake ? Math.Max(drain, lake) : drain; // land below a lake, past its dam, does not drain to it
+        return e < lake && inLake > 0.5 ? ((float)e, (float)(lake - e), Water.Lake, drain, bank)
+            : inSea > 0.5 && (e < Heightmap.SeaLevel || ground <= Heightmap.SeaLevel) ? ((float)e, (float)(Heightmap.SeaLevel - e), Water.Ocean, drain, bank)
+            : ((float)e, 0, Water.Land, drain, bank);
+    }
+
+    // How far (x, y) lies inside a body of water's basin, 0.5 on its edge, the edge ragged.
+    private double Basin(float[] inside, double x, double y)
+    {
+        double share = Smooth(inside, x, y).H;
+        return share is < 0.01 or > 0.99 ? share : share + (0.12 * _noise.Fractal((x / 5) + 71.9, (y / 5) - 23.4, 4));
+    }
+
+    // Ground beyond the edge of a basin that lies below its water stands as a low rise instead (a dam the water would
+    // otherwise run over), falling off again further out. Without it shores there would be the grid's squares.
+    private static double Contain(double ground, double level, double inside)
+    {
+        double rise = level + (DamHeight * (0.5 - inside));
+        return inside >= 0.5 || ground >= rise ? ground : ground + ((rise - ground) * Ease(inside / 0.25));
+    }
+
+    // The land and shoals of a river's delta at (x, y), or nothing: low ground along each arm, wide enough near the apex to
+    // meet its neighbours', in separate lobes towards the tips, falling off under the sea beyond. Behind its beaches it is
+    // marsh, with lagoons where the sea still is.
+    private (double Height, bool Marsh) Fan(double x, double y, bool inSea)
+    {
+        foreach (Delta delta in World.Deltas)
+        {
+            if (Square(x - delta.Apex.X) + Square(y - delta.Apex.Y) > Square(1.7 * delta.Radius))
+            {
+                continue;
+            }
+            double within = double.MinValue; // 1 on an arm, 0 at the edge of its land
+            foreach ((Vec2 from, Vec2 to) in delta.Arms)
+            {
+                double dx = to.X - from.X, dy = to.Y - from.Y;
+                double t = Math.Clamp((((x - from.X) * dx) + ((y - from.Y) * dy)) / (Square(dx) + Square(dy)), 0, 1);
+                var on = new Vec2(from.X + (t * dx), from.Y + (t * dy));
+                double along = Math.Sqrt(on.DistanceSquaredTo(delta.Apex)) / delta.Radius;
+                double width = delta.Radius * Math.Min(0.05 + (0.3 * along), 0.33 - (0.2 * along));
+                within = Math.Max(within, 1 - (Math.Sqrt(on.DistanceSquaredTo(new Vec2(x, y))) / width));
+            }
+            if (within > -2)
+            {
+                within += 0.5 * _noise.Fractal((x / 6) + 13.9, (y / 6) - 44.3, 4);
+                double hollow = inSea ? 12 * Math.Max(0, _noise.Fractal((x / 4) - 27.5, (y / 4) + 8.1, 4) - 0.2) : 0, past = -within;
+                double metres = within > 0 ? (DeltaHeight * Math.Min(1, 6 * within)) - (hollow * Math.Clamp(6 * (within - 0.1), 0, 1))
+                    : -past * (12 + (40 * past) + (100 * past * past * past)); // shoals, ever steeper
+                return (Heightmap.SeaLevel + (metres / MetresPerElevation), within > 0.12);
+            }
+        }
+        return (double.MinValue, false);
+    }
+}

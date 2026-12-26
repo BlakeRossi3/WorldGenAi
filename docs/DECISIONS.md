@@ -405,3 +405,9 @@ Every sea pixel used to add up ten waves; that few make a visible weave, and mor
 added up once a frame into two 256 px textures that repeat (swell 1 km across, chop 100 m), each read twice, turned, so the repeat doesn't show. This is what
 games do with an FFT; at this size a plain sum is as quick and far shorter. The textures also keep the slopes' squares, so their averaged copies tell how rough
 the waves too small to see leave the water: that widens the sun's glitter with distance.
+
+## D-049: Slow-changing traits of the ground are worked out every eighth pixel (2026-12-26)
+How rugged, fluted, rolling or rainy a place is changes over tens of kilometres, yet each pixel of a tile looked it up in noise anew. `TerrainDetail.Tile`
+now works these out, with the coarsest noise, on a lattice eight pixels apart and blends between: the same picture for about a third less work.
+Anything that varies over less than a few lattice squares must stay per pixel. The class, 1,300 lines in one file, is now five partial ones by job:
+set-up, `Drainage`, `Ground`, `Rivers` and `Tiles`. They share its grids, so separate classes would only pass those around.

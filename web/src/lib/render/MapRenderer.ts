@@ -48,7 +48,7 @@ export class MapRenderer {
 	private stop = () => {};
 	private destroyed = false;
 
-	/** Draws `world` in `host`, from `view` if given, calling `moved` whenever the camera has moved. */
+	/** Draws `world` in `host`, from `view` if given, calling `moved` whenever the camera has moved; until its ground shows. */
 	async mount(
 		host: HTMLElement,
 		world: WorldDocument,
@@ -137,6 +137,8 @@ export class MapRenderer {
 		]);
 		if (this.destroyed) return;
 
+		let charted = () => {};
+		const ground = new Promise<void>((resolve) => (charted = resolve));
 		const pace = new Pace();
 		let last = performance.now();
 		let changed = last;
@@ -180,7 +182,10 @@ export class MapRenderer {
 			lines.position.set(-camera.x * metres, camera.y * metres, 0);
 			heaven.visible = camera.pitch > HORIZON;
 			renderer.render(scene, camera.view);
-			labels.draw(camera, (x, y) => tiles.heightAt(x, y));
+			if (tiles.charted) {
+				charted();
+				labels.draw(camera, (x, y) => tiles.heightAt(x, y));
+			}
 			const view: View = [
 				camera.x,
 				camera.y,
@@ -196,6 +201,7 @@ export class MapRenderer {
 			meter?.show(ms, ratio, still, renderer.info.render);
 		};
 		frameRequest = requestAnimationFrame(draw);
+		await ground;
 	}
 
 	/** Zooms to show the whole map from straight above, north up, with a margin. */

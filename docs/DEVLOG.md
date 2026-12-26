@@ -850,3 +850,11 @@ wet ground, which has hard edges, counted sand as mud. Mangroves are rarer, cold
 - Open sea is four times quicker (603 to 144 ms a frame in software drawing): the sea bed was drawn in full under water nobody can see through.
 - Crowns no longer look draped: leaves are laid over a crown's surface instead of straight down. Pale willows no longer grow in rainforest.
 - `terrain.ts` did four jobs in 900 lines; it is now `ground.ts` (the paint), `rock.ts`, `sea.ts`, `easel.ts` (drawing into textures) and 230 lines of its own.
+
+**Speed (PERF-005, D-049, engine 0.38.0)**: everything between a click and a picture was timed, and the dearest parts cut.
+- A terrain tile takes about a third less time (~80 to ~55 ms on average). The world differs by less than the eye can see, but it does differ, hence the version.
+- The page gets a world as soon as it is generated, in about a second, not after the 4 s its terrain takes to prepare; that goes on meanwhile, and the
+  spinner stays until there is ground to show. Before, a blank sheet could stand there for a moment.
+- Script per frame: 6 ms to under 2 ms over mountains. Each tile now keeps the height ranges of its quarters, sixteenths and so on instead of searching them.
+- The land's own shading hardly counts in a frame any more; the rest is triangles and pixels, which only a real GPU can tell about.
+- No unused exports or public members are left. `TerrainDetail.cs` (1,300 lines) is split by job.

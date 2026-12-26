@@ -1,0 +1,28 @@
+namespace Chronicler.Worldgen;
+
+/// <summary>Elevation for <c>(TileSize + 2 Border)²</c> pixel centres (a border shared with the neighbouring tiles,
+/// for shading) and water cover for the <c>TileSize²</c> pixels inside.</summary>
+/// <param name="Elevation">Row-major, border included; same scale as the world's elevation.</param>
+/// <param name="Depth">Water depth below the sea or lake surface (elevation units, 0 on land); same layout as
+/// <paramref name="Elevation"/>.</param>
+/// <param name="Cover">Row-major, interior pixels only.</param>
+/// <param name="Rain">Annual rainfall, mm; interior pixels.</param>
+/// <param name="Hand">Height above the nearest drainage (a river whose valley reaches the pixel, or a lake nearby),
+/// metres, <see cref="double.PositiveInfinity"/> if none; interior pixels. The sea is left out: coastal plains are not
+/// wet ground.</param>
+/// <param name="Bank">Distance from a river's water, metres (0 in it, <see cref="double.PositiveInfinity"/> beyond
+/// <see cref="BankReach"/>); interior pixels.</param>
+/// <param name="Shadow">Share of the sun that hills and mountains hide, 0 to 1; interior pixels (RENDER-021).</param>
+/// <param name="Sky">Share of the sky seen from the ground, 1 in the open; interior pixels (RENDER-022).</param>
+/// <param name="Sand">How deep the land lies under blown sand, 0 to 1; interior pixels (WG-034).</param>
+public sealed record TerrainTile(float[] Elevation, float[] Depth, Water[] Cover, float[] Rain, float[] Hand, float[] Bank, float[] Shadow, float[] Sky, float[] Sand)
+{
+    /// <summary>Pixels of <see cref="Elevation"/> beyond each edge of the tile.</summary>
+    public const int Border = 8;
+
+    /// <summary>Where interior pixel <paramref name="p"/> of a tile <paramref name="size"/> pixels wide lies in <see cref="Elevation"/>.</summary>
+    public static int Inside(int p, int size = TerrainDetail.TileSize) => (((p / size) + Border) * (size + (2 * Border))) + (p % size) + Border;
+
+    /// <summary>How far from a river <see cref="Bank"/> is measured, metres.</summary>
+    public const double BankReach = 25;
+}

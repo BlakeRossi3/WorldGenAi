@@ -12,6 +12,7 @@
 	// Loaded here, not in +page.ts, so the page shows a spinner, then the map or a friendly error (WEB-001).
 	let world = $derived(loadWorld(data.seed));
 	let renderer = $state<MapRenderer>();
+	let charted = $state(false);
 	let showMesh = $state(false);
 	let bearing = $state(0);
 	let pitch = $state(0);
@@ -41,22 +42,24 @@
 			let current: MapRenderer | undefined;
 			let disposed = false;
 			// three.js is loaded lazily so the landing page stays light.
-			void import('#lib/render/MapRenderer.ts').then(({ MapRenderer }) => {
+			void import('#lib/render/MapRenderer.ts').then(async ({ MapRenderer }) => {
 				if (disposed) return;
 				renderer = current = new MapRenderer();
-				return current.mount(
+				await current.mount(
 					host,
 					world,
 					untrack(() => showMesh),
 					remembered(),
 					moved
 				);
+				charted = true;
 			});
 			return () => {
 				disposed = true;
 				clearTimeout(remember);
 				current?.destroy();
 				renderer = undefined;
+				charted = false;
 			};
 		};
 	}
@@ -67,11 +70,14 @@
 </svelte:head>
 
 <div class="world">
-	{#await world}
+	{#snippet charting()}
 		<div class="status" role="status">
 			<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18" /></svg>
 			<p>Charting world {data.seed}…</p>
 		</div>
+	{/snippet}
+	{#await world}
+		{@render charting()}
 	{:then doc}
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex (the map takes the arrow keys) -->
 		<div
@@ -82,6 +88,7 @@
 			{@attach map(doc)}
 			data-testid="map"
 		></div>
+		{#if !charted}{@render charting()}{/if}
 		<div class="view">
 			<button type="button" onclick={() => renderer?.north()} aria-label="Turn north up">
 				<svg class="needle" viewBox="0 0 24 24" style:rotate="{-bearing}deg" aria-hidden="true">

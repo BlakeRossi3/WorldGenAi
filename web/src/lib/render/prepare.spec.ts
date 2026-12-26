@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MapInfo } from '#lib/data/contract.ts';
 import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
-import { CELLS, prepare } from './prepare.ts';
+import { CELLS, prepare, rangeAt } from './prepare.ts';
 
 describe('prepare', () => {
 	const size = 64;
@@ -41,10 +41,12 @@ describe('prepare', () => {
 	it('gives each part the range of its heights and those just beyond it', () => {
 		const row = size + 2 * BORDER;
 		const first = (BORDER - 1) * (row + 1);
-		expect([...ready.ranges.slice(0, 4)]).toEqual(
+		const parts = 2 * rangeAt(CELLS, 0, 0);
+		expect([...ready.ranges.slice(parts, parts + 4)]).toEqual(
 			[0, 2 * row + 2, 1, 2 * row + 3].map((k) => first + k)
 		);
-		expect(ready.ranges).toHaveLength(CELLS * CELLS * 2);
+		// The whole tile's comes first, gathered from its parts'.
+		expect([...ready.ranges.slice(0, 2)]).toEqual([first, first + (size + 1) * (row + 1)]);
 	});
 
 	it('plants trees on the finest tiles only', () => {
