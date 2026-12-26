@@ -624,17 +624,35 @@ public class MountainReliefTests
         Assert.True(mean is > 0.04 and < 0.15 && craggy - calm > 0.1, $"cliffs: {mean:P1} of the ground, {calm:P1} to {craggy:P1} by place");
     }
 
+    [Fact]
+    public void Summits_stand_above_the_ground_around_them()
+    {
+        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(21)));
+        const int Z = 11, Side = TerrainDetail.TileSize + (2 * TerrainTile.Border);
+        double size = detail.World.Settings.Width / (1 << Z), pixel = size / TerrainDetail.TileSize;
+        foreach (MountainRange range in detail.World.Land.Ranges)
+        {
+            Vec2 site = detail.World.Mesh.RegionPosition(range.Peak);
+            (double x, double y, double metres) = detail.Summit(site.X, site.Y);
+            (int column, int row) = ((int)(x / size), (int)(y / size));
+            float[] e = detail.Tile(Z, column, row).Elevation;
+            int at = (((int)((y - (row * size)) / pixel) + TerrainTile.Border) * Side) + (int)((x - (column * size)) / pixel) + TerrainTile.Border;
+            Assert.InRange((e[at] - Heightmap.SeaLevel) * TerrainDetail.MetresPerElevation, metres - 80, metres + 80); // give or take crags
+            Assert.True((e.Max() - Heightmap.SeaLevel) * TerrainDetail.MetresPerElevation < metres + 80);
+        }
+    }
+
     [Theory]
     [InlineData(7)]
     [InlineData(42)]
-    public void Mountain_slopes_are_gullied_downhill(uint seed)
+    public void Spurs_and_side_valleys_run_down_the_mountains(uint seed)
     {
-        // At 7.6 m pixels (zoom 10), around up to 40 mountain cells: the ground's curvature across the slope (a gully's
-        // V) outweighs its curvature down the slope by at least a third, in the median (WG-021). Curvature is the second
+        // At 30 m pixels (zoom 8), around up to 40 mountain cells: the ground's curvature across the slope (spurs with
+        // valleys between them) outweighs its curvature down the slope, in the median (WG-035). Curvature is the second
         // difference over 8 pixels; the slope's direction comes from the tile's elevation 60 pixels either side.
         var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
         GeneratedWorld world = detail.World;
-        const int Z = 10, N = TerrainDetail.TileSize + (2 * TerrainTile.Border), C = N / 2, S = 8;
+        const int Z = 8, N = TerrainDetail.TileSize + (2 * TerrainTile.Border), C = N / 2, S = 8;
         double size = world.Settings.Width / (1 << Z);
         int[] mountains = [.. Enumerable.Range(0, world.Mesh.SolidRegionCount).Where(r => world.Land.Landforms[r] == Landform.Mountains)];
         var ratios = new List<double>();
@@ -658,7 +676,7 @@ public class MountainReliefTests
         }
         ratios.Sort();
         double median = ratios[ratios.Count / 2];
-        Assert.True(median >= 1.33, $"median across / along curvature {median:F2} over {ratios.Count} mountain cells");
+        Assert.True(median >= 1.15, $"median across / along curvature {median:F2} over {ratios.Count} mountain cells");
     }
 }
 
@@ -768,12 +786,12 @@ public class RiverValleyTests
                 bool sand = tile.Sand[p] > 0.5;
                 land++;
                 sandy += sand ? 1 : 0;
-                (rises, falls) = (rises + (sand && along > 0.25 ? 1 : 0), falls + (sand && along < -0.25 ? 1 : 0));
+                (rises, falls) = (rises + (sand && along > 0.35 ? 1 : 0), falls + (sand && along < -0.35 ? 1 : 0));
                 walls += !sand && (east * east) + (south * south) > 1 ? 1 : 0;
             }
         }
         Assert.InRange((double)sandy / land, 0.1, 0.75);
-        Assert.True(falls > 2 * rises, $"{falls} steep falls, {rises} steep rises");
+        Assert.True(falls > 3 * rises, $"{falls} steep falls, {rises} steep rises");
         Assert.InRange((double)walls / land, 0.0005, 0.05);
     }
 

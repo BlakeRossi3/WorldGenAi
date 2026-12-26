@@ -417,3 +417,10 @@ A crown used to be a picture seen from above, draped over a shell; from the side
 boughs by distance: flat cards turned to the eye, with ragged leaves at the edge, lit as if they were their part of a round crown. That is how games draw foliage.
 All leaves come from one 1024 px texture drawn at start-up (leaves in twigs in boughs, as slope, height and a number per bough), instead of
 noise worked out for every pixel. The painted canopy further out reads the same texture with its boughs as large as trees, so the two match where they meet.
+
+## D-051: One erosion solver shapes the land at three sizes, on scattered nodes (2026-12-26, extends D-043)
+Between the 500 m relief grid and the pixels, gullies were drawn by noise; and the grid passed water to four neighbours, so ridges ran along its lines. Now
+`Wear` moves each node off its place by a hash, passes water to eight neighbours at their true distance, and runs at 2 km, 700 m and 140 m: each run starts from
+the one before it. The finest is far too much for a whole world, so it is made in blocks of ~36 km when a tile first needs one; neighbours fade into
+each other, as two blocks can settle on different, equally good valleys. A first try added all three sizes up and looked like crumpled cloth: a finer run must
+begin smooth and be given little noise of its own, or it wears that down instead of the mountain. All the noise gullies are gone.

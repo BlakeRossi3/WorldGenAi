@@ -58,7 +58,8 @@ Self-hosted through Fontsource npm packages (no third-party font CDN at runtime)
   but light; red rock walls; pale washes lined with olive bushes; white salt in basins without water.
 - On wide views low hills are drawn less steep than mountains, so the ranges lead.
 - Mountains are clean faces that meet in ridges (WG-031), with rock walls where the stone is hard: accents, about a twentieth
-  of the ground. No parallel ledges, no net of fine gullies: a pattern repeated at every size reads as worms.
+  of the ground. No parallel ledges, no net of fine gullies: a pattern repeated at every size reads as worms. Shape comes from
+  erosion alone (WG-035); noise only breaks up rock faces.
 - Rivers: true width close up, never thinner than about 1.4 screen pixels.
 - Labels: serif, curved along features, letter-spaced for large regions, zoom-dependent detail, collision-free.
 - Restraint: when in doubt, remove.

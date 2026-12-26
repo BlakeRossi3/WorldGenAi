@@ -1,5 +1,6 @@
 using Chronicler.Core;
 using Chronicler.Export;
+using Chronicler.Geometry;
 using Chronicler.Worldgen;
 using Microsoft.AspNetCore.ResponseCompression;
 
@@ -65,6 +66,24 @@ app.MapGet("/api/worlds/{seed}/tiles/{z:int}/{x:int}/{y:int}", (string seed, int
         http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
     }
     return Results.Bytes(TileExporter.ToBytes(detail.Tile(z, x, y)), "application/octet-stream");
+});
+
+// Where the summits of the ranges, then the volcanoes, stand on the detailed ground: x, y (map units), metres.
+app.MapGet("/api/worlds/{seed}/summits", (string seed, HttpContext http) =>
+{
+    if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed))
+    {
+        return BadSeed();
+    }
+    TerrainDetail detail = Recall(worldSeed).Detail.Value;
+    GeneratedWorld world = detail.World;
+    Cacheable(http, $"{worldSeed}-summits");
+    return Results.Ok(world.Land.Ranges.Select(r => r.Peak).Concat(world.Volcanoes.Select(v => v.Region)).Select(region =>
+    {
+        Vec2 site = world.Mesh.RegionPosition(region);
+        (double x, double y, double metres) = detail.Summit(site.X, site.Y);
+        return new[] { x, y, metres };
+    }));
 });
 
 app.Run();

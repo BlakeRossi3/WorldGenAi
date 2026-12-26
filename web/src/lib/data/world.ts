@@ -53,3 +53,9 @@ export async function loadWorld(
 	assertSupported(doc);
 	return doc;
 }
+
+/** Fetches where the summits stand (x, y, metres): the ranges', then the volcanoes'; none if the engine fails to answer. */
+export async function loadSummits(seed: number): Promise<number[][]> {
+	const response = await fetch(`/api/worlds/${seed}/summits`).catch(() => null);
+	return response?.ok ? ((await response.json()) as number[][]) : [];
+}

@@ -872,3 +872,12 @@ broadly than a stream. Bends are drawn on along the course as well as swung to i
 deep outside a bend and shallow inside, where it rises into gravel bars. Trees along brooks and rivers end raggedly, not on a contour.
 Low plains were beach however far from the sea (sand in tiger stripes all over two deltas): the engine now knows how much sea lies within
 400 m, and low country without it is wet ground, with woods and fen. Brooks drawn as water were dropped: they run under trees.
+
+**Mountains again (WG-035, D-051, engine 0.40.0)**: seen as bare relief without colour, the mountains were short random ridges, many of them running exactly north or
+east, with fine scribbles on top. They are now worn by the same water at every size, so a range has a crest, the crest throws out spurs, and the valleys between them
+join and widen. The code that drew gullies by noise is deleted.
+- Truer in numbers too: half the ground in high mountains is steeper than 30°, a tenth steeper than 47°; the highest corner of world 21 falls from 7,400 m to 5,100 m.
+- Steep faces have ribs and ledges (they were smooth between gullies). Deserts have low hills, not worn valleys: sand and dust fill them.
+- A world takes 4 to 5 s to prepare (it took 4 to 6.5 s). Close-up tiles take a third less time, since the hills too now come off the lattice there (D-049).
+- Names of summits stood where the coarse map has its highest cell, which could be a valley. The engine now finds the top nearby (`/api/worlds/{seed}/summits`),
+  and the heights written there are the ground's.

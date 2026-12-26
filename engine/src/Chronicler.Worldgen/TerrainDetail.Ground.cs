@@ -5,39 +5,75 @@ namespace Chronicler.Worldgen;
 // The ground before any water: the world's shape with detail down to a metre.
 public sealed partial class TerrainDetail
 {
-    private const double CrestWidth = 0.12; // of a gully's wave: any sharper, and the lattice would draw a jagged ridge as a row of beads
     private const double Damping = 0.35; // how strongly slope damps the finer octaves of the noise
-    private const int ErosionFrom = 5, ErosionTo = 7; // octaves of gullies, ~800 and ~400 m apart: wider valleys are the drainage relief's job
-    private const double GullyDepth = 0.05; // depth of a gully on a steep slope, in spacings
     private const double LowGround = 350 / MetresPerElevation;
     private static readonly (double Spacing, double Height)[] Dunes = [(1.1, 120), (0.17, 13), (0.03, 1.5)]; // map units, metres
 
-    // What sort of country lies around (x, y), changing over kilometres: how far off its place the relief is read there, so that no
-    // ridge or valley runs straight along the grid; how much it rolls; how jagged its mountains are before their height counts
-    // (see Detail); how deep gullies cut its faces, some of which stay smooth; how ragged its coast is.
-    private readonly record struct Country(double East, double South, double Rolling, double Jagged, double Fluted, double Ragged);
+    // What sort of country lies around (x, y), changing over kilometres: how much it rolls, and how ragged its coast is.
+    private readonly record struct Country(double Rolling, double Ragged);
 
     private Country CountryAt(double x, double y) => new(
-        0.25 * _noise.Sample((x / 2.7) + 91.3, (y / 2.7) - 14.2),
-        0.25 * _noise.Sample((x / 2.7) - 38.6, (y / 2.7) + 72.5),
         Math.Clamp(0.45 + (1.1 * _noise.Sample((x / 90) + 11.7, (y / 90) - 64.2)), 0, 1),
-        Jagged(x, y),
-        Math.Clamp(0.6 + (2 * _noise.Sample((x / 3.1) + 8.8, (y / 3.1) - 3.7)), 0, 1.3),
         Smooth(_ragged, x, y).H);
 
     // The mesh's smooth surface with the mountains' drainage relief (see DrainageRelief), before any detail.
-    private Relief Base(double x, double y, Country country)
+    private Relief Base(double x, double y, bool spurs = false)
     {
         Relief coarse = Smooth(_coarse, x, y);
-        Relief drainage = Bicubic(_relief, _reliefColumns, _reliefRows, _reliefStep, x + country.East, y + country.South, _brook);
+        Relief drainage = Bicubic(_relief, _reliefColumns, _reliefRows, _reliefStep, x, y, _brook);
+        if (spurs)
+        {
+            double step = _reliefStep / SpurFiner, u = x / (SpurBlock * _reliefStep), v = y / (SpurBlock * _reliefStep);
+            double brook = 0, shares = 0;
+            if (_spurs.Count > SpursKept)
+            {
+                _spurs.Clear();
+            }
+            for (int row = (int)Math.Floor(v - SpurFade); row <= v + SpurFade; row++)
+            {
+                for (int column = (int)Math.Floor(u - SpurFade); column <= u + SpurFade; column++)
+                {
+                    if (_spurs.GetOrAdd((column, row), at => new Lazy<(float[], float[])?>(() => Spurs(at.Column, at.Row))).Value is (float[] h, float[] above))
+                    {
+                        double weight = Within(u - column) * Within(v - row), start = (SpurMargin * SpurFiner) - 2;
+                        Relief spur = Bicubic(h, SpurSide, SpurSide, step, (((u - column) * SpurBlock * SpurFiner) + start) * step, (((v - row) * SpurBlock * SpurFiner) + start) * step, above);
+                        drainage = new Relief(drainage.H + (weight * spur.H), drainage.X + (weight * spur.X), drainage.Y + (weight * spur.Y), 0, drainage.Brook);
+                        (brook, shares) = (brook + (weight * spur.Brook), shares + weight);
+                    }
+                }
+            }
+            drainage = drainage with { Brook = brook + ((1 - shares) * drainage.Brook) };
+        }
         return new Relief(coarse.H + drainage.H, coarse.X + drainage.X, coarse.Y + drainage.Y, Level(coarse), drainage.Brook);
     }
+
+    /// <summary>The highest ground within ~10 km of (<paramref name="x"/>, <paramref name="y"/>): where it lies, and metres above the sea.</summary>
+    public (double X, double Y, double Metres) Summit(double x, double y)
+    {
+        double height = 0;
+        foreach ((double reach, double step) in new[] { (8, 0.4), (2.4, 0.12), (0.12, 0.02) }) // ever closer, from the second look on with the spurs
+        {
+            (double cx, double cy, height) = (x, y, 0);
+            for (double dy = -reach; dy <= reach; dy += step)
+            {
+                for (double dx = -reach; dx <= reach; dx += step)
+                {
+                    double h = Base(cx + dx, cy + dy, reach < 8).H;
+                    (x, y, height) = h > height ? (cx + dx, cy + dy, h) : (x, y, height);
+                }
+            }
+        }
+        return (x, y, (height - Heightmap.SeaLevel) * MetresPerElevation);
+    }
+
+    // The share a block of spurs has at t of its width: neighbours fade into each other.
+    private static double Within(double t) => Ease((Math.Min(t, 1 - t) + SpurFade) / (2 * SpurFade));
 
     // The ground at (x, y) before water, with detail down to minWavelength.
     private double Ground(double x, double y, double minWavelength)
     {
         Country country = CountryAt(x, y);
-        Relief ground = Base(x, y, country);
+        Relief ground = Base(x, y);
         return ground.H + Detail(x, y, ground, country, default, 0, Octaves(minWavelength)).H + Desert(x, y, ground, Smooth(_rain, x, y).H, minWavelength).Rise;
     }
 
@@ -52,57 +88,34 @@ public sealed partial class TerrainDetail
         return profile * Math.Clamp(0.65 + (0.6 * _noise.Sample((x / 5.3) - 15.3, (y / 5.3) + 41.9)), 0.3, 1);
     }
 
-    // How jagged the mountains at (x, y) are, 0 (old and worn round) to 1 (horns and knife edges), in regions of ~100 km,
-    // more so where ice has been at them: in the cold and, which the caller adds, up high.
-    private double Jagged(double x, double y) => 0.15 + (1.6 * _noise.Sample((x / 75) - 33.4, (y / 75) + 19.7)) + (0.2 * Cold(y));
-
-    // Octaves [from, to) of detail over the smooth `ground`, added to the coarser octaves' `sum`; amplitude halves with
-    // wavelength. Two kinds: noise, stronger with height and in rolling country (regions ~100 km across, on plains and
-    // coasts alike), damped where the ground is already steep so long slopes stay clean (derivative fBm, WG-020); and erosion (WG-022),
-    // after Clay John's and Rune Skovbo Johansen's erosion noise: stripes that run down the slope of everything
-    // coarser, as deep as the slope is steep, each octave's own slope steering the next, so gullies branch, feed each
-    // other and leave sharp ridges between them.
+    // Octaves [from, to) of noise over the smooth `ground`, added to the coarser octaves' `sum`; amplitude halves with
+    // wavelength. Stronger in rolling country (regions ~100 km across, on plains and coasts alike) and, among the finest
+    // octaves, with height; damped where the ground is already steep, so long slopes stay clean (derivative fBm, WG-020).
     private Relief Detail(double x, double y, Relief ground, Country country, Relief sum, int from, int to)
     {
         double high = Math.Clamp(ground.H - Heightmap.SeaLevel, 0, 0.6) * ground.Level;
         // Low country near sea level is gentle, or its hollows would lie under the sea.
         // Coasts are rough right to the shore, those that ice has broken up the most: skerries and inlets.
         double low = Math.Clamp(Math.Abs(ground.H - Heightmap.SeaLevel) / LowGround, 0.12 + (0.7 * country.Ragged), 1);
-        double jagged = high > 0 ? Math.Clamp(country.Jagged + (0.7 * (ground.H - Heightmap.SeaLevel)), 0, 1) : 0;
         double amplitude = low * 0.04 / (1 << from), wavelength = 2 * World.Settings.Spacing / (1 << from);
         (double h, double sx, double sy, _, _) = sum;
         const double Rise = MetresPerElevation / MetresPerUnit; // metres per metre in an elevation unit per map unit
+        double crags = 12 * Ease(1.6 * ((Rise * Rise * (Square(ground.X) + Square(ground.Y))) - 0.3)); // ribs and ledges on the steepest faces
         for (int octave = from; octave < to; octave++)
         {
             double steep2 = Rise * Rise * (Square(ground.X + sx) + Square(ground.Y + sy));
-            double rough = 0.25 + (1.2 * high) + (octave is >= 2 and < 8 ? country.Rolling * (1 - high) * (octave < 5 ? 1.8 : 0.8) : 0);
+            double rough = 0.25 + (octave < 7 ? 0 : 1.2 * high) + (octave is >= 2 and < 8 ? country.Rolling * (1 - high) * (octave < 5 ? 1.8 : 0.8) : 0);
             (double n, double gx, double gy) = _noise.SampleWithGradient((x / wavelength) + (octave * 31.7), (y / wavelength) - (octave * 17.3));
             double strength = amplitude * rough / (1 + (Damping * 20 * steep2));
-            (h, sx, sy) = (h + (strength * n), sx + (strength * gx / wavelength), sy + (strength * gy / wavelength));
-            double dx = ground.X + sx, dy = ground.Y + sy, slope = Math.Sqrt((dx * dx) + (dy * dy)), steep = Rise * slope;
-            if (octave is >= ErosionFrom and < ErosionTo && slope > 1e-9)
+            if (octave >= 7 && crags > 0)
             {
-                (double cos, double sin) = Stripes(x / wavelength, y / wavelength, -dy / slope, dx / slope, octave);
-                // Worn ridges are as round as their valleys; jagged ones come to an edge over valleys that ice scooped out. The
-                // slope that steers finer gullies stays the round one's: at an edge it would flip, and the two sides not meet.
-                double half = Math.Sqrt((Math.Max(0, 1 - cos) / 2) + (CrestWidth * CrestWidth)), edge = 1.29 - (2 * half);
-                double depth = GullyDepth * country.Fluted * (1 + (0.6 * jagged)) * wavelength / Rise * (1.2 * steep * (steep + 0.1) / (steep + 0.3)) / (1 + (0.5 * steep2));
-                double push = -Tau * depth / wavelength * sin / slope;
-                (h, sx, sy) = (h + (depth * (cos + (jagged * (edge - cos)))), sx - (push * dy), sy + (push * dx));
+                strength = n > 0 ? strength - (crags * amplitude) : strength + (crags * amplitude); // sharp where the noise crosses 0
             }
+            (h, sx, sy) = (h + (strength * n), sx + (strength * gx / wavelength), sy + (strength * gy / wavelength));
             amplitude *= 0.5;
             wavelength *= 0.5;
         }
         return new Relief(h, sx, sy);
-    }
-
-    private const double Tau = 6.283185307179586;
-
-    // sin(2πt) by two parabolas, within 0.1%: exact arithmetic only (D-012).
-    private static double Sine(double t)
-    {
-        double u = (2 * (t - Math.Floor(t))) - 1, p = -4 * u * (1 - Math.Abs(u));
-        return p * (0.775 + (0.225 * Math.Abs(p)));
     }
 
     // Number of octaves no shorter than minWavelength.
@@ -149,30 +162,6 @@ public sealed partial class TerrainDetail
             height * ((0.35 * Square(Math.Clamp(1 + (inside / 0.06), 0, 1))) + (0.65 * Ease(inside / 0.012)));
     }
 
-    // Stripes one unit apart that vary along the unit vector (ax, ay): the cosine and sine of their phase. Every corner of
-    // a unit lattice sets stripes through its own jittered pivot; blending the corners' waves, not their phases, joins
-    // them smoothly even as the direction turns, and dividing by the blend's length keeps the crests sharp and even.
-    private (double Cos, double Sin) Stripes(double x, double y, double ax, double ay, int octave)
-    {
-        // The lattice is turned a little further each octave, so octaves' corners don't line up.
-        (double u, double v) = (octave & 1) == 0 ? ((0.8 * x) - (0.6 * y), (0.6 * x) + (0.8 * y)) : ((0.8 * x) + (0.6 * y), (0.8 * y) - (0.6 * x));
-        (double au, double av) = (octave & 1) == 0 ? ((0.8 * ax) - (0.6 * ay), (0.6 * ax) + (0.8 * ay)) : ((0.8 * ax) + (0.6 * ay), (0.8 * ay) - (0.6 * ax));
-        double fu = Math.Floor(u), fv = Math.Floor(v), tu = u - fu, tv = v - fv, cos = 0, sin = 0;
-        double wu = Ease(tu), wv = Ease(tv);
-        for (int corner = 0; corner < 4; corner++)
-        {
-            int i = corner & 1, j = corner >> 1;
-            uint hash = unchecked((((uint)((int)fu + i) * 0x27d4eb2du) ^ ((uint)((int)fv + j) * 0x165667b1u) ^ ((uint)octave * 0x9e3779b1u) ^ _stripes) * 0x85ebca6bu);
-            hash = unchecked((hash ^ (hash >> 15)) * 0xc2b2ae35u);
-            double pu = tu - i + ((hash & 0xffff) / 65536.0) - 0.5, pv = tv - j + ((hash >> 16) / 65536.0) - 0.5;
-            double phase = (pu * au) + (pv * av), weight = (i == 0 ? 1 - wu : wu) * (j == 0 ? 1 - wv : wv);
-            cos += weight * Sine(phase + 0.25);
-            sin += weight * Sine(phase);
-        }
-        double length = Math.Sqrt((cos * cos) + (sin * sin)), even = 1 / (0.35 + (0.65 * length));
-        return (cos * even, sin * even);
-    }
-
     // A grid field (the world's shape, its rainfall) at (x, y).
     private Relief Smooth(float[] grid, double x, double y) => Bicubic(grid, _columns, _rows, _step, x, y);
 
@@ -184,15 +173,16 @@ public sealed partial class TerrainDetail
         double fx = (x / step) + 2, fy = (y / step) + 2;
         int i = Math.Clamp((int)Math.Floor(fx), 1, columns - 3), j = Math.Clamp((int)Math.Floor(fy), 1, rows - 3);
         double tx = Math.Clamp(fx - i, 0, 1), ty = Math.Clamp(fy - j, 0, 1), h = 0, dx = 0, dy = 0, above = 0;
-        double a = CatmullRom(tx, -1), b = CatmullRom(tx, 0), c = CatmullRom(tx, 1), d = CatmullRom(tx, 2);
-        double da = CatmullRomSlope(tx, -1), db = CatmullRomSlope(tx, 0), dc = CatmullRomSlope(tx, 1), dd = CatmullRomSlope(tx, 2);
+        (double a, double b, double c, double d, double da, double db, double dc, double dd) = Weights(tx, brook is not null);
+        var down = Weights(ty, brook is not null);
+        ReadOnlySpan<double> weights = [down.A, down.B, down.C, down.D], slopes = [down.Da, down.Db, down.Dc, down.Dd];
         for (int row = -1; row <= 2; row++)
         {
             int n = ((j + row) * columns) + i;
-            double line = (a * grid[n - 1]) + (b * grid[n]) + (c * grid[n + 1]) + (d * grid[n + 2]), weight = CatmullRom(ty, row);
+            double line = (a * grid[n - 1]) + (b * grid[n]) + (c * grid[n + 1]) + (d * grid[n + 2]), weight = weights[row + 1];
             h += weight * line;
             dx += weight * ((da * grid[n - 1]) + (db * grid[n]) + (dc * grid[n + 1]) + (dd * grid[n + 2]));
-            dy += CatmullRomSlope(ty, row) * line;
+            dy += slopes[row + 1] * line;
             above += brook is null ? 0 : weight * ((a * brook[n - 1]) + (b * brook[n]) + (c * brook[n + 1]) + (d * brook[n + 2]));
         }
         return new Relief(h, dx / step, dy / step, 0, above);
@@ -229,14 +219,17 @@ public sealed partial class TerrainDetail
         _ => 0.5 * t * t * (t - 1),
     };
 
-    // d/dt of CatmullRom(t, k).
-    private static double CatmullRomSlope(double t, int k) => k switch
+    // Weights of four nodes in a row for a point a fraction t past the second, and their slopes: Catmull-Rom, which passes
+    // through the nodes, or a cubic B-spline, which rounds them off and bends without a break, so the grid never shows.
+    private static (double A, double B, double C, double D, double Da, double Db, double Dc, double Dd) Weights(double t, bool rounded)
     {
-        -1 => 0.5 * (-1 + (t * (4 - (3 * t)))),
-        0 => t * ((4.5 * t) - 5),
-        1 => 0.5 * (1 + (t * (8 - (9 * t)))),
-        _ => 0.5 * t * ((3 * t) - 2),
-    };
+        double u = 1 - t;
+        return rounded
+            ? (u * u * u / 6, ((((3 * t) - 6) * t * t) + 4) / 6, ((((3 * u) - 6) * u * u) + 4) / 6, t * t * t / 6,
+                -0.5 * u * u, ((1.5 * t) - 2) * t, -((1.5 * u) - 2) * u, 0.5 * t * t)
+            : (CatmullRom(t, -1), CatmullRom(t, 0), CatmullRom(t, 1), CatmullRom(t, 2),
+                0.5 * (-1 + (t * (4 - (3 * t)))), t * ((4.5 * t) - 5), 0.5 * (1 + (t * (8 - (9 * t)))), 0.5 * t * ((3 * t) - 2));
+    }
 
     // A height with its slope, in elevation per map unit east and south; of the ground, also how level its country is (see Level)
     // and how high it stands above its brook, metres.

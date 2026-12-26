@@ -34,8 +34,11 @@ public sealed partial class TerrainDetail
         // pixels and read back bicubically, so only the finest few octaves are summed per pixel. Lattice nodes sit at whole
         // multiples of Lattice in the zoom's global pixel index, so neighbouring tiles read identical nodes.
         // The grid reaches ShadowSteps pixels further north and west, towards the sun, for the hills that shade this tile.
+        // Close up the hills themselves vary as slowly, and come off the lattice too.
+        double spur = _reliefStep / SpurFiner;
+        bool spurs = pixel < 1.2 * spur, near = Lattice * pixel < 0.4 * spur;
         int octaves = Octaves(2 * pixel), smooth = Octaves(64 * pixel);
-        const int Nodes = ((End + ShadowSteps) / Lattice) + 4, Wide = End + ShadowSteps, Values = 10;
+        const int Nodes = ((End + ShadowSteps) / Lattice) + 4, Wide = End + ShadowSteps, Values = 11;
         int first = (((x * TileSize) - ShadowSteps) / Lattice) - 1, firstRow = (((y * TileSize) - ShadowSteps) / Lattice) - 1;
         Func<int, int, double>? salt = null; // only tiles with low country need it
         double[] surface = new double[Wide * Wide], low = new double[Nodes * Nodes * Values], line = new double[Nodes * Values];
@@ -43,8 +46,9 @@ public sealed partial class TerrainDetail
         {
             double nx = (((first + (n % Nodes)) * Lattice) + 0.5) * pixel, ny = (((firstRow + (n / Nodes)) * Lattice) + 0.5) * pixel;
             Country country = CountryAt(nx, ny);
-            Relief sum = Detail(nx, ny, Base(nx, ny, country), country, default, 0, smooth);
-            new ReadOnlySpan<double>([sum.H, sum.X, sum.Y, Smooth(_rain, nx, ny).H, country.East, country.South, country.Rolling, country.Jagged, country.Fluted, country.Ragged])
+            Relief ground = Base(nx, ny, spurs), sum = Detail(nx, ny, ground, country, default, 0, smooth);
+            new ReadOnlySpan<double>([sum.H, sum.X, sum.Y, Smooth(_rain, nx, ny).H, country.Rolling, country.Ragged,
+                ground.H, ground.X, ground.Y, ground.Level, ground.Brook])
                 .CopyTo(low.AsSpan(n * Values));
         }
         Span<double> v = stackalloc double[Values];
@@ -56,9 +60,9 @@ public sealed partial class TerrainDetail
             {
                 (int column, double tx) = Cut((x * TileSize) + i, Lattice);
                 Blend(line, (column - first - 1) * Values, Values, tx, v);
-                (var detail, double r, var country) = (new Relief(v[0], v[1], v[2]), v[3], new Country(v[4], v[5], v[6], v[7], v[8], v[9]));
+                (var detail, double r, var country) = (new Relief(v[0], v[1], v[2]), v[3], new Country(v[4], v[5]));
                 double px = (x * size) + ((i + 0.5) * pixel), py = (y * size) + ((j + 0.5) * pixel);
-                Relief ground = Base(px, py, country);
+                Relief ground = near ? new Relief(v[6], v[7], v[8], v[9], v[10]) : Base(px, py, spurs);
                 (double desert, double sandy) = Desert(px, py, ground, r, 2 * pixel);
                 (float e, float d, Water w, double drain, double edge) = Sample(px, py, ground.H + Detail(px, py, ground, country, detail, smooth, octaves).H + desert);
                 surface[((j + ShadowSteps) * Wide) + i + ShadowSteps] = e + d;
@@ -102,7 +106,7 @@ public sealed partial class TerrainDetail
         {
             double px = (((first + (n % side)) * spacing) + 0.5) * pixel, py = (((firstRow + (n / side)) * spacing) + 0.5) * pixel;
             Country country = CountryAt(px, py);
-            Relief ground = Base(px, py, country);
+            Relief ground = Base(px, py);
             sea[n] = Sample(px, py, ground.H + Detail(px, py, ground, country, default, 0, octaves).H).Cover == Water.Ocean;
         }
         double Near(int column, int row)
@@ -174,7 +178,7 @@ public sealed partial class TerrainDetail
                 double px = (((first - ShadowSteps + (n % columns)) * spacing) + 0.5) * pixel;
                 double py = (((firstRow - ShadowSteps + (n / columns)) * spacing) + 0.5) * pixel;
                 Country country = CountryAt(px, py);
-                Relief ground = Base(px, py, country);
+                Relief ground = Base(px, py);
                 (float e, float d, _, _, _) = Sample(px, py, ground.H + Detail(px, py, ground, country, default, 0, octaves).H);
                 hills[n] = e + d;
             }

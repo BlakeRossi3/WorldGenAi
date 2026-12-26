@@ -70,6 +70,7 @@ Look:
 - [x] RENDER-025 Trees that look like trees — AC: crowns are volumes with leaves at their outline from any side; painted woods look like the drawn ones; no dearer than before (D-050).
 - [x] RENDER-026 Ground close up — AC: grass, gravel and crags read as such at 0.1–1 m a pixel; no blurry blotches, no black dots on walls.
 - [x] RENDER-027 Rivers — AC: banks and bars; width that varies; brooks seen close up.
+- [x] WG-035 Mountains made by one erosion at every size — AC: ranges, ridges, spurs and side valleys that join as real ones do; nothing follows a grid's lines; no slower (D-051). Summits' names stand on the summits.
 - [ ] RENDER-028 Wide views — AC: calmer sea; no even pale rim along coasts; no straight edges in deltas.
 
 ### Mesh

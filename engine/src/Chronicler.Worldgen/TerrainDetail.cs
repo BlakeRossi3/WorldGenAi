@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Chronicler.Core.Random;
 using Chronicler.Geometry;
 
@@ -30,11 +31,13 @@ public sealed partial class TerrainDetail
     private readonly int _columns, _rows;
     private readonly float[] _coarse, _rain; // per grid node: elevation; rainfall (mm)
     private readonly float[] _lake, _inLake, _inSea, _ragged; // per grid node: lake surface within two nodes, or -1; share of the nodes around it in a lake, in the sea; how ragged its coast is, more so where ice broke it up
-    private readonly uint _stripes; // hash key of the erosion's stripes
+    private readonly uint _scatter; // hash key of where the relief grids' nodes lie
     private readonly double _reliefStep;
     private readonly int _reliefColumns, _reliefRows;
     private readonly float[] _relief; // hills and valleys (see DrainageRelief), on their own finer grid with the same two-node border
     private readonly float[] _brook; // per node of that grid: metres above the brook it drains to, at most NoBrook
+    private readonly byte[] _steep; // per node of that grid: how steep its faces are, SteepScale to one
+    private readonly ConcurrentDictionary<(int Column, int Row), Lazy<(float[] H, float[] Brook)?>> _spurs = new(); // blocks of finer relief, made when first seen
     private readonly double[] _segments; // valley and channel segments: ax, ay, bx, by, floor half-width, reach, surface at a, b, box x0, y0, x1, y1
     private readonly List<int>[] _buckets; // valley segments whose reach overlaps each BucketSize square
     private readonly Dictionary<long, List<int>> _channels = []; // channel segments overlapping each ChannelCell square
@@ -45,7 +48,7 @@ public sealed partial class TerrainDetail
     private const double ChannelBank = TerrainTile.BankReach / MetresPerUnit, ChannelCell = 0.1; // bank width; channel grid square (map units)
     private const double SurfaceDetail = 0.05; // finest detail (map units, ~60 m) a river's surface is kept beneath
     private const double MetresPerUnit = KilometresPerUnit * 1000;
-    private const int ReliefCells = 6, ReliefFiner = 4; // nodes of the coarse relief grid per mesh spacing (~2 km); of the fine one per coarse node (~500 m)
+    private const int ReliefCells = 6, ReliefFiner = 3; // nodes of the coarse relief grid per mesh spacing (~2 km); of the fine one per coarse node (~700 m)
     private const double FjordTemperature = 11, FjordDepth = 2.5; // °C at sea level below which ice shaped the coast; how much deeper it dug
     private const double ValleyWidening = 90, GorgeWall = 0.04; // map units of valley side per elevation unit it climbs, up to walls of ~200 m, higher ones being steeper
 
@@ -56,7 +59,7 @@ public sealed partial class TerrainDetail
         World = world;
         Pcg32 rng = WorldRng.Derive(world.Seed.Key, "detail");
         _noise = new SimplexNoise(rng);
-        _stripes = rng.NextUInt();
+        _scatter = rng.NextUInt();
 
         // The grid reaches two nodes past the map so bicubic reads never fall off it.
         _step = world.Settings.Spacing / 2;
@@ -98,7 +101,7 @@ public sealed partial class TerrainDetail
         _reliefStep = world.Settings.Spacing / ReliefCells / ReliefFiner;
         (_reliefColumns, _reliefRows) = GridSize(_reliefStep);
         static float Share(float sum, int count) => sum / count;
-        (_relief, _brook) = DrainageRelief(Around(Around(Around(sea, 2, Share), 2, Share), 2, Share));
+        (_relief, _brook, _steep) = DrainageRelief(Around(Around(Around(sea, 2, Share), 2, Share), 2, Share));
 
         DrownFjords(sea);
         _inSea = Around(sea, 1, Share);

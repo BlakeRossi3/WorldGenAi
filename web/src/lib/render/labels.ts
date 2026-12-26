@@ -1,4 +1,5 @@
 import type { WorldDocument } from '#lib/data/contract.ts';
+import { loadSummits } from '#lib/data/world.ts';
 import type { Camera } from './camera.ts';
 import { atlas } from './palette.ts';
 
@@ -117,12 +118,12 @@ export class MapLabels {
 	readonly canvas = document.createElement('canvas');
 	private readonly pen = this.canvas.getContext('2d')!;
 	private readonly ranges: RangeLabel[];
-	private readonly points: { x: number; y: number; name: string; height: string }[];
+	private points: { x: number; y: number; name: string; height: string }[] = [];
 	/** What the last drawing showed; the same view needs no new one. */
 	private drawn = '';
 
 	constructor(world: WorldDocument) {
-		const { mesh, map } = world;
+		const { mesh } = world;
 		const site = (cell: number) => [mesh.sites[cell * 2], mesh.sites[cell * 2 + 1]];
 		this.canvas.style.cssText = 'position:absolute;inset:0;pointer-events:none';
 		this.ranges = world.ranges.map((range) => ({
@@ -131,16 +132,15 @@ export class MapLabels {
 			letters: [...range.name.toUpperCase()],
 			widths: []
 		}));
-		const place = (cell: number, name: string) => {
-			const metres = (mesh.elevation[cell] - map.seaLevel) * map.metresPerElevation;
-			const height = `${(Math.round(metres / 10) * 10).toLocaleString('en-US')} m`;
-			const [x, y] = site(cell);
-			return { x, y, name, height };
-		};
-		this.points = [
-			...world.ranges.map((r) => place(r.peak, r.peakName)),
-			...world.volcanoes.map((v) => place(v.cell, v.name))
-		];
+		const names = [...world.ranges.map((r) => r.peakName), ...world.volcanoes.map((v) => v.name)];
+		// Summits show once the engine has found them.
+		void loadSummits(world.seed).then((summits) => {
+			this.points = summits.map(([x, y, metres], i) => {
+				const height = `${(Math.round(metres / 10) * 10).toLocaleString('en-US')} m`;
+				return { x, y, name: names[i], height };
+			});
+			this.drawn = '';
+		});
 	}
 
 	resize(width: number, height: number, dpr: number): void {
