@@ -378,3 +378,11 @@ already walked towards the sun over the tile's own heights and ever coarser grid
 sky seen in eight directions, stored as a seventh byte per pixel. Tiles also carry 8 border pixels instead of 1, so everything the
 shader reads around a pixel is there. The shader adds a warm sun, a blue sky × that share and a constant, in linear light;
 `lightLibrary` (space.ts) is shared by ground, trees and water. Screen-space AO was the alternative: it costs every frame, this none.
+
+## D-045: Water wears the whole land, not only the mountains (2026-12-26)
+`Wear` (D-043) now covers low country too, with slopes up to about a quarter of a mountain's: rolling here, nearly flat there. Relief is a
+departure from the local mean, so hollows are held at 40% of the land's height above the sea, or plains would flood; where ice dug
+fjords they may drown, rivers included. The same sweep tells each point its height above the brook it drains to (the usual
+"height above nearest drainage"), which goes into the tiles' `Hand` plane: woods and wet ground follow brooks too narrow to
+draw. Three times the ground is worn, yet preparing a world went from 3.3 s to 4 s: nodes packed into one 16-byte struct,
+queued once while hollows fill, coarse grids read row by row, cliff noise only where there are mountains.

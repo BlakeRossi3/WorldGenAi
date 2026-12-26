@@ -682,6 +682,36 @@ public class RiverValleyTests
     }
 
     [Theory]
+    [InlineData(21)]
+    [InlineData(1337)]
+    public void Brooks_run_through_low_country_and_keep_little_of_it_wet(uint seed)
+    {
+        // At 61 m pixels (zoom 7), around up to 30 cells of rainy low country: 2 to 30% of the land lies within 6 m of its
+        // brook or river, and on the whole it is lower than the land around (WG-032).
+        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
+        GeneratedWorld world = detail.World;
+        const int Z = 7;
+        double size = world.Settings.Width / (1 << Z);
+        int[] plains = [.. Enumerable.Range(0, world.Mesh.SolidRegionCount).Where(r => world.Land.Landforms[r] == Landform.Plains && world.Climate.Rainfall[r] > 500)];
+        int land = 0, wet = 0;
+        double all = 0, low = 0;
+        for (int k = 0; k < plains.Length; k += Math.Max(1, plains.Length / 30))
+        {
+            Vec2 at = world.Mesh.RegionPosition(plains[k]);
+            TerrainTile tile = detail.Tile(Z, (int)(at.X / size), (int)(at.Y / size));
+            for (int p = 0; p < tile.Cover.Length; p++)
+            {
+                double metres = (tile.Elevation[TerrainTile.Inside(p)] - Heightmap.SeaLevel) * TerrainDetail.MetresPerElevation;
+                bool near = tile.Hand[p] < 6;
+                (land, all) = tile.Cover[p] == Water.Land ? (land + 1, all + metres) : (land, all);
+                (wet, low) = tile.Cover[p] == Water.Land && near ? (wet + 1, low + metres) : (wet, low);
+            }
+        }
+        Assert.InRange((double)wet / land, 0.02, 0.3);
+        Assert.True(low / wet < all / land, $"wet land at {low / wet:F0} m, all at {all / land:F0} m");
+    }
+
+    [Theory]
     [InlineData(1)]
     [InlineData(42)]
     public void Ground_level_with_a_river_lies_beside_its_water(uint seed)

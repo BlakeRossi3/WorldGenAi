@@ -61,7 +61,7 @@ Look:
 
 ### Closer to real (Blake, 2026-12-26: "think about how we can make it more realistic … like ambient occlusion"; "work nonstop for 8 hours")
 - [x] RENDER-022 Real light — AC: sun, sky and bounced light in linear space; ground that sees less sky is darker, without seams between tiles (D-044).
-- [ ] WG-032 Lowlands shaped by water — AC: plains have low valleys, hills and river terraces; no lowland flooded by it; drowned fjords without a dike of islets.
+- [x] WG-032 Lowlands shaped by water — AC: plains have low valleys, hills and wooded brooks (D-045); no lowland flooded by it; drowned fjords without a dike of islets.
 - [ ] WG-033 Mountains, round two — AC: rock on walls not stretched when tilted; scree aprons under them; trough valleys where ice was.
 - [ ] RENDER-023 Woods that follow the land — AC: no round clearings; edges follow streams, slope, wetness and aspect.
 - [ ] WG-034 Deserts with shape — AC: dunes, mesas, dry riverbeds, salt pans, each where they belong.

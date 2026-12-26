@@ -821,3 +821,9 @@ little bounced light add up in linear light, and each pixel knows how much sky i
 crests open. Trees and waves use the same sun. Haze is bluer and takes the blue out of the land behind it first.
 - The faint line at tile edges on the whole map is gone: tiles now overlap by 8 pixels, so nothing is guessed at their edge.
 - Tiles cost what they did (65–95 ms).
+
+**Lowlands (WG-032, D-045, engine 0.34.0)**: the water that wears the mountains now wears the plains. They have low hills and branching
+valleys, and woods follow the brooks and rivers as they do from the air, instead of lying about in blots.
+- River woods no longer end at a straight line where the valley does: ground dries out away from the river.
+- Fjords have no row of islets down the middle any more: the drowned river's bed was kept above water.
+- New test: brooks run through low country, and wet ground is the low ground.
