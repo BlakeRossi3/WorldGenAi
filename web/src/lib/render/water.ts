@@ -105,7 +105,10 @@ vec3 clouds(vec2 m) {
 	float seen = smoothstep(4.0, 20.0, mpp) * (1.0 - smoothstep(200.0, 700.0, mpp));
 	if (seen <= 0.0) return vec3(1.0);
 	m -= WIND * uDrift;
-	float n = noiseAt(m, 32768.0) + 0.6 * noiseAt(m + 911.0, 8192.0) + 0.3 * seenNoise(m, 2048.0);
+	// Small clouds lie askew to the large ones and bend them, or both would have straight edges along the noise's squares.
+	vec2 askew = vec2(2.0 * m.x + m.y, 2.0 * m.y - m.x);
+	vec2 small = vec2(noiseAt(askew + 911.0, 16384.0), noiseAt(askew.yx + 5077.0, 16384.0));
+	float n = noiseAt(m + 14000.0 * small, 32768.0) + 0.6 * small.x + 0.3 * seenNoise(m, 2048.0);
 	return mix(vec3(1.0), vec3(0.66, 0.72, 0.82), seen * smoothstep(0.08, 0.42, n));
 }
 `;

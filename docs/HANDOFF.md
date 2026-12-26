@@ -1,7 +1,6 @@
-# Handoff — continue from here (2026-12-13)
+# Handoff — continue from here (2026-12-26)
 
-This picks up a long cloud session with Blake so a new session (on Blake's own computer) can carry on as if nothing
-changed. Read [CLAUDE.md](../CLAUDE.md) first (working agreement, determinism rules), then this, then the last entries
+For a new session, so it can carry on as if nothing changed. Read [CLAUDE.md](../CLAUDE.md) first (working agreement, determinism rules), then this, then the last entries
 of [DEVLOG](DEVLOG.md).
 
 ## Standing instructions from Blake
@@ -14,22 +13,13 @@ of [DEVLOG](DEVLOG.md).
 - Blake prefers short answers: what to do, the commands, the result. He is often on his phone.
 
 ## Where things stand
-Engine **0.19.0**, contract **v13**, all tests green (engine 105, web 39), `main` = `1495050` plus this file.
-
-Shipped this session (details in DEVLOG):
-1. **ZOOM-004 forests of individual trees** (D-022). Close up (z13, ~1 m/px and finer) every forest is single
-   procedural trees: 24 species chosen by temperature, rain and wetness (conifers north, oak/beech temperate,
-   Mediterranean cypress/olive/stone pine, rainforest with flowering emergents, mangroves, acacia savanna, coconut
-   palms on warm beaches, date palms at desert water). GPU-drawn crowns, shadows, sway. Tiles carry rain, HAND (height
-   above drainage) and river-bank distance. Zoom goes to 15 cm/px. Code: `web/src/lib/render/vegetation.ts`,
-   `trees.ts`, `terrainShade.ts`; engine `TerrainDetail.cs`, `TileExporter.cs`.
-2. Follow-up fix: far canopy colour matched to the trees (no pop at the z12→z13 step); palm leaflets fade when tiny.
-3. **RENDER-006 mountain icons and names** (D-023). Atlas draws engraved side-view peaks (lit NW, hatched SE, snow
-   caps above the snowline), hill mounds, a real volcano icon. Mountain ranges (≥ 12 connected mountain cells) are
-   found in `Geography.cs` and named by a per-world **naming language** (`engine/src/Chronicler.Peoples/
-   NamingLanguage.cs`, `Placenames.cs`, stream `"names"`) after Martin O'Leary. Range names curve along the range in
-   spaced capitals (Imhof rules), constant size on screen, collision-free, more appear as you zoom; summits and
-   volcanoes get italic names with heights. Code: `web/src/lib/render/relief.ts`, `labels.ts`.
+Engine **0.41.0**. The map is one 3D scene from the whole continent down to single trees (`#mapX,mapY,mpp,pitch,bearing`).
+- **Land**: plates and uplift → coarse mesh; `TerrainDetail` adds the relief water leaves, at ~2 km, ~700 m and ~140 m (WG-035,
+  D-051), then small noise close up. `.Drainage.cs` wears the land, `.Ground.cs` gives height and slope at a point, `.Tiles.cs`
+  makes tiles.
+- **Look**: `web/src/lib/render/`: `ground.ts` and `rock.ts` colour the land, `sea.ts` and `water.ts` the water, `trees.ts` and
+  `vegetation.ts` the woods, `space.ts` haze and sky, `TileLayer.ts` and `prepare.ts` load tiles (in a worker).
+- Never measured on a real phone or graphics card since the 3D map came (PERF-004): Blake's `?fps` readings decide what to speed up.
 
 ## Open decisions for Blake (ask, don't assume)
 1. **Hosting for phone testing.** GitHub Pages is set to "deploy from branch `main`", which only serves the repo files
@@ -65,30 +55,12 @@ The cloud session could not reach this computer: Remote Control lists the folder
 sessions", even after updating the Claude app. Hence this handoff: work in a session on the computer itself.
 
 ## Screenshots (how visuals were reviewed)
-Playwright scripts kept outside the repo (put them in a scratch folder; `npm i playwright` there and
-`npx playwright install chromium` on a fresh machine). Fit view:
-```js
-// fit.js — node fit.js name seed [dpr]: the whole map as the page opens
-const { chromium } = require('playwright');
-const [name, seed, dpr] = process.argv.slice(2);
-(async () => {
-  const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: Number(dpr || 1) });
-  page.on('pageerror', (e) => console.log('pageerror:', e.message));
-  await page.goto(`http://localhost:5173/w/${seed}`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(3000);
-  await page.screenshot({ path: `${name}.png`, timeout: 180000 });
-  await browser.close();
-})();
-```
-Zoomed view: since D-033 open `/w/<seed>#mapX,mapY,mpp,pitch,bearing` (metres a pixel, degrees) and wait for
-`data-settled="true"` on the map element. The old way: load the page, drag the map point to the centre (fit scale is
-`0.92 * min(w/1600, h/1000)`), then wheel in with `page.mouse.wheel(0, -300)`; each event zooms by `2^(1.1*0.6)`, so
-`events = round(log(mpp/target) / log(2^0.66))` starting from `mpp = 1250 / fit`. Wait for `networkidle` plus a few
-seconds before each shot (tiles stream in). Don't edit web files while a tour runs: HMR resets the page.
+`tools/gallery/gallery.cjs` makes a sheet of 48 worlds. For one view, open `/w/<seed>#mapX,mapY,mpp,pitch,bearing` (metres a
+pixel, degrees) in Playwright and wait for `data-settled="true"` on the map element. Look at flat areas and steps in the ground
+as bare relief, without colour: colour hides most faults of the terrain. Don't edit web files meanwhile: HMR resets the page.
 Useful spots: seed 1 Sazh summit (365.76, 470) at 520 m/px; seed 1337 Zischlun range (1000, 330) at 700 m/px; seed 42
 palm coast (711.594, 722.433) at 0.2 m/px; seed 42 rainforest (712, 595); seed 1337 temperate forest (409, 823).
-Map units: 1 unit = 1.25 km; the atlas fades to the realistic close-up between 400 and 200 m/px.
+Map units: 1 unit = 1.25 km.
 
 ## Gotchas learned the hard way
 - GLSL ES 3 reserved words break shaders silently: `cast`, `sample`, `flat`, `half`, `long`, `common`, `output`,
@@ -102,11 +74,9 @@ Map units: 1 unit = 1.25 km; the atlas fades to the realistic close-up between 4
 - typescript-eslint rejects comparing numbers with `const enum` members; use plain constants.
 
 ## Known weak spots
-- Hill mounds repeat a lot on big plains; a sparser or varied hill symbol would help.
-- Some generated names still read oddly ("Uych Mountains", "Schugpazh Peaks"); the rules in `NamingLanguage.Allowed`
-  can be tightened.
+- Some generated names read oddly ("Uych Mountains", "Schugpazh Peaks"); the rules in `NamingLanguage.Allowed` can be tightened.
 - Worlds without a 12-cell mountain area (e.g. seed 10) have no range names.
-- Not yet eyeballed close up: a forest edge at the treeline and date palms at a desert oasis (tests cover both).
+- The limit of the spur test (1.15) is close to what the terrain scores (1.16); ground without spurs has 1.11.
 
 ## Next (proposed to Blake)
 1. PERF-004: Blake's `?fps` readings on his phone.

@@ -201,6 +201,9 @@ void main() {
 		vec2 deeper = vec2(texture(uWet, vUV + e).b, texture(uWet, vUV + e.yx).b);
 		float fall = length(deeper * deeper * 1250.0 - depth) / (2.0 * uPatch.w);
 		foam *= smoothstep(2.0, 1.0, depth / max(fall, 1e-6) / max(2.0 * mpp, 40.0));
+		// From high up only some stretches of coast show their surf, and then none does: not an even rim.
+		float exposed = smoothstep(-0.1, 0.3, noiseAt(m, 8192.0) + 0.5 * noiseAt(m, 1024.0));
+		foam *= mix(1.0, 0.8 * exposed * smoothstep(400.0, 100.0, mpp), smoothstep(12.0, 50.0, mpp));
 	}
 	// Whitecaps where crests heap up enough to break (open sea only).
 	foam += 1.4 * smoothstep(0.27, 0.36, crest) * (1.0 - lake);

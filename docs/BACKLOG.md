@@ -71,7 +71,7 @@ Look:
 - [x] RENDER-026 Ground close up — AC: grass, gravel and crags read as such at 0.1–1 m a pixel; no blurry blotches, no black dots on walls.
 - [x] RENDER-027 Rivers — AC: banks and bars; width that varies; brooks seen close up.
 - [x] WG-035 Mountains made by one erosion at every size — AC: ranges, ridges, spurs and side valleys that join as real ones do; nothing follows a grid's lines; no slower (D-051). Summits' names stand on the summits.
-- [ ] RENDER-028 Wide views — AC: calmer sea (done, engine 0.41.0); no even pale rim along coasts; no straight edges in deltas.
+- [x] RENDER-028 Wide views — AC: calmer sea; no even pale rim along coasts; no straight edges in deltas. *Done 2026-12-26: surf breaks up and fades with distance; relief has no step at its edge.*
 
 ### Mesh
 - [x] GEO-001 Boundary points + Lloyd relaxation — AC: optional ring of evenly spaced points just outside the map so edge cells are bounded; `relaxIterations` setting (default 1) moves interior points to Voronoi centroids; property test: min spacing ≥ 0.5r after relaxation; goldens deliberately updated (engine 0.2.0). *Done 2026-12-12 (built after GEO-002, which it depends on).*

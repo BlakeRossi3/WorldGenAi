@@ -882,7 +882,7 @@ join and widen. The code that drew gullies by noise is deleted.
 - Names of summits stood where the coarse map has its highest cell, which could be a valley. The engine now finds the top nearby (`/api/worlds/{seed}/summits`),
   and the heights written there are the ground's.
 
-**Crests, plains and the sea's bed (RENDER-028 in part, engine 0.41.0)**: looked at the new mountains again, wide and close.
+**Crests, plains and the sea's bed (RENDER-028, engine 0.41.0)**: looked at the new mountains again, wide and close.
 - Crests of high ranges are jagged, with ribs and pinnacles that break the snow; ranges of rolling country stay round.
 - Low country had hills everywhere. Now there are true plains between them.
 - The sea is calmer (its swirls looked like hair), and hills are shaded more softly at middle zooms.
@@ -890,3 +890,17 @@ join and widen. The code that drew gullies by noise is deleted.
   straight. Relief now eases in from flat ground, and glacier valleys end over ~4 km of seabed. Some islets that stood on that step off fjord coasts are gone.
 - The spur test took one world at a time, about 45 cells each, and one world's median strays by 0.05, so it failed for no fault of the terrain. It now
   takes three worlds together (252 cells): 1.16 against a limit of 1.15, where ground without spurs has 1.11. The margin is thin.
+
+**Surf and clouds from afar (RENDER-028)**: surf was drawn up to 8 times too wide when zoomed out, an even white line around every coast. Past ~50 m/px only
+some stretches show it, and past ~400 m/px none does. The shadows of large clouds could have a dead straight side: gradient noise follows its own
+squares. The small clouds now lie askew to the large ones and bend them (one more noise lookup a pixel at 4 to 700 m/px; its cost on a real
+graphics card is not measured).
+
+![Worn mountains, a range with snow, a desert coast, a delta](devlog/2026-12-26-worn-mountains.jpg)
+
+Trim: no unused functions, uniforms or C# members found; an empty `lib/index.ts` deleted; HANDOFF brought up from engine 0.19 to 0.41.
+
+**Checked**: all engine tests, web checks and browser tests; the QA-004 gallery at engine 0.41.0 (48 of 48 worlds load, none looks broken; made just before the
+surf and cloud change); screenshots of six worlds from about 8 to 300 m/px.
+**Not checked**: a real phone or graphics card. Everything here was seen on a software renderer, so frame rates are unknown (PERF-004).
+**Next**: PERF-004 (Blake's `?fps` readings); names for seas, lakes and rivers; CLIM-003 seasonal weather.
