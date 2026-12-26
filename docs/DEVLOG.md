@@ -810,3 +810,14 @@ World output changes: goldens regenerated.
 **Not checked**: a real GPU or phone.
 
 **Next**: PERF-004 Blake's meter readings; names for seas, lakes and rivers; CLIM-003 seasonal weather.
+
+## 2026-12-26 (session 5) — Closer to real
+Blake: take pictures, compare with real life, and make it more realistic with what games use; work until 10 am, plan, then plan again.
+
+**Plan**: light, lowlands, mountains again, woods, deserts, sea and shore, then speed and trimming, then a fresh look (BACKLOG, "Closer to real").
+
+**Light (RENDER-022, D-044, engine 0.33.0)**: the old light was a grey factor on the colours. Now a warm sun 35° up, a blue sky and a
+little bounced light add up in linear light, and each pixel knows how much sky it sees: gorges and the feet of walls are darker,
+crests open. Trees and waves use the same sun. Haze is bluer and takes the blue out of the land behind it first.
+- The faint line at tile edges on the whole map is gone: tiles now overlap by 8 pixels, so nothing is guessed at their edge.
+- Tiles cost what they did (65–95 ms).

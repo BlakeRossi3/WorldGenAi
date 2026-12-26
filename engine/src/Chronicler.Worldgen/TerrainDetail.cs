@@ -3,7 +3,7 @@ using Chronicler.Geometry;
 
 namespace Chronicler.Worldgen;
 
-/// <summary>Elevation for <c>(TileSize + 2)²</c> pixel centres (a one-pixel border shared with the neighbouring tiles,
+/// <summary>Elevation for <c>(TileSize + 2 Border)²</c> pixel centres (a border shared with the neighbouring tiles,
 /// for shading) and water cover for the <c>TileSize²</c> pixels inside.</summary>
 /// <param name="Elevation">Row-major, border included; same scale as the world's elevation.</param>
 /// <param name="Depth">Water depth below the sea or lake surface (elevation units, 0 on land); same layout as
@@ -16,8 +16,15 @@ namespace Chronicler.Worldgen;
 /// <param name="Bank">Distance from a river's water, metres (0 in it, <see cref="double.PositiveInfinity"/> beyond
 /// <see cref="BankReach"/>); interior pixels.</param>
 /// <param name="Shadow">Share of the sun that hills and mountains hide, 0 to 1; interior pixels (RENDER-021).</param>
-public sealed record TerrainTile(float[] Elevation, float[] Depth, Water[] Cover, float[] Rain, float[] Hand, float[] Bank, float[] Shadow)
+/// <param name="Sky">Share of the sky seen from the ground, 1 in the open; interior pixels (RENDER-022).</param>
+public sealed record TerrainTile(float[] Elevation, float[] Depth, Water[] Cover, float[] Rain, float[] Hand, float[] Bank, float[] Shadow, float[] Sky)
 {
+    /// <summary>Pixels of <see cref="Elevation"/> beyond each edge of the tile.</summary>
+    public const int Border = 8;
+
+    /// <summary>Where interior pixel <paramref name="p"/> of a tile <paramref name="size"/> pixels wide lies in <see cref="Elevation"/>.</summary>
+    public static int Inside(int p, int size = TerrainDetail.TileSize) => (((p / size) + Border) * (size + (2 * Border))) + (p % size) + Border;
+
     /// <summary>How far from a river <see cref="Bank"/> is measured, metres.</summary>
     public const double BankReach = 25;
 }
@@ -588,7 +595,7 @@ public sealed class TerrainDetail
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(y, Rows(z));
 
         double size = TileWidth(z), pixel = size / TileSize;
-        const int N = TileSize + 2;
+        const int N = TileSize + (2 * TerrainTile.Border), End = TileSize + TerrainTile.Border;
         float[] elevation = new float[N * N], depth = new float[N * N];
         var cover = new Water[TileSize * TileSize];
         float[] rain = new float[TileSize * TileSize], hand = new float[TileSize * TileSize], bank = new float[TileSize * TileSize];
@@ -598,7 +605,7 @@ public sealed class TerrainDetail
         // the zoom's global pixel index, so neighbouring tiles read identical nodes.
         // The grid reaches ShadowSteps pixels further north and west, towards the sun, for the hills that shade this tile.
         int octaves = Octaves(2 * pixel), smooth = Octaves(64 * pixel);
-        const int Nodes = ((TileSize + ShadowSteps) / Lattice) + 4, Wide = N + ShadowSteps;
+        const int Nodes = ((End + ShadowSteps) / Lattice) + 4, Wide = End + ShadowSteps;
         int first = (((x * TileSize) - ShadowSteps) / Lattice) - 1, firstRow = (((y * TileSize) - ShadowSteps) / Lattice) - 1;
         double[] surface = new double[Wide * Wide];
         var low = new (Relief Detail, double Rain)[Nodes * Nodes];
@@ -606,15 +613,15 @@ public sealed class TerrainDetail
         {
             for (int i = 0; i < Nodes; i++)
             {
-                double nx = (((first + i) * Lattice) - 0.5) * pixel, ny = (((firstRow + j) * Lattice) - 0.5) * pixel;
+                double nx = (((first + i) * Lattice) + 0.5) * pixel, ny = (((firstRow + j) * Lattice) + 0.5) * pixel;
                 low[(j * Nodes) + i] = (Detail(nx, ny, Base(nx, ny), default, 0, smooth), Smooth(_rain, nx, ny).H);
             }
         }
-        for (int j = -ShadowSteps; j < N; j++)
+        for (int j = -ShadowSteps; j < End; j++)
         {
             (int ny, double ty) = Cut((y * TileSize) + j, Lattice);
             ny -= firstRow;
-            for (int i = -ShadowSteps; i < N; i++)
+            for (int i = -ShadowSteps; i < End; i++)
             {
                 (int nx, double tx) = Cut((x * TileSize) + i, Lattice);
                 nx -= first;
@@ -631,26 +638,27 @@ public sealed class TerrainDetail
                         r += weight * node.Rain;
                     }
                 }
-                double px = (x * size) + ((i - 0.5) * pixel), py = (y * size) + ((j - 0.5) * pixel);
+                double px = (x * size) + ((i + 0.5) * pixel), py = (y * size) + ((j + 0.5) * pixel);
                 Relief ground = Base(px, py);
                 (float e, float d, Water w, double drain, double edge) = Sample(px, py, ground.H + Detail(px, py, ground, detail, smooth, octaves).H);
                 surface[((j + ShadowSteps) * Wide) + i + ShadowSteps] = e + d;
-                if (i < 0 || j < 0)
+                if (i < -TerrainTile.Border || j < -TerrainTile.Border)
                 {
                     continue;
                 }
-                elevation[(j * N) + i] = e;
-                depth[(j * N) + i] = d;
-                if (i > 0 && j > 0 && i <= TileSize && j <= TileSize)
+                int n = ((j + TerrainTile.Border) * N) + i + TerrainTile.Border;
+                (elevation[n], depth[n]) = (e, d);
+                if (i >= 0 && j >= 0 && i < TileSize && j < TileSize)
                 {
-                    int p = ((j - 1) * TileSize) + i - 1;
+                    int p = (j * TileSize) + i;
                     (cover[p], rain[p]) = (w, (float)Math.Max(0, r));
                     hand[p] = drain < 0 ? float.PositiveInfinity : (float)(Math.Max(0, e - drain) * MetresPerElevation);
                     bank[p] = (float)(edge * MetresPerUnit);
                 }
             }
         }
-        return new TerrainTile(elevation, depth, cover, rain, hand, bank, Shadow(surface, Wide, x, y, pixel));
+        (float[] shadow, float[] sky) = Daylight(surface, Wide, x, y, pixel);
+        return new TerrainTile(elevation, depth, cover, rain, hand, bank, shadow, sky);
     }
 
     // A position on the zoom's global pixel grid as the node before it, every `spacing` pixels, and how far on it is.
@@ -660,34 +668,37 @@ public sealed class TerrainDetail
         return (node, ((double)position / spacing) - node);
     }
 
-    // How far each pixel of tile (x, y) lies in the shadow of the land to its north-west, where the sun is. The line from the hills'
-    // tops falls with the sun; a pixel below it is dark. Up to ShadowSteps pixels away the hills are the tile's own `surface`,
-    // further off a grid ShadowScale times coarser, and so on, each on nodes and distances that don't depend on the tile, so
-    // shadows cross from tile to tile without a seam. The sun stands lower the coarser the pixels, as the ground is drawn
-    // steeper then (exaggeration() in terrain.ts, at its two pixels to one of these).
-    private float[] Shadow(double[] surface, int side, int x, int y, double pixel)
+    // How far each pixel of tile (x, y) lies in the shadow of the land to its north-west, where the sun is, and how much of the
+    // sky it sees over the land around it. The line from the hills' tops falls with the sun; a pixel below it is dark. Up to
+    // ShadowSteps pixels away the hills are the tile's own `surface`, further off a grid ShadowScale times coarser, and so on, each
+    // on nodes and distances that don't depend on the tile, so shadows cross from tile to tile without a seam. Relief counts for
+    // more the coarser the pixels, as the ground is drawn steeper then (exaggeration() in terrain.ts, at its two pixels to
+    // one of these).
+    private (float[] Shadow, float[] Sky) Daylight(double[] surface, int side, int x, int y, double pixel)
     {
-        double fall = SunSlope * Math.Sqrt(2) * pixel / Math.Clamp(Math.Sqrt(pixel * MetresPerUnit / 30), 1, 6);
-        double[] line = new double[TileSize * TileSize];
-        int Own(int p) => (((p / TileSize) + 1 + ShadowSteps) * side) + (p % TileSize) + 1 + ShadowSteps; // the pixel in `surface`
+        double steeper = Math.Clamp(Math.Sqrt(pixel * MetresPerUnit / 30), 1, 6), fall = SunSlope * Math.Sqrt(2) * pixel / steeper;
+        double rise = steeper * MetresPerElevation / (pixel * MetresPerUnit); // of a pixel's step per unit of elevation
+        double[] line = new double[TileSize * TileSize], sky = new double[line.Length];
+        static int Own(int p, int side) => (((p / TileSize) + ShadowSteps) * side) + (p % TileSize) + ShadowSteps; // the pixel in `surface`
         for (int p = 0; p < line.Length; p++)
         {
-            int n = Own(p);
+            int n = Own(p, side);
             for (int step = 1; step <= ShadowSteps; step++)
             {
                 line[p] = Math.Max(line[p], surface[n - (step * (side + 1))] - (step * fall));
             }
+            sky[p] = Open(surface, side, n, rise, [1, 2, 3, 5, 8]);
         }
         const int Nearest = ShadowSteps / ShadowScale; // where the finer scale ends
         for (int spacing = ShadowScale; Nearest * spacing * fall < 1 - Heightmap.SeaLevel; spacing *= ShadowScale)
         {
-            int receivers = (TileSize / spacing) + 3, columns = receivers + ShadowSteps, octaves = Octaves(2 * spacing * pixel);
+            int receivers = (TileSize / spacing) + 2, columns = receivers + (2 * ShadowSteps), octaves = Octaves(2 * spacing * pixel);
             (int first, int firstRow) = (Cut(x * TileSize, spacing).Node, Cut(y * TileSize, spacing).Node);
-            double[] hills = new double[columns * columns], lines = new double[receivers * receivers];
+            double[] hills = new double[columns * columns], lines = new double[receivers * receivers], open = new double[lines.Length];
             for (int n = 0; n < hills.Length; n++)
             {
-                double px = (((first - ShadowSteps + (n % columns)) * spacing) - 0.5) * pixel;
-                double py = (((firstRow - ShadowSteps + (n / columns)) * spacing) - 0.5) * pixel;
+                double px = (((first - ShadowSteps + (n % columns)) * spacing) + 0.5) * pixel;
+                double py = (((firstRow - ShadowSteps + (n / columns)) * spacing) + 0.5) * pixel;
                 Relief ground = Base(px, py);
                 (float e, float d, _, _, _) = Sample(px, py, ground.H + Detail(px, py, ground, default, 0, octaves).H);
                 hills[n] = e + d;
@@ -699,19 +710,42 @@ public sealed class TerrainDetail
                 {
                     lines[n] = Math.Max(lines[n], hills[at - (step * (columns + 1))] - (step * spacing * fall));
                 }
+                open[n] = Open(hills, columns, at, rise / spacing, [2, 3, 4, 6, 8, 12, 16]);
             }
             for (int p = 0; p < line.Length; p++)
             {
-                (int i, double tx) = Cut((x * TileSize) + (p % TileSize) + 1, spacing);
-                (int j, double ty) = Cut((y * TileSize) + (p / TileSize) + 1, spacing);
+                (int i, double tx) = Cut((x * TileSize) + (p % TileSize), spacing);
+                (int j, double ty) = Cut((y * TileSize) + (p / TileSize), spacing);
                 int n = ((j - firstRow) * receivers) + i - first;
-                double Across(int m) => lines[m] + (tx * (lines[m + 1] - lines[m]));
-                line[p] = Math.Max(line[p], Across(n) + (ty * (Across(n + receivers) - Across(n))));
+                double Between(double[] grid) =>
+                    ((1 - ty) * (((1 - tx) * grid[n]) + (tx * grid[n + 1]))) + (ty * (((1 - tx) * grid[n + receivers]) + (tx * grid[n + receivers + 1])));
+                line[p] = Math.Max(line[p], Between(lines));
+                sky[p] *= Between(open);
             }
         }
-        // The edge is soft over about three pixels.
-        return [.. line.Select((level, p) => (float)Math.Clamp(((level - surface[Own(p)]) / (2 * fall)) + 0.5, 0, 1))];
+        // The shadow's edge is soft over about three pixels.
+        return ([.. line.Select((level, p) => (float)Math.Clamp(((level - surface[Own(p, side)]) / (2 * fall)) + 0.5, 0, 1))], [.. sky.Select(share => (float)share)]);
     }
+
+    // Share of the sky seen from node `at` of a grid over the land up to so many `steps` away in eight directions; `rise` is
+    // the slope of a unit of elevation over one step.
+    private static double Open(double[] ground, int columns, int at, double rise, ReadOnlySpan<int> steps)
+    {
+        double hidden = 0;
+        for (int k = 0; k < 8; k++)
+        {
+            int way = Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * columns);
+            double top = 0;
+            foreach (int step in steps)
+            {
+                top = Math.Max(top, (ground[at + (step * way)] - ground[at]) / step);
+            }
+            top *= rise * (k < 4 ? 1 : 0.7071);
+            hidden += top / Math.Sqrt(1 + (top * top));
+        }
+        return 1 - (hidden / 8);
+    }
+
 
     private double TileWidth(int z) => World.Settings.Width / (1 << z);
 

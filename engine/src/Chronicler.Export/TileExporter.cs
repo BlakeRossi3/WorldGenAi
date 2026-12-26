@@ -5,13 +5,13 @@ namespace Chronicler.Export;
 
 /// <summary>
 /// Binary terrain tile format (D-017, D-025), little-endian: two float32 (lowest and highest elevation), then the
-/// <c>(TileSize + 2)²</c> elevations (row-major, one-pixel border included; over water its flat surface, which a 3D view stands on: the bed is the depth
+/// <c>(TileSize + 2 × <see cref="TerrainTile.Border"/>)²</c> elevations (row-major, border included; over water its flat surface, which a 3D view stands on: the bed is the depth
 /// plane below it, D-032) as 14-bit levels over the tile's own range,
 /// each stored as its difference from the prediction left + up − up-left (left on the top row, up in the left column,
-/// 0 first), an int16 split into a plane of low bytes and then one of high bytes; then six planes of
+/// 0 first), an int16 split into a plane of low bytes and then one of high bytes; then seven planes of
 /// <c>TileSize²</c> bytes: water cover (0 land, 1 ocean, 2 lake), √(water depth / 1,250 m) × 255, rainfall in 16 mm
 /// steps, height above the nearest drainage in metres, distance from a river's water in decimetres (255 beyond
-/// 25 m), each capped at 255 (D-022), and the share of the sun that hills hide × 255 (D-040). Scaling per tile keeps steps far below a pixel: close up a tile spans metres,
+/// 25 m), each capped at 255 (D-022), and the shares of the sun that hills hide and of the sky seen × 255 (D-040, D-044). Scaling per tile keeps steps far below a pixel: close up a tile spans metres,
 /// not the whole 5 km relief; 14 bits keep the light on smooth snow free of steps, and the predicted differences
 /// compress to about half the size of the raw levels.
 /// </summary>
@@ -24,10 +24,10 @@ public static class TileExporter
     public static byte[] ToBytes(TerrainTile tile)
     {
         ArgumentNullException.ThrowIfNull(tile);
-        int n = tile.Elevation.Length, side = (int)Math.Sqrt(n), size = side - 2, plane = tile.Cover.Length;
+        int n = tile.Elevation.Length, side = (int)Math.Sqrt(n), size = side - (2 * TerrainTile.Border), plane = tile.Cover.Length;
         float[] surface = [.. tile.Elevation.Zip(tile.Depth, (ground, depth) => ground + depth)];
         float low = surface.Min(), high = surface.Max();
-        byte[] bytes = new byte[8 + (n * 2) + (6 * plane)];
+        byte[] bytes = new byte[8 + (n * 2) + (7 * plane)];
         BinaryPrimitives.WriteSingleLittleEndian(bytes, low);
         BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), high);
         int[] level = new int[n];
@@ -44,7 +44,7 @@ public static class TileExporter
         int offset = 8 + (n * 2);
         for (int i = 0; i < plane; i++)
         {
-            double depth = tile.Depth[((i / size) + 1) * side + (i % size) + 1] * TerrainDetail.MetresPerElevation;
+            double depth = tile.Depth[TerrainTile.Inside(i, size)] * TerrainDetail.MetresPerElevation;
             bytes[offset + i] = (byte)tile.Cover[i];
             bytes[offset + plane + i] = Byte(Math.Sqrt(Math.Min(depth, 1250) / 1250) * 255);
             // Rain in 16 mm steps, dithered over each 2×2 block, so the block's mean keeps 4 mm (the shader reads it there).
@@ -53,6 +53,7 @@ public static class TileExporter
             bytes[offset + (3 * plane) + i] = Byte(tile.Hand[i]);
             bytes[offset + (4 * plane) + i] = Byte(tile.Bank[i] * 10);
             bytes[offset + (5 * plane) + i] = Byte(tile.Shadow[i] * 255);
+            bytes[offset + (6 * plane) + i] = Byte(tile.Sky[i] * 255);
         }
         return bytes;
     }

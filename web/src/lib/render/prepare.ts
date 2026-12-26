@@ -1,5 +1,5 @@
 import type { MapInfo } from '#lib/data/contract.ts';
-import type { TerrainTile } from '#lib/data/tiles.ts';
+import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
 import { plantTrees } from './vegetation.ts';
 
 /** A square of the map: zoom, column, row. */
@@ -12,13 +12,13 @@ export const CELLS = 64;
 
 /** A tile ready for the graphics card. */
 export interface Prepared {
-	/** (size + 2)² heights, metres, border included; over water, its surface. */
+	/** (size + 2 BORDER)² heights, metres, border included; over water, its surface. */
 	elevation: Float32Array<ArrayBuffer>;
 	/** Lowest and highest ground (metres) of each of the tile's CELLS × CELLS parts. */
 	ranges: Float32Array;
 	/** Per pixel: ocean, lake (255 or 0, so filtering gives smooth shores), depth, rain. */
 	wet: Uint8Array<ArrayBuffer>;
-	/** Per pixel: height above drainage, distance from a river's water, shadow of the hills; one spare. */
+	/** Per pixel: height above drainage, distance from a river's water, shadow of the hills, sky seen. */
 	near: Uint8Array<ArrayBuffer>;
 	/** Any sea or lake on the tile. */
 	water: boolean;
@@ -52,6 +52,7 @@ export function prepare(
 		near[p * 4] = tile.hand[p];
 		near[p * 4 + 1] = tile.bank[p];
 		near[p * 4 + 2] = tile.shadow[p];
+		near[p * 4 + 3] = tile.sky[p];
 	}
 	return {
 		elevation: tile.elevation,
@@ -70,9 +71,9 @@ function ranges(heights: Float32Array, size: number): Float32Array {
 		for (let i = 0; i < CELLS; i++) {
 			let [low, high] = [Infinity, -Infinity];
 			// One sample beyond on each side: the ground between samples of neighbouring parts.
-			for (let b = j * step; b <= (j + 1) * step + 1; b++)
-				for (let a = i * step; a <= (i + 1) * step + 1; a++) {
-					const h = heights[b * (size + 2) + a];
+			for (let b = j * step - 1; b <= (j + 1) * step; b++)
+				for (let a = i * step - 1; a <= (i + 1) * step; a++) {
+					const h = heights[(b + BORDER) * (size + 2 * BORDER) + a + BORDER];
 					if (h < low) low = h;
 					if (h > high) high = h;
 				}

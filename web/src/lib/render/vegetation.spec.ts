@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MapInfo } from '#lib/data/contract.ts';
+import { BORDER } from '#lib/data/tiles.ts';
 import { canopy, ground, plantTrees, Shape, TREE_STRIDE, type Ground } from './vegetation.ts';
 
 const map = { tileSize: 64 } as MapInfo;
@@ -7,13 +8,14 @@ const map = { tileSize: 64 } as MapInfo;
 /** A flat tile of 1 m pixels `metres` above the sea, `t` °C there, with the given rain (mm) and height above water. */
 function flat(t: number, rain: number, metres = 100, hand = 255, size = map.tileSize) {
 	const tile = {
-		elevation: new Float32Array((size + 2) ** 2).fill(metres),
+		elevation: new Float32Array((size + 2 * BORDER) ** 2).fill(metres),
 		depth: new Uint8Array(size * size),
 		cover: new Uint8Array(size * size),
 		rain: new Uint8Array(size * size).fill(rain / 16),
 		hand: new Uint8Array(size * size).fill(hand),
 		bank: new Uint8Array(size * size).fill(255),
-		shadow: new Uint8Array(size * size)
+		shadow: new Uint8Array(size * size),
+		sky: new Uint8Array(size * size).fill(255)
 	};
 	const line = ((t + 6) / 6.5) * 1000 + metres; // the snowline that makes it t °C here (D-020)
 	return { tile, snowline: [line, line] as [number, number] };
@@ -95,8 +97,8 @@ describe('plantTrees', () => {
 
 	it('lays boulders on scree, standing everything on the sloping ground', () => {
 		const scree = flat(0.5, 800);
-		const side = map.tileSize + 2;
-		scree.tile.elevation.forEach((_, i, e) => (e[i] = 100 + 0.75 * ((i % side) - 0.5))); // rising east
+		const side = map.tileSize + 2 * BORDER;
+		scree.tile.elevation.forEach((_, i, e) => (e[i] = 100 + 0.75 * ((i % side) - BORDER + 0.5))); // rising east
 		const boulders = planted(scree).filter((p) => p[4] === Shape.boulder);
 		expect(boulders.length).toBeGreaterThan(20);
 		for (const [x, , size, , , , , , , , , , foot, east, south] of boulders) {

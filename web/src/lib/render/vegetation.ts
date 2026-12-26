@@ -1,5 +1,5 @@
 import type { MapInfo } from '#lib/data/contract.ts';
-import type { TerrainTile } from '#lib/data/tiles.ts';
+import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
 import { hash } from './cells.ts';
 
 /**
@@ -337,8 +337,8 @@ function readGround(
 	g: Ground
 ): Ground {
 	const size = map.tileSize;
-	const n = size + 2;
-	const c = (j + 1) * n + i + 1;
+	const n = size + 2 * BORDER;
+	const c = (j + BORDER) * n + i + BORDER;
 	const p = j * size + i;
 	const e = tile.elevation;
 	const k = 1 / (2 * pixel);
@@ -485,7 +485,8 @@ export function plantTrees(
 	const g = ground();
 	const weights = new Float64Array(species.length);
 	const trees: number[][] = [];
-	const at = (i: number, j: number) => tile.elevation[j * (size + 2) + i];
+	const at = (i: number, j: number) =>
+		tile.elevation[(j + BORDER) * (size + 2 * BORDER) + i + BORDER];
 	for (let r = Math.floor(y0 / row) - 1; r * row < y0 + width + row; r++) {
 		for (let q = Math.floor(x0 / SPACING) - 1; q * SPACING < x0 + width + SPACING; q++) {
 			const h1 = hash(q, r, seed);
@@ -500,10 +501,12 @@ export function plantTrees(
 			const line = snowline[0] + ((snowline[1] - snowline[0]) * (j + 0.5)) / size;
 			readGround(tile, map, x0, y0, pixel, line, i, j, g);
 			const c = cover(g);
-			const [east, south] = [(at(i + 2, j + 1) - at(i, j + 1)) / (2 * pixel), g.south];
-			const shaded = 1 - (0.4 * tile.shadow[j * size + i]) / 255; // by a hill
+			const [east, south] = [(at(i + 1, j) - at(i - 1, j)) / (2 * pixel), g.south];
+			// By the hills around, as daylight() has it (space.ts), brightness on screen going by the square root or so.
+			const p = j * size + i;
+			const shaded = (0.7 * (1 - tile.shadow[p] / 255) + 0.3 * (tile.sky[p] / 255)) ** (1 / 2.2);
 			// The ground under the trunk, between the four height samples around it.
-			const [fi, fj] = [(x - x0) / pixel + 0.5, (y - y0) / pixel + 0.5];
+			const [fi, fj] = [(x - x0) / pixel - 0.5, (y - y0) / pixel - 0.5];
 			const [ci, cj] = [Math.floor(fi), Math.floor(fj)];
 			const [ti, tj] = [fi - ci, fj - cj];
 			const foot =

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MapInfo } from '#lib/data/contract.ts';
+import { BORDER } from '#lib/data/tiles.ts';
 import { Camera } from './camera.ts';
 import type { Square } from './prepare.ts';
 import { sample, select, within } from './TileLayer.ts';
@@ -56,7 +57,9 @@ describe('within', () => {
 describe('sample', () => {
 	it('reads heights between samples at pixel centres, border included', () => {
 		const size = 4;
-		const slope = new Float32Array(36).map((_, i) => (i % 6) - 0.5); // height = pixels from the west edge
+		const side = size + 2 * BORDER;
+		// Height: pixels from the west edge.
+		const slope = new Float32Array(side ** 2).map((_, i) => (i % side) - BORDER + 0.5);
 		expect(sample(slope, size, 0.5, 0.5)).toBeCloseTo(2);
 		expect(sample(slope, size, 0, 0.3)).toBeCloseTo(0);
 		expect(sample(slope, size, 1, 1)).toBeCloseTo(4);

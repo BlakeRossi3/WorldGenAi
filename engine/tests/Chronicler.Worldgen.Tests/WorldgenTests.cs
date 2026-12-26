@@ -360,7 +360,7 @@ public class GeographyTests
 public class TerrainDetailTests
 {
     private static readonly TerrainDetail Detail = new(WorldGenerator.Generate(new WorldSeed(42)));
-    private const int N = TerrainDetail.TileSize + 2;
+    private const int N = TerrainDetail.TileSize + (2 * TerrainTile.Border);
 
     [Theory]
     [InlineData(9999999u)]
@@ -376,9 +376,11 @@ public class TerrainDetailTests
         {
             for (int j = 0; j < N; j++)
             {
-                // Left tile's last two columns are the right tile's border and first column, and vice versa.
-                Assert.Equal(a[(j * N) + N - 2], b[j * N], 4);
-                Assert.Equal(a[(j * N) + N - 1], b[(j * N) + 1], 4);
+                // The left tile's last columns are the right tile's border, and the other way round.
+                for (int i = 0; i < 2 * TerrainTile.Border; i++)
+                {
+                    Assert.Equal(a[(j * N) + TerrainDetail.TileSize + i], b[(j * N) + i], 4);
+                }
             }
         }
     }
@@ -415,27 +417,28 @@ public class TerrainDetailTests
     [Theory]
     [InlineData(5)] // hills shade this tile from tiles far off here...
     [InlineData(8)] // ...and from three scales of steps here
-    public void Hills_shade_the_land_beyond_them_without_seams_between_tiles(int z)
+    public void Hills_hide_the_sun_and_sky_without_seams_between_tiles(int z)
     {
         var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(3)));
         double size = detail.World.Settings.Width / (1 << z);
         const int Size = TerrainDetail.TileSize, Tiles = 3;
         int left = (int)(750 / size), top = (int)(470 / size); // among mountains
-        float[] shadow = new float[Size * Tiles * Size * Tiles];
-        for (int t = 0; t < Tiles * Tiles; t++)
+        TerrainTile[] tiles = [.. Enumerable.Range(0, Tiles * Tiles).Select(t => detail.Tile(z, left + (t % Tiles), top + (t / Tiles)))];
+        foreach ((Func<TerrainTile, float[]> plane, float least, float most) in new (Func<TerrainTile, float[]>, float, float)[] { (t => t.Shadow, 0.03f, 0.5f), (t => t.Sky, 0.5f, 0.95f) })
         {
-            float[] tile = detail.Tile(z, left + (t % Tiles), top + (t / Tiles)).Shadow;
-            for (int p = 0; p < tile.Length; p++)
+            float[] all = new float[Size * Tiles * Size * Tiles];
+            for (int p = 0; p < all.Length; p++)
             {
-                shadow[((((t / Tiles) * Size) + (p / Size)) * Size * Tiles) + ((t % Tiles) * Size) + (p % Size)] = tile[p];
+                (int i, int j) = (p % (Size * Tiles), p / (Size * Tiles));
+                all[p] = plane(tiles[(j / Size * Tiles) + (i / Size)])[(j % Size * Size) + (i % Size)];
             }
+            Assert.InRange(all.Average(), least, most);
+            // The step from column to column and row to row is no larger where tiles meet.
+            double Step(int line) => Enumerable.Range(0, Size * Tiles).Average(k =>
+                Math.Abs(all[(k * Size * Tiles) + line] - all[(k * Size * Tiles) + line - 1]) + Math.Abs(all[(line * Size * Tiles) + k] - all[((line - 1) * Size * Tiles) + k]));
+            double worst = Enumerable.Range(1, (Size * Tiles) - 1).Where(line => line % Size != 0).Max(Step);
+            Assert.All([Size, 2 * Size], line => Assert.InRange(Step(line), 0, worst));
         }
-        Assert.InRange(shadow.Average(), 0.03, 0.5);
-        // The step from column to column and row to row is no larger where tiles meet.
-        double Step(int line) => Enumerable.Range(0, Size * Tiles).Average(k =>
-            Math.Abs(shadow[(k * Size * Tiles) + line] - shadow[(k * Size * Tiles) + line - 1]) + Math.Abs(shadow[(line * Size * Tiles) + k] - shadow[((line - 1) * Size * Tiles) + k]));
-        double most = Enumerable.Range(1, (Size * Tiles) - 1).Where(line => line % Size != 0).Max(Step);
-        Assert.All([Size, 2 * Size], line => Assert.InRange(Step(line), 0, most));
     }
 
     [Fact]
@@ -470,7 +473,7 @@ public class TerrainDetailTests
         {
             for (int p = 0; p < t.Cover.Length; p++)
             {
-                float depth = t.Depth[(((p / TerrainDetail.TileSize) + 1) * N) + (p % TerrainDetail.TileSize) + 1];
+                float depth = t.Depth[TerrainTile.Inside(p)];
                 Assert.True(t.Cover[p] == Water.Land ? depth == 0 : t.Cover[p] == Water.Ocean ? depth >= 0 : depth > 0);
             }
         }
@@ -487,14 +490,13 @@ public class TerrainDetailTests
             int k = (river.Points.Length / Rivers.Stride / 2) * Rivers.Stride;
             double x = river.Points[k], y = river.Points[k + 1];
             int tx = (int)(x / size), ty = (int)(y / size);
-            int i = (int)((x - (tx * size)) / pixel) + 1, j = (int)((y - (ty * size)) / pixel) + 1;
+            int p = ((int)((y - (ty * size)) / pixel) * TerrainDetail.TileSize) + (int)((x - (tx * size)) / pixel);
             TerrainTile tile = Detail.Tile(Z, tx, ty);
-            float bed = tile.Elevation[(j * N) + i];
+            float bed = tile.Elevation[TerrainTile.Inside(p)];
             Assert.True(bed <= (float)river.Points[k + 3], $"bed {bed} above the surface {river.Points[k + 3]} at ({x}, {y})");
 
             // The river is the drainage there: in its water, at most a metre above it. Only a bay that reaches up its
             // course has none: no river drains the open sea.
-            int p = ((j - 1) * TerrainDetail.TileSize) + i - 1;
             Assert.Equal(0, tile.Bank[p]);
             Assert.True(tile.Hand[p] <= 1 || (tile.Cover[p] == Water.Ocean && float.IsPositiveInfinity(tile.Hand[p])), $"{tile.Hand[p]} m at ({x}, {y})");
         }
@@ -538,7 +540,7 @@ public class MountainReliefTests
         // up to 40 mountain cells spread through the list. The median must reach 800 m (WG-020: ranges, not domes).
         var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
         GeneratedWorld world = detail.World;
-        const int Z = 6, N = TerrainDetail.TileSize + 2, Reach = 20;
+        const int Z = 6, N = TerrainDetail.TileSize + (2 * TerrainTile.Border), Reach = 20;
         double size = world.Settings.Width / (1 << Z), pixel = size / TerrainDetail.TileSize;
         int[] mountains = [.. Enumerable.Range(0, world.Mesh.SolidRegionCount).Where(r => world.Land.Landforms[r] == Landform.Mountains)];
         var reliefs = new List<double>();
@@ -547,7 +549,7 @@ public class MountainReliefTests
             Vec2 p = world.Mesh.RegionPosition(mountains[k]);
             int tx = (int)(p.X / size), ty = (int)(p.Y / size);
             TerrainTile tile = detail.Tile(Z, tx, ty);
-            int ci = (int)((p.X - (tx * size)) / pixel) + 1, cj = (int)((p.Y - (ty * size)) / pixel) + 1;
+            int ci = (int)((p.X - (tx * size)) / pixel) + TerrainTile.Border, cj = (int)((p.Y - (ty * size)) / pixel) + TerrainTile.Border;
             double high = double.MinValue, low = double.MaxValue;
             for (int j = Math.Max(0, cj - Reach); j <= Math.Min(N - 1, cj + Reach); j++)
             {
@@ -574,7 +576,7 @@ public class MountainReliefTests
         // of it is cliff in every world, but nowhere near all: the craggiest tenth of places have far more than the calmest half.
         var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
         GeneratedWorld world = detail.World;
-        const int Z = 10, N = TerrainDetail.TileSize + 2;
+        const int Z = 10, N = TerrainDetail.TileSize + (2 * TerrainTile.Border);
         double size = world.Settings.Width / (1 << Z), across = 2 * size / TerrainDetail.TileSize * TerrainDetail.KilometresPerUnit * 1000;
         int[] mountains = [.. Enumerable.Range(0, world.Mesh.SolidRegionCount).Where(r => world.Land.Landforms[r] == Landform.Mountains)];
         var shares = new List<double>();
@@ -605,7 +607,7 @@ public class MountainReliefTests
         // difference over 8 pixels; the slope's direction comes from the tile's elevation 60 pixels either side.
         var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
         GeneratedWorld world = detail.World;
-        const int Z = 10, N = TerrainDetail.TileSize + 2, C = N / 2, S = 8;
+        const int Z = 10, N = TerrainDetail.TileSize + (2 * TerrainTile.Border), C = N / 2, S = 8;
         double size = world.Settings.Width / (1 << Z);
         int[] mountains = [.. Enumerable.Range(0, world.Mesh.SolidRegionCount).Where(r => world.Land.Landforms[r] == Landform.Mountains)];
         var ratios = new List<double>();
@@ -644,18 +646,18 @@ public class RiverValleyTests
         // lowest the meander belt there can be; within 2.5 m, as floodplains are flat), unless they are the sea, lake or
         // coastal flats the river runs into. Near its end a river meets the lower water it joins, so that is left out.
         var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
-        const int Z = 10, N = TerrainDetail.TileSize + 2;
+        const int Z = 10;
         double size = detail.World.Settings.Width / (1 << Z), pixel = size / TerrainDetail.TileSize, offset = 0.3;
         var tiles = new Dictionary<(int, int), TerrainTile>();
         (float Elevation, Water Cover) At(double x, double y)
         {
             int tx = (int)(x / size), ty = (int)(y / size);
-            int i = (int)((x - (tx * size)) / pixel) + 1, j = (int)((y - (ty * size)) / pixel) + 1;
+            int p = ((int)((y - (ty * size)) / pixel) * TerrainDetail.TileSize) + (int)((x - (tx * size)) / pixel);
             if (!tiles.TryGetValue((tx, ty), out TerrainTile? tile))
             {
                 tiles[(tx, ty)] = tile = detail.Tile(Z, tx, ty);
             }
-            return (tile.Elevation[(j * N) + i], tile.Cover[(j * TerrainDetail.TileSize) + i - 1 - TerrainDetail.TileSize]);
+            return (tile.Elevation[TerrainTile.Inside(p)], tile.Cover[p]);
         }
         int checkedPoints = 0, lowest = 0;
         foreach (River river in detail.World.Rivers)

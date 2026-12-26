@@ -1,4 +1,5 @@
 import type { IUniform } from 'three';
+import { BORDER } from '#lib/data/tiles.ts';
 
 /* Puts things on the ground in the view (D-033): GLSL shared by land, water and trees. */
 
@@ -51,10 +52,10 @@ uniform float uSharp; // share of full resolution drawn at
 float treesHere(float mpp) { return 1.0 - smoothstep(0.65, 1.0, mpp * uSharp); }
 `;
 
-/** Reads a tile's heights (metres above sea level, one-pixel border) at `uv`, bilinearly. */
+/** Reads a tile's heights (metres above sea level, BORDER included) at `uv`, bilinearly. */
 export const heightLibrary = /* glsl */ `
 float heightAt(sampler2D tile, vec2 uv) {
-	vec2 p = clamp(uv * 256.0 + 0.5, 0.0, 256.999);
+	vec2 p = clamp(uv * 256.0 + ${BORDER - 0.5}, 0.0, ${255 + 2 * BORDER - 0.001});
 	ivec2 i = ivec2(p);
 	vec2 f = p - vec2(i);
 	float a = texelFetch(tile, i, 0).r, b = texelFetch(tile, i + ivec2(1, 0), 0).r;
@@ -63,11 +64,24 @@ float heightAt(sampler2D tile, vec2 uv) {
 }
 `;
 
+/**
+ * Light (RENDER-022): the sun in the north-west, 35 degrees up and a little warm; the sky, blue, on whatever sees it; and a
+ * little thrown back by the ground. It adds up in linear light, as real light does, so shade is deep but never black.
+ */
+export const lightLibrary = /* glsl */ `
+const vec3 SUN = vec3(-0.5792, -0.5792, 0.5736);
+// On ground that faces the sun by 'facing' (the cosine) and has this share of the sun and of the sky; 1 on open level ground.
+vec3 daylight(float facing, float sun, float sky) {
+	return 1.2 * sun * max(facing, 0.0) * vec3(1.06, 1.0, 0.88) + 0.3 * sky * vec3(0.76, 0.97, 1.3) + 0.03;
+}
+vec3 lit(vec3 colour, vec3 light) { return pow(pow(colour, vec3(2.2)) * light, vec3(1.0 / 2.2)); }
+`;
+
 /** The air's colour along a way of looking: warmer towards the sun in the north-west. */
 export const hazeLibrary = /* glsl */ `
 vec3 haze(vec2 along) {
 	float towards = clamp(-0.70710678 * (along.x + along.y), 0.0, 1.0);
-	return mix(vec3(0.76, 0.82, 0.86), vec3(0.93, 0.87, 0.78), 0.7 * towards * towards);
+	return mix(vec3(0.69, 0.79, 0.89), vec3(0.93, 0.87, 0.78), 0.7 * towards * towards);
 }
 `;
 
@@ -80,11 +94,11 @@ in vec3 vView;
 uniform float uDist;
 ${hazeLibrary}
 // Aerial perspective (RENDER-010, RENDER-018): the far view, and in a tilted one the distance, are seen through more air,
-// thickest over low country, so ranges stand out of it.
+// thickest over low country, so ranges stand out of it. It takes the blue out of the ground's light and adds its own first.
 vec3 air(vec3 c, float mppAhead) {
 	float veil = 0.12 * smoothstep(30.0, 800.0, mppAhead);
-	float thick = 0.065 + 0.1 * exp(-max(vHigh, 0.0) / 900.0);
-	float far = 1.0 - exp(-thick * max(0.0, vAway - 1.6));
-	return mix(c, haze(-vView.xy), veil + (1.0 - veil) * 0.97 * far);
+	float thick = 0.08 + 0.12 * exp(-max(vHigh, 0.0) / 900.0);
+	vec3 through = (1.0 - veil) * exp(-thick * max(0.0, vAway - 1.1) * vec3(0.8, 1.0, 1.3));
+	return mix(haze(-vView.xy), c, through);
 }
 `;

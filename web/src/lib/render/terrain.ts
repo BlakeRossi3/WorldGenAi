@@ -14,6 +14,7 @@ import {
 	type TextureDataType
 } from 'three';
 import type { MapInfo } from '#lib/data/contract.ts';
+import { BORDER } from '#lib/data/tiles.ts';
 import { snowline, TREE_PIXEL, type Prepared } from './prepare.ts';
 import { airLibrary, heightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
 import { CLEARINGS, GROVES } from './vegetation.ts';
@@ -123,9 +124,9 @@ precision highp int;
 in vec2 vUV;
 layout(location = 0) out vec4 outColour;
 layout(location = 1) out vec4 outMatter;
-uniform sampler2D uElev; // (size + 2)^2 heights, metres, border included; over water, its surface
+uniform sampler2D uElev; // heights, metres, border included; over water, its surface
 uniform sampler2D uWet;  // r ocean, g lake (0 or 1), b sqrt(depth / 1250 m), a rain / 16 mm
-uniform sampler2D uNear; // r metres above drainage, g decimetres from a river's water (255: far), b shadow of the hills
+uniform sampler2D uNear; // r metres above drainage, g decimetres from a river's water (255: far), b shadow of the hills, a sky seen
 uniform float uPixel;    // metres per height sample
 uniform float uTrees;    // 1 on tiles that draw trees
 uniform vec2 uCorner;    // the tile's corner, metres
@@ -193,6 +194,7 @@ struct Ground {
 	float hand;   // m above drainage
 	float bank;   // m from a river's water
 	float shadow; // share of the sun hidden by hills
+	float sky;    // share of the sky seen
 	float snow;
 	float line;   // the snowline here, m
 	float water;  // 0 land .. 1 sea or lake, smooth across the shore
@@ -205,16 +207,10 @@ float exaggeration() { return clamp(sqrt(mpp / 15.0), 1.0, 6.0); }
 
 float height(vec2 uv) { return heightAt(uElev, uv); }
 
-// The samples there are around uv each way, to half a one past the tile's edge, up to 'reach'.
-vec2 room(vec2 uv, float reach) { return min(256.0 * min(uv, 1.0 - uv) + 0.5, reach); }
-
-// How far the ground lies below the mean of points 'reach' samples away either way, in units of that distance. Near the
-// tile's edge the points across it draw in, so that tiles still meet; smooth ground curves the same from there.
+// How far the ground lies below the mean of points 'reach' samples away either way, in units of that distance.
 float dip(vec2 uv, float h, float reach) {
-	vec2 r = room(uv, reach);
-	vec2 d = r / 256.0;
-	vec2 sides = 0.5 * vec2(height(uv + vec2(d.x, 0.0)) + height(uv - vec2(d.x, 0.0)), height(uv + vec2(0.0, d.y)) + height(uv - vec2(0.0, d.y))) - h;
-	return 0.5 * dot(sides / (r * r), vec2(reach)) / uPixel;
+	vec2 d = vec2(reach / 256.0, 0.0);
+	return (0.25 * (height(uv + d) + height(uv - d) + height(uv + d.yx) + height(uv - d.yx)) - h) / (reach * uPixel);
 }
 
 Ground ground() {
@@ -222,9 +218,8 @@ Ground ground() {
 	vec2 span = vUV * 256.0 * uPixel;
 	g.m = uCorner + span;
 	g.w = uWave + span;
-	vec2 r = room(vUV, 1.0);
-	vec3 d = vec3(r / 256.0, 0.0);
-	g.grad = vec2(height(vUV + d.xz) - height(vUV - d.xz), height(vUV + d.zy) - height(vUV - d.zy)) / (2.0 * uPixel * r);
+	vec2 d = vec2(1.0 / 256.0, 0.0);
+	g.grad = vec2(height(vUV + d) - height(vUV - d), height(vUV + d.yx) - height(vUV - d.yx)) / (2.0 * uPixel);
 	g.slope = length(g.grad);
 	g.metres = height(vUV);
 	// Hollows at two scales.
@@ -239,6 +234,7 @@ Ground ground() {
 	g.hand = near.r > 254.9 ? 1e9 : near.r;
 	g.bank = near.g > 254.9 ? 1e9 : near.g / 10.0;
 	g.shadow = near.b / 255.0;
+	g.sky = near.a / 255.0;
 	// Snow lies up to 500 m lower on shaded north faces, in patches near its line, gathers in hollows, and does not hold
 	// on slopes over ~45 degrees, more or less, or on blown ridges.
 	float patches = 500.0 * mosaic(g.m, 3000.0, 14) + 350.0 * g.hollow;
@@ -484,26 +480,17 @@ vec3 waterColour(Ground g) {
 	return mix(c, SILT * (1.0 + 0.3 * drift), 0.95 * silty(g));
 }
 
-// Sunlight from the north-west, 45 degrees up, with the sky's light on slopes that face away or lie in the shadow of a
-// hill (RENDER-021), more on steep faces, which the bright country across from them lights, and shade gathering in
-// hollows. Contrast grows with height (RENDER-011): soft on the plains, crisp on the peaks.
-float light(Ground g) {
-	vec3 n = normalize(vec3(-g.grad * exaggeration(), 1.0));
-	float l = 0.42 + 0.1 * sat(g.slope - 0.3) + 0.16 * n.z + 0.6 * max(0.0, dot(n, SUN)) * (1.0 - 0.85 * g.shadow);
-	return 0.95 + (l - 0.95) * (0.85 + 0.4 * sat(g.metres / 2500.0)) - 0.2 * g.hollow;
-}
-
 void main() {
 	mpp = 0.5 * uPixel; // two painted pixels to a height sample
 	Ground g = ground();
 	float shade = 1.0;
 	outMatter = vec4(0.0, 1.0, 0.0, 0.0);
-	vec3 land = g.water < 0.999 ? landColour(g, outMatter, shade) : vec3(0.0);
-	vec3 c = g.water > 0.001 ? mix(land, waterColour(g), g.water) : land;
-	float l = mix(light(g), 1.0 - 0.3 * g.shadow, g.water);
-	// Shadow is lit by the sky: cooler, bluest on snow.
-	float dark = sat((0.95 - l) / 0.6);
-	c *= l * mix(1.0, shade, 1.0 - g.water) * mix(vec3(1.0), vec3(0.84, 0.94, 1.14), dark * mix(0.45, 1.0, g.snow));
+	vec3 c = vec3(0.0);
+	if (g.water < 0.999) {
+		float facing = dot(normalize(vec3(-g.grad * exaggeration(), 1.0)), SUN);
+		c = lit(landColour(g, outMatter, shade) * shade, daylight(facing, 1.0 - g.shadow, g.sky));
+	}
+	if (g.water > 0.001) c = mix(c, waterColour(g) * (1.0 - 0.3 * g.shadow), g.water);
 	// Bright snow rolls off instead of burning out.
 	c = min(c, 0.82) + 0.16 * (1.0 - exp(-max(c - 0.82, 0.0) / 0.16));
 	outColour = vec4(c, 1.0 - silty(g)); // the sea's surf, in the alpha
@@ -793,7 +780,7 @@ export function tileTextures(tile: Prepared, size: number): TileTextures {
 		anisotropy: 4
 	});
 	return {
-		elev: data(tile.elevation, size + 2, RedFormat, FloatType),
+		elev: data(tile.elevation, size + 2 * BORDER, RedFormat, FloatType),
 		wet: data(tile.wet, size, RGBAFormat, UnsignedByteType),
 		near: data(tile.near, size, RGBAFormat, UnsignedByteType),
 		paint

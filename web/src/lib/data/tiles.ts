@@ -1,8 +1,11 @@
 import type { MapInfo } from './contract.ts';
 
-/** A terrain tile: heights with a one-pixel border, and per pixel inside it water, rainfall and nearness to water. */
+/** Heights a tile holds beyond each of its edges (TerrainTile.Border). */
+export const BORDER = 8;
+
+/** A terrain tile: heights with a border, and per pixel inside it water, rainfall, nearness to water and light. */
 export interface TerrainTile {
-	/** (size + 2)² heights above sea level, metres, row-major, border included; over water, its surface. */
+	/** (size + 2 BORDER)² heights above sea level, metres, row-major, border included; over water, its surface. */
 	elevation: Float32Array<ArrayBuffer>;
 	/** size² water codes (0 land, 1 ocean, 2 lake), row-major. */
 	cover: Uint8Array;
@@ -16,16 +19,18 @@ export interface TerrainTile {
 	bank: Uint8Array;
 	/** size² shares of the sun that hills hide × 255. */
 	shadow: Uint8Array;
+	/** size² shares of the sky seen × 255. */
+	sky: Uint8Array;
 }
 
 /**
- * Decodes the engine's binary tile format (TileExporter): float32 lowest and highest elevation, then (size + 2)²
+ * Decodes the engine's binary tile format (TileExporter): float32 lowest and highest elevation, then (size + 2 BORDER)²
  * 14-bit elevation levels stored as int16 differences from the prediction left + up − up-left (a plane of low bytes,
- * then one of high bytes), then size² bytes each of cover, depth, rain, hand, bank and shadow.
+ * then one of high bytes), then size² bytes each of cover, depth, rain, hand, bank, shadow and sky.
  */
 export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 	const size = map.tileSize;
-	const side = size + 2;
+	const side = size + 2 * BORDER;
 	const n = side * side;
 	const view = new DataView(buffer);
 	const [low, high] = [view.getFloat32(0, true), view.getFloat32(4, true)];
@@ -54,7 +59,8 @@ export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 		rain: plane(2),
 		hand: plane(3),
 		bank: plane(4),
-		shadow: plane(5)
+		shadow: plane(5),
+		sky: plane(6)
 	};
 }
 

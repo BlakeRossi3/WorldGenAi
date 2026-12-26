@@ -43,11 +43,11 @@ public class ExportTests
     [Fact]
     public void Tiles_decode_to_their_surface_within_one_level_and_carry_depth_and_planes()
     {
-        const int size = 2, side = size + 2;
+        const int size = 2, side = size + (2 * TerrainTile.Border);
         float[] elevation = Enumerable.Range(0, side * side).Select(i => 0.3f + (0.01f * (i % side)) - (0.003f * (i / side * i % 3))).ToArray();
         float[] depth = new float[side * side];
-        depth[side + 1] = 1250 / (float)TerrainDetail.MetresPerElevation; // the first pixel lies under 1,250 m of water
-        var tile = new TerrainTile(elevation, depth, [Water.Ocean, Water.Land, Water.Land, Water.Lake], [160, 0, 0, 0], [3, 0, 0, 0], [0.5f, 0, 0, 0], [1, 0, 0, 0]);
+        depth[TerrainTile.Inside(0, size)] = 1250 / (float)TerrainDetail.MetresPerElevation; // the first pixel lies under 1,250 m of water
+        var tile = new TerrainTile(elevation, depth, [Water.Ocean, Water.Land, Water.Land, Water.Lake], [160, 0, 0, 0], [3, 0, 0, 0], [0.5f, 0, 0, 0], [1, 0, 0, 0], [0.2f, 0, 0, 0]);
         byte[] bytes = TileExporter.ToBytes(tile);
 
         // Reference decoder: undo the prediction, then scale the levels back over the tile's range.
@@ -65,7 +65,7 @@ public class ExportTests
         int planes = 8 + (2 * n);
         Assert.Equal([1, 0, 0, 2], bytes[planes..(planes + 4)]);
         Assert.Equal(255, bytes[planes + 4]); // depth
-        Assert.Equal([10, 3, 5, 255], new[] { bytes[planes + 8], bytes[planes + 12], bytes[planes + 16], bytes[planes + 20] }); // rain, hand, bank, shadow
+        Assert.Equal([10, 3, 5, 255, 51], new[] { bytes[planes + 8], bytes[planes + 12], bytes[planes + 16], bytes[planes + 20], bytes[planes + 24] }); // rain, hand, bank, shadow, sky
     }
 
     [Fact]

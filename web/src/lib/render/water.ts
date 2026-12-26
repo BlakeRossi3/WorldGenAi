@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, GLSL3, RawShaderMaterial } from 'three';
-import { airLibrary, heightLibrary, placeLibrary, type Shared } from './space.ts';
+import { airLibrary, heightLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
 
 /**
  * Animated water for the close-up (ZOOM-007): one GLSL library shared by the ocean, lake and river shaders, so they
@@ -73,7 +73,7 @@ const glslFloat = (v: number) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
 export const library = /* glsl */ `
 const float TAU = 6.28318530718;
 const float PERIOD = ${glslFloat(PERIOD)};
-const vec3 SUN = vec3(-0.5, -0.5, 0.70710678); // north-west, 45 degrees up: the same light as the hillshade
+${lightLibrary}
 const vec3 SKY = vec3(0.74, 0.83, 0.9);
 const vec2 WIND = vec2(0.92, 0.39);            // wind towards the east-north-east, like the swell
 
@@ -125,7 +125,7 @@ vec3 shadeWater(vec3 body, vec3 n, float roughness) {
 	// Diffuse light and sky reflection use the slopes tripled: from above, a real sea shows its waves mostly through
 	// the sky they mirror, which a top-down camera with one sky colour would otherwise lose.
 	vec3 s = normalize(vec3(n.xy * 3.0, n.z));
-	body *= 0.72 + 0.4 * dot(s, SUN);
+	body *= 0.6 + 0.7 * dot(s, SUN);
 	vec3 colour = mix(body, SKY, 0.02 + 0.98 * pow(1.0 - clamp(dot(s, view), 0.0, 1.0), 3.0));
 	vec3 h = normalize(SUN + view);
 	float c = max(dot(n, h), 0.05);

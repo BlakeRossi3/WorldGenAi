@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MapInfo } from '#lib/data/contract.ts';
-import type { TerrainTile } from '#lib/data/tiles.ts';
+import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
 import { CELLS, prepare } from './prepare.ts';
 
 describe('prepare', () => {
@@ -18,7 +18,7 @@ describe('prepare', () => {
 		bytes.set(first);
 		return bytes;
 	};
-	const elevation = Float32Array.from({ length: (size + 2) ** 2 }, (_, i) => i);
+	const elevation = Float32Array.from({ length: (size + 2 * BORDER) ** 2 }, (_, i) => i);
 	const tile: TerrainTile = {
 		elevation,
 		cover: plane(1, 2, 0),
@@ -26,19 +26,23 @@ describe('prepare', () => {
 		rain: plane(10, 20, 30),
 		hand: plane(1, 2, 3),
 		bank: plane(4, 5, 6),
-		shadow: plane(7, 8, 9)
+		shadow: plane(7, 8, 9),
+		sky: plane(1, 1, 2)
 	};
 	const ready = prepare(tile, map, [4, 0, 0], 1);
 
 	it('packs the fields the shaders read together', () => {
 		expect([...ready.wet.slice(0, 12)]).toEqual([255, 0, 7, 10, 0, 255, 8, 20, 0, 0, 0, 30]);
-		expect([...ready.near.slice(0, 12)]).toEqual([1, 4, 7, 0, 2, 5, 8, 0, 3, 6, 9, 0]);
+		expect([...ready.near.slice(0, 12)]).toEqual([1, 4, 7, 1, 2, 5, 8, 1, 3, 6, 9, 2]);
 		expect(ready.water).toBe(true);
 	});
 
 	it('gives each part the range of its heights and those just beyond it', () => {
-		const row = size + 2;
-		expect([...ready.ranges.slice(0, 4)]).toEqual([0, 2 * row + 2, 1, 2 * row + 3]);
+		const row = size + 2 * BORDER;
+		const first = (BORDER - 1) * (row + 1);
+		expect([...ready.ranges.slice(0, 4)]).toEqual(
+			[0, 2 * row + 2, 1, 2 * row + 3].map((k) => first + k)
+		);
 		expect(ready.ranges).toHaveLength(CELLS * CELLS * 2);
 	});
 

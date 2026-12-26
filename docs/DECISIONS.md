@@ -371,3 +371,10 @@ from the rivers by fast marching: an even slope until ~1.4 km² of water has gat
 ridges sharp, valleys branched, with no grid directions showing. Cliffs are patches of hard rock with twice the slope. Noise keeps only
 two faint octaves of gullies. The price is about 2.5 s more the first time a world's tiles are asked for, and ~35 MB a
 world, so the API keeps four worlds instead of eight. The finer cliff mesh of D-042 went: broad walls don't need it.
+
+## D-044: Sky visibility is an engine plane, and the ground is lit in linear light (2026-12-26)
+Ambient occlusion worked out in the browser sees only its own tile, so valleys changed brightness at tile edges. `TerrainDetail.Daylight`
+already walked towards the sun over the tile's own heights and ever coarser grids; the same grids now give the share of the
+sky seen in eight directions, stored as a seventh byte per pixel. Tiles also carry 8 border pixels instead of 1, so everything the
+shader reads around a pixel is there. The shader adds a warm sun, a blue sky × that share and a constant, in linear light;
+`lightLibrary` (space.ts) is shared by ground, trees and water. Screen-space AO was the alternative: it costs every frame, this none.

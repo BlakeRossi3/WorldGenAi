@@ -59,6 +59,15 @@ Look:
 - [x] RENDER-021 Hills cast shadows — AC: ranges shade the valleys beyond them; no seams between tiles (an engine plane: D-040).
 - [ ] PERF-004 Measured on a phone — AC: Blake reads the `?fps` meter at the whole map, a lake, a tilted range and a forest; the slowest view gets fixed.
 
+### Closer to real (Blake, 2026-12-26: "think about how we can make it more realistic … like ambient occlusion"; "work nonstop for 8 hours")
+- [x] RENDER-022 Real light — AC: sun, sky and bounced light in linear space; ground that sees less sky is darker, without seams between tiles (D-044).
+- [ ] WG-032 Lowlands shaped by water — AC: plains have low valleys, hills and river terraces; no lowland flooded by it; drowned fjords without a dike of islets.
+- [ ] WG-033 Mountains, round two — AC: rock on walls not stretched when tilted; scree aprons under them; trough valleys where ice was.
+- [ ] RENDER-023 Woods that follow the land — AC: no round clearings; edges follow streams, slope, wetness and aspect.
+- [ ] WG-034 Deserts with shape — AC: dunes, mesas, dry riverbeds, salt pans, each where they belong.
+- [ ] RENDER-024 Sea and shore — AC: waves without a weave; beaches where the coast is low; no hard cyan outline.
+- [ ] PERF-005 Leaner and faster — AC: setup, tiles, paint and frames profiled; the dearest cut; whole-repo trim.
+
 ### Mesh
 - [x] GEO-001 Boundary points + Lloyd relaxation — AC: optional ring of evenly spaced points just outside the map so edge cells are bounded; `relaxIterations` setting (default 1) moves interior points to Voronoi centroids; property test: min spacing ≥ 0.5r after relaxation; goldens deliberately updated (engine 0.2.0). *Done 2026-12-12 (built after GEO-002, which it depends on).*
 - [x] GEO-002 Dual mesh on Delaunator — AC: add `Delaunator` NuGet; `DualMesh` exposes regions (cells), triangles, half-edges, `Neighbors(cell)`, `IsBoundary(cell)`, triangle circumcenters/centroids, all as arrays; invariant tests (each half-edge's opposite points back; neighbor relation is symmetric; Euler characteristic); THIRD_PARTY_NOTICES updated.

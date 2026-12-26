@@ -14,6 +14,7 @@ import {
 	type WebGLRenderer
 } from 'three';
 import type { MapInfo, WorldDocument } from '#lib/data/contract.ts';
+import { BORDER } from '#lib/data/tiles.ts';
 import type { Camera } from './camera.ts';
 import {
 	aimPaint,
@@ -126,8 +127,8 @@ export const within = ([, x, y]: Square, up: number): [number, number, number] =
 
 /** The height (metres) at (u, v), 0 to 1 across a tile, from its samples: what the shader's heightAt gives. */
 export function sample(heights: Float32Array, size: number, u: number, v: number): number {
-	const n = size + 2;
-	const [p, q] = [u, v].map((t) => Math.min(size + 0.999, Math.max(0, t * size + 0.5)));
+	const n = size + 2 * BORDER;
+	const [p, q] = [u, v].map((t) => Math.min(n - 1.001, Math.max(0, t * size + BORDER - 0.5)));
 	const [i, j] = [Math.floor(p), Math.floor(q)];
 	const [s, t] = [p - i, q - j];
 	const at = (a: number, b: number) => heights[b * n + a];

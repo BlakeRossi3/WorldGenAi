@@ -13,13 +13,13 @@ import {
 	ZeroFactor
 } from 'three';
 import { TREE_STRIDE } from './vegetation.ts';
-import { airLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
+import { airLibrary, lightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
 
 /*
  * Trees (D-022, D-035): one instance a tree, its crown drawn procedurally in the fragment shader from its shape and form
  * seed as seen from above, so no two are alike. That picture is draped over a crown-shaped shell on a trunk, so the tree
  * stands up when the view tilts. A second pass casts each tree's
- * silhouette to the south-east, the way the hillshade's sun (north-west, 45° up) would, so a shadow is as long as its
+ * silhouette to the south-east, the way the hills' sun would, so a shadow is as long as its
  * tree is tall. Fine structure (needles, leaflets, leaf clumps) fades out once it falls under a few screen pixels.
  */
 
@@ -60,7 +60,7 @@ const float TAU = 6.2831853;
 #define GROW smoothstep(0.5, 1.2, vRadius / vMpp)
 `;
 
-// Shadows fall south-east, 0.7 of a tree's height long (the sun 55° up: a little higher than the hillshade's 45°, so
+// Shadows fall south-east, 0.7 of a tree's height long (the sun 55° up: higher than the hills' 35°, so
 // long shadows don't hide the forest).
 const sun = 'const vec2 SUN = vec2(0.495);';
 
@@ -146,6 +146,7 @@ void main() {
 `;
 
 const crownFragment = /* glsl */ `${common}
+${lightLibrary}
 in vec2 vP;
 flat in vec2 vSun;
 flat in vec3 vColour;
@@ -215,7 +216,7 @@ void main() {
 		p *= 0.95 / r;
 	}
 	float th = atan(p.y, p.x);
-	vec3 sun = vec3(vSun * 0.70710678, 0.70710678);
+	vec3 sun = vec3(vSun * 0.8191, SUN.z);
 	vec2 metres = (under > 0.0 ? vec2(th * vRadius, under * 0.4 * vHeight) : p * vRadius) + vSeed * 131.0;
 
 	float d;            // signed distance to the crown's outline, radii
@@ -377,10 +378,9 @@ void main() {
 	alpha *= edge * GROW;
 	if (alpha < 0.12) discard;
 	// Lit like the ground, the lower parts of the crown in its own shade.
-	float light = 0.42 + 0.8 * max(dot(n, sun), 0.0);
 	float occlusion = 0.62 + 0.38 * clamp(h, 0.0, 1.0);
 	// Alpha becomes the share of the pixel's samples covered, so crowns need no sorting.
-	outColour = vec4(air(colour * tone * light * occlusion, vMpp), alpha);
+	outColour = vec4(air(lit(colour * tone * occlusion, daylight(dot(n, sun), 1.0, 1.0)), vMpp), alpha);
 }
 `;
 

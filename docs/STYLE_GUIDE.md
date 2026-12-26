@@ -25,9 +25,11 @@ Water (RENDER-020) goes from its bed through a shelf tint to a deep one, darker 
 where cold, turquoise shelves where warm. Lakes take after their country: milky turquoise under the snows, peat brown in
 cold wet lowlands, green in the warm, else clear blue; never one colour for all. River mouths and lagoons: silty teal, no surf.
 
-Light comes from the north-west. Hills cast shadows to the south-east (RENDER-021), cooler rather than black.
+Light (RENDER-022): a slightly warm sun in the north-west, 35° up, a blue sky on whatever sees it, and a little thrown back by the
+ground, added up in linear light. Hills cast shadows to the south-east (RENDER-021), and valleys and gorges see less sky: shade is
+deep and blue, never black.
 
-Air (RENDER-018): haze thickens with distance and over low country, cool blue-grey, warmer towards the sun in the
+Air (RENDER-018): haze thickens with distance and over low country, a clear pale blue that takes the ground's blue light first, warmer towards the sun in the
 north-west; fair-weather cloud shadows drift over views of 4 to 700 m per pixel; a blue sky from 50° of tilt.
 
 Rule: colors are hand-tuned and stored as data. Never random.
