@@ -664,7 +664,8 @@ public sealed class TerrainDetail
         (double silt, bool marsh) = Fan(x, y, inSea > 0.5);
         (marsh, ground) = (marsh && silt > ground, Math.Max(ground, silt));
         (double e, double drain, double bank) = Carve(x, y, ground, inLake > 0.5 || inSea > 0.5);
-        drain = marsh && drain < 0 ? Heightmap.SeaLevel : drain; // the tide keeps it wet
+        // The tide keeps a delta's marsh wet; no river drains the open sea, though its valley runs on into it.
+        drain = marsh && drain < 0 ? Heightmap.SeaLevel : !marsh && inSea > 0.5 && ground <= Heightmap.SeaLevel ? -1 : drain;
         drain = inLake > 0.5 || e >= lake ? Math.Max(drain, lake) : drain; // land below a lake, past its dam, does not drain to it
         return e < lake && inLake > 0.5 ? ((float)e, (float)(lake - e), Water.Lake, drain, bank)
             : inSea > 0.5 && (e < Heightmap.SeaLevel || ground <= Heightmap.SeaLevel) ? ((float)e, (float)(Heightmap.SeaLevel - e), Water.Ocean, drain, bank)

@@ -385,6 +385,7 @@ public class TerrainDetailTests
 
     [Theory]
     [InlineData(3u)]
+    [InlineData(17u)] // its river has to turn aside
     [InlineData(20u)]
     public void Big_rivers_build_deltas_of_new_land_that_their_arms_cross_to_the_sea(uint seed)
     {
@@ -404,6 +405,7 @@ public class TerrainDetailTests
             Assert.Contains(world.Rivers, r => r.Points.Chunk(Rivers.Stride).Any(p => p[0] == delta.Apex.X && p[1] == delta.Apex.Y));
             // The first arm is the river itself, straight to the sea region it ran into before it built land there.
             Vec2 sea = delta.Arms[0].To;
+            Assert.Equal(sea, delta.Arms[1].From); // it runs on through the land it builds
             var spots = Enumerable.Range(0, 36).Select(k => new Vec2(sea.X + (k % 6) - 2.5, sea.Y + (k / 6) - 2.5));
             Assert.InRange(spots.Count(p => CoverAt(p.X, p.Y) == Water.Land), 18, 36);
             Assert.All(delta.Arms.Skip(2).Where((_, i) => i % 2 == 0), tip => Assert.Contains(world.Rivers, r => Math.Abs(r.Points[^4] - tip.To.X) < 0.01 && Math.Abs(r.Points[^3] - tip.To.Y) < 0.01));
@@ -490,10 +492,11 @@ public class TerrainDetailTests
             float bed = tile.Elevation[(j * N) + i];
             Assert.True(bed <= (float)river.Points[k + 3], $"bed {bed} above the surface {river.Points[k + 3]} at ({x}, {y})");
 
-            // The river is the drainage there: in its water, at most a metre above it.
+            // The river is the drainage there: in its water, at most a metre above it. Only a bay that reaches up its
+            // course has none: no river drains the open sea.
             int p = ((j - 1) * TerrainDetail.TileSize) + i - 1;
             Assert.Equal(0, tile.Bank[p]);
-            Assert.InRange(tile.Hand[p], 0, 1);
+            Assert.True(tile.Hand[p] <= 1 || (tile.Cover[p] == Water.Ocean && float.IsPositiveInfinity(tile.Hand[p])), $"{tile.Hand[p]} m at ({x}, {y})");
         }
     }
 
@@ -658,7 +661,7 @@ public class RiverValleyTests
         const int Z = 8, Reach = 40;
         double size = detail.World.Settings.Width / (1 << Z), pixel = size / TerrainDetail.TileSize;
         var tiles = new Dictionary<(int, int), TerrainTile>();
-        int land = 0, stray = 0;
+        int land = 0, stray = 0, silt = 0;
         foreach (River river in detail.World.Rivers.OrderByDescending(r => r.Points.Length).Take(8))
         {
             for (int k = 0; k < river.Points.Length; k += 12 * Rivers.Stride)
@@ -681,11 +684,13 @@ public class RiverValleyTests
                         int p = ((int)((y - (ty * size)) / pixel) * TerrainDetail.TileSize) + (int)((x - (tx * size)) / pixel);
                         land += tile.Cover[p] == Water.Land ? 1 : 0;
                         stray += tile.Cover[p] == Water.Land && tile.Hand[p] < 1 && tile.Bank[p] > 150 ? 1 : 0;
+                        silt += tile.Cover[p] == Water.Ocean && tile.Hand[p] < 1 && tile.Bank[p] > 150 ? 1 : 0;
                     }
                 }
             }
         }
         Assert.True(stray < 0.02 * land, $"{stray} of {land} land pixels are at river level over 150 m from the water");
+        Assert.True(silt == 0, $"{silt} pixels of open sea are drawn as a river's silt");
     }
 }
 

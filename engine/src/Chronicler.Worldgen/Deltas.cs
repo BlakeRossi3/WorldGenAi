@@ -90,7 +90,11 @@ public static class Deltas
                 return null;
             }
 
-            Arm(end, 0, radius * 1.05, 0.9); // the river itself runs on to the rim
+            // The river itself runs on to the rim, straight or a little aside; else its new land would shut it in.
+            if ((Arm(end, 0, radius * 1.05, 0.9) ?? Arm(end, 0.15, radius, 0.9) ?? Arm(end, -0.15, radius, 0.9)) is null)
+            {
+                continue;
+            }
             int each = strength < 3 ? 1 : strength < 4 ? 2 : 3;
             foreach (int side in new[] { -1, 1 })
             {
