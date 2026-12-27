@@ -1102,6 +1102,14 @@ A second button turns the year: autumn, winter, spring, summer (RENDER-034, D-06
 - Rivers began up to 25 m wide with a blunt end. They now grow from a brook over their first 5 km; one that drains a lake leaves it
   at full width and level with it. Those had begun some way off, with nothing between them and their lake.
 
-**Not done**: the sea does not freeze, no snow falls through the air, and the change is a cut from tile to tile, not a fade.
+**Falling snow (RENDER-035)**: close up, snow falls where it lies: 8,000 flakes in a box of air 80 m across that goes with the eye. They
+stand in the world, and one that leaves the box on one side comes in on the other, so none is ever made or removed.
+
+**Speed**: a summer frame costs what it did. With the software renderer, dense forest close up took 427 ms (431 before), a town 193
+(201) and hills at mid zoom 93 (94). The forest, 930,000 triangles, is the slowest view there is.
+
+**Review**: the gallery of 48 worlds shows no broken one.
+
+**Not done**: the sea does not freeze, and the change of season is a cut from tile to tile, not a fade.
 
 ![Seasons](devlog/2026-12-27-seasons.jpg)

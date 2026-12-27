@@ -20,9 +20,11 @@ import { Easel } from './easel.ts';
 import { Glow } from './glow.ts';
 import { Pace } from './pace.ts';
 import { atlas } from './palette.ts';
+import { snowline } from './prepare.ts';
 import { rockTexture } from './rock.ts';
 import { Waves } from './sea.ts';
 import { SEASONS, type Season } from './seasons.ts';
+import { Snowfall } from './snowfall.ts';
 import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
 import { TileLayer } from './TileLayer.ts';
 import { foliageTexture } from './trees.ts';
@@ -108,9 +110,10 @@ export class MapRenderer {
 		lines.visible = showMesh;
 		const summits = loadSummits(world.seed);
 		const volcanoes = new Volcanoes(world, summits, loadLava(world.seed), shared);
+		const snowfall = new Snowfall(shared);
 		const glow = new Glow(easel, renderer);
 		let glowing = 1;
-		scene.add(tiles.group, volcanoes.group, table, heaven, lines);
+		scene.add(tiles.group, volcanoes.group, table, heaven, snowfall.points, lines);
 		const labels = new MapLabels(world, summits, loadTowns(world.seed));
 		host.append(renderer.domElement, labels.canvas);
 		const meter = new URLSearchParams(location.search).has('fps') ? fpsMeter(host) : null;
@@ -139,6 +142,8 @@ export class MapRenderer {
 			table.material.dispose();
 			heaven.geometry.dispose();
 			heaven.material.dispose();
+			snowfall.points.geometry.dispose();
+			snowfall.points.material.dispose();
 			lines.geometry.dispose();
 			renderer.dispose();
 			renderer.domElement.remove();
@@ -204,6 +209,13 @@ export class MapRenderer {
 			shared.uLift.value = camera.lift;
 			settled = tiles.update(camera);
 			volcanoes.update(camera);
+			snowfall.update(
+				camera,
+				this.season,
+				tiles.heightAt(camera.x, camera.y),
+				snowline(map, camera.y),
+				camera.height * ratio
+			);
 			if (tiles.water) waves.draw();
 			host.dataset.settled = String(settled); // for the gallery and benchmarks
 			table.material.uniforms.uMap.value = [

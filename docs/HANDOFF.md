@@ -22,7 +22,7 @@ Engine **0.47.0**. The map is one 3D scene from the whole continent down to sing
 - **People** (D-058): `engine/src/Chronicler.Peoples`: `Settlements.cs` finds towns and villages, `Roads.cs` roads, `Plans.cs` streets and houses, `LandUse.cs` what a tile shows of them; `buildings.ts` draws houses,
   `fields` and `town` in `ground.ts` the ground around them.
 - **Hour and season**: one button each. `hour()` in `space.ts` turns the finished colour to dusk or night (D-059); `seasons.ts` works out
-  snow, leaves and ice from the climate (D-062) and the tiles are painted anew.
+  snow, leaves and ice from the climate (D-062) and the tiles are painted anew; `snowfall.ts` lets it snow close up.
 - **Ice and falls**: `.Glaciers.cs` (D-060), falls in `.Rivers.cs` (D-061); the web takes river levels from `/api/worlds/{seed}/rivers`.
 - Never measured on a real phone or graphics card since the 3D map came (PERF-004): Blake's `?fps` readings decide what to speed up.
 
@@ -88,6 +88,6 @@ Map units: 1 unit = 1.25 km.
 
 ## Next (proposed to Blake)
 1. PERF-004: Blake's `?fps` readings on his phone.
-2. CLIM-003 seasonal weather.
+2. PERF-006: fewer triangles in dense forest close up, the slowest view.
+3. Frozen seas in the far north (RENDER-034 stops at lakes and rivers).
 Then the hosting decision above whenever Blake wants the phone to work without the computer.
-- A town now and then (2 of 457) stands on ground that is under water close up, and has few houses or none.
