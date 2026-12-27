@@ -274,7 +274,7 @@ export function houseMeshes(shared: Shared, buildings: Float32Array) {
 	);
 	const group = new Group();
 	[walls, shadows].forEach((mesh, k) => {
-		mesh.renderOrder = k ? 3 : 1;
+		mesh.renderOrder = k ? 3 : -1;
 		mesh.frustumCulled = false;
 		group.add(mesh);
 	});

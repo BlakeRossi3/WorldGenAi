@@ -593,7 +593,8 @@ export function treeMeshes(shared: Shared, trees: Float32Array) {
 		group.add(mesh);
 		return mesh;
 	};
-	const crowns = add(forms[0], crownVertex, crownFragment, 1, {
+	// Before the ground, so that it isn't shaded where trees hide it (PERF-006); so are houses.
+	const crowns = add(forms[0], crownVertex, crownFragment, -1, {
 		alphaToCoverage: true,
 		side: DoubleSide,
 		// The alpha is for coverage alone: written to the canvas it would let the page show through.

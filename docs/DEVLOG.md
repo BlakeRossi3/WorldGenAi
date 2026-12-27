@@ -1106,7 +1106,9 @@ A second button turns the year: autumn, winter, spring, summer (RENDER-034, D-06
 stand in the world, and one that leaves the box on one side comes in on the other, so none is ever made or removed.
 
 **Speed**: a summer frame costs what it did. With the software renderer, dense forest close up took 427 ms (431 before), a town 193
-(201) and hills at mid zoom 93 (94). The forest, 930,000 triangles, is the slowest view there is.
+(201) and hills at mid zoom 93 (94). Trees and shadows are only about 110 ms
+of the forest's; most of the rest is ground, shaded and then covered. Trees and houses are now drawn first, so the depth test skips
+the ground behind them (PERF-006): 386 ms in the forest, 167 in the town. Skipping trees out of view gained nothing, and is not in.
 
 **Review**: the gallery of 48 worlds shows no broken one.
 

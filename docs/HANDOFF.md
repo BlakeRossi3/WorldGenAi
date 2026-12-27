@@ -88,6 +88,6 @@ Map units: 1 unit = 1.25 km.
 
 ## Next (proposed to Blake)
 1. PERF-004: Blake's `?fps` readings on his phone.
-2. PERF-006: fewer triangles in dense forest close up, the slowest view.
+2. PERF-007: a cheaper ground shader close up, where most of a frame goes.
 3. Frozen seas in the far north (RENDER-034 stops at lakes and rivers).
 Then the hosting decision above whenever Blake wants the phone to work without the computer.

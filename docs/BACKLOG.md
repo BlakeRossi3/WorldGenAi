@@ -90,7 +90,8 @@ Look:
 - [x] HYD-012 Falls to their full height — AC: under a tenth of falls show less than half of their drop (it was 32 to 63%); no gap at the foot; foam fades down the river; no shadows hanging over gorges. *Mostly done 2026-12-27 (engine 0.46.1): the first now 3 to 24% by world, so met in two of the five measured; the rest met.*
 - [x] RENDER-034 Seasons — AC: one button; snow where the winter is cold enough, woods that turn and stand bare, a dry season in the tropics, lakes that freeze; summer looks as before; no cost per frame. *Done 2026-12-27.*
 - [x] RENDER-035 Falling snow — AC: close up in winter, only where snow lies, flakes stand in the world as the camera moves. *Done 2026-12-27.*
-- [ ] PERF-006 Lighter forests — AC: dense forest close up (seed 1, `738,492,0.6,62,20`) costs at most two thirds of its triangles, and looks the same.
+- [x] PERF-006 Trees and houses before the ground — AC: same picture, less ground shaded behind it. *Done 2026-12-27: 10 to 13% off a frame close up.*
+- [ ] PERF-007 Cheaper ground close up — AC: seed 1 at `738,492,0.6,62,20` takes a quarter less time a frame; three quarters of it is the ground's shader.
 - [x] WG-041 Towns out of the water, and no false shade — AC: no town's middle under water close up; no level ground in shade without a hill to cast it. *Done 2026-12-27 (engine 0.47.0).*
 - [x] HYD-013 Rivers begin as brooks, or at the lake they drain — AC: no blunt end at a source; the river leaves its lake level with it. *Done 2026-12-27 (engine 0.47.0).*
 - [x] RENDER-031 Mist in the valleys — AC: thin mist lies low in valleys, clearest in the tilted view; peaks stand clear of it; no visible cost. *Done 2026-12-26.*
