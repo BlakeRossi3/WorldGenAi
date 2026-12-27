@@ -31,7 +31,7 @@ public sealed record Settlement(string Name, SettlementKind Kind, Vec2 At, doubl
 /// <summary>
 /// Where people live (PPL-TERRAIN): towns where the land favours them - on rivers and good harbours, in farmland, on ground that is
 /// easy to build on and hard to flood - and villages over the country they feed on, a parish each, thinning out into the wild.
-/// Towns are found once; villages are worked out where they are asked for. Streams "settlements", "villages" and "roads".
+/// Towns are found once; villages are worked out where they are asked for. Streams "settlements", "villages", "roads" and "stone".
 /// </summary>
 public sealed partial class Settlements
 {
@@ -45,6 +45,7 @@ public sealed partial class Settlements
     private readonly TerrainDetail _detail;
     private readonly GeneratedWorld _world;
     private readonly ulong _villages;
+    private readonly SimplexNoise _belts; // where good stone lies under the plains
     private readonly SimplexNoise _wander; // how roads stray where the ground does not lead them
     private readonly ConcurrentDictionary<(int, int), Settlement?> _parishes = new();
 
@@ -55,6 +56,7 @@ public sealed partial class Settlements
         (_detail, _world) = (detail, detail.World);
         _villages = StableHash.Combine(_world.Seed.Key, "villages");
         Towns = FindTowns();
+        _belts = new SimplexNoise(WorldRng.Derive(_world.Seed.Key, "stone"));
         _wander = new SimplexNoise(WorldRng.Derive(_world.Seed.Key, "roads"));
         _roads = new(() => BuildRoads());
     }
@@ -194,7 +196,7 @@ public sealed partial class Settlements
     /// <summary>The share of parishes around <paramref name="at"/> with a village: the more, the milder the climate and the nearer a town.</summary>
     internal double Settled(Vec2 at, Site site)
     {
-        double celsius = _world.Climate.AtSeaLevel(Math.Clamp(at.Y / _world.Settings.Height, 0, 1)) - (Climate.Lapse * Math.Max(0, site.Metres) / 1000);
+        double celsius = Celsius(at, site);
         double watered = Math.Max(Ease((site.Rain - Biomes.DryLimit(celsius)) / 250), 0.9 * Ease((25 - site.Brook) / 15));
         double climate = watered * Ease((celsius - 1) / 5) * (1 - (0.6 * Ease((site.Rain - 1900) / 700)));
         double near = 0.1;
@@ -209,6 +211,9 @@ public sealed partial class Settlements
         }
         return climate * near * Math.Clamp(0.65 + (0.7 * _wander.Sample(at.X / 14, at.Y / 14)), 0.1, 1); // some valleys fill up, others stay wood
     }
+
+    // The year's mean temperature there.
+    private double Celsius(Vec2 at, Site site) => _world.Climate.AtSeaLevel(Math.Clamp(at.Y / _world.Settings.Height, 0, 1)) - (Climate.Lapse * Math.Max(0, site.Metres) / 1000);
 
     // Eight ways around, evenly spread.
     private static readonly Vec2[] Ways = [new(1, 0), new(0.7071, 0.7071), new(0, 1), new(-0.7071, 0.7071), new(-1, 0), new(-0.7071, -0.7071), new(0, -1), new(0.7071, -0.7071)];

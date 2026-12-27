@@ -293,7 +293,7 @@ public sealed partial class Settlements
                     if (span * Unit < Widest)
                     {
                         yield return new Building(middle, new Vec2((at.X - from.X) / span, (at.Y - from.Y) / span),
-                            (span * Unit) + 8, road.Width + 1, Math.Clamp(deck + 1, 2.5, 12), BuildingKind.Bridge, 0);
+                            (span * Unit) + 8, road.Width + 1, Math.Clamp(deck + 1, 2.5, 12), BuildingKind.Bridge, 0, Walls.Stone, Roof.Flat);
                     }
                     shore = null;
                 }

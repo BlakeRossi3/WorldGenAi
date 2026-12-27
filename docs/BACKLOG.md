@@ -125,6 +125,7 @@ Look:
 - [x] ZOOM-008 Meanders — AC: rivers wind at sub-cell scale (engine-side, so courses and carved valleys stay one source).
 - [x] ZOOM-004 Ground cover — AC (after CLIM-002): forests as individual trees, grassland, rock, snow, beaches, reef shallows, drawn from biomes at close zoom.
 - [x] ZOOM-005 Settlements and homes — AC: roads, fields, town and village layouts, castles and individual building footprints with realistic roofs at the closest zoom. *Done 2026-12-27 (engine 0.45.0, D-058).*
+- [x] ZOOM-020 Buildings made of what the land offers (Blake, 2026-12-27) — AC: walls and roofs follow the timber, stone, clay, cold and rain around a place; neighbours build alike; churches and town walls of the best there is. *Done 2026-12-27 (engine 0.49.0, D-064).*
 
 ### Landforms (Blake, 2026-12-12: mountains, plateaus, volcanoes and reefs must all exist)
 - [x] WG-010 Plateaus and landform classes — AC: `plateau` template op (flat top, steep escarpment); every land cell classed plains / hills / mountains / plateau from elevation and local slope; exported per cell; each archetype yields mountains on every gallery seed and plateaus on some; tests on fixtures.

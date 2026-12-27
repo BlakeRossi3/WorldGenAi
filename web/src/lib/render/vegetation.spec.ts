@@ -77,7 +77,17 @@ describe('canopy', () => {
 describe('plantTrees', () => {
 	it('grows no tree into a building', () => {
 		const wood = flat(10, 1500);
-		const house = { x: 0.5, y: 0.5, width: 20, depth: 10, height: 5, kind: 1, look: 0 };
+		const house = {
+			x: 0.5,
+			y: 0.5,
+			width: 20,
+			depth: 10,
+			height: 5,
+			kind: 1,
+			look: 0,
+			walls: 0,
+			roof: 0
+		};
 		wood.tile.buildings = [{ ...house, way: [0, 1] }];
 		const near = planted(wood).filter(([x, y]) => Math.abs(x - 32) < 5 && Math.abs(y - 32) < 10);
 		expect(near).toHaveLength(0);

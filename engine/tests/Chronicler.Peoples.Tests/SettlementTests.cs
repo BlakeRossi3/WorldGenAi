@@ -60,6 +60,30 @@ public class SettlementTests
     }
 
     [Fact]
+    public void Houses_are_built_of_what_the_land_around_them_offers()
+    {
+        var cold = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(123456)));
+        var common = new HashSet<Walls>();
+        foreach ((TerrainDetail detail, Settlements people) in new[] { (Detail, People), (cold, new Settlements(cold)) })
+        {
+            GeneratedWorld world = detail.World;
+            foreach (Settlement town in people.Towns.Take(12))
+            {
+                List<Building> homes = [.. people.PlanOf(town).Buildings.Where(b => b.Kind == BuildingKind.House)];
+                Walls most = homes.GroupBy(b => b.Walls).MaxBy(group => group.Count())!.Key;
+                common.Add(most);
+                List<int> near = [.. Enumerable.Range(world.Mesh.BoundaryRegionCount, world.CellCount).Where(r => world.Mesh.RegionPosition(r).DistanceSquaredTo(town.At) < 24 * 24)];
+                double warmest = near.Max(r => world.Climate.Temperature[r]), timber = near.Max(r => Biomes.Traits[(int)world.Biomes[r]].Timber);
+                Assert.True(most is not (Walls.Log or Walls.Reed) || timber >= 4, $"{town}: {most} without a wood");
+                Assert.True(most is not (Walls.Log or Walls.Turf) || warmest < 12, $"{town}: {most} at {warmest} C");
+                Assert.True(most != Walls.Reed || warmest > 15, $"{town}: {most} at {warmest} C");
+                Assert.True(homes.TrueForAll(b => b.Roof != Roof.Flat) || detail.SiteAt(town.At.X, town.At.Y).Rain < 900, $"{town}: flat roofs in the rain");
+            }
+        }
+        Assert.True(common.Count >= 5, string.Join(", ", common));
+    }
+
+    [Fact]
     public void Neighbouring_tiles_agree_on_fields_and_roads()
     {
         Vec2 at = People.Towns[0].At;

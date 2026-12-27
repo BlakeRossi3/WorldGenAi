@@ -69,8 +69,9 @@ Self-hosted through Fontsource npm packages (no third-party font CDN at runtime)
 - Mountains are clean faces that meet in ridges (WG-031), with rock walls where the stone is hard: accents, about a twentieth
   of the ground. No parallel ledges, no net of fine gullies: a pattern repeated at every size reads as worms. Shape comes from
   erosion alone (WG-035); noise only breaks up rock faces.
-- People (ZOOM-005): fields in muted corn, green and earth, in blocks that turn with the land, never a camouflage of blobs; soft edges to the woods. Roofs of weathered red-brown tile with a slate one here and there, thatch in
-  villages; pale limewash and dark timber. A town's name shows only where its houses can't be told apart.
+- People (ZOOM-005): fields in muted corn, green and earth, in blocks that turn with the land, never a camouflage of blobs; soft edges to the woods. Houses are of what the
+  country offers (ZOOM-020), each region with one look and a few strangers in it: limewash and dark timber under red-brown tile or thatch; brown logs under shingle, silver with age,
+  or sod; the country's own stone under slate; brick; mud with flat roofs where it is dry; sods in the bare cold north; boards on stilts under steep palm thatch in the wet south. A town's name shows only where its houses can't be told apart.
 - Glaciers: grey-white, blue only in cracks and shade; dark stripes of rubble run with the flow. Never turquoise all over: that is a lake.
 - Dusk: gold on what faces the sun, slate blue in the shade. Night: blue-grey, never black; amber for every lamp; warm light only where someone lives, or lava runs.
 - Seasons: summer is the look above; the others follow the place's own climate, never one filter over the whole map. Autumn is gold and

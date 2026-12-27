@@ -17,6 +17,10 @@ export interface Building {
 	kind: number;
 	/** 0 to 255, its own. */
 	look: number;
+	/** 0 timber frame, 1 logs, 2 stone, 3 brick, 4 earth, 5 turf, 6 reed on stilts. */
+	walls: number;
+	/** 0 thatch, 1 tiles, 2 slate, 3 shingle, 4 turf, 5 flat. */
+	roof: number;
 }
 
 /** A terrain tile: heights with a border, and per pixel inside it water, rainfall, nearness to water and light. */
@@ -51,7 +55,7 @@ export interface TerrainTile {
  * Decodes the engine's binary tile format (TileExporter): float32 lowest and highest elevation, then (size + 2 BORDER)²
  * 14-bit elevation levels stored as int16 differences from the prediction left + up − up-left (a plane of low bytes,
  * then one of high bytes), then size² bytes each of cover, depth, rain, hand, bank, shadow, sky, use,
- * road and ice, then 13 bytes a building.
+ * road and ice, then 14 bytes a building.
  */
 export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 	const size = map.tileSize;
@@ -77,7 +81,7 @@ export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 		elevation[i] = (low + level[i] * step - map.seaLevel) * map.metresPerElevation;
 	}
 	const buildings: Building[] = [];
-	for (let p = 8 + n * 2 + 10 * size * size; p < buffer.byteLength; p += 13)
+	for (let p = 8 + n * 2 + 10 * size * size; p < buffer.byteLength; p += 14)
 		buildings.push({
 			x: view.getUint16(p, true) / 65536,
 			y: view.getUint16(p + 2, true) / 65536,
@@ -86,7 +90,9 @@ export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 			depth: view.getUint16(p + 8, true) / 10,
 			height: bytes[p + 10] / 4,
 			kind: bytes[p + 11],
-			look: bytes[p + 12]
+			look: bytes[p + 12],
+			walls: bytes[p + 13] & 7,
+			roof: bytes[p + 13] >> 3
 		});
 	const plane = (k: number) => new Uint8Array(buffer, 8 + n * 2 + k * size * size, size * size);
 	return {

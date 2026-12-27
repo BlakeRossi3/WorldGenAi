@@ -489,3 +489,8 @@ Summer is the land as it was, and every formula leaves it alone.
 Towns are chosen on the smooth ground, and the finer relief can put that under the sea. Looking at every spot close up took 9 to 14
 seconds a world; instead no one settles below 90 m where the relief is worn at all. It costs no towns worth mentioning (110
 became 109 in world 5, none in four others).
+
+## D-064: What people build with is worked out from what lies within a day's haul or so (2026-12-27)
+Each kind of wall gets a score from the woods within 30 km (the timber of D-015's table), the stone, the cold and the rain; the scores cubed are the shares of the houses, so a place leans towards one kind and neighbours
+build alike, without borders between styles. Stone is quarried in hills, but towns lie in plains, where the yields table and the slopes say the same nearly everywhere; so belts of good stone run under the plains (new stream "stone"),
+as England's limestone does. A building carries its walls and roof in one more byte (14 now). Materials draw from a random stream of their own per settlement, so the plans of towns stay as they were, but for the height of some houses.

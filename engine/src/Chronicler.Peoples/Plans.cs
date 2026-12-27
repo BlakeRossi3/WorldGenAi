@@ -8,9 +8,9 @@ namespace Chronicler.Peoples;
 /// <summary>What a building is.</summary>
 public enum BuildingKind : byte
 {
-    /// <summary>A thatched house or barn.</summary>
+    /// <summary>A house or barn in the country.</summary>
     Cottage,
-    /// <summary>A house in town, under tiles.</summary>
+    /// <summary>A house in town.</summary>
     House,
     /// <summary>The nave of a church.</summary>
     Church,
@@ -34,7 +34,9 @@ public enum BuildingKind : byte
 /// <param name="Height">Of its walls, up to the eaves, metres.</param>
 /// <param name="Kind">What it is.</param>
 /// <param name="Look">Its own number, for its colours.</param>
-public readonly record struct Building(Vec2 At, Vec2 Way, double Width, double Depth, double Height, BuildingKind Kind, byte Look);
+/// <param name="Walls">What its walls are made of.</param>
+/// <param name="Roof">What its roof is made of.</param>
+public readonly record struct Building(Vec2 At, Vec2 Way, double Width, double Depth, double Height, BuildingKind Kind, byte Look, Walls Walls, Roof Roof);
 
 /// <summary>How a settlement is laid out.</summary>
 public sealed record Plan(IReadOnlyList<Building> Buildings, IReadOnlyList<Road> Streets);
@@ -50,7 +52,7 @@ public sealed partial class Settlements
         ArgumentNullException.ThrowIfNull(place);
         return _plans.GetOrAdd(place.Key, _ =>
         {
-            var plot = new Plot(_detail, place);
+            var plot = new Plot(_detail, place, MaterialsOf(place));
             if (place.Kind == SettlementKind.Village)
             {
                 plot.Village();
@@ -65,10 +67,11 @@ public sealed partial class Settlements
     }
 
     // A settlement as it is built, in metres east and south of its middle.
-    private sealed class Plot(TerrainDetail detail, Settlement place)
+    private sealed class Plot(TerrainDetail detail, Settlement place, Materials materials)
     {
         private const int Square = 32; // metres
         private readonly Pcg32 _rng = new(place.Key, 3);
+        private readonly Pcg32 _made = new(place.Key, 7);
         private readonly SimplexNoise _noise = new(new Pcg32(place.Key, 5));
         private readonly Dictionary<(int, int), List<(Vec2 At, Vec2 Way, double Width, double Depth)>> _built = [];
         private readonly List<(Vec2 A, Vec2 B, double Half)> _avenues = []; // no house stands on these
@@ -159,7 +162,7 @@ public sealed partial class Settlements
             Blocks(radius);
             if (walled)
             {
-                Walls(gates, great ? 9 : 7);
+                Ring(gates, great ? 9 : 7);
             }
         }
 
@@ -223,7 +226,7 @@ public sealed partial class Settlements
             }
         }
 
-        private void Walls(List<Vec2> gates, double high)
+        private void Ring(List<Vec2> gates, double high)
         {
             int count = (int)(place.Radius * 6.28 / 13);
             Vec2[] ring = [.. Enumerable.Range(0, count).Select(k => Round((double)k / count)).Select(way => new Vec2(way.X * Reach(way), way.Y * Reach(way)))];
@@ -341,7 +344,13 @@ public sealed partial class Settlements
             }
             (int, int) square = ((int)Math.Floor(at.X / Square), (int)Math.Floor(at.Y / Square));
             (_built.TryGetValue(square, out var there) ? there : _built[square] = []).Add((at, way, wide, deep));
-            Buildings.Add(new Building(map, way, wide, deep, high, kind, (byte)_rng.NextInt(256)));
+            (Walls walls, Roof roof) = materials.Next(_made, kind);
+            if (kind is BuildingKind.Cottage or BuildingKind.House)
+            {
+                // How high each can be built, and is worth heating; stilts lift it.
+                high = walls switch { Walls.Turf => 2.1, Walls.Log => Math.Min(high, 5.4), Walls.Earth => Math.Min(high, 6.2), Walls.Reed => Math.Min(high, 4.2) + 1.1, _ => high };
+            }
+            Buildings.Add(new Building(map, way, wide, deep, high, kind, (byte)_rng.NextInt(256), walls, roof));
             return true;
         }
 

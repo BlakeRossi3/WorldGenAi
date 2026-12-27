@@ -1118,3 +1118,24 @@ thick there (WG-042, **engine 0.48.0**), and the mountains under the slabs show.
 **Not done**: the sea does not freeze, and the change of season is a cut from tile to tile, not a fade.
 
 ![Seasons](devlog/2026-12-27-seasons.jpg)
+
+## 2026-12-27 (session 9) — Houses of what the land offers (engine 0.49.0)
+
+Every town looked the same: limewash, timber and tile. Now a settlement builds with what lies around it (ZOOM-020, D-064).
+- **Seven kinds of wall**: timber frames, logs, the country's stone, brick, mud, sods, and boards on stilts; **six of roof**: thatch, tiles, slate,
+  shingles, sods, and flat ones of mud. Tiles lie flatter in the south, thatch is steepest in the wet south.
+- **Why there**: logs where woods are near and it is cold, sods where it is cold and bare, stilts in warm wet woods, mud where little rain falls, stone by
+  hills and along belts of good stone under the plains, brick in towns that have neither wood nor stone. Of the first 40 towns of world 42, 30 are mostly on stilts;
+  world 123456 has seven different kinds in its first 40.
+- **Churches, castles and town walls** take the best there is: stone, else brick; in log country a wooden church and a palisade.
+- Stone houses have the colour of the rock around them (`countryStone` in rock.ts, shared with the ground), and towns painted from afar have the colour of their likely roofs.
+
+**Also fixed**: towns in wooded country had a wood growing in their streets.
+
+**Speed**: a log town took 86 to 92 ms a frame before and 86 to 88 now, a village on stilts 93 to 98 before and 81 now, a brick capital 109 before and 114 to 117 now
+(software renderer, phone-sized window). Working out what a place builds with takes about 0.05 ms.
+
+**Not done**: which kinds of building there are does not depend on resources yet (no mills, mines or fishing huts), nor does trade carry stone along rivers. From afar the
+colour of a town follows the climate, not its actual houses.
+
+![Mud and stone, logs, stilts, and a stone capital](devlog/2026-12-27-materials.jpg)

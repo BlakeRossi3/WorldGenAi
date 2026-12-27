@@ -13,14 +13,26 @@ describe('raise', () => {
 			sky: new Uint8Array(size * size).fill(255),
 			rain: new Uint8Array(size * size).fill(50),
 			buildings: [
-				{ x: 0.5, y: 0.25, way: [1, 0], width: 6, depth: 10, height: 5, kind: 1, look: 0 }
+				{
+					x: 0.5,
+					y: 0.25,
+					way: [1, 0],
+					width: 6,
+					depth: 10,
+					height: 5,
+					kind: 1,
+					look: 0,
+					walls: 3,
+					roof: 1
+				}
 			]
 		} as unknown as TerrainTile;
-		const [x, y, east, south, length, breadth, ...rest] = raise(tile, size, 8, 3000);
+		const [x, y, east, south, length, breadth, ...rest] = raise(tile, size, 8, 3000, 0, 0);
 		expect([x, y]).toEqual([16, 8]);
 		expect([Math.abs(east), south]).toEqual([0, 1]);
 		expect([length, breadth]).toEqual([10, 6]);
 		expect(rest.slice(0, 6)).toEqual([5, 1, 0, 4, 0.25, 0]);
 		expect(rest[6]).toBeCloseTo(0.8);
+		expect(rest.slice(10, 12)).toEqual([3, 1]);
 	});
 });

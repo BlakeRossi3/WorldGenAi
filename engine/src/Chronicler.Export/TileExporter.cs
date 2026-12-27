@@ -14,9 +14,9 @@ namespace Chronicler.Export;
 /// steps, height above the nearest drainage in metres, distance from a river's water in decimetres (255 beyond
 /// 25 m), each capped at 255 (D-022), the shares of the sun that hills hide and of the sky seen × 255 (D-040, D-044), and
 /// <see cref="LandUse"/>'s use × 255 and distance from a road in 32nds of a pixel (D-058), and how deep a glacier lies there in 2 m
-/// steps, 50 where its ice begins (D-060). What follows are buildings, 13 bytes
+/// steps, 50 where its ice begins (D-060). What follows are buildings, 14 bytes
 /// each: across and down the tile in 65,536ths (uint16), the way its front runs × 127 (two int8), width and depth in
-/// decimetres (uint16), height in quarter metres, kind, look. Scaling per tile keeps steps far below a pixel: close up a tile spans metres,
+/// decimetres (uint16), height in quarter metres, kind, look, walls + 8 × roof. Scaling per tile keeps steps far below a pixel: close up a tile spans metres,
 /// not the whole 5 km relief; 14 bits keep the light on smooth snow free of steps, and the predicted differences
 /// compress to about half the size of the raw levels.
 /// </summary>
@@ -25,7 +25,7 @@ public static class TileExporter
     /// <summary>Elevation levels: 14 bits.</summary>
     public const int Levels = 16383;
 
-    private const int BuildingBytes = 13;
+    private const int BuildingBytes = 14;
 
     /// <summary>Encodes a tile.</summary>
     public static byte[] ToBytes(TerrainTile tile, LandUse people)
@@ -74,7 +74,7 @@ public static class TileExporter
             (rest[4], rest[5]) = ((byte)(sbyte)Math.Round(b.Way.X * 127), (byte)(sbyte)Math.Round(b.Way.Y * 127));
             BinaryPrimitives.WriteUInt16LittleEndian(rest[6..], (ushort)Math.Round(b.Width * 10));
             BinaryPrimitives.WriteUInt16LittleEndian(rest[8..], (ushort)Math.Round(b.Depth * 10));
-            (rest[10], rest[11], rest[12]) = (Byte(b.Height * 4), (byte)b.Kind, b.Look);
+            (rest[10], rest[11], rest[12], rest[13]) = (Byte(b.Height * 4), (byte)b.Kind, b.Look, (byte)((int)b.Walls | ((int)b.Roof << 3)));
             rest = rest[BuildingBytes..];
         }
         return bytes;

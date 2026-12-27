@@ -83,7 +83,7 @@ const band = (v: number, a: number, b: number, c: number, d: number) =>
 	smooth((v - a) / (b - a)) * (1 - smooth((v - c) / (d - c)));
 
 /** Rainfall (mm) below which land is desert, and below which it is grassland or savanna, at `t` °C: Biomes.cs. */
-const dryLimit = (t: number) => 250 + 12 * Math.max(0, t);
+export const dryLimit = (t: number) => 250 + 12 * Math.max(0, t);
 const grassLimit = (t: number) => 500 + 25 * Math.max(0, t);
 
 /** Ground a river or lake keeps wet: up to a metre above it, or a few metres from a river's edge; none from 6 m
@@ -316,7 +316,7 @@ const species: Species[] = [
 
 /** Gradient noise around 0.5, roughly in [0, 1], on a unit lattice, one pattern per `salt` (RENDER-013: value noise
  * looked blocky). The shader's `vnoise` is the same function. */
-function noise(x: number, y: number, salt: number): number {
+export function noise(x: number, y: number, salt: number): number {
 	const i = Math.floor(x);
 	const j = Math.floor(y);
 	const fx = x - i;
@@ -421,6 +421,9 @@ const tilled = ({ x, y, use }: Ground) =>
 			0.5
 	);
 
+/** How far the spot is built up. */
+const town = (g: Ground) => smooth((g.use - 0.7) / 0.1);
+
 /**
  * Mean tree cover (0–1) the climate and the ground allow: desert scrub, scattered trees on grassland, savanna
  * woodland, closed forest once rain passes the grassland limit; galleries along rivers, fewer trees in marshes, none
@@ -447,7 +450,7 @@ export function canopy(g: Ground): number {
 	c = Math.max(c, 0.24 * arid * clamp(g.metres) * (1 - smooth((wash - 1) / 5))) * (1 - g.sand);
 	c += 1.2 * c * (1 - c) * Math.min(0.5, Math.max(-0.5, 2 * g.south)); // shaded slopes keep their water
 	c *= 1 - 0.6 * marsh(g) * (1 - mangal);
-	const built = smooth((g.use - 0.7) / 0.1);
+	const built = town(g);
 	c = c * (1 - tilled(g)) * (1 - built) + 0.07 * built; // in yards and gardens a few
 	return (
 		c *
@@ -480,7 +483,8 @@ function cover(g: Ground): number {
 	let n = -0.3 * smooth((g.hand - 25) / 130);
 	for (const [size, strength, salt] of GROVES)
 		n += strength * (noise(g.x / size, g.y / size, salt) - 0.5);
-	return clamp(c + (0.5 + 2.4 * c * (1 - c)) * n) * (1 - 0.9 * smooth((-n - 0.45) / 0.2));
+	const wood = clamp(c + (0.5 + 2.4 * c * (1 - c)) * n) * (1 - 0.9 * smooth((-n - 0.45) / 0.2));
+	return wood * (1 - 0.75 * town(g)); // no groves in the streets
 }
 
 /** Share of the ground's lattice points where a boulder lies: many on scree and among crags, a few on cold open ground. */

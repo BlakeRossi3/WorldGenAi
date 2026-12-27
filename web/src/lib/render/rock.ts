@@ -6,6 +6,17 @@ import { library } from './water.ts';
 /** Side of the texture of rock, pixels. */
 const ROCK_SIDE = 1024;
 
+/**
+ * The country's stone, by a value that wanders from region to region (about -0.5 to 0.5): dark basalt, grey limestone, tan
+ * sandstone; red in the desert.
+ */
+export const stoneLibrary = /* glsl */ `
+vec3 countryStone(float region, float arid) {
+	vec3 c = mix(vec3(0.541, 0.522, 0.502), vec3(0.592, 0.541, 0.475), smoothstep(0.02, 0.22, region));
+	return mix(mix(c, vec3(0.412, 0.4, 0.4), 1.0 - smoothstep(-0.28, -0.08, region)), vec3(0.663, 0.412, 0.29), 0.85 * arid);
+}
+`;
+
 /** Reads the texture of rock. */
 export const rockLibrary = /* glsl */ `
 uniform sampler2D uRock;

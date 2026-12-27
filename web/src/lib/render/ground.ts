@@ -3,6 +3,7 @@ import { picture, type Easel } from './easel.ts';
 import { snowline, TREE_PIXEL, type Square } from './prepare.ts';
 import { cellLibrary } from './cellular.ts';
 import { seasonLibrary } from './seasons.ts';
+import { stoneLibrary } from './rock.ts';
 import { heightLibrary, type Shared } from './space.ts';
 import type { TileTextures } from './terrain.ts';
 import { GROVES } from './vegetation.ts';
@@ -25,16 +26,12 @@ const vec3 = (c: number) =>
 // water shader looks through: sand in the shallows, then silt, darker with depth, and coral in warm shallow seas.
 const colours = Object.entries({
 	SNOW: 0xe9edf2,
-	ROCK: 0x8a8580,
-	ROCK1: 0x978a79, // sandstone
-	ROCK2: 0x696666, // basalt
 	SCREE: 0x9d9a93,
 	TUNDRA: 0x8a8a6c,
 	DESERT0: 0xcdb489, // sand, stony ground
 	DESERT1: 0xb99d78,
 	DUNE0: 0xdcc08c,
 	DUNE1: 0xc99865,
-	REDROCK: 0xa9694a,
 	SALT: 0xe8e2d6,
 	STRAW0: 0xa59d6c, // cool steppe, warm savanna
 	STRAW1: 0xbca86c,
@@ -100,6 +97,7 @@ ${library}
 ${cellLibrary()}
 ${heightLibrary}
 ${seasonLibrary}
+${stoneLibrary}
 ${colours}
 ${glslTable('GROVES', GROVES)}
 
@@ -359,7 +357,10 @@ vec3 town(Ground g, inout float shade) {
 	vec4 q = cells(g.m / 11.0);
 	float roof = sm((q.w + 2.0 * g.use - 1.4) / 0.2) * smoothstep(0.05, 0.15, q.x), seen = resolved(11.0);
 	shade *= 1.0 + seen * roof * (0.9 * dot(q.yz, SUN.xy) + 0.1);
-	vec3 tiles = mix(vec3(0.56, 0.33, 0.23), vec3(0.5, 0.43, 0.32), fract(q.w * 9.1));
+	// Tiles and thatch; palm leaves in the wet south, mud in dry country, shingles in the north.
+	float own = fract(q.w * 9.1);
+	vec3 tiles = mix(vec3(0.56, 0.33, 0.23), vec3(0.5, 0.43, 0.32), max(own, sm((g.t - 16.0) / 3.0) * sm((g.rain - grassLimit(g.t)) / 200.0)));
+	tiles = mix(mix(tiles, vec3(0.42, 0.38, 0.31), sm((8.0 - g.t) / 4.0)), vec3(0.72, 0.6, 0.45), sm((1.5 - g.rain / dryLimit(g.t)) / 0.3));
 	return mix(c, tiles, mix(0.6 * sm((g.use - 0.7) / 0.3), roof, seen));
 }
 
@@ -464,13 +465,11 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	// What falls off the crags gathers in the hollows at their feet.
 	scree = max(scree, (1.0 - rock) * sm(3.0 * g.hollow - 0.5) * sm((steep - 0.3 + 0.1 * cold) / 0.25) * sm((8.0 - g.t) / 6.0));
 	c = mix(c, SCREE * mix(vec3(1.0), vec3(1.05, 0.98, 0.88), patchy), scree);
-	// The country's stone: grey limestone, tan sandstone, dark basalt, in regions; bedded in bands that waver.
-	float region = mosaic(g.m, 60000.0, 200);
-	vec3 stone = mix(mix(ROCK, ROCK1, sm((region - 0.02) / 0.2)), ROCK2, sm((-0.08 - region) / 0.2));
+	// The country's stone, bedded in bands that waver.
+	vec3 stone = countryStone(mosaic(g.m, 60000.0, 200), g.arid * sm((g.t + 2.0) / 6.0));
 	float beds = 0.0;
 	for (float bed = 160.0; bed > 40.0; bed *= 0.4)
 		beds += sin(6.2831853 * (g.metres / bed + 1.5 * vnoise(g.m / (12.0 * bed), 19))) * smoothstep(8.0, 20.0, bed / (mpp * max(g.slope, 0.3)));
-	stone = mix(stone, REDROCK, 0.85 * g.arid * sm((g.t + 2.0) / 6.0));
 	stone *= 1.0 + 0.1 * (1.0 + g.arid) * beds * sat(0.2 + 2.0 * mosaic(g.m, 5000.0, 205)) + 0.35 * mosaic(g.m, 400.0, 210);
 	c = mix(c, stone, rock);
 	c = mix(c, c * 0.6 + TUNDRA * 0.3, 0.5 * scree * sat(mosaic(g.m, 90.0, 230)));
@@ -489,7 +488,7 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	c = mix(c, SNOW * (1.0 + 0.05 * patchy), g.white * (0.95 - 0.45 * built - 0.2 * farmed));
 
 	float open = canopy(g, beach, mangal);
-	float wood = cover(g.m, g.hand, open);
+	float wood = cover(g.m, g.hand, open) * (1.0 - 0.75 * built);
 	// Woods grow up the gullies between the crags of grassy hills, where the tile is too coarse to show each tree.
 	wood = max(wood, 0.7 * sat(3.0 * g.hollow - 0.8) * sm((g.t - 2.0) / 3.0) * sm((g.rain - 0.7 * grassLimit(g.t)) / 250.0) * smoothstep(6.0, 30.0, uPixel) * (1.0 - g.snow));
 	bool trees = uTrees > 0.5;
