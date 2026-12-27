@@ -32,8 +32,14 @@ describe('within', () => {
 		const arc = fitArc(line(0)); // x from 50 to 150
 		expect(within(arc, 400, 400)).toEqual(arc);
 		const { cx, length } = within(arc, 120, 400);
-		expect(cx + length / 2).toBeLessThan(120);
-		expect(cx + length / 2).toBeGreaterThan(117);
+		expect(cx + length / 2).toBeLessThan(108);
+		expect(cx + length / 2).toBeGreaterThan(105);
+	});
+
+	it('turns a steep line first, so its ends stay on the map', () => {
+		const { cx, dx, length } = within(fitArc(line(85)), 120, 400);
+		expect((Math.acos(dx) * 180) / Math.PI).toBeCloseTo(40);
+		expect(cx + (dx * length) / 2).toBeLessThan(108);
 	});
 });
 

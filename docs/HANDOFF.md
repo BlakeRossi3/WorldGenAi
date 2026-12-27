@@ -13,7 +13,7 @@ of [DEVLOG](DEVLOG.md).
 - Blake prefers short answers: what to do, the commands, the result. He is often on his phone.
 
 ## Where things stand
-Engine **0.43.0**. The map is one 3D scene from the whole continent down to single trees (`#mapX,mapY,mpp,pitch,bearing`).
+Engine **0.44.0**. The map is one 3D scene from the whole continent down to single trees (`#mapX,mapY,mpp,pitch,bearing`).
 - **Land**: plates and uplift → coarse mesh; `TerrainDetail` adds the relief water leaves, at ~2 km, ~700 m and ~140 m (WG-035,
   D-051), then small noise close up. `.Drainage.cs` wears the land, `.Ground.cs` gives height and slope at a point, `.Tiles.cs`
   makes tiles.
@@ -74,7 +74,6 @@ Map units: 1 unit = 1.25 km.
 - typescript-eslint rejects comparing numbers with `const enum` members; use plain constants.
 
 ## Known weak spots
-- Some generated names read oddly ("Uych Mountains", "Schugpazh Peaks"); the rules in `NamingLanguage.Allowed` can be tightened. It shows more now that waters have names too.
 - A few pools behind the shore are still drawn as sea: those behind bars thinner than the ~375 m grid the sea is traced on (D-052).
 - Worlds without a 12-cell mountain area (e.g. seed 10) have no range names.
 - How high ground stands above its river (`Hand`) jumps where the river's valley ends on flat land; anything drawn from it can show that edge (mist did).
@@ -83,5 +82,4 @@ Map units: 1 unit = 1.25 km.
 ## Next (proposed to Blake)
 1. PERF-004: Blake's `?fps` readings on his phone.
 2. CLIM-003 seasonal weather.
-3. Names that read better (see the weak spots).
 Then the hosting decision above whenever Blake wants the phone to work without the computer.

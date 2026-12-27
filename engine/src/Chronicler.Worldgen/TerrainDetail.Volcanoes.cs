@@ -51,8 +51,9 @@ public sealed partial class TerrainDetail
             while (at.DistanceSquaredTo(middle) < Square(Out) && Base(at.X, at.Y, true) is var ground && ground.H > Heightmap.SeaLevel && ground.H < last)
             {
                 course.Add(at);
-                double slope = Math.Sqrt(Square(ground.X) + Square(ground.Y)) + 1e-9;
-                (wayX, wayY) = ((0.6 * wayX) - (0.4 * ground.X / slope), (0.6 * wayY) - (0.4 * ground.Y / slope)); // it has some momentum
+                (double fallX, double fallY) = (ground.H - Base(at.X + Step, at.Y, true).H, ground.H - Base(at.X, at.Y + Step, true).H);
+                double slope = Math.Sqrt(Square(fallX) + Square(fallY)) + 1e-9;
+                (wayX, wayY) = ((0.6 * wayX) + (0.4 * fallX / slope), (0.6 * wayY) + (0.4 * fallY / slope)); // it has some momentum
                 length = Math.Sqrt(Square(wayX) + Square(wayY)) + 1e-9;
                 (wayX, wayY, last) = (wayX / length, wayY / length, ground.H);
                 at = new Vec2(at.X + (Step * wayX), at.Y + (Step * wayY));
@@ -78,12 +79,13 @@ public sealed partial class TerrainDetail
             double share = Shape(0, 0).Share;
             if (share > 0)
             {
+                // Its slope is told without the gullies: they are too narrow for the grid that the detail damped by it is worked out on.
                 const double Step = 0.01;
-                double h = Shape(0, 0).H;
-                ground = ground with { H = h, X = (Shape(Step, 0).H - h) / Step, Y = (Shape(0, Step).H - h) / Step, Brook = ground.Brook + (share * (240 - ground.Brook)) };
+                double h = Shape(0, 0, 0).H;
+                ground = ground with { H = Shape(0, 0).H, X = (Shape(Step, 0, 0).H - h) / Step, Y = (Shape(0, Step, 0).H - h) / Step, Brook = ground.Brook + (share * (240 - ground.Brook)) };
             }
 
-            (double H, double Share) Shape(double dx, double dy)
+            (double H, double Share) Shape(double dx, double dy, double gullies = 1)
             {
                 double east = (x + dx - cone.X) * MetresPerUnit, south = (y + dy - cone.Y) * MetresPerUnit, r = Math.Sqrt((east * east) + (south * south));
                 double before = ground.H + (dx * ground.X) + (dy * ground.Y), share = 1 - Ease((r - 1000) / (ConeReach - 1000));
@@ -97,7 +99,7 @@ public sealed partial class TerrainDetail
                 double Ribs(double count) => Math.Sqrt(Square(_noise.Sample((count * east) + cone.X, (count * south) + cone.Y)) + 0.02) - 0.35;
                 double rim = CraterRadius * (1 + (0.2 * _noise.Sample((1.3 * east) - cone.X, (1.3 * south) + cone.Y)));
                 double height = cone.Metres + (70 * Ease((2 * r / rim) - 1) * _noise.Sample((1.1 * east) + cone.Y, (1.1 * south) - cone.X)) - (cone.Steep * (Flank(Math.Max(r, rim)) - Flank(rim)))
-                    + (Ease((r - rim) / 2500) * ((110 * Ribs(1.9)) + (50 * Ribs(4.7)))) - (CraterDepth * (1 - Ease(((r / rim) - 0.4) / 0.6)));
+                    + (gullies * Ease((r - rim) / 2500) * ((110 * Ribs(1.9)) + (50 * Ribs(4.7)))) - (CraterDepth * (1 - Ease(((r / rim) - 0.4) / 0.6)));
                 return (before + (share * (Heightmap.SeaLevel + (height / MetresPerElevation) - before)), share);
             }
         }

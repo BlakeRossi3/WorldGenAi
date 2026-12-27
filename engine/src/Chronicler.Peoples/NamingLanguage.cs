@@ -11,30 +11,33 @@ namespace Chronicler.Peoples;
 /// </summary>
 public sealed class NamingLanguage
 {
-    // Sound inventories, one character per sound (IPA where it matters; A E I O U are marked vowels).
-    private static readonly string[] ConsonantSets = ["ptkmnls", "ptkbdgmnlrsʃzʒʧ", "ptkmnh", "hklmnpw", "tksʃdbqɣxmnlrwj", "tkdgmnsʃ", "ptkbdgmnszʒʧhjw"];
+    // Sound inventories, one character per sound (IPA where it matters; A E I O U are marked vowels). Sounds listed twice
+    // are heard twice as often: nasals, liquids and open vowels carry most place names.
+    private static readonly string[] ConsonantSets = ["ptkbdgmnnllrrsv", "tkdbmmnnllrrsθ", "ptkmnnllrrsʃ", "kgdbmnnlrrvvz", "tkdmmnnllrshw", "bdgmnnlrrsfʃ", "ptkdmnnllrrsʧ", "dkmnnllrrvjθ", "kxdmnnlrrsʃz", "tdgkmnnlrrsfb"];
     private const string Vowels = "aeiouAEIOU";
-    private static readonly string[] VowelSets = ["aeiou", "aiu", "aeiouAEI", "aeiouU", "aeiouAOU"];
-    private static readonly string[] SibilantSets = ["s", "sʃ", "sʃf"];
-    private static readonly string[] LiquidSets = ["rl", "r", "l", "wj", "rlwj"];
-    private static readonly string[] FinalSets = ["mn", "sk", "mnŋ", "sʃzʒ"];
+    private static readonly string[] VowelSets = ["aaeeiou", "aaiiu", "aeiou", "aaeeio", "aaeoou", "aaeeiouA", "aeeiouE", "aaiiuuU", "aeiooO", "aaeiiI"];
+    private static readonly string[] FinalSets = ["nrl", "nnrs", "nlrm", "rnθ", "lns", "nrk", "rnd", "nrst"];
 
-    // C consonant, V vowel, S sibilant, L liquid, F final; '?' makes the one before it optional.
-    private static readonly string[] Shapes = ["CVC", "CVV?C", "CVVC?", "CVC?", "CV", "VC", "CVF", "C?VC", "CVF?", "CL?VC", "CL?VF", "S?CVC", "S?CVF", "S?CVC?", "C?VF", "C?VC?", "C?VF?", "C?L?VC", "CVL?C?", "C?VL?C", "C?VLC?"];
+    // C consonant, V vowel, L liquid, F final; '?' makes the one before it optional.
+    private static readonly string[] Shapes = ["CVF?", "CVF", "C?VF", "CL?VF?", "C?VF?", "CVF?", "CL?VF"];
 
     private static readonly (char Sound, string[] Spellings)[] Orthography =
     [
-        ('ʃ', ["sh", "sch"]), ('ʒ', ["zh", "j"]), ('ʧ', ["ch", "tch", "c"]), ('j', ["y"]),
-        ('x', ["kh", "ch"]), ('ɣ', ["gh", "g"]), ('ŋ', ["ng", "n"]), ('q', ["q", "k"]),
-        ('A', ["á", "ä", "â", "aa"]), ('E', ["é", "ë", "ê", "ee"]), ('I', ["í", "ï", "î", "ii"]), ('O', ["ó", "ö", "ô", "oo"]), ('U', ["ú", "ü", "û", "uu"]),
+        ('ʃ', ["sh"]), ('ʧ', ["ch"]), ('θ', ["th"]), ('x', ["kh"]), ('j', ["y"]), ('k', ["k", "c", "k"]),
+        ('A', ["á", "â", "ae"]), ('E', ["é", "ê", "ei"]), ('I', ["í", "ie"]), ('O', ["ó", "ô", "oa"]), ('U', ["ú", "û", "ou"]),
     ];
 
     // Names of well-known fictional places and houses that a syllable generator could stumble on (CLAUDE.md: worlds
     // are original). Lower case.
-    private static readonly HashSet<string> Taken = ["westeros", "essos", "dorne", "braavos", "valyria", "stark", "arryn", "tully", "tyrell", "mordor", "gondor", "rohan", "arda", "moria", "erebor", "eriador", "numenor", "shire", "narnia", "hyrule", "tamriel", "skyrim", "azeroth", "faerun", "krynn", "eberron", "roshar", "pern", "dune", "arrakis", "kaladin", "melkor"];
+    private static readonly HashSet<string> Taken = ["westeros", "essos", "dorne", "braavos", "valyria", "stark", "arryn", "tully", "tyrell", "martell", "lannister", "pentos", "meereen", "lorath", "norvos", "volantis", "tyrosh", "yunkai", "astapor",
+        "mordor", "gondor", "rohan", "arda", "arnor", "moria", "erebor", "eriador", "numenor", "lorien", "beleriand", "doriath", "gondolin", "valinor", "sauron", "melkor", "shire", "narnia", "hyrule", "tamriel", "skyrim", "morrowind", "cyrodiil",
+        "azeroth", "kalimdor", "lordaeron", "draenor", "faerun", "toril", "krynn", "eberron", "golarion", "roshar", "scadrial", "elantris", "kaladin", "pern", "dune", "arrakis", "caladan", "thedas", "ferelden", "orlais", "tevinter", "rivain", "andor", "illian", "ravka", "novigrad", "temeria", "redania", "cintra", "nilfgaard"];
+
+    // What no place should be called, as part of a name.
+    private static readonly string[] Unfit = ["kike", "shit", "anus", "anal", "rape", "nazi", "penis", "semen", "slut", "turd", "arse", "dildo", "negro", "nigr", "dumbo", "server", "homo", "porn", "tits", "fart", "cunt", "bastard"];
 
     private readonly Pcg32 _rng;
-    private readonly string _consonants, _vowels, _sibilants, _liquids, _finals, _shape;
+    private readonly string _consonants, _vowels, _finals, _shape;
     private readonly Dictionary<char, string> _spelling = [];
     private readonly int _minSyllables, _maxSyllables;
     private readonly List<string> _morphemes = [];
@@ -48,8 +51,6 @@ public sealed class NamingLanguage
         _rng = rng;
         _consonants = rng.Pick(ConsonantSets);
         _vowels = rng.Pick(VowelSets);
-        _sibilants = rng.Pick(SibilantSets);
-        _liquids = rng.Pick(LiquidSets);
         _finals = rng.Pick(FinalSets);
         _shape = rng.Pick(Shapes);
         foreach ((char sound, string[] spellings) in Orthography)
@@ -69,7 +70,7 @@ public sealed class NamingLanguage
         for (int attempt = 0; ; attempt++)
         {
             string sounds = Word(key), name = Spell(sounds);
-            if (Allowed(sounds) && name.Length is >= 4 and <= 10 && !Taken.Contains(name) && _names.Add(name) || attempt == 999)
+            if (Allowed(sounds) && name.Length is >= 4 and <= 9 && !Taken.Contains(name) && !Unfit.Any(name.Contains) && _names.Add(name) || attempt == 999)
             {
                 return char.ToUpperInvariant(name[0]) + name[1..];
             }
@@ -133,8 +134,7 @@ public sealed class NamingLanguage
                 {
                     'C' => _consonants,
                     'V' => _vowels,
-                    'S' => _sibilants,
-                    'L' => _liquids,
+                    'L' => "rl",
                     _ => _finals,
                 };
                 syllable.Append(sounds[_rng.NextInt(sounds.Length)]);
@@ -146,23 +146,39 @@ public sealed class NamingLanguage
         }
     }
 
-    // O'Leary's restrictions (no doubled sound, no two sibilants or two liquids in a row), and a few more so names
-    // read aloud: a sibilant only before a voiceless stop, nasal or liquid (f only before a liquid); no nasal before a liquid; at most two
-    // consonants in a row.
+    // What a mouth takes easily, so names read aloud: at most two consonants in a row, and of those only a few before a liquid
+    // that opens a syllable, or one that closes a syllable before one it runs into; two vowels in a row only where they glide,
+    // and at most one such pair and one marked vowel in a name, and no consonant more than twice.
     private static bool Allowed(string sounds)
     {
+        int glides = 0;
         for (int i = 1; i < sounds.Length; i++)
         {
             (char a, char b) = (sounds[i - 1], sounds[i]);
-            bool cluster = !Vowels.Contains(a) && !Vowels.Contains(b);
-            if (a == b || ("sʃf".Contains(a) && "sʃ".Contains(b)) || ("rl".Contains(a) && "rl".Contains(b))
-                || ("sʃf".Contains(a) && "bdgzʒʧxqɣfh".Contains(b)) || ("mnŋh".Contains(a) && "rlwj".Contains(b)) || (a == 'f' && cluster && !"lr".Contains(b))
-                || (cluster && i > 1 && !Vowels.Contains(sounds[i - 2])))
+            (bool openA, bool openB) = (Vowels.Contains(a), Vowels.Contains(b));
+            glides += openA && openB ? 1 : 0;
+            bool easy = (openA, openB) switch
+            {
+                (true, true) => glides == 1 && (a, b) is ('a', 'i' or 'e' or 'u') or ('e', 'i' or 'a' or 'o') or ('i', 'a' or 'o' or 'e') or ('u', 'a'),
+                (false, false) => a != b && (i == 1 || Vowels.Contains(sounds[i - 2])) && (i > 1 ? Runs(a, b) : b is 'r' ? "ptkbdgfθ".Contains(a) : b is 'l' && "pkbgf".Contains(a)),
+                _ => true,
+            };
+            if (!easy)
             {
                 return false;
             }
         }
-        return true;
+        return sounds.Count(char.IsUpper) <= 1 && sounds.All(c => Vowels.Contains(c) || sounds.Count(other => other == c) <= 2) && (sounds.Length < 2 || Vowels.Contains(sounds[^1]) || Vowels.Contains(sounds[^2]));
+
+        static bool Runs(char a, char b) => a switch
+        {
+            'r' => !"lhj".Contains(b),
+            'l' => !"rhjnʃʧ".Contains(b),
+            'n' => "dtkgsvzθʃʧ".Contains(b),
+            'm' => "bpr".Contains(b),
+            's' => "tkpml".Contains(b),
+            _ => b is 'r' ? "ptkbdgfθv".Contains(a) : b is 'l' && "pkbgf".Contains(a),
+        };
     }
 
     private string Spell(string sounds)

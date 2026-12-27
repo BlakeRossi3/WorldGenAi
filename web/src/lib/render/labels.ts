@@ -62,13 +62,23 @@ function pointOn(arc: Arc, t: number): [number, number] {
 	return [arc.cx + arc.dx * t - arc.dy * u, arc.cy + arc.dy * t + arc.dx * u];
 }
 
-/** An arc shortened until its ends lie on a map of this size, so a name never runs out over the frame. */
+/**
+ * An arc turned until it is easy to read on a map with north up, then shortened until its ends lie on a map of this size:
+ * a name never runs out over the frame.
+ */
 export function within(arc: Arc, width: number, height: number): Arc {
-	const inside = ([x, y]: [number, number]) => x > 0 && y > 0 && x < width && y < height;
-	let { length } = arc;
-	while (length > 1 && !(inside(pointOn(arc, -length / 2)) && inside(pointOn(arc, length / 2))))
-		length *= 0.95;
-	return { ...arc, length };
+	const slope = Math.atan2(arc.dy, arc.dx);
+	const angle = Math.max(-STEEPEST, Math.min(STEEPEST, slope));
+	const turned = { ...arc, dx: Math.cos(angle), dy: Math.sin(angle) };
+	turned.length *= Math.cos(slope - angle);
+	const inside = ([x, y]: [number, number]) =>
+		Math.min(x, y, width - x, height - y) > 0.03 * height; // the letters have height, too
+	while (
+		turned.length > 1 &&
+		!(inside(pointOn(turned, -turned.length / 2)) && inside(pointOn(turned, turned.length / 2)))
+	)
+		turned.length *= 0.95;
+	return turned;
 }
 
 /**

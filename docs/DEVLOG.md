@@ -980,3 +980,15 @@ way; up to four older flows lie black. Trees keep off all of them.
 
 Speed in the software renderer: a volcano in view costs about 10% more a frame, straight over the lake about 13%; elsewhere nothing to speak of. **Not checked** on a phone or graphics card.
 **Next**: PERF-004 (Blake's `?fps` readings); names that read better and stay on the map; CLIM-003 seasonal weather.
+
+## 2026-12-27 (session 8) — Small faults (engine 0.44.0)
+
+**Beaded gullies**: volcano flanks had rows of dark notches. The fine relief is damped where the ground is steep and read back from a grid every eight pixels; a volcano's gullies are narrower than that grid, so their steepness
+came back as beads. The slope handed to the fine relief now leaves the gullies out. Lava still follows them: its courses measure the ground themselves.
+
+**Names that read aloud (WG-039)**: "Uych Mountains" and "Schugpazh Peaks" are gone. Sounds are now weighted towards nasals, liquids and open vowels, two consonants meet only where a mouth runs them together, and a name holds
+one marked vowel at most. A short list keeps out syllables that spell something rude. **Every name in every world changed**, so the goldens did too.
+
+**Sea names on the map**: a steep sea's name was fitted to the map before it was turned to be readable, and turning pushed its end over the frame. Now it is turned first.
+
+![Clean gullies; a world's names](devlog/2026-12-27-gullies-names.jpg)

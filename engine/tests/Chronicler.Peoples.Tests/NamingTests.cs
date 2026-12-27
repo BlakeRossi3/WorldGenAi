@@ -15,8 +15,8 @@ public class NamingTests
         var language = new NamingLanguage(new Pcg32(seed, 1));
         string[] names = [.. Enumerable.Range(0, 30).Select(i => language.Name(i % 3 == 0 ? "mountain" : null))];
         return (names.Distinct().Count() == names.Length && names.All(name =>
-            name.Length is >= 4 and <= 10 && char.IsUpper(name[0])
-            && name[1..].All(c => char.IsLetter(c) && !char.IsUpper(c) && !"ʃʒʧɣŋx".Contains(c)))).ToProperty();
+            name.Length is >= 4 and <= 9 && char.IsUpper(name[0])
+            && name[1..].All(c => char.IsLetter(c) && !char.IsUpper(c) && !"ʃʧθx".Contains(c)))).ToProperty();
     }
 
     [Fact]

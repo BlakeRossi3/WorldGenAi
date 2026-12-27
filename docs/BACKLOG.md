@@ -75,6 +75,9 @@ Look:
 - [x] WG-036 Pools cut off from the sea — AC: a pool with no way to the open sea is a lake or marsh, without surf or a tropical beach. *Done 2026-12-26 (engine 0.42.0): the sea is traced on a ~375 m grid, a block at a time (D-052). About 94% of such water; what is left lies behind bars thinner than the grid.*
 - [x] WG-037 Names for seas, lakes and rivers — AC: every sizeable sea, bay, strait, lake and river has a name in the world's language; lettering of its own, rivers' names along their course, no name over another; older names unchanged. *Done 2026-12-26 (contract v15, D-053).*
 
+- [x] WG-039 Names that read aloud — AC: no name like "Uych" or "Schugpazh"; each world still has its own sound; sea names stay on the map and slope no more than ranges do. *Done 2026-12-27 (engine 0.44.0).*
+- [x] FIX Beaded gullies on volcanoes. *Done 2026-12-27.*
+
 ### Light, fire and mist (Blake, 2026-12-26: "Yes, do all three, starting with surfaces and light")
 - [x] RENDER-029 Surfaces and light — AC: rock and ground close up are lit by how they lie, not by painted light and dark; snow, wet sand, rock and water each shine their own way, mirroring our sky; bright things roll off to white, never clip (D-054). *Done 2026-12-26.*
 - [x] WG-038 Volcanoes with craters — AC: every volcano is a steep cone with a crater, gullied flanks and no spoked wheel; its foot joins the worn land around it. *Done 2026-12-26 (engine 0.43.0).*
