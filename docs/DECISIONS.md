@@ -451,3 +451,8 @@ The lava needs the crater nearest to the view only, so the ground's shader knows
 Lava must follow the ground, which only the engine knows whole, so `/api/worlds/{seed}/lava` gives each volcano's courses (steepest descent with some momentum). It is worked out when asked
 and is no part of the world document or its tiles, so neither version changed. The browser turns the lines into a small picture around each crater (how far off, how far down), which the ground's shader
 and the trees both read: no ribbons of mesh to keep on the ground at every zoom. It is blended by hand, as some phones can't filter float textures.
+
+## D-057: Slow, wide patterns are read from one weather map (2026-12-27)
+Clouds, mist, slicks and gusts were each summed from two to four layers of noise at every pixel of every frame. They are now drawn once into a repeating 1024-pixel picture (128 m a pixel) and
+read once each. Noise finer than ~500 m is still worked out in place: it would need a larger picture, or show its repeats. Rock is read with the graphics card's own choice of sharpness: of two copies at different sizes, each
+jumps to its next size only where the other alone shows, so no seam appears. Tried and dropped: drawing tiles nearest first (no gain; hills hide little of each other).

@@ -77,6 +77,7 @@ Look:
 
 - [x] WG-039 Names that read aloud — AC: no name like "Uych" or "Schugpazh"; each world still has its own sound; sea names stay on the map and slope no more than ranges do. *Done 2026-12-27 (engine 0.44.0).*
 - [x] FIX Beaded gullies on volcanoes. *Done 2026-12-27.*
+- [x] PERF-005 Win back the time that light, mist and lava cost — AC: every benchmark view as fast as before RENDER-029, or faster, and looks the same. *Done 2026-12-27 (D-057).*
 
 ### Light, fire and mist (Blake, 2026-12-26: "Yes, do all three, starting with surfaces and light")
 - [x] RENDER-029 Surfaces and light — AC: rock and ground close up are lit by how they lie, not by painted light and dark; snow, wet sand, rock and water each shine their own way, mirroring our sky; bright things roll off to white, never clip (D-054). *Done 2026-12-26.*

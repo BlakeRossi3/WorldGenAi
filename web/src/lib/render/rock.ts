@@ -29,13 +29,13 @@ const ROCK_SIDE = 1024;
 export const rockLibrary = /* glsl */ `
 uniform sampler2D uRock;
 // How rock's face tilts at p on it (metres; xy, along p's axes) and how light it is (z, dark in cracks), from rockFragment's
-// blocks: a few to a few dozen pixels large, at any distance.
+// blocks: a few to a few dozen pixels large, at any distance. Of two copies, one four times the size of the other, each
+// changes its size by sixteen where only the other shows, so the graphics card can choose how sharp to read them.
 vec3 facets(vec2 p, float pixel) {
-	float level = 0.5 * log2(300.0 * pixel), near = exp2(2.0 * floor(level)), t = smoothstep(0.35, 0.65, fract(level));
-	float lod = log2(${ROCK_SIDE}.0 * pixel / near);
+	float level = 0.25 * log2(300.0 * pixel), t = smoothstep(0.42, 0.58, 2.0 * abs(level - floor(level + 0.5)));
 	vec3 face = vec3(-0.5);
-	if (t < 1.0) face += (1.0 - t) * textureLod(uRock, p / near, lod).rgb;
-	if (t > 0.0) face += t * textureLod(uRock, 0.25 * p / near + 0.37, lod - 2.0).rgb;
+	if (t < 1.0) face += (1.0 - t) * texture(uRock, p / exp2(4.0 * floor(level + 0.5))).rgb;
+	if (t > 0.0) face += t * texture(uRock, p / exp2(4.0 * floor(level) + 2.0) + 0.37).rgb;
 	return face / sqrt(1.0 - 2.0 * t * (1.0 - t));
 }
 `;

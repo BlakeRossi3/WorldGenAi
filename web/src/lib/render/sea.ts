@@ -151,7 +151,7 @@ vec2 waveSlope(vec2 m, float depth, float lake, float gust, out float hidden, ou
 		return vec2(0.0);
 	}
 	vec2 bent = m + 40.0 * vec2(noiseAt(m, 512.0), noiseAt(m + 77.0, 512.0));
-	float swell = (1.0 - lake) * (0.4 + 0.6 * smoothstep(0.0, 20.0, depth)) * (0.45 + 1.1 * clamp(noiseAt(m - WIND * uTime * 6.0, 1024.0) + 0.5, 0.0, 1.0));
+	float swell = (1.0 - lake) * (0.4 + 0.6 * smoothstep(0.0, 20.0, depth)) * (0.5 + 0.6 * gust);
 	float chop = mix(0.8, 1.1, lake) * gust;
 	const mat2 TURN = mat2(12.0, -5.0, 5.0, 12.0) / 13.0, CHOP_TURN = mat2(4.0, -3.0, 3.0, 4.0) / 5.0;
 	vec4 a = texture(uSwell, bent / ${SWELL.side}.0);
@@ -174,8 +174,8 @@ void main() {
 	vec2 m = uWave + vUV * 256.0 * uPatch.w;
 
 	// Wind: drifting slicks on the sea, gusts (cat's paws) sweeping across lakes.
-	float slick = (1.0 - lake) * (seenNoise(m + WIND * uDrift, 8192.0) + 0.5 * seenNoise(m + WIND * uDrift * 1.4, 4096.0));
-	float gust = mpp > 104.0 ? 0.8 : 0.3 + 1.1 * clamp(noiseAt(m - WIND * uTime * 5.0, 512.0) + noiseAt(m - WIND * uDrift, 4096.0) + 0.5, 0.0, 1.0);
+	float slick = (1.0 - lake) * (2.0 * weather(m + WIND * uDrift).b - 1.0);
+	float gust = mpp > 104.0 ? 0.8 : 0.3 + 1.1 * clamp(2.0 * weather(m - WIND * uTime * 6.0).a - 0.5, 0.0, 1.0);
 	float hidden, crest;
 	vec2 slope = waveSlope(m, depth, lake, gust, hidden, crest);
 	vec3 n = normalize(vec3(-slope, 1.0));

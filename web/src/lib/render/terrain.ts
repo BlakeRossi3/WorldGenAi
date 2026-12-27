@@ -128,11 +128,11 @@ vec3 closeUp(vec3 c, vec3 k, vec2 w, inout vec3 tilt) {
 vec3 rock(vec3 c, float firm, inout float bare, vec2 w, inout vec3 tilt) {
 	float wall = firm * smoothstep(0.65, 0.9, length(vRise));
 	if (vView.z < 0.96 * length(vView) && mpp < 90.0 && wall > 0.0) {
-		c = mix(c, textureLod(uPaint, vUV, 3.5).rgb, 0.9 * wall);
+		c = mix(c, textureLod(uPaint, vUV, 4.0).rgb, 0.9 * wall);
 		bare = max(bare, wall * (1.0 - smoothstep(0.0, 0.06, c.g - max(c.r, c.b))) * (1.0 - smoothstep(0.6, 0.8, c.b)));
 	}
 	if (bare < 0.02) return c;
-	float east = smoothstep(0.4, 0.6, vRise.x * vRise.x / dot(vRise, vRise));
+	float east = smoothstep(0.44, 0.56, vRise.x * vRise.x / dot(vRise, vRise));
 	// Metres a pixel covers on the face, by how squarely it meets the eye.
 	float squarely = dot(normalize(vec3(-vRise, 1.0)), normalize(vView));
 	float pixel = uMpp * vAway / sqrt(max(squarely, 0.15));

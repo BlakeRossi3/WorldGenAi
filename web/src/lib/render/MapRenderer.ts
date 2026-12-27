@@ -27,6 +27,7 @@ import { TileLayer } from './TileLayer.ts';
 import { foliageTexture } from './trees.ts';
 import { Volcanoes } from './volcanoes.ts';
 import { library, tickWater } from './water.ts';
+import { weatherTexture } from './weather.ts';
 
 /** Where the camera is: map position (map units), metres per screen pixel, tilt and bearing (degrees). */
 export type View = [x: number, y: number, mpp: number, pitch: number, bearing: number];
@@ -77,6 +78,7 @@ export class MapRenderer {
 			uSharp: uniform(1),
 			uRock: { value: null },
 			uFoliage: { value: null },
+			uWeather: { value: null },
 			uSwell: { value: null },
 			uChop: { value: null },
 			uLava: { value: null },
@@ -88,6 +90,8 @@ export class MapRenderer {
 		const foliage = foliageTexture(easel);
 		shared.uRock.value = rock.texture;
 		shared.uFoliage.value = foliage.texture;
+		const weather = weatherTexture(easel);
+		shared.uWeather.value = weather.texture;
 		const waves = new Waves(easel, shared);
 		const tiles = new TileLayer(world, shared, easel, dpr);
 		const table = frame(shared);
@@ -121,6 +125,7 @@ export class MapRenderer {
 			glow.destroy();
 			rock.dispose();
 			foliage.dispose();
+			weather.dispose();
 			easel.destroy();
 			table.geometry.dispose();
 			table.material.dispose();

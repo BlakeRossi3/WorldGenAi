@@ -103,6 +103,10 @@ float foamTexture(vec2 m) {
 	return mix(clamp(f, 0.0, 1.0), 0.6, smoothstep(1.5, 6.0, mpp));
 }
 
+uniform sampler2D uWeather;
+// The weather map (weather.ts) at m metres.
+vec4 weather(vec2 m) { return texture(uWeather, m / PERIOD); }
+
 const vec3 FOAM = vec3(0.94, 0.96, 0.95);
 
 // Light under drifting clouds at m (metres, periodic): fair-weather shadows kilometres wide (RENDER-018), gone close up,
@@ -110,11 +114,7 @@ const vec3 FOAM = vec3(0.94, 0.96, 0.95);
 vec3 clouds(vec2 m) {
 	float seen = smoothstep(4.0, 20.0, mpp) * (1.0 - smoothstep(200.0, 700.0, mpp));
 	if (seen <= 0.0) return vec3(1.0);
-	m -= WIND * uDrift;
-	// Small clouds lie askew to the large ones and bend them, or both would have straight edges along the noise's squares.
-	float small = noiseAt(vec2(2.0 * m.x + m.y, 2.0 * m.y - m.x) + 911.0, 16384.0);
-	float n = noiseAt(m + small * vec2(14000.0, -14000.0), 32768.0) + 0.6 * small + 0.3 * seenNoise(m, 2048.0);
-	return mix(vec3(1.0), vec3(0.66, 0.72, 0.82), seen * smoothstep(0.08, 0.42, n));
+	return mix(vec3(1.0), vec3(0.66, 0.72, 0.82), seen * weather(m - WIND * uDrift).r);
 }
 `;
 

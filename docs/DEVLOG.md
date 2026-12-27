@@ -992,3 +992,17 @@ one marked vowel at most. A short list keeps out syllables that spell something 
 **Sea names on the map**: a steep sea's name was fitted to the map before it was turned to be readable, and turning pushed its end over the frame. Now it is turned first.
 
 ![Clean gullies; a world's names](devlog/2026-12-27-gullies-names.jpg)
+
+## 2026-12-27 (session 8) — Frame time (PERF-005, D-057)
+
+Measured what each part of the ground's shader costs by switching parts off in the running page: rock took a quarter to a third of a frame, clouds a tenth, mist a twelfth. Clouds, mist and gusts now come from one picture
+drawn at the start (`weather.ts`), and the rock texture is read once or twice a pixel instead of up to six times.
+
+| View (software renderer) | Before the surfaces work | Yesterday | Now |
+|---|---|---|---|
+| A range, tilted (seed 3) | 154-175 ms | 195-208 ms | 125 ms |
+| Bare rock close up (seed 3) | 291-303 ms | 372 ms | 203 ms |
+| A country from above (seed 21) | 42-45 ms | 65 ms | 51 ms |
+| Woods and sea, tilted (seed 1000) | 243-247 ms | 269 ms | 205 ms |
+
+A graphics card weighs things differently, so these say "faster", not how much on a phone (PERF-004). The view from high above is still a little slower than before the surfaces work.

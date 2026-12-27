@@ -13,9 +13,7 @@ vec3 misty(vec3 c, vec2 uv, vec2 m, float rain, float rise) {
 	vec4 near = texture(uNear, uv);
 	float deep = max(smoothstep(210.0, 20.0, near.r * 255.0), smoothstep(0.1, 0.03, rise)) * smoothstep(0.6, 0.2, rise) * smoothstep(0.1, 0.22, rain);
 	if (deep < 0.01) return c;
-	vec2 at = m - WIND * uTime * 4.0;
-	float bank = noiseAt(at, 16384.0) + 0.7 * noiseAt(at, 4096.0) + 0.4 * seenNoise(at, 1024.0) + 0.2 * seenNoise(at, 256.0);
-	float thick = 0.32 * far * deep * smoothstep(-0.15, 0.5, bank) / max(normalize(vView).z, 0.15);
+	float thick = 0.32 * far * deep * weather(m - WIND * uTime * 4.0).g / max(normalize(vView).z, 0.15);
 	return mix(mix(haze(-vView.xy), vec3(0.93, 0.95, 0.97), 0.5) * mix(0.68, 1.0, 1.0 - near.b), c, exp(-thick));
 }
 `;

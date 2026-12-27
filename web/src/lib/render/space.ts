@@ -8,7 +8,10 @@ export type Shared = Record<
 	'uTime' | 'uDrift' | 'uMpp' | 'uFlow' | 'uDist' | 'uLift' | 'uSharp',
 	IUniform<number>
 > &
-	Record<'uRock' | 'uFoliage' | 'uSwell' | 'uChop' | 'uLava', IUniform<Texture | null>> & {
+	Record<
+		'uRock' | 'uFoliage' | 'uWeather' | 'uSwell' | 'uChop' | 'uLava',
+		IUniform<Texture | null>
+	> & {
 		/** The nearest active crater: metres east and south of the point looked at, and its rim's height, or 0 if there is none. */
 		uFire: IUniform<number[]>;
 	};
