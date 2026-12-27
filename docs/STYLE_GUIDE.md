@@ -72,6 +72,8 @@ Self-hosted through Fontsource npm packages (no third-party font CDN at runtime)
 - People (ZOOM-005): fields in muted corn, green and earth, in blocks that turn with the land, never a camouflage of blobs; soft edges to the woods. Houses are of what the
   country offers (ZOOM-020), each region with one look and a few strangers in it: limewash and dark timber under red-brown tile or thatch; brown logs under shingle, silver with age,
   or sod; the country's own stone under slate; brick; mud with flat roofs where it is dry; sods in the bare cold north; boards on stilts under steep palm thatch in the wet south. A town's name shows only where its houses can't be told apart.
+- Settlements (ZOOM-021): tall narrow houses shoulder to shoulder by the market, lower and wider with gardens towards the wall. Streets of a town are paved in warm grey, never blue; yards are earth and
+  grass. Awnings are the only bright colours in a town. In villages each house has its fenced croft with beds at the far end.
 - Glaciers: grey-white, blue only in cracks and shade; dark stripes of rubble run with the flow. Never turquoise all over: that is a lake.
 - Dusk: gold on what faces the sun, slate blue in the shade. Night: blue-grey, never black; amber for every lamp; warm light only where someone lives, or lava runs.
 - Seasons: summer is the look above; the others follow the place's own climate, never one filter over the whole map. Autumn is gold and

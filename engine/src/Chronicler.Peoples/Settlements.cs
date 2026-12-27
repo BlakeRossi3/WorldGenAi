@@ -23,10 +23,20 @@ public enum SettlementKind
 /// <param name="Name">Its name; empty for a village.</param>
 /// <param name="Kind">How great it is.</param>
 /// <param name="At">Its middle, map units.</param>
-/// <param name="Radius">How far its houses reach, metres.</param>
+/// <param name="Radius">How far its houses reach on average, metres.</param>
 /// <param name="Fields">How far its fields reach, metres.</param>
 /// <param name="Key">What its plan is drawn from.</param>
-public sealed record Settlement(string Name, SettlementKind Kind, Vec2 At, double Radius, double Fields, ulong Key);
+public sealed record Settlement(string Name, SettlementKind Kind, Vec2 At, double Radius, double Fields, ulong Key)
+{
+    /// <summary>How far its houses reach looking this way (a unit vector), metres: no town is round.</summary>
+    public double Reach(Vec2 way)
+    {
+        double Lean(int k) => (((Key >> (8 * k)) & 255) / 127.5) - 1;
+        (double x, double y) = (way.X, way.Y);
+        // An oval and a rounded triangle, each turned some way: cosine and sine of twice and three times the angle.
+        return Radius * (1 + (0.17 * ((Lean(0) * ((x * x) - (y * y))) + (Lean(1) * 2 * x * y))) + (0.08 * ((Lean(2) * ((x * x * x) - (3 * x * y * y))) + (Lean(3) * ((3 * x * x * y) - (y * y * y))))));
+    }
+}
 
 /// <summary>
 /// Where people live (PPL-TERRAIN): towns where the land favours them - on rivers and good harbours, in farmland, on ground that is

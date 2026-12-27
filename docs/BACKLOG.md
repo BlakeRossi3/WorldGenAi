@@ -90,6 +90,7 @@ Look:
 - [x] HYD-012 Falls to their full height — AC: under a tenth of falls show less than half of their drop (it was 32 to 63%); no gap at the foot; foam fades down the river; no shadows hanging over gorges. *Mostly done 2026-12-27 (engine 0.46.1): the first now 3 to 24% by world, so met in two of the five measured; the rest met.*
 - [x] RENDER-034 Seasons — AC: one button; snow where the winter is cold enough, woods that turn and stand bare, a dry season in the tropics, lakes that freeze; summer looks as before; no cost per frame. *Done 2026-12-27.*
 - [x] RENDER-035 Falling snow — AC: close up in winter, only where snow lies, flakes stand in the world as the camera moves. *Done 2026-12-27.*
+- [x] RENDER-036 Houses worth a close look (Blake, 2026-12-27) — AC: chimneys, doors, shopfronts, shade under eaves; fences, gardens, haystacks and stalls; paved streets in towns; nothing drawn that is too small to see. *Done 2026-12-27.*
 - [x] PERF-006 Trees and houses before the ground — AC: same picture, less ground shaded behind it. *Done 2026-12-27: 10 to 13% off a frame close up.*
 - [ ] PERF-007 Cheaper ground close up — AC: seed 1 at `738,492,0.6,62,20` takes a quarter less time a frame; three quarters of it is the ground's shader.
 - [x] WG-041 Towns out of the water, and no false shade — AC: no town's middle under water close up; no level ground in shade without a hill to cast it. *Done 2026-12-27 (engine 0.47.0).*
@@ -126,6 +127,7 @@ Look:
 - [x] ZOOM-004 Ground cover — AC (after CLIM-002): forests as individual trees, grassland, rock, snow, beaches, reef shallows, drawn from biomes at close zoom.
 - [x] ZOOM-005 Settlements and homes — AC: roads, fields, town and village layouts, castles and individual building footprints with realistic roofs at the closest zoom. *Done 2026-12-27 (engine 0.45.0, D-058).*
 - [x] ZOOM-020 Buildings made of what the land offers (Blake, 2026-12-27) — AC: walls and roofs follow the timber, stone, clay, cold and rain around a place; neighbours build alike; churches and town walls of the best there is. *Done 2026-12-27 (engine 0.49.0, D-064).*
+- [x] ZOOM-021 Towns and villages that look grown (Blake, 2026-12-27: "better detail and layout") — AC: no round towns or streets over empty land; main streets lined on both sides, blocks closed by houses with yards behind; a market with stalls; villages of several forms with fenced crofts; no lane through a croft. *Done 2026-12-27 (engine 0.50.0, D-065).*
 
 ### Landforms (Blake, 2026-12-12: mountains, plateaus, volcanoes and reefs must all exist)
 - [x] WG-010 Plateaus and landform classes — AC: `plateau` template op (flat top, steep escarpment); every land cell classed plains / hills / mountains / plateau from elevation and local slope; exported per cell; each archetype yields mountains on every gallery seed and plateaus on some; tests on fixtures.

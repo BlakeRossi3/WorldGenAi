@@ -37,12 +37,13 @@ public sealed partial class Settlements
         foreach (Settlement place in villages.Concat(towns))
         {
             // Whoever lives in a pixel larger than their village still farms their share of it.
-            double fields = Math.Max(place.Fields / Unit, pixel), built = place.Radius / Unit;
+            double fields = Math.Max(place.Fields / Unit, pixel);
             Each(place.At, 1.6 * fields, (n, at) =>
             {
                 double away = Math.Sqrt(at.DistanceSquaredTo(place.At));
+                double built = place.Reach(new Vec2((at.X - place.At.X) / Math.Max(away, 1e-9), (at.Y - place.At.Y) / Math.Max(away, 1e-9))) / Unit;
                 double stray = 1 + (0.5 * _wander.Sample(at.X / 1.6, at.Y / 1.6)) + (0.25 * _wander.Sample(at.X / 0.5, (at.Y / 0.5) + 9)); // good soil runs on here and ends there
-                double share = LandUse.Tilled * Ease(2.2 * (1 - (away * stray / fields))), town = (place.Kind == SettlementKind.Village ? 0.5 : 1) * Ease((1.15 - (away / built)) / 0.25);
+                double share = LandUse.Tilled * Ease(2.2 * (1 - (away * stray / fields))), town = (place.Kind == SettlementKind.Village ? 0.65 : 1) * Ease((1.15 - (away / built)) / 0.25);
                 use[n] = Math.Max(use[n], (float)(town > 0 ? Math.Max(share, (LandUse.Tilled * Ease(3 * town)) + ((1 - LandUse.Tilled) * town)) : share));
             });
         }
@@ -74,7 +75,7 @@ public sealed partial class Settlements
             {
                 roads.AddRange(Lanes(villages, [.. Roads.SelectMany(road => road.Points).Where(at => Near(at, Around * Unit))]));
             }
-            roads.ForEach(Draw);
+            roads.ForEach(road => Draw(z < PlansFrom ? road : villages.Aggregate(road, Entering)));
             if (z >= BuildingsFrom)
             {
                 buildings.AddRange(roads.Where(road => road.Points.Any(at => Near(at, 500))).SelectMany(road => _bridges.GetOrAdd(road, _ => [.. Bridges(road)])));
@@ -97,6 +98,19 @@ public sealed partial class Settlements
         return new LandUse(use, road, [.. buildings.Where(b => b.At.X >= left && b.At.Y >= top && b.At.X < left + size && b.At.Y < top + size)
             .Select(b => b with { At = new Vec2((b.At.X - left) / size, (b.At.Y - top) / size) })]);
 
+        // A lane that meets a village: it comes in along the street whose end is nearest, not through the crofts.
+        Road Entering(Road lane, Settlement village)
+        {
+            bool last = lane.Points[^1] == village.At;
+            if (!last && lane.Points[0] != village.At)
+            {
+                return lane;
+            }
+            List<Vec2> way = FromGate([.. lane.Points], village with { Radius = 1.25 * village.Radius }, last);
+            Vec2 edge = last ? way[^1] : way[0], street = PlanOf(village).Streets.SelectMany(line => new[] { line.Points[0], line.Points[^1] }).MinBy(edge.DistanceSquaredTo);
+            way.Insert(last ? way.Count : 0, street);
+            return new Road([.. way], lane.Width);
+        }
         void Draw(Road line)
         {
             double half = line.Width / 2 / Unit, reach = half + (LandUse.Beyond * pixel);
@@ -152,7 +166,8 @@ public sealed partial class Settlements
             double east = (tile.Elevation[p + 1] - tile.Elevation[p - 1]) * TerrainDetail.MetresPerElevation / (2 * metres), south = (tile.Elevation[p + Side] - tile.Elevation[p - Side]) * TerrainDetail.MetresPerElevation / (2 * metres);
             double level = Ease((0.26 - Math.Sqrt((east * east) + (south * south))) / 0.12), dry = Ease((tile.Hand[n] - 1) / 2), rain = Math.Max(Ease((tile.Rain[n] - 350) / 150), Ease((22 - tile.Hand[n]) / 10));
             double share = tile.Cover[n] == Water.Land ? level * dry * rain : 0;
-            use[n] *= (float)(use[n] > LandUse.Tilled ? Math.Max(share, tile.Cover[n] == Water.Land ? 1 : 0) : share);
+            bool built = use[n] > LandUse.Tilled && tile.Cover[n] == Water.Land && (tile.Elevation[p] - Heightmap.SeaLevel) * TerrainDetail.MetresPerElevation > 1.5;
+            use[n] *= built ? 1 : (float)share;
         }
     }
 }

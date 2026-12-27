@@ -516,7 +516,17 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	shade *= 1.0 + (trees ? 0.08 : 0.22) * (1.0 - 0.7 * g.snow) * (1.0 - 0.8 * g.sand) * grain;
 	// Roads of trodden earth: a line at least a pixel wide, the fainter the wider that is.
 	float road = (1.0 - smoothstep(0.35, 1.0, g.road)) * mix(0.9, 0.4, smoothstep(6.0, 150.0, uPixel)) * (1.0 - 0.5 * built * step(5.0, uPixel)) * (1.0 - 0.6 * g.white);
-	c = mix(c, vec3(0.67, 0.59, 0.46) * (1.0 + 0.15 * mosaic(g.m, 20.0, 54)), road);
+	vec3 way = vec3(0.67, 0.59, 0.46);
+	if (road > 0.0 && built > 0.0 && uPixel < 5.0) {
+		// Streets in a town are cobbled, worn and dirty in places.
+		vec3 paving = vec3(0.62, 0.56, 0.47);
+		if (resolved(0.45) > 0.0) {
+			vec4 cobble = cells(g.m / 0.45);
+			paving *= 1.0 + resolved(0.45) * (0.3 * (cobble.w - 0.5) - 0.35 * smoothstep(0.12, 0.0, cobble.x));
+		}
+		way = mix(way, paving, sm((g.use - 0.92) / 0.05) * (0.75 + 0.25 * sm(0.5 + mosaic(g.m, 25.0, 58))));
+	}
+	c = mix(c, way * (1.0 + 0.15 * mosaic(g.m, 20.0, 54)), road);
 	c = mix(c, SNOW * (1.0 + 0.05 * patchy), g.snow);
 	float iced = smoothstep(-4.0, 4.0, g.ice + 6.0 * mosaic(g.m, 60.0, 87));
 	if (g.ice > -60.0) {

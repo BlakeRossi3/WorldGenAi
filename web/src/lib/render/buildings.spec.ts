@@ -3,6 +3,27 @@ import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
 import { raise } from './buildings.ts';
 
 describe('raise', () => {
+	it('puts fences and gardens last, to be left out from afar', () => {
+		const building = {
+			x: 0,
+			y: 0,
+			way: [1, 0],
+			width: 1,
+			depth: 1,
+			height: 1,
+			look: 0,
+			walls: 0,
+			roof: 0
+		};
+		const flat = new Float32Array(100);
+		const tile = {
+			...{ elevation: flat, shadow: flat, sky: flat, rain: flat },
+			buildings: [8, 0, 11, 9, 1].map((kind) => ({ ...building, kind }))
+		} as unknown as TerrainTile;
+		const raised = raise(tile, 2, 8, 3000, 0, 0);
+		expect([0, 1, 2, 3, 4].map((k) => raised[20 * k + 7])).toEqual([0, 9, 1, 8, 11]);
+	});
+
 	it('stands a building on its ground, its ridge along the longer side', () => {
 		const size = 4;
 		const side = size + 2 * BORDER;

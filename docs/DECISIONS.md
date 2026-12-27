@@ -494,3 +494,9 @@ became 109 in world 5, none in four others).
 Each kind of wall gets a score from the woods within 30 km (the timber of D-015's table), the stone, the cold and the rain; the scores cubed are the shares of the houses, so a place leans towards one kind and neighbours
 build alike, without borders between styles. Stone is quarried in hills, but towns lie in plains, where the yields table and the slopes say the same nearly everywhere; so belts of good stone run under the plains (new stream "stone"),
 as England's limestone does. A building carries its walls and roof in one more byte (14 now). Materials draw from a random stream of their own per settlement, so the plans of towns stay as they were, but for the height of some houses.
+
+## D-065: A town is a set of points along its streets, and a block is what lies nearest to one (2026-12-27)
+Subdividing a street graph into blocks and plots needs robust polygon code. Instead points are set in mirrored pairs along each main street, then in
+rings outwards from the market, and each block is its point's Voronoi cell less half a street: two mirrored points always meet along the street's middle, so
+main streets come out straight and lined on both sides, and every block closes. Houses stand along the edges, and wings, beds and fences fill the
+middle. The outline is an oval bent by the place's key (`Settlement.Reach`, shared by houses, fields and roads), drawn in where the ground is too wet, low or steep.

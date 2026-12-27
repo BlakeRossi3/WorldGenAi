@@ -1139,3 +1139,21 @@ Every town looked the same: limewash, timber and tile. Now a settlement builds w
 colour of a town follows the climate, not its actual houses.
 
 ![Mud and stone, logs, stilts, and a stone capital](devlog/2026-12-27-materials.jpg)
+
+## 2026-12-27 (session 9) — Towns and villages that look grown (engine 0.50.0)
+
+Blake asked for better detail and layout. Towns were round, with a bare round market and short rows of houses at every angle; villages were a cross of two streets with
+loose boxes along them (ZOOM-021, RENDER-036, D-065).
+- **Towns**: main streets run from the gates to a long market with a church at one end, a hall at the other and stalls between; houses line both sides. Cities have a ring street
+  where an older wall would have stood. Blocks are closed by houses, with wings, garden beds and fences behind them; tall and narrow by the market, low and wide by the wall. Some blocks are churchyards.
+  Houses follow the roads out of the gates, thinning out.
+- **Outline**: an oval, bent differently for each town, that stops where the ground is too wet, low or steep. Doncerin (world 3) had a net of empty streets over low wet ground; its wall now runs along the edge of it.
+- **Villages**: one street, two crossing, three meeting, or a green with the church on it. Each house has a fenced croft, often with a barn, a haystack and beds. Lanes come in at the end of a street, no longer through the crofts.
+- **Houses**: chimneys, doors, shops with open fronts (lit at night), bars in the windows, shade under the eaves and under floors that stand out. Streets in towns are cobbled.
+
+**Speed**: a frame takes 101 to 104 ms in the middle of Vatre (world 99; 90 before), 114 to 117 for the whole of Doncerin (104), 103 for a tilted view of Tankidir (world 42; 77), 98 for a
+village (93): software renderer, phone-sized window, which feels every triangle. Chimneys, fences and gardens are left out where they are too small to see.
+
+**Not done**: no quays or mills yet where a town meets water; the gates are towers with a gap, not gatehouses; market squares are flat paving, without a well or a cross.
+
+![Vatre's market (world 99), Paban in the cold north (world 123456), a village around its green (world 3), and Vatre at night](devlog/2026-12-27-layouts.jpg)

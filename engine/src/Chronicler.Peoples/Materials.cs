@@ -61,6 +61,10 @@ public sealed partial class Settlements
             {
                 walls = (Walls)Enumerable.Range(0, Common.Length - 1).TakeWhile(k => (roll -= Common[k]) >= 0).Count();
             }
+            if (kind == BuildingKind.Fence)
+            {
+                return (Stony > 0.5 ? Walls.Stone : Dry ? Walls.Earth : Walls.Timbered, Roof.Flat);
+            }
             return (walls, walls switch
             {
                 Walls.Turf => Roof.Turf,

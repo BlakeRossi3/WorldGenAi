@@ -24,6 +24,14 @@ public enum BuildingKind : byte
     Keep,
     /// <summary>A bridge, its height that of its deck.</summary>
     Bridge,
+    /// <summary>A fence, hedge or garden wall.</summary>
+    Fence,
+    /// <summary>A market stall under an awning.</summary>
+    Stall,
+    /// <summary>A haystack.</summary>
+    Stack,
+    /// <summary>Beds of vegetables.</summary>
+    Garden,
 }
 
 /// <summary>A building.</summary>
@@ -59,7 +67,7 @@ public sealed partial class Settlements
             }
             else
             {
-                double near = place.Radius / Unit * 1.02;
+                double near = place.Radius / Unit * 1.4;
                 plot.Town([.. Roads.SelectMany(road => new[] { road.Points, [.. road.Points.Reverse()] }).Where(way => way[0].DistanceSquaredTo(place.At) < near * near)]);
             }
             return new Plan(plot.Buildings, plot.Streets);
@@ -72,7 +80,6 @@ public sealed partial class Settlements
         private const int Square = 32; // metres
         private readonly Pcg32 _rng = new(place.Key, 3);
         private readonly Pcg32 _made = new(place.Key, 7);
-        private readonly SimplexNoise _noise = new(new Pcg32(place.Key, 5));
         private readonly Dictionary<(int, int), List<(Vec2 At, Vec2 Way, double Width, double Depth)>> _built = [];
         private readonly List<(Vec2 A, Vec2 B, double Half)> _avenues = []; // no house stands on these
 
@@ -82,37 +89,111 @@ public sealed partial class Settlements
 
         public void Village()
         {
-            // The street runs along the slope, bending a little; a larger village has another across it.
+            // The street runs along the slope, bending a little. It may part around a green, or meet others in the middle.
             Site site = detail.SiteAt(place.At.X, place.At.Y, true);
-            Vec2 way = site.Slope > 0.02 ? new Vec2(-site.South / site.Slope, site.East / site.Slope) : Round(_rng.NextDouble());
-            double long_ = place.Radius;
-            if (_rng.Chance(0.75))
+            Vec2 way = site.Slope > 0.02 ? new Vec2(-site.South / site.Slope, site.East / site.Slope) : Round(_rng.NextDouble()), aside = new(-way.Y, way.X);
+            double long_ = place.Radius, form = _rng.NextDouble(), green = form < 0.4 ? _rng.NextDouble(16, 26) : 0;
+            var streets = new List<Vec2[]>();
+            if (green > 0)
             {
-                Church(At(way, _rng.NextDouble(-20, 20), 24), way, 7, 15);
+                foreach (int side in new[] { -1, 1 })
+                {
+                    streets.Add([.. Enumerable.Range(-5, 11).Select(k => At(way, k / 5.0 * long_, side * green * (1 - (k * k / 25.0))))]);
+                }
+                Church(At(way, _rng.NextDouble(-0.3, 0.1) * long_, 0), way, 7, 15);
             }
-            var streets = new List<Vec2[]> { Street(way, long_, -1) };
-            if (long_ > 95)
+            else
             {
-                streets.Add(Street(new Vec2(-way.Y, way.X), 0.75 * long_, _rng.Chance(0.5) ? -1 : 0));
+                streets.Add(Street(way, long_, -1));
+                if (form > 0.8)
+                {
+                    streets.Add(Street(At(way, 0.6, 0.8), 0.8 * long_, 0));
+                    streets.Add(Street(At(way, -0.5, -0.87), 0.8 * long_, 0));
+                }
+                else if (long_ > 95)
+                {
+                    streets.Add(Street(aside, 0.75 * long_, _rng.Chance(0.5) ? -1 : 0));
+                }
             }
             foreach (Vec2[] street in streets)
             {
                 Avenue(street, 4);
             }
-            foreach (Vec2[] street in streets)
+            if (green == 0 && _rng.Chance(0.75))
             {
-                Row(street, 1, false, 0);
-                Row(street, -1, false, 0);
+                Church(At(way, _rng.NextDouble(10, 30), 24), way, 7, 15);
             }
-            // Farms out in the fields.
+            for (int k = 0; k < streets.Count; k++)
+            {
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    if (green == 0 || side == (2 * k) - 1) // nobody builds on the green
+                    {
+                        Crofts(streets[k], side);
+                    }
+                }
+            }
+            // Farms out in the fields: house, barn and stable around a yard.
             for (int k = _rng.NextInt(2, 6); k > 0; k--)
             {
                 (Vec2 out_, double far) = (Round(_rng.NextDouble()), _rng.NextDouble(0.35, 0.8) * place.Fields);
                 (Vec2 farm, Vec2 front) = (new Vec2(out_.X * far, out_.Y * far), Round(_rng.NextDouble()));
                 if (Build(farm, front, 13, 7, 3, BuildingKind.Cottage))
                 {
-                    Build(At(front, 3, 19, farm), new Vec2(-front.Y, front.X), 16, 8, 3.5, BuildingKind.Cottage);
+                    Build(At(front, 13, 14, farm), new Vec2(-front.Y, front.X), 17, 8, 3.5, BuildingKind.Cottage);
+                    Build(At(front, -11, 13, farm), new Vec2(-front.Y, front.X), 10, 6, 2.6, BuildingKind.Cottage);
+                    Build(At(front, 5, 32, farm), front, 5, 5, 3, BuildingKind.Stack);
+                    Fenced(At(front, 1, 12, farm), front, 42, 36);
                 }
+            }
+        }
+
+        // Holdings along one side of a village street: a house, often a barn behind it, and a long fenced croft.
+        private void Crofts(Vec2[] street, int side)
+        {
+            const double Deep = 46; // metres from the street to the back of the crofts
+            for (int k = 1; k < street.Length; k++)
+            {
+                (Vec2 a, Vec2 b) = (street[k - 1], street[k]);
+                double length = Math.Sqrt(a.DistanceSquaredTo(b));
+                var way = new Vec2((b.X - a.X) / length, (b.Y - a.Y) / length);
+                int plots = Math.Max(1, (int)Math.Round(length / _rng.NextDouble(17, 24)));
+                double wide = length / plots;
+                for (int plot = 0; plot < plots; plot++)
+                {
+                    double x = (plot + 0.5) * wide, back = _rng.NextDouble(4, 7);
+                    Vec2 Spot(double along, double off) => At(way, x + along, side * off, a);
+                    bool gable = _rng.Chance(0.35); // its narrow end to the street
+                    double deep = gable ? _rng.NextDouble(10, 13) : 6.5;
+                    if (_rng.Chance(0.12) || !(gable ? Build(Spot(-0.15 * wide, back + (deep / 2)), new Vec2(-way.Y, way.X), deep, 6.5, 2.8, BuildingKind.Cottage)
+                        : Build(Spot(0, back + (deep / 2)), way, Math.Min(wide - 4, _rng.NextDouble(9, 13)), deep, 2.8, BuildingKind.Cottage)))
+                    {
+                        continue;
+                    }
+                    if (_rng.Chance(0.55))
+                    {
+                        Build(Spot(0.22 * wide, back + deep + 9), new Vec2(-way.Y, way.X), _rng.NextDouble(8, 12), 6, 3, BuildingKind.Cottage);
+                    }
+                    if (_rng.Chance(0.3))
+                    {
+                        Build(Spot(-0.25 * wide, back + deep + _rng.NextDouble(10, 18)), way, 4.5, 4.5, 2.6, BuildingKind.Stack);
+                    }
+                    double end = Deep - _rng.NextDouble(0, 5), beds = _rng.NextDouble(8, 15);
+                    Build(Spot(0, end - 2 - (beds / 2)), way, wide - 5, beds, 0.15, BuildingKind.Garden);
+                    Build(Spot(wide / 2, (3 + end) / 2), new Vec2(-way.Y, way.X), end - 3, 0.3, 1.2, BuildingKind.Fence);
+                    Build(Spot(0, end), way, wide - 1, 0.3, 1.2, BuildingKind.Fence);
+                }
+            }
+        }
+
+        // A fence around a rectangle, open towards the front.
+        private void Fenced(Vec2 middle, Vec2 way, double wide, double deep)
+        {
+            Build(At(way, 0, deep / 2, middle), way, wide, 0.3, 1.2, BuildingKind.Fence);
+            foreach (int side in new[] { -1, 1 })
+            {
+                Build(At(way, side * wide / 2, 0, middle), new Vec2(-way.Y, way.X), deep, 0.3, 1.2, BuildingKind.Fence);
+                Build(At(way, side * wide * 0.3, -deep / 2, middle), way, 0.4 * wide, 0.3, 1.2, BuildingKind.Fence);
             }
         }
 
@@ -127,101 +208,244 @@ public sealed partial class Settlements
         {
             double radius = place.Radius;
             bool great = place.Kind != SettlementKind.Town, walled = great || _rng.Chance(0.7);
-            // The market with its church, then the castle on the highest ground by the wall.
-            double market = 16 + (0.05 * radius);
-            Vec2 front = Round(_rng.NextDouble());
-            Streets.Add(Paved([new(-3, 0), new(3, 0)], 2 * market));
-            (double nave, double long_) = place.Kind switch { SettlementKind.Capital => (20, 62), SettlementKind.City => (15, 44), _ => (9, 24) };
-            Church(At(front, 0, market + (0.6 * nave)), front, nave, long_);
-            _avenues.Add((new(-1, 0), new(1, 0), market));
+            Survey();
+            // Roads come in by the gates and run to the market, a little crooked.
+            Vec2[][] outside = [.. roads.Select(road => road.Take(12).Select(at => new Vec2((at.X - place.At.X) * Unit, (at.Y - place.At.Y) * Unit)).ToArray())];
+            List<Vec2> gates = [.. outside.Select(road => new Vec2(road[0].X / Length(road[0]), road[0].Y / Length(road[0]))).Select(way => new Vec2(way.X * Reach(way), way.Y * Reach(way)))];
+            // The market is long, along the greatest road; the church stands at its end.
+            Vec2 along = gates.Count > 0 ? new Vec2(gates[0].X / Length(gates[0]), gates[0].Y / Length(gates[0])) : Round(_rng.NextDouble());
+            (int count, double step, double nave, double long_) = place.Kind switch { SettlementKind.Capital => (4, 58, 20, 62), SettlementKind.City => (3, 52, 15, 44), _ => (2, 42, 9, 24) };
+            for (int k = 0; k < count; k++)
+            {
+                _sites.Add((At(along, (k - ((count - 1) / 2.0)) * step, 0), Market));
+            }
+            Vec2 castle = default;
+            double keep = great ? 34 : 22;
             if (great || _rng.Chance(0.5))
             {
-                Vec2 hill = Enumerable.Range(0, 16).Select(k => Round(k / 16.0)).MaxBy(way => Height(way, 0.86 * Reach(way)));
-                Castle(new Vec2(hill.X * 0.86 * Reach(hill), hill.Y * 0.86 * Reach(hill)), hill, great ? 34 : 22);
+                Vec2 hill = Enumerable.Range(0, 16).Select(k => Round(k / 16.0)).Where(way => gates.TrueForAll(gate => (gate.X * way.X) + (gate.Y * way.Y) < 0.85 * Length(gate)))
+                    .DefaultIfEmpty(along).MaxBy(way => Height(way, 0.8 * Reach(way)));
+                castle = new(hill.X * ((0.98 * Reach(hill)) - (1.4 * keep)), hill.Y * ((0.98 * Reach(hill)) - (1.4 * keep)));
+                _sites.Add((castle, Castled));
             }
-            // Main streets run from the gates to the market, with houses shoulder to shoulder; the road outside has some, too.
-            var gates = new List<Vec2>();
-            foreach (Vec2[] road in roads)
+            Vec2 Stalls(Vec2 towards) => _sites.Where(site => site.Use == Market).MinBy(site => site.At.DistanceSquaredTo(towards)).At;
+            void Radial(Vec2 end, double width)
             {
-                Vec2[] way = [.. road.Take(12).Select(at => new Vec2((at.X - place.At.X) * Unit, (at.Y - place.At.Y) * Unit))];
-                double off = Length(way[0]);
-                Vec2 out_ = new(way[0].X / off, way[0].Y / off);
-                double bend = _rng.NextDouble(-0.15, 0.15) * radius;
-                var gate = new Vec2(out_.X * Reach(out_), out_.Y * Reach(out_));
-                gates.Add(gate);
-                Avenue([new(0, 0), At(out_, 0.5 * radius, bend), gate, way[0]], 7);
-                Avenue(way, 6);
+                double off = Length(end), bend = _rng.NextDouble(-0.12, 0.12) * off;
+                var out_ = new Vec2(end.X / off, end.Y / off);
+                Faced([At(out_, 0.6 * step, 0, Stalls(end)), At(out_, 0.4 * off, bend), At(out_, 0.75 * off, 0.7 * bend), end], width);
             }
-            foreach (Vec2[] way in _streets.ToList())
+            gates.ForEach(gate => Radial(gate, 8));
+            if (great)
             {
-                for (int side = -1; side <= 1; side += 2)
+                // Where the first wall stood, a street runs around the old town.
+                Faced([.. Enumerable.Range(0, 25).Select(k => Round(k / 24.0)).Select(way => At(way, 0.5 * Reach(way), 0))], 6);
+            }
+            // Lesser streets lead where no road does.
+            var ends = gates.ToList();
+            for (int k = place.Kind switch { SettlementKind.Capital => 6, SettlementKind.City => 4, _ => 2 }; k > 0; k--)
+            {
+                double Near(Vec2 way) => ends.Count == 0 ? 0 : ends.Max(end => ((end.X * way.X) + (end.Y * way.Y)) / Length(end));
+                Vec2 free = Enumerable.Range(0, 24).Select(n => Round((n + _rng.NextDouble()) / 24)).MinBy(Near);
+                ends.Add(At(free, Reach(free) - 12, 0));
+                if (castle == default || ends[^1].DistanceSquaredTo(castle) > 4 * keep * keep)
                 {
-                    Row(way, side, true, way.Length > 4 ? 1 / (1.1 * radius) : 0);
+                    Radial(ends[^1], 5);
                 }
             }
-            Blocks(radius);
+            for (int k = 0; k < outside.Length; k++)
+            {
+                Vec2[] road = [gates[k], .. outside[k]];
+                Avenue(road, 6);
+                Suburb(road, -1);
+                Suburb(road, 1);
+            }
+            // The rest fills up outwards from the market, in blocks that grow larger.
+            for (double ring = 30; ring < 1.4 * radius; ring += 30)
+            {
+                double turn = _rng.NextDouble(), size = _rng.NextDouble(42, 58) + (14 * ring / radius);
+                for (int k = 0, around = (int)(6.28 * ring / 22); k < around; k++)
+                {
+                    Vec2 way = Round(turn + ((k + _rng.NextDouble(-0.3, 0.3)) / around)), at = At(way, ring + _rng.NextDouble(-8, 8), 0);
+                    if (Inside(at, 16) && Room(at, size))
+                    {
+                        _sites.Add((at, _rng.Chance(great ? 0.05 : 0.02) ? Churchyard : 0));
+                    }
+                }
+            }
+            if (castle != default)
+            {
+                Castle(castle, new Vec2(castle.X / Length(castle), castle.Y / Length(castle)), keep);
+            }
+            Church(At(along, ((count - 1) * step / 2) - (0.25 * long_), 0), along, nave, long_);
+            for (int k = 0; k < _sites.Count; k++)
+            {
+                Block(k);
+            }
+            // Stalls in rows, and the hall where the market is held.
+            Vec2 other = At(along, -((count - 1) * step / 2) - 4, 0);
+            Build(other, along, 9 + (3 * count), 9, 5.5, BuildingKind.House);
+            for (int k = 0; k < 16 * count; k++)
+            {
+                if (_rng.Chance(0.7))
+                {
+                    Build(At(along, 14 + (k / 4 * 5.5), ((k % 4) - 1.5) * 7.5, other), along, 3.4, 2.6, 2.1, BuildingKind.Stall);
+                }
+            }
             if (walled)
             {
                 Ring(gates, great ? 9 : 7);
             }
         }
 
-        // Streets between blocks of houses, as they grow without a plan: cells around points in rough rings about the market,
-        // longer around it than towards it. Each block has houses along its streets and yards behind them.
-        private void Blocks(double radius)
+        private const int Main = 1, Market = 2, Castled = 3, Churchyard = 4; // what blocks are for; 0: houses
+        private readonly List<(Vec2 At, int Use)> _sites = []; // the middles of the blocks
+
+        // A street with houses facing each other: each block along it has its mirror image on the other side.
+        private void Faced(Vec2[] way, double width)
         {
-            const double Deep = 46, Long = 76; // metres
-            var middles = new List<Vec2>();
-            for (double ring = 0.05 * radius; ring < 1.1 * radius; ring += Deep)
+            Avenue(way, width);
+            double x = 12;
+            for (int k = 1; k < way.Length; k++)
             {
-                int count = Math.Max(1, (int)Math.Round(6.2832 * ring / Long));
-                double turn = _rng.NextDouble();
-                for (int k = 0; k < count; k++)
+                double length = Math.Sqrt(way[k - 1].DistanceSquaredTo(way[k]));
+                var on = new Vec2((way[k].X - way[k - 1].X) / length, (way[k].Y - way[k - 1].Y) / length);
+                for (; x < length; x += _rng.NextDouble(56, 74))
                 {
-                    Vec2 way = Round(((k + _rng.NextDouble(-0.17, 0.17)) / count) + turn);
-                    double far = (ring + _rng.NextDouble(-7, 7)) * Reach(way) / radius;
-                    var at = new Vec2(far * way.X, far * way.Y);
-                    if (Inside(at, 14))
+                    (Vec2 left, Vec2 right) = (At(on, x, 27, way[k - 1]), At(on, x, -27, way[k - 1]));
+                    if (Room(left, 42) && Room(right, 42) && Inside(left, 16) && Inside(right, 16))
                     {
-                        middles.Add(at);
+                        _sites.AddRange([(left, Main), (right, Main)]);
+                    }
+                }
+                x -= length;
+            }
+        }
+
+        private bool Room(Vec2 at, double apart) => _sites.TrueForAll(site => site.At.DistanceSquaredTo(at) > (site.Use == Castled ? 8100 : apart * apart));
+
+        // The block around a site: all that lies nearer to it than to any other, less half the street between them.
+        private void Block(int k)
+        {
+            (Vec2 middle, int use) = _sites[k];
+            var edges = new List<(Vec2 From, double Half)>(); // corners from the middle, and half the street along the edge that starts there
+            foreach ((int x, int y) in new[] { (-1, -1), (1, -1), (1, 1), (-1, 1) })
+            {
+                edges.Add((new Vec2(90 * x, 90 * y), 0));
+            }
+            double off = Length(middle);
+            for (int n = 0; n < _edge.Length; n++)
+            {
+                (Vec2 a, Vec2 b) = (_edge[n], _edge[(n + 1) % _edge.Length]);
+                double length = Math.Sqrt(a.DistanceSquaredTo(b));
+                if (length > 1 && Away(middle, a, b) < 100)
+                {
+                    var out_ = new Vec2((b.Y - a.Y) / length, (a.X - b.X) / length);
+                    Clip(edges, out_, ((a.X - middle.X) * out_.X) + ((a.Y - middle.Y) * out_.Y) - 7, 2); // a lane runs along the wall
+                }
+            }
+            foreach ((Vec2 at, int other) in _sites)
+            {
+                double apart = Math.Sqrt(at.DistanceSquaredTo(middle));
+                if (apart is > 0 and < 180)
+                {
+                    double half = use == Market && other == Market ? 0 : use == Main && other == Main && apart < 55 ? 3.9 : 1.6 + (0.9 * ((int)apart % 2)); // 55: across a main street
+                    Clip(edges, new Vec2((at.X - middle.X) / apart, (at.Y - middle.Y) / apart), (apart / 2) - half, half);
+                }
+            }
+            if (use == Market)
+            {
+                for (double share = 0.94; share > 0; share -= 0.12)
+                {
+                    Streets.Add(Paved([.. edges.Append(edges[0]).Select(edge => new Vec2(middle.X + (share * edge.From.X), middle.Y + (share * edge.From.Y)))], 8));
+                }
+            }
+            if (use is Market or Castled || edges.Count < 3)
+            {
+                return;
+            }
+            double outer = Math.Min(1, off / place.Radius);
+            var lanes = new List<Road>();
+            var fronts = new List<(Building House, Vec2 At, Vec2 Inward, double Room)>();
+            for (int e = 0; e < edges.Count; e++)
+            {
+                ((Vec2 from, double half), Vec2 to) = (edges[e], edges[(e + 1) % edges.Count].From);
+                double length = Math.Sqrt(from.DistanceSquaredTo(to));
+                if (length < 1)
+                {
+                    continue;
+                }
+                Vec2 way = new((to.X - from.X) / length, (to.Y - from.Y) / length), inward = new(-way.Y, way.X), a = new(middle.X + from.X, middle.Y + from.Y);
+                double room = -((from.X * inward.X) + (from.Y * inward.Y)); // from the street to the middle
+                lanes.Add(Paved([At(way, -half, -half, a), At(way, length + half, -half, a)], 2 * half)); // twice, once from each side: no harm
+                if (use == Churchyard)
+                {
+                    Build(At(way, length / 2, 0.5, a), way, length - 5, 0.5, 1.5, BuildingKind.Fence);
+                    continue;
+                }
+                for (double x = 0.2; x < length - 4.5;)
+                {
+                    // Narrow and tall by the market, low and wide by the wall.
+                    double wide = Math.Min(_rng.NextDouble(5, 8) + (3 * outer), length - x), deep = Math.Min(_rng.NextDouble(8.5, 12), room - 2), high = _rng.NextDouble(3.4, 5.6) + (3.4 * (use == Main ? 1 : _rng.NextDouble()) * (1 - outer));
+                    bool empty = _rng.NextDouble() < (0.45 * outer * outer * outer) + 0.03;
+                    Vec2 at = At(way, x + (wide / 2), deep / 2, a);
+                    if (deep > 4.5 && !empty && Build(at, way, wide - 0.1, deep, high, BuildingKind.House))
+                    {
+                        fronts.Add((Buildings[^1], at, inward, room));
+                        x += wide;
+                    }
+                    else
+                    {
+                        x += empty ? wide : 1;
                     }
                 }
             }
-            Vec2[] around = [.. Enumerable.Range(0, 24).Select(k => Round(k / 24.0)).Select(way => new Vec2(way.X * (Reach(way) + 30), way.Y * (Reach(way) + 30)))];
-            DualMesh mesh = DualMeshBuilder.Build(around, middles);
-            var corners = new List<int>();
-            for (int r = mesh.BoundaryRegionCount; r < mesh.SolidRegionCount; r++)
+            if (fronts.Count > 0 || use == Churchyard)
             {
-                corners.Clear();
-                mesh.TrianglesAroundRegion(r, corners);
-                Vec2 middle = mesh.RegionPosition(r);
-                for (int k = 0; k < corners.Count; k++)
+                Streets.AddRange(lanes);
+            }
+            if (use == Churchyard)
+            {
+                Church(middle, Round(_rng.NextDouble()), 8, 19);
+            }
+            // Behind the houses their wings, then sheds, and fences between the yards.
+            foreach ((Building house, Vec2 at, Vec2 inward, double room) in fronts)
+            {
+                double left = room - house.Depth - 1, wing = Math.Min(left, _rng.NextDouble(5, 9)), narrow = _rng.NextDouble(0.5, 0.66) * house.Width;
+                if (left > 5 && _rng.NextDouble() < 0.75 - (0.35 * outer))
                 {
-                    Vec2 a = mesh.TrianglePosition(corners[k]), b = mesh.TrianglePosition(corners[(k + 1) % corners.Count]);
-                    double length = Math.Sqrt(a.DistanceSquaredTo(b));
-                    if (length < 6)
-                    {
-                        continue;
-                    }
-                    Vec2 way = new((b.X - a.X) / length, (b.Y - a.Y) / length), inward = new(-way.Y, way.X);
-                    double deep = ((middle.X - a.X) * inward.X) + ((middle.Y - a.Y) * inward.Y);
-                    (inward, deep) = deep < 0 ? (new Vec2(-inward.X, -inward.Y), -deep) : (inward, deep);
-                    if (Inside(a, 6) && Inside(b, 6) && Dry(a) && Dry(b) && Dry(new Vec2((a.X + b.X) / 2, (a.Y + b.Y) / 2)))
-                    {
-                        Streets.Add(Paved([a, b], 3.6)); // twice, once from each side: no harm
-                    }
-                    double x = 9;
-                    while (x < length - 4)
-                    {
-                        double wide = _rng.NextDouble(5.5, 10), depth = Math.Min(_rng.NextDouble(8, 12.5), (0.95 * deep) - 2.5);
-                        var at = new Vec2(a.X + ((x + (wide / 2)) * way.X) + ((2.3 + (depth / 2)) * inward.X), a.Y + ((x + (wide / 2)) * way.Y) + ((2.3 + (depth / 2)) * inward.Y));
-                        double out_ = Length(at) / radius;
-                        if (depth > 4 && Inside(at, 9) && _rng.NextDouble() > (0.35 * out_ * out_) + 0.03)
-                        {
-                            Build(at, way, wide - 0.2, depth, _rng.NextDouble(4, 6) + (3.5 * _rng.NextDouble() * (1 - out_)), BuildingKind.House);
-                        }
-                        x += wide;
-                    }
+                    Build(At(inward, (house.Depth + wing) / 2, (_rng.Chance(0.5) ? 0.5 : -0.5) * (house.Width - narrow), at), inward, wing, narrow - 0.2, 0.72 * house.Height, BuildingKind.House, like: house);
+                }
+                if (left > 9 && _rng.Chance(0.6))
+                {
+                    double beds = Math.Min(0.4 * left, 9);
+                    Build(At(inward, (house.Depth / 2) + (0.72 * left) - (beds / 2), 0, at), inward, beds, house.Width - 1.5, 0.15, BuildingKind.Garden);
+                }
+                if (left > 6 && _rng.Chance(0.6))
+                {
+                    Build(At(inward, (house.Depth + (0.8 * left)) / 2, house.Width / 2, at), inward, (0.8 * left) - 1, 0.25, 1.6, BuildingKind.Fence);
+                }
+            }
+        }
+
+        // Cuts off what lies further than `off` along `way`; the new edge has a street of twice `half` along it.
+        private static void Clip(List<(Vec2 From, double Half)> edges, Vec2 way, double off, double half)
+        {
+            double Over((Vec2 From, double Half) edge) => (edge.From.X * way.X) + (edge.From.Y * way.Y) - off;
+            (Vec2, double)[] old = [.. edges];
+            edges.Clear();
+            for (int k = 0; k < old.Length; k++)
+            {
+                ((Vec2 From, double Half) a, (Vec2 From, double Half) b) = (old[k], old[(k + 1) % old.Length]);
+                (double here, double there) = (Over(a), Over(b));
+                if (here <= 0)
+                {
+                    edges.Add(a);
+                }
+                if (here <= 0 != there <= 0)
+                {
+                    double t = here / (here - there);
+                    edges.Add((new Vec2(a.From.X + (t * (b.From.X - a.From.X)), a.From.Y + (t * (b.From.Y - a.From.Y))), here <= 0 ? half : a.Half));
                 }
             }
         }
@@ -283,11 +507,8 @@ public sealed partial class Settlements
             }
         }
 
-        private readonly List<Vec2[]> _streets = [];
-
         private void Avenue(Vec2[] way, double width)
         {
-            _streets.Add(way);
             Streets.Add(Paved(way, width));
             for (int k = 1; k < way.Length; k++)
             {
@@ -297,60 +518,54 @@ public sealed partial class Settlements
 
         private Road Paved(Vec2[] way, double width) => new([.. way.Select(Map)], width);
 
-        // Houses along one side of a street: in town shoulder to shoulder, in a village each in its yard, some with a barn
-        // behind. `thin`: how quickly they thin out along it, per metre.
-        private void Row(Vec2[] street, int side, bool town, double thin)
+        // Houses along the road before the gate, thinning out along it.
+        private void Suburb(Vec2[] road, int side)
         {
             double gone = 0;
-            for (int k = 1; k < street.Length; k++)
+            for (int k = 1; k < road.Length; k++)
             {
-                (Vec2 a, Vec2 b) = (street[k - 1], street[k]);
+                (Vec2 a, Vec2 b) = (road[k - 1], road[k]);
                 double length = Math.Sqrt(a.DistanceSquaredTo(b));
                 var way = new Vec2((b.X - a.X) / length, (b.Y - a.Y) / length);
-                for (double x = _rng.NextDouble(2, 5); x < length - 5;)
+                for (double x = 2; x < length - 5;)
                 {
-                    bool gable = !town && _rng.Chance(0.3); // its narrow end to the street
-                    double wide = town ? _rng.NextDouble(5.5, 9.5) : gable ? 6.5 : _rng.NextDouble(9, 14), deep = town ? _rng.NextDouble(9, 13) : gable ? _rng.NextDouble(9, 13) : 6.5;
-                    double back = town ? 4.2 : _rng.NextDouble(5, 9);
-                    if (_rng.NextDouble() > ((gone + x) * thin) + (town ? 0.02 : 0.12))
+                    double wide = _rng.NextDouble(6.5, 11), deep = _rng.NextDouble(7, 9);
+                    if (gone + x > 14 && _rng.NextDouble() > (gone + x) / (0.8 * place.Radius))
                     {
-                        Vec2 at = At(way, x + (wide / 2), side * (back + (deep / 2)), a);
-                        bool built = gable ? Build(at, new Vec2(-way.Y, way.X), deep, wide, 2.8, BuildingKind.Cottage)
-                            : Build(at, way, wide, deep, town ? _rng.NextDouble(4.5, 8.5) : 2.8, town ? BuildingKind.House : BuildingKind.Cottage);
-                        if (built && !town && _rng.Chance(0.35))
+                        Build(At(way, x + (wide / 2), side * (4.2 + (deep / 2)), a), way, wide, deep, _rng.NextDouble(2.8, 4.5), BuildingKind.House);
+                        if (_rng.Chance(0.5))
                         {
-                            Build(At(way, x + (wide / 2) + 3, side * (back + deep + 13), a), way, _rng.NextDouble(8, 14), 7, 3.2, BuildingKind.Cottage);
+                            Build(At(way, x + wide + 0.6, side * (6 + deep + 8), a), new Vec2(-way.Y, way.X), 18, 0.3, 1.2, BuildingKind.Fence);
                         }
                     }
-                    x += wide + (town ? thin > 0 ? _rng.NextDouble(0, 9) : 0.3 : _rng.NextDouble(5, 16));
+                    x += wide + _rng.NextDouble(0.5, 8);
                 }
                 gone += length;
             }
         }
 
-        // Puts up a building where there is room on dry ground that is not too steep; `crowded`: whatever stands there.
-        private bool Build(Vec2 at, Vec2 way, double wide, double deep, double high, BuildingKind kind, bool crowded = false)
+        // Puts up a building where there is room on dry ground that is not too steep; `crowded`: whatever stands there; `like`: of the
+        // same make as this one.
+        private bool Build(Vec2 at, Vec2 way, double wide, double deep, double high, BuildingKind kind, bool crowded = false, Building? like = null)
         {
             double half = Math.Min(wide, deep) / 2;
             if (!crowded && (_avenues.Exists(street => Away(at, street.A, street.B) < street.Half + half) || Around(at).Any(other => Overlap(at, way, wide, deep, other))))
             {
                 return false;
             }
-            Vec2 map = Map(at);
-            Site site = detail.SiteAt(map.X, map.Y, true);
-            if (!site.Dry || site.Bank < 4 + half || site.Metres < 1.5 || site.Slope > 0.45)
+            if (!Buildable(at, half, out Vec2 map))
             {
                 return false;
             }
             (int, int) square = ((int)Math.Floor(at.X / Square), (int)Math.Floor(at.Y / Square));
             (_built.TryGetValue(square, out var there) ? there : _built[square] = []).Add((at, way, wide, deep));
-            (Walls walls, Roof roof) = materials.Next(_made, kind);
+            (Walls walls, Roof roof) = like is { } whole ? (whole.Walls, whole.Roof) : materials.Next(_made, kind);
             if (kind is BuildingKind.Cottage or BuildingKind.House)
             {
                 // How high each can be built, and is worth heating; stilts lift it.
                 high = walls switch { Walls.Turf => 2.1, Walls.Log => Math.Min(high, 5.4), Walls.Earth => Math.Min(high, 6.2), Walls.Reed => Math.Min(high, 4.2) + 1.1, _ => high };
             }
-            Buildings.Add(new Building(map, way, wide, deep, high, kind, (byte)_rng.NextInt(256), walls, roof));
+            Buildings.Add(new Building(map, way, wide, deep, high, kind, like?.Look ?? (byte)_rng.NextInt(256), walls, roof));
             return true;
         }
 
@@ -379,19 +594,59 @@ public sealed partial class Settlements
                 && !Apart(other.Way, other.Width, (along * wide) + (across * deep)) && !Apart(new Vec2(-other.Way.Y, other.Way.X), other.Depth, (across * wide) + (along * deep));
         }
 
-        // How far the wall stands from the middle, looking this way.
-        private double Reach(Vec2 way) => place.Radius * (1 + (0.15 * _noise.Sample(1.1 * way.X, 1.1 * way.Y)));
+        // How far the town reaches looking this way: to its outline, or as far as there is good ground.
+        private double Reach(Vec2 way)
+        {
+            (double x, double y, int quarter) = (way.X > 0, way.Y > 0) switch { (true, true) => (way.X, way.Y, 0), (false, true) => (way.Y, -way.X, 1), (false, false) => (-way.X, -way.Y, 2), _ => (-way.Y, way.X, 3) };
+            double at = (quarter + (y / (1 + x))) * (_edge.Length / 4);
+            (int k, double t) = ((int)at, at - (int)at);
+            return ((1 - t) * _far[k % _far.Length]) + (t * _far[(k + 1) % _far.Length]);
+        }
+
+        // Walks out from the market in every direction until the ground gets too wet, low or steep to build on.
+        private void Survey()
+        {
+            Vec2 Way(int k)
+            {
+                double s = k % 12 / 12.0, x = (1 - (s * s)) / (1 + (s * s)), y = 2 * s / (1 + (s * s));
+                return (k / 12) switch { 0 => new(x, y), 1 => new(-y, x), 2 => new(-x, -y), _ => new(y, -x) };
+            }
+            for (int k = 0; k < _far.Length; k++)
+            {
+                (Vec2 way, double good) = (Way(k), 60);
+                double most = place.Reach(way);
+                for (double far = 60; far <= most && far - good < 110; far += 12) // but over a river
+                {
+                    good = Buildable(At(way, far, 0), 1, out _) ? far : good;
+                }
+                _far[k] = most - good < 24 ? most : good;
+            }
+            for (int k = 0; k < 4 * _far.Length; k++) // no spikes
+            {
+                int n = k % _far.Length;
+                _far[n] = Math.Min(_far[n], ((_far[(n + 1) % _far.Length] + _far[(n + _far.Length - 1) % _far.Length]) / 2) + (0.03 * place.Radius));
+            }
+            for (int k = 0; k < _edge.Length; k++)
+            {
+                _edge[k] = At(Way(k), _far[k], 0);
+            }
+        }
+
+        private readonly double[] _far = new double[48]; // how far the town reaches, by direction, and the points there
+        private readonly Vec2[] _edge = new Vec2[48];
+
+        // Whether a building with this much ground around its middle can stand there.
+        private bool Buildable(Vec2 at, double half, out Vec2 map)
+        {
+            map = Map(at);
+            Site site = detail.SiteAt(map.X, map.Y, true);
+            return site.Dry && site.Bank >= 4 + half && site.Metres >= 1.5 && site.Slope <= 0.45;
+        }
 
         private bool Inside(Vec2 at, double margin)
         {
             double far = Math.Max(Length(at), 1e-6);
             return far < Reach(new Vec2(at.X / far, at.Y / far)) - margin;
-        }
-
-        private bool Dry(Vec2 at)
-        {
-            Vec2 map = Map(at);
-            return detail.SiteAt(map.X, map.Y, true).Dry;
         }
 
         private double Height(Vec2 way, double far)

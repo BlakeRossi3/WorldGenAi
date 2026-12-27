@@ -15,13 +15,16 @@ import { stoneLibrary } from './rock.ts';
 
 /*
  * Houses, churches, walls, castles and bridges (ZOOM-005, D-058): one instance a building, all of one shape: four walls under
- * a roof whose ridge runs along the longer side. Towers' ridges shrink to a point, and walls' and keeps' roofs are flat.
+ * a roof whose ridge runs along the longer side, and a chimney. Towers' ridges shrink to a point, and walls' and keeps' roofs are flat.
  * The engine says what the walls and roofs are made of (ZOOM-020); it is drawn from where on them a pixel lies. A second pass casts the building's
  * shadow to the south-east, as trees' are (trees.ts).
  */
 
 /** Floats a building in raise's output. */
 const STRIDE = 20;
+
+/** Whether a building is a fence or a garden: these come last in raise's output, as they are too slight to see from afar. */
+const inYard = (kind: number) => kind === 8 || kind === 11;
 
 /**
  * A tile's buildings as the shaders take them, STRIDE floats each: x, y (metres from the tile's corner), the way the longer
@@ -45,31 +48,36 @@ export function raise(
 		const at = (corner: number) => (corner + (size * pixel) / 2) / wave + i * 7.3;
 		region += strength * (noise(at(east), at(south), 200 + i) - 0.5);
 	}
-	buildings.forEach(({ x, y, way: [e, s], width, depth, height, kind, look, walls, roof }, k) => {
-		const [i, j] = [Math.floor(x * size), Math.floor(y * size)];
-		const p = j * size + i;
-		const t = temperature(line, at(i, j));
-		out.set(
-			[
-				...[x * size * pixel, y * size * pixel],
-				...(width >= depth ? [e, s, width, depth] : [-s, e, depth, width]),
-				...[height, kind, look / 255, at(i, j)],
-				(at(i + 1, j) - at(i - 1, j)) / (2 * pixel),
-				(at(i, j + 1) - at(i, j - 1)) / (2 * pixel),
-				...[1 - shadow[p] / 255, sky[p] / 255],
-				...[t, swing(line, 16 * rain[p]), walls, roof, region],
-				Math.min(Math.max(4 * (0.95 - (16 * rain[p]) / dryLimit(t)), 0), 1)
-			],
-			k * STRIDE
-		);
-	});
+	const [homes, yards] = [false, true].map((yard) =>
+		buildings.filter(({ kind }) => inYard(kind) === yard)
+	);
+	[...homes, ...yards].forEach(
+		({ x, y, way: [e, s], width, depth, height, kind, look, walls, roof }, k) => {
+			const [i, j] = [Math.floor(x * size), Math.floor(y * size)];
+			const p = j * size + i;
+			const t = temperature(line, at(i, j));
+			out.set(
+				[
+					...[x * size * pixel, y * size * pixel],
+					...(width >= depth ? [e, s, width, depth] : [-s, e, depth, width]),
+					...[height, kind, look / 255, at(i, j)],
+					(at(i + 1, j) - at(i - 1, j)) / (2 * pixel),
+					(at(i, j + 1) - at(i, j - 1)) / (2 * pixel),
+					...[1 - shadow[p] / 255, sky[p] / 255],
+					...[t, swing(line, 16 * rain[p]), walls, roof, region],
+					Math.min(Math.max(4 * (0.95 - (16 * rain[p]) / dryLimit(t)), 0), 1)
+				],
+				k * STRIDE
+			);
+		}
+	);
 	return out;
 }
 
 const vertexHead = /* glsl */ `
 precision highp float;
 precision highp int;
-in vec3 aPosition; // along the longer side and across it, -1 to 1; 0 at the foot of the walls, 1 at the eaves, 2 on the ridge
+in vec3 aPosition; // along the longer side and across it, -1 to 1; 0 at the foot of the walls, 1 at the eaves, 2 on the ridge; 3 and 4 the foot and top of a chimney
 in vec3 aNormal;   // along, across, up; z 1 on a roof
 in vec4 aPlace;    // x, y (metres from the tile's corner), the way of the longer side
 in vec4 aSize;     // length, breadth, height (m), kind
@@ -83,6 +91,7 @@ ${placeLibrary}
 // rain, turf flat enough to stay; tiles lie flatter in the south.
 vec2 roof(int kind) {
 	int made = int(aMade.y + 0.5);
+	if (kind == 9 || kind == 10) return kind == 9 ? vec2(0.3 * aSize.y, 1.0) : vec2(0.75 * aSize.y, 0.0);
 	if (made == 5 || kind == 4 || kind > 5) return vec2(0.0, 1.0);
 	if (kind == 3 || kind == 5) return vec2((kind == 3 ? 2.4 : 0.8) * aSize.y, 0.0);
 	float pitch = made == 0 ? (aMade.x > 5.5 ? 0.8 : 0.6) : made == 1 ? mix(0.68, 0.32, smoothstep(10.0, 17.0, aLight.z)) : made == 2 ? 0.6 : made == 3 ? 0.78 : 0.36;
@@ -105,21 +114,33 @@ void main() {
 	vec3 at = vec3(aPosition.xy * half_, aPosition.z < 0.5 ? -3.5 : aSize.z);
 	vec3 n = aNormal;
 	vRoof = aNormal.z;
-	if (aPosition.z > 1.5) {
+	bool chimney = aPosition.z > 2.5;
+	if (chimney) {
+		// On the ridge of most warm houses, at one end or the other.
+		float own = fract(aGround.x * 57.3);
+		at = vec3(0.4 * aPosition.xy + vec2((own - 0.5) * 1.5 * half_.x, 0.0), aSize.z + (aPosition.z > 3.5 ? top.x + 0.9 : 0.5 * top.x));
+		if (kind > 1 || top.x == 0.0 || aMade.x > 4.5 || fract(own * 7.7) < 0.25) at = vec3(0.0);
+	} else if (aPosition.z > 1.5) {
 		if (vRoof > 0.5) at = vec3(aPosition.x * (top.y * half_.x + (top.y < 1.0 || top.x == 0.0 ? 0.0 : 0.35)), 0.0, aSize.z + top.x);
 		else at.z += top.y < 1.0 ? 0.0 : top.x; // the gable
 	}
 	else if (vRoof > 0.5) at += vec3(0.35 * aPosition.xy, -0.35 * top.x / half_.y) * step(0.01, top.x); // the eaves stand out
-	if (vRoof > 0.5) n = normalize(vec3(n.xy * max(top.x, 1e-3), n.x != 0.0 ? half_.x * (1.0 - top.y) + 1e-4 : half_.y));
+	if (vRoof > 0.5 && !chimney) n = normalize(vec3(n.xy * max(top.x, 1e-3), n.x != 0.0 ? half_.x * (1.0 - top.y) + 1e-4 : half_.y));
 	vSize = vec4(aNormal.x != 0.0 ? aSize.y : aSize.x, aSize.z, aSize.w, aGround.x);
 	vFace = vec2(aNormal.x != 0.0 ? at.y : at.x, at.z);
-	if (vRoof > 0.5 && top.x == 0.0) { vSize.xy = aSize.xy; vFace = at.xy; }
+	if (vRoof > 0.5) {
+		if (top.x == 0.0) { vSize.xy = aSize.xy; vFace = at.xy; }
+		else vSize.x = aSize.z + top.x; // height of the ridge
+	}
+	if (chimney) vSize.z = 12.0;
 	vMade = aMade;
 	vNormal = vec3(n.x * along + n.y * across, n.z);
 	vLight = aLight.xy;
 	vSnow = snowed(aLight.z - uSeason.x * aLight.w, 1000.0);
 	if (aNormal.x * vRoof != 0.0 && top.y == 1.0) at = vec3(0.0); // no hipped end over a gable
-	gl_Position = place(uCorner + aPlace.xy + at.x * along + at.y * across, aGround.y + uGrown * at.z / uLift);
+	vec2 off = at.x * along + at.y * across;
+	float ground = aGround.y + (kind == 8 || kind == 11 ? dot(aGround.zw, off) : 0.0); // fences and gardens lie along a slope
+	gl_Position = place(uCorner + aPlace.xy + off, ground + uGrown * at.z / uLift);
 }
 `;
 
@@ -155,7 +176,22 @@ void main() {
 	float look = vSize.w, own = hash(look), pixel = vMpp;
 	vec3 c, stone = mix(countryStone(vMade.z, vMade.w), vec3(0.72, 0.68, 0.6), 0.35), earth = mix(vec3(0.63, 0.53, 0.4), vec3(0.72, 0.52, 0.36), vMade.w);
 	float sky = 1.0;
-	if (vRoof > 0.5) {
+	if (kind == 12) c = (walls == 2 ? 0.85 * stone : vec3(0.5, 0.31, 0.24)) * (1.0 - 0.15 * lines(vFace.y, 0.3, 0.06, pixel)); // a chimney
+	else if (kind == 8) {
+		// Dry stone, mud, or pales on rails.
+		c = walls == 2 ? stone * courses(vFace, 0.22, 0.4, 0.05, pixel) : walls == 4 ? earth : mix(vec3(0.44, 0.35, 0.25), vec3(0.5, 0.46, 0.4), own);
+		if (walls == 0 && vRoof < 0.5 && pixel < 0.12 && lines(vFace.x, 0.22, 0.13, pixel) + lines(vFace.y + 0.1, 0.55, 0.09, pixel) < 0.5) discard;
+	} else if (kind == 9) {
+		// An awning in stripes over a counter.
+		vec3 dye = own < 0.35 ? vec3(0.62, 0.2, 0.16) : own < 0.6 ? vec3(0.22, 0.34, 0.48) : own < 0.8 ? vec3(0.66, 0.5, 0.2) : vec3(0.3, 0.42, 0.26);
+		c = vRoof > 0.5 ? mix(vec3(0.82, 0.77, 0.66), dye, lines(vFace.x, 0.8, 0.4, pixel)) : vec3(0.42, 0.32, 0.22);
+		if (vRoof < 0.5 && vFace.y > 0.9 && abs(vFace.x) < 0.5 * vSize.x - 0.12) discard;
+	} else if (kind == 10) c = mix(vec3(0.72, 0.6, 0.34), vec3(0.58, 0.5, 0.32), own) * (0.9 + 0.2 * hash(floor(vFace.x / 0.3) + 5.0 * floor(vFace.y / 0.25)));
+	else if (kind == 11) {
+		// Beds of greens in rows, each of its own kind.
+		float bed = floor(vFace.x / 3.0), row = smoothstep(0.55, 0.3, abs(fract(vFace.x / 0.75) - 0.5) + 0.25 * (hash(floor(vFace.y / 0.4) + 7.0 * floor(vFace.x / 0.75)) - 0.5));
+		c = mix(vec3(0.36, 0.28, 0.2), mix(vec3(0.24, 0.38, 0.15), vec3(0.45, 0.48, 0.22), hash(bed + look)), mix(0.55, row, smoothstep(0.4, 0.15, pixel)));
+	} else if (vRoof > 0.5) {
 		bool level = vNormal.z > 0.99;
 		if (level) {
 			// Trodden mud or flagstones behind a parapet, with a hatch to climb out of.
@@ -176,6 +212,7 @@ void main() {
 			float apart = roof == 0 ? 0.7 : roof == 4 ? 1.1 : 0.3;
 			c *= 1.0 - (roof == 4 ? 0.05 : roof == 0 ? 0.12 : 0.2) * lines(vFace.y, apart, 0.1, pixel);
 			c *= 0.92 + 0.16 * hash(floor(vFace.x / 0.9) + 7.0 * floor(vFace.y / 0.4)) * smoothstep(0.5, 0.2, pixel) + 0.08 * smoothstep(0.2, 0.5, pixel);
+			c *= 1.0 - 0.18 * smoothstep(0.3 + pixel, 0.3, vSize.x - vFace.y) + 0.12 * smoothstep(1.4, 0.4, vSize.x - vFace.y); // the ridge, bleached beside its cap
 		}
 	} else {
 		bool home = kind < 2;
@@ -216,10 +253,23 @@ void main() {
 			float window = step(kind == 0 ? 0.7 : 0.45, hash(floor(cell.x) * 3.1 + floor(cell.y) * 5.7 + look * 40.0)) * step((floor(cell.y) + 0.9) * storey, vSize.y) * step(foot, up); // none in half a storey
 			float seen = smoothstep(1.2, 0.5, pixel);
 			if (walls == 2 || walls == 3) c = mix(c, vec3(0.74, 0.7, 0.62), 0.6 * window * seen * step(in_.x, half_.x + 0.16) * step(in_.y, half_.y + 0.16)); // dressed stone around them
+			// One of the cells at the foot has the door; in town some are shops, open to the street under a shutter.
+			float cells_ = max(1.0, floor(vSize.x / bay + 0.5)), door = step(abs(floor(at.x / bay + 0.5 * cells_ + 0.01) - floor(hash(look + 0.9) * cells_)), 0.1) * step(cell.y, 1.0) * step(0.0, cell.y);
+			bool shop = kind == 1 && walls != 1 && hash(look + 0.55) > 0.6;
+			if (cell.y < 1.0 && (door > 0.5 || shop)) {
+				vec2 open = door > 0.5 ? vec2(0.5, 1.0) : vec2(0.62, 0.55);
+				float rise = up - (walls == 6 ? 1.1 : 0.0), leaf = (1.0 - smoothstep(open.x, open.x + pixel, in_.x)) * (1.0 - smoothstep(0.0, pixel, abs(rise - 1.05) - open.y)) * seen;
+				c = mix(c, door > 0.5 ? mix(vec3(0.34, 0.24, 0.16), vec3(0.26, 0.31, 0.3), step(0.7, own)) * (1.0 - 0.25 * lines(at.x, 0.2, 0.04, pixel)) : vec3(0.13, 0.1, 0.08), leaf);
+				if (shop && door < 0.5) lamps = 0.7 * leaf * vec3(1.35, 0.82, 0.32);
+				window = 0.0;
+			}
 			window *= mix(0.12, (1.0 - smoothstep(half_.x, half_.x + pixel, in_.x)) * (1.0 - smoothstep(half_.y, half_.y + pixel, in_.y)), seen);
-			c = mix(c, vec3(0.1, 0.1, 0.12), window);
-			if (uNight > 0.0) lamps = window * step(0.5, hash(floor(cell.x) * 1.7 + floor(cell.y) * 9.1 + look * 23.0)) * vec3(1.35, 0.82, 0.32);
-			if (up < 0.6 && walls != 4 && walls != 6) c = 0.85 * stone; // on a foot of stone
+			c = mix(c, vec3(0.1, 0.1, 0.12) + 0.22 * lines(in_.x, 9.0, 0.09, pixel) * step(pixel, 0.15), window);
+			if (uNight > 0.0) lamps += window * step(0.5, hash(floor(cell.x) * 1.7 + floor(cell.y) * 9.1 + look * 23.0)) * vec3(1.35, 0.82, 0.32);
+			if (up < 0.6 && walls != 4 && walls != 6) c = mix(0.85 * stone, c, door); // on a foot of stone
+			// Shade under the eaves, and under each floor that stands out over the one below.
+			c *= 1.0 - 0.38 * smoothstep(0.9, 0.0, vSize.y - up) * (roof == 5 ? 0.0 : 1.0);
+			if (walls == 0) c *= 1.0 - 0.4 * smoothstep(0.55, 0.0, storey - up) * step(up, storey) * step(1.4 * storey, vSize.y);
 		} else if (kind == 2 || kind == 3) {
 			// Tall windows, round at the top.
 			float bay = vSize.x / max(1.0, floor(vSize.x / 4.0)), high = 0.75 * vSize.y;
@@ -278,7 +328,7 @@ void main() {
 }
 `;
 
-/** Corners of the walls, the gables and the slopes of the roof, as aPosition has them, with their normals. */
+/** Corners of the walls, the gables and the slopes of the roof, then the chimney's, as aPosition has them, with their normals; `house`: where the chimney starts in the index. */
 const shape = (() => {
 	const position: number[] = [];
 	const normal: number[] = [];
@@ -297,7 +347,13 @@ const shape = (() => {
 		face([0, s, 1], [-1, s, 1], [1, s, 1], [1, 0, 2], [-1, 0, 2]);
 		face([s, 0, 1], [s, -1, 1], [s, 1, 1], [s, 0, 2]); // where the ridge is short, a hipped end
 	}
-	return { position, normal, index };
+	const house = index.length;
+	for (const s of [-1, 1]) {
+		face([0, s, 0], [-1, s, 3], [1, s, 3], [1, s, 4], [-1, s, 4]);
+		face([s, 0, 0], [s, -1, 3], [s, 1, 3], [s, 1, 4], [s, -1, 4]);
+	}
+	face([0, 0, 1], [-1, -1, 4], [1, -1, 4], [1, 1, 4], [-1, 1, 4]);
+	return { position, normal, index, house };
 })();
 
 /** The houses of a tile. */
@@ -308,7 +364,6 @@ export function houseMeshes(shared: Shared, buildings: Float32Array) {
 	const buffer = new InstancedInterleavedBuffer(buildings, STRIDE);
 	const instanced = (position: number[], normal: number[], index: number[]) => {
 		const geometry = new InstancedBufferGeometry();
-		geometry.instanceCount = buildings.length / STRIDE;
 		geometry.setAttribute('aPosition', new Float32BufferAttribute(position, 3));
 		geometry.setAttribute('aNormal', new Float32BufferAttribute(normal, 3));
 		for (const [name, size, offset] of [
@@ -340,6 +395,17 @@ export function houseMeshes(shared: Shared, buildings: Float32Array) {
 			side: 2
 		})
 	);
+	let homes = buildings.length / STRIDE;
+	while (homes > 0 && inYard(buildings[homes * STRIDE - 13])) homes--;
+	const count = (near: boolean) => (near ? buildings.length / STRIDE : homes);
+	walls.onBeforeRender = () => {
+		const near = shared.uMpp.value < 1;
+		walls.geometry.instanceCount = count(near);
+		walls.geometry.setDrawRange(0, near ? shape.index.length : shape.house);
+	};
+	shadows.onBeforeRender = () => {
+		shadows.geometry.instanceCount = count(shared.uMpp.value < 0.2);
+	};
 	const group = new Group();
 	[walls, shadows].forEach((mesh, k) => {
 		mesh.renderOrder = k ? 3 : -1;

@@ -60,6 +60,26 @@ public class SettlementTests
     }
 
     [Fact]
+    public void No_house_stands_in_a_street()
+    {
+        foreach (Settlement town in People.Towns.Take(3).Append(People.Towns[^1]))
+        {
+            Plan plan = People.PlanOf(town);
+            List<Building> houses = [.. plan.Buildings.Where(b => b.Kind == BuildingKind.House)];
+            int blocking = houses.Count(house => plan.Streets.Any(street => Enumerable.Range(1, street.Points.Length - 1).Any(k =>
+                Away(house.At, street.Points[k - 1], street.Points[k]) * Unit < street.Width / 2)));
+            Assert.True(blocking <= 0.01 * houses.Count, $"{town.Name}: {blocking} of {houses.Count}"); // the hall on the market may
+        }
+    }
+
+    private static double Away(Vec2 at, Vec2 a, Vec2 b)
+    {
+        (double x, double y, double length) = (b.X - a.X, b.Y - a.Y, Math.Max(a.DistanceSquaredTo(b), 1e-12));
+        double t = Math.Clamp((((at.X - a.X) * x) + ((at.Y - a.Y) * y)) / length, 0, 1);
+        return Math.Sqrt(at.DistanceSquaredTo(new Vec2(a.X + (t * x), a.Y + (t * y))));
+    }
+
+    [Fact]
     public void Houses_are_built_of_what_the_land_around_them_offers()
     {
         var cold = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(123456)));

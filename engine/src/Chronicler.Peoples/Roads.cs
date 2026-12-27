@@ -213,11 +213,15 @@ public sealed partial class Settlements
     private static List<Vec2> FromGate(List<Vec2> line, Settlement town, bool last = false)
     {
         List<Vec2> way = [.. last ? line.AsEnumerable().Reverse() : line];
-        double radius = town.Radius / Unit;
-        int first = Math.Max(1, way.FindLastIndex(at => at.DistanceSquaredTo(town.At) < radius * radius) + 1);
-        first = Math.Min(first, way.Count - 1);
+        // The share of the way out to a point at which the houses end.
+        double Edge(Vec2 at)
+        {
+            double off = Math.Max(Math.Sqrt(at.DistanceSquaredTo(town.At)), 1e-9);
+            return town.Reach(new Vec2((at.X - town.At.X) / off, (at.Y - town.At.Y) / off)) / Unit / off;
+        }
+        int first = Math.Min(Math.Max(1, way.FindLastIndex(at => Edge(at) > 1) + 1), way.Count - 1);
         Vec2 out_ = way[first];
-        double share = radius / Math.Sqrt(Math.Max(out_.DistanceSquaredTo(town.At), radius * radius));
+        double share = Math.Min(1, Edge(out_));
         way.RemoveRange(0, first);
         way.Insert(0, new Vec2(town.At.X + (share * (out_.X - town.At.X)), town.At.Y + (share * (out_.Y - town.At.Y))));
         if (last)

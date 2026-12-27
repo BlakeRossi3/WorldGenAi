@@ -19,7 +19,7 @@ Engine **0.49.0**. The map is one 3D scene from the whole continent down to sing
   makes tiles.
 - **Look**: `web/src/lib/render/`: `ground.ts` and `rock.ts` colour the land, `sea.ts` and `water.ts` the water, `trees.ts` and
   `vegetation.ts` the woods, `space.ts` light, haze and sky, `lava.ts` lava, `volcanoes.ts` its smoke and sparks, `glow.ts` the glow (D-055), `mist.ts` mist, `TileLayer.ts` and `prepare.ts` load tiles (in a worker).
-- **People** (D-058): `engine/src/Chronicler.Peoples`: `Settlements.cs` finds towns and villages, `Roads.cs` roads, `Plans.cs` streets and houses, `Materials.cs` what they build with (D-064), `LandUse.cs` what a tile shows of them; `buildings.ts` draws houses,
+- **People** (D-058): `engine/src/Chronicler.Peoples`: `Settlements.cs` finds towns and villages, `Roads.cs` roads, `Plans.cs` streets, blocks and houses (D-065), `Materials.cs` what they build with (D-064), `LandUse.cs` what a tile shows of them; `buildings.ts` draws houses,
   `fields` and `town` in `ground.ts` the ground around them.
 - **Hour and season**: one button each. `hour()` in `space.ts` turns the finished colour to dusk or night (D-059); `seasons.ts` works out
   snow, leaves and ice from the climate (D-062) and the tiles are painted anew; `snowfall.ts` lets it snow close up.
