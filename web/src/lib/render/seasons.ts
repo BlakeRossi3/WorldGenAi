@@ -1,7 +1,6 @@
 /* Seasons (RENDER-034): the year as it changes the land. Summer is the land as the climate paints it. */
 import { cellLibrary } from './cellular.ts';
 
-
 /** What each season is: how far the year stands from its mean towards the depth of winter, and 1 as it wanes, -1 as it waxes. */
 export const SEASONS = {
 	summer: [-1, 0],
