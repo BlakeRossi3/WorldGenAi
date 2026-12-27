@@ -26,6 +26,13 @@ public class SettlementTests
     }
 
     [Fact]
+    public void No_town_lies_in_the_sea_close_up()
+    {
+        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(11)));
+        Assert.All(new Settlements(detail).Towns.Take(40), town => Assert.True(detail.SiteAt(town.At.X, town.At.Y, close: true).Dry, $"{town}"));
+    }
+
+    [Fact]
     public void Roads_join_the_towns_and_keep_out_of_the_sea()
     {
         int joined = People.Towns.Count(town => People.Roads.Any(road => new[] { road.Points[0], road.Points[^1] }.Any(end => end.DistanceSquaredTo(town.At) < 1)));

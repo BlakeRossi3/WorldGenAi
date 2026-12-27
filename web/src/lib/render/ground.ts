@@ -1,9 +1,9 @@
 import type { MapInfo } from '#lib/data/contract.ts';
-import type { IUniform } from 'three';
 import { picture, type Easel } from './easel.ts';
 import { snowline, TREE_PIXEL, type Square } from './prepare.ts';
-import { cellLibrary } from './rock.ts';
-import { heightLibrary } from './space.ts';
+import { cellLibrary } from './cellular.ts';
+import { seasonLibrary } from './seasons.ts';
+import { heightLibrary, type Shared } from './space.ts';
 import type { TileTextures } from './terrain.ts';
 import { GROVES } from './vegetation.ts';
 import { library, wrapped } from './water.ts';
@@ -95,10 +95,11 @@ uniform float uPixel;    // metres per height sample
 uniform float uTrees;    // 1 on tiles that draw trees
 uniform vec2 uCorner;    // the tile's corner, metres
 uniform vec2 uWave;      // the corner modulo PERIOD, for the water library's periodic noise
-uniform vec2 uSnowline;  // snowline (m) at the tile's top and bottom edge
+uniform vec2 uLine;      // the snowline at the tile's top and bottom edge, m
 ${library}
 ${cellLibrary()}
 ${heightLibrary}
+${seasonLibrary}
 ${colours}
 ${glslTable('GROVES', GROVES)}
 
@@ -160,6 +161,8 @@ struct Ground {
 	float sky;    // share of the sky seen
 	float snow;
 	float line;   // the snowline here, m
+	float now;    // mean temperature of this month, C
+	float white;  // share of the ground under this season's snow
 	float water;  // 0 land .. 1 sea or lake, smooth across the shore
 	float lake;   // share of the water that is lake
 	float depth;  // m
@@ -196,7 +199,7 @@ Ground ground() {
 	g.metres = height(vUV);
 	// Hollows at two scales.
 	g.hollow = clamp(exaggeration() * (4.0 * dip(vUV, g.metres, 1.0) + 5.0 * dip(vUV, g.metres, 6.0)), -1.0, 1.0);
-	g.line = mix(uSnowline.x, uSnowline.y, vUV.y);
+	g.line = mix(uLine.x, uLine.y, vUV.y);
 	g.t = -6.0 + 6.5 * (g.line - max(0.0, g.metres)) / 1000.0;
 	vec4 wet = texture(uWet, vUV);
 	vec4 near = texture(uNear, vUV) * 255.0;
@@ -210,7 +213,10 @@ Ground ground() {
 	// Snow lies up to 500 m lower on shaded north faces, in patches near its line, gathers in hollows, and does not hold
 	// on slopes over ~45 degrees, more or less, or on blown ridges.
 	float patches = 500.0 * mosaic(g.m, 3000.0, 14) + 350.0 * g.hollow;
-	g.snow = sat((g.metres - g.line + 150.0 + 500.0 * sat(g.grad.y) + patches) / 300.0) * (1.0 - sm((g.slope + 0.3 * mosaic(g.m, 900.0, 30) - 0.8) / 0.3));
+	float holds = 1.0 - sm((g.slope + 0.3 * mosaic(g.m, 900.0, 30) - 0.8) / 0.3);
+	g.snow = sat((g.metres - g.line + 150.0 + 500.0 * sat(g.grad.y) + patches) / 300.0) * holds;
+	g.now = g.t - uSeason.x * swing(g.line, g.rain);
+	g.white = snowed(g.now - 0.004 * patches - 3.0 * g.grad.y, g.rain) * holds;
 	g.water = smoothstep(0.3, 0.7, wet.r + wet.g);
 	g.lake = wet.g / max(wet.r + wet.g, 0.001);
 	g.depth = wet.b * wet.b * 1250.0;
@@ -306,6 +312,16 @@ vec3 grassland(Ground g, out float bare) {
 	return mix(c, SCREE, stony);
 }
 
+// Grass and crops c as the season has them: dull straw in the cold; in the wet winters of warm dry coasts, green; and where the
+// tropics have a dry season, parched.
+vec3 grazed(vec3 c, Ground g) {
+	if (uSeason.y == 0.0) return c;
+	float grows = (1.0 - g.arid) * (1.0 - g.sand), winter = max(uSeason.x, 0.0), dry = 1.0 - sm((g.rain / grassLimit(g.t) - 1.0) / 0.8);
+	c = mix(c, vec3(0.52, 0.46, 0.33), 0.75 * grows * sat((8.0 - g.now) / 7.0));
+	c = mix(c, vec3(0.4, 0.49, 0.23), 0.5 * grows * winter * dry * sat((g.now - 4.0) / 4.0) * (1.0 - sm((g.t - 17.0) / 3.0)));
+	return mix(c, vec3(0.67, 0.57, 0.36), 0.6 * grows * winter * dry * sm((g.t - 19.0) / 3.0));
+}
+
 // Fields (ZOOM-005): the land of a village lies in a few great fields, each cut its own way into furlongs of long strips; a
 // furlong is sown with one crop, ripe or green, or lies fallow, or is grazed, with tracks and hedges between.
 vec3 fields(Ground g, out float hedge) {
@@ -320,6 +336,10 @@ vec3 fields(Ground g, out float hedge) {
 	float lush = sat((g.t - 18.0) / 5.0) * sat((g.rain - 1100.0) / 400.0);
 	vec3 wheat = mix(vec3(0.68, 0.6, 0.37), vec3(0.56, 0.57, 0.27), lush), green = vec3(0.45, 0.5, 0.29);
 	vec3 plough = mix(vec3(0.51, 0.44, 0.33), vec3(0.45, 0.38, 0.28), lush), graze = vec3(0.47, 0.51, 0.31);
+	if (uSeason.y != 0.0 && g.t < 18.0) { // the wheat is up in winter and spring, and the spring corn stands as stubble after it
+		wheat = uSeason.y < 0.0 ? vec3(0.4, 0.52, 0.25) : uSeason.x < 1.0 ? plough : mix(plough, green, 0.4);
+		green = uSeason.y > 0.0 && uSeason.x < 1.0 ? vec3(0.62, 0.55, 0.39) : plough;
+	}
 	vec3 crop = pick < 0.38 ? wheat : pick < 0.62 ? green : pick < 0.76 ? plough : graze;
 	float strip = hash(int(floor(p.x / 14.0)), int(row) + id, 52) - 0.5;
 	crop *= 1.0 + 0.2 * strip * resolved(14.0) + (pick < 0.76 ? 0.07 : 0.0) * sin(0.8976 * p.x) * resolved(7.0);
@@ -354,7 +374,11 @@ vec3 canopyColour(Ground g) {
 	c = mix(c, BUSH, 0.8 * g.arid * sm((g.hand - 2.0) / 6.0));
 	// Rich and dark down by the brooks, thinner and yellower up on the dry spurs.
 	c *= mix(vec3(0.9, 0.95, 1.0), vec3(1.1, 1.05, 0.95), sm((g.hand - 5.0) / 120.0));
-	return c * (1.0 + 0.32 * mosaic(g.m, 5000.0, 110)) * (1.0 + 0.2 * stand * vec3(1.0, 0.6, 0.2));
+	c *= (1.0 + 0.32 * mosaic(g.m, 5000.0, 110)) * (1.0 + 0.2 * stand * vec3(1.0, 0.6, 0.2));
+	// Broadleaves of temperate woods, and the larches among conifers, shed their leaves.
+	float sheds = max(0.2, sat((g.t - 1.0) / 6.0 + 0.4 * stand)) * (1.0 - sat((g.t - 13.0) / 5.0));
+	c = mix(c, turning(c, g.now, sat(0.45 + 0.9 * mosaic(g.m, 1500.0, 111))), sheds);
+	return mix(c, SNOW, 0.25 * g.white);
 }
 
 // Crowns seen from afar: clumps and stands of trees, then single ones as a pixel can show them, from the texture of foliage
@@ -416,7 +440,7 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	bool beach = g.metres > -1.0 && over < 0.0 && g.hand > 4.0 && mangal < 0.5 && uPixel < 200.0;
 	float t = sat((g.t + 5.0) / 30.0);
 	float bare;
-	vec3 c = grassland(g, bare);
+	vec3 c = grazed(grassland(g, bare), g);
 	if (beach) c = mix(c, t < 0.6 ? mix(SAND0, SAND1, t / 0.6) : mix(SAND1, SAND2, (t - 0.6) / 0.4), sm(-2.0 * over));
 	c = mix(c, MUD, mangal);
 	// Light and dark, warm and cool patches down to a few metres.
@@ -457,10 +481,12 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 		farmed = tilled(g);
 		float hedge;
 		vec3 crop = fields(g, hedge);
-		c = mix(c, crop * (1.0 + 0.12 * patchy), 0.9 * farmed);
+		c = mix(c, mix(crop, grazed(crop, g), 0.45) * (1.0 + 0.12 * patchy), 0.9 * farmed);
 		c = mix(c, canopyColour(g), 0.8 * farmed * hedge);
-		c = mix(c, town(g, shade), built);
+		c = mix(c, grazed(town(g, shade), g), built);
 	}
+
+	c = mix(c, SNOW * (1.0 + 0.05 * patchy), g.white * (0.95 - 0.45 * built - 0.2 * farmed));
 
 	float open = canopy(g, beach, mangal);
 	float wood = cover(g.m, g.hand, open);
@@ -483,14 +509,14 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 			shade *= mix(1.0, 1.15 * tone, crowned);
 		}
 		// From afar, crowns fill more of the ground than their share of it (they are wider than their spacing).
-		c = trees ? mix(c, FLOOR, 0.85 * wood) : mix(c, leaves, crowned);
+		c = trees ? mix(c, mix(turning(FLOOR, g.now, 0.6), SNOW, 0.8 * g.white), 0.85 * wood) : mix(c, leaves, crowned);
 	}
 	// Crowns, tufts and clods too small to draw one by one: a grain that is always a few pixels across.
 	float grain = 0.0;
 	for (float w = 64.0; w >= 2.0; w *= 0.5) grain += (1.0 - smoothstep(14.0, 40.0, w / mpp)) * seenNoise(g.w + w, w);
 	shade *= 1.0 + (trees ? 0.08 : 0.22) * (1.0 - 0.7 * g.snow) * (1.0 - 0.8 * g.sand) * grain;
 	// Roads of trodden earth: a line at least a pixel wide, the fainter the wider that is.
-	float road = (1.0 - smoothstep(0.35, 1.0, g.road)) * mix(0.9, 0.4, smoothstep(6.0, 150.0, uPixel)) * (1.0 - 0.5 * built * step(5.0, uPixel));
+	float road = (1.0 - smoothstep(0.35, 1.0, g.road)) * mix(0.9, 0.4, smoothstep(6.0, 150.0, uPixel)) * (1.0 - 0.5 * built * step(5.0, uPixel)) * (1.0 - 0.6 * g.white);
 	c = mix(c, vec3(0.67, 0.59, 0.46) * (1.0 + 0.15 * mosaic(g.m, 20.0, 54)), road);
 	c = mix(c, SNOW * (1.0 + 0.05 * patchy), g.snow);
 	float iced = smoothstep(-4.0, 4.0, g.ice + 6.0 * mosaic(g.m, 60.0, 87));
@@ -500,10 +526,10 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	}
 	if (iced > 0.0) {
 		float snow;
-		c = mix(c, glacier(g, shade, snow), iced);
+		c = mix(c, mix(glacier(g, shade, snow), SNOW, 0.85 * g.white), iced);
 	}
 	float loose = max(max(beach ? 1.0 : bare, 0.5 * max(road, built)), max(scree, gravel));
-	float under = max(g.snow, iced);
+	float under = max(max(g.snow, g.white), iced);
 	matter = vec4(rock * (1.0 - under), loose * (1.0 - under), 1.0 - g.shadow, under);
 	return c;
 }
@@ -599,15 +625,16 @@ export class Painter {
 		uTrees: { value: 0 },
 		uCorner: { value: null },
 		uWave: { value: null },
-		uSnowline: { value: null }
+		uLine: { value: null }
 	});
 
 	constructor(
 		private readonly easel: Easel,
 		private readonly map: MapInfo,
-		foliage: IUniform
+		shared: Shared
 	) {
-		this.material.uniforms.uFoliage = foliage;
+		this.material.uniforms.uFoliage = shared.uFoliage;
+		this.material.uniforms.uSeason = shared.uSeason;
 	}
 
 	/** Paints tile (z, x, y) into its textures. */
@@ -626,7 +653,7 @@ export class Painter {
 		u.uTrees.value = pixel < TREE_PIXEL ? 1 : 0;
 		u.uCorner.value = corner;
 		u.uWave.value = wrapped(...corner);
-		u.uSnowline.value = [snowline(map, y * size), snowline(map, (y + 1) * size)];
+		u.uLine.value = [snowline(map, y * size), snowline(map, (y + 1) * size)];
 		this.easel.paint(this.material, textures.paint);
 	}
 

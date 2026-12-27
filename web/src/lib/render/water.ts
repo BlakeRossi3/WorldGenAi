@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, GLSL3, RawShaderMaterial } from 'three';
 import { mistLibrary } from './mist.ts';
+import { iceLibrary } from './seasons.ts';
 import { airLibrary, heightLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
 
 /**
@@ -124,7 +125,7 @@ precision highp int;
 in vec4 aPosition; // on the course, map units: whole part, then fraction, so nothing is lost to rounding
 in vec4 aFlow;     // metres downstream from the source, across (±1: the banks), width m, how sharply it bends to +1's side
 in vec2 aTangent;  // downstream direction
-in float aMouth;   // metres left to the mouth
+in float aMouth;   // metres to the nearer end, where it leaves a lake or runs into water
 in vec2 aWater;    // the water's height, m, or 0 while not known, and how much it foams
 uniform sampler2D uElev;
 uniform vec4 uPatch; // see terrain.ts
@@ -153,7 +154,7 @@ void main() {
 	gl_Position = lifted(place(corner + vUV * metres, h), 1.0 + 4.0 * uPatch.w * uLift + (2.0 + 4.0 * uPatch.w) * vFoam);
 	vFlow = aFlow;
 	vTangent = aTangent;
-	vEdge = vec2(2.0 * halfWidth, aMouth); // drawn width, metres to the mouth
+	vEdge = vec2(2.0 * halfWidth, aMouth); // drawn width, metres to the nearer end
 }
 `;
 
@@ -171,12 +172,13 @@ out vec4 outColour;
 ${library}
 ${airLibrary}
 ${mistLibrary}
+${iceLibrary}
 uniform sampler2D uWet;
 uniform sampler2D uUsed;
 uniform vec2 uWave;
 uniform vec4 uPatch;
 
-// Water's edge antialiased over ~1.5 screen pixels (in units of across), and the fade into the sea or lake at the mouth.
+// Water's edge antialiased over ~1.5 screen pixels (in units of across), and the fade into the sea or lake at either end.
 float edgeWidth() {
 	return 1.5 / max(0.5 * vEdge.x / mpp, 1.5);
 }
@@ -296,6 +298,11 @@ void main() {
 	float sheet = smoothstep(-0.35, 0.45, strands + 0.75 - 1.1 * a * a);
 	colour = mix(colour, mix(vec3(0.16, 0.2, 0.2), FOAM * (0.85 + 0.25 * strands), sheet), fall);
 
+	// Rivers freeze after the lakes, from the banks, and not where they fall.
+	float ice = frozen(vUV.y, vHigh, texture(uWet, vUV).a * 4080.0) * (1.0 - fall);
+	ice = smoothstep(0.0, 0.1, ice - 0.75 + 0.5 * a * a - 0.3 * riffle - width / 1000.0 - 0.3 * uneven);
+	if (ice > 0.0) colour = mix(colour, iceAt(uWave + vUV * 256.0 * uPatch.w), ice);
+
 	// Bars of gravel and sand, wet at the water's edge; grass takes them from the land.
 	float dry = smoothstep(-1.0, 1.0, -deep / max(fwidth(deep), 1e-4)) * (1.0 - fall);
 	vec3 gravel = vec3(0.62, 0.57, 0.47) * (0.9 + 0.3 * stones) * mix(0.62, 1.0, smoothstep(0.0, 0.12, -deep));
@@ -380,7 +387,7 @@ export function riverStrips(
 				out.position.push(ix, iy, p[k * 3] - ix, p[k * 3 + 1] - iy);
 				out.flow.push(lengths[k], side, width, bend);
 				out.tangent.push(tx, ty);
-				out.mouth.push(along - lengths[k]);
+				out.mouth.push(Math.min(lengths[k], along - lengths[k]));
 			}
 			if (k > 0) {
 				const v = first + 2 * k;

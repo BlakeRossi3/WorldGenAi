@@ -11,11 +11,12 @@ describe('raise', () => {
 			elevation: Float32Array.from({ length: side * side }, (_, i) => 2 * ((i % side) - BORDER)),
 			shadow: new Uint8Array(size * size).fill(51),
 			sky: new Uint8Array(size * size).fill(255),
+			rain: new Uint8Array(size * size).fill(50),
 			buildings: [
 				{ x: 0.5, y: 0.25, way: [1, 0], width: 6, depth: 10, height: 5, kind: 1, look: 0 }
 			]
 		} as unknown as TerrainTile;
-		const [x, y, east, south, length, breadth, ...rest] = raise(tile, size, 8);
+		const [x, y, east, south, length, breadth, ...rest] = raise(tile, size, 8, 3000);
 		expect([x, y]).toEqual([16, 8]);
 		expect([Math.abs(east), south]).toEqual([0, 1]);
 		expect([length, breadth]).toEqual([10, 6]);

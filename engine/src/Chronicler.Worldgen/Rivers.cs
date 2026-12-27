@@ -5,7 +5,7 @@ namespace Chronicler.Worldgen;
 
 /// <summary>
 /// A river's course as a polyline of <see cref="Rivers.Stride"/> values per point: x, y, strength
-/// (√(flux / <see cref="Hydrology.RiverFlux"/>): 1 at a source, growing downstream) and the water surface height,
+/// (√(flux / <see cref="Hydrology.RiverFlux"/>): 1 where a river begins, less over its first few kilometres, growing downstream) and the water surface height,
 /// which never rises downstream. Positions are rounded to 0.001 and strength to 0.01, so the exported course is exactly
 /// the carved one.
 /// </summary>
@@ -18,16 +18,17 @@ public static class Rivers
     /// <summary>Values per point in <see cref="River.Points"/>.</summary>
     public const int Stride = 4;
 
-    /// <summary>Width in metres of a river of this strength: 15 at a source, and big rivers far wider than small ones.</summary>
+    /// <summary>Width in metres of a river of this strength: 15 at strength 1, 2.5 at a source, and big rivers far wider than small ones.</summary>
     public static double Width(double strength) => Math.Min(400, 15 * strength * Math.Sqrt(strength));
 
     // Bends: about twelve river widths from one to the next of the same side, never under MinWavelength map units
     // (875 m: finer bends would cost more points than they show), swinging up to Swing wavelengths to either side.
     // Seven points a wavelength keep the export small; the renderer curves through them.
+    private const double Head = 4; // map units over which a source grows from a brook to a river
     private const double Wavelength = 12, MinWavelength = 0.7, Swing = 0.22, PointsPerWavelength = 7;
 
     /// <summary>
-    /// One course per source (a river region nothing drains into), the greatest river first: where two meet, the one with
+    /// One course per source (a river region no other drains into, which may be where a lake spills over), the greatest river first: where two meet, the one with
     /// more water runs on and the other ends there. It follows <see cref="Hydrology.Downstream"/> to the middle of the sea
     /// or lake region it runs into (its water stands level from halfway there, so it meets the shore wherever the detail
     /// draws it), or onto the river it joins. Courses are smooth curves through the cells that meander, with bends of
@@ -50,6 +51,12 @@ public static class Rivers
                 main[d] = r;
             }
         }
+        int[] lake = new int[count]; // the lake region that spills into each, or -1
+        Array.Fill(lake, -1);
+        foreach (int r in Enumerable.Range(0, count).Where(r => water.Cover[r] == Water.Lake && water.Downstream[r] >= 0))
+        {
+            lake[water.Downstream[r]] = r;
+        }
         // How much water a source's river has where it ends, in a larger one or the sea.
         float Greatest(int r)
         {
@@ -69,6 +76,13 @@ public static class Rivers
         {
             path.Clear();
             regions.Clear();
+            int spring = lake[source];
+            if (spring >= 0)
+            {
+                Vec2 p = mesh.RegionPosition(source), q = mesh.RegionPosition(spring);
+                path.AddRange([q.X, q.Y, Strength(source), water.Level[spring], (p.X + q.X) / 2, (p.Y + q.Y) / 2, Strength(source), water.Level[spring]]);
+                regions.AddRange([-1, -1]);
+            }
             for (int r = source; ; r = water.Downstream[r])
             {
                 Vec2 p = passes[r] ?? mesh.RegionPosition(r);
@@ -90,7 +104,7 @@ public static class Rivers
             }
             if (path.Count >= 2 * Stride)
             {
-                rivers.Add(new River(Meander(path, regions, noise, rivers.Count, passes)));
+                rivers.Add(new River(Meander(path, regions, noise, rivers.Count, passes, spring < 0)));
             }
         }
         return rivers;
@@ -99,8 +113,8 @@ public static class Rivers
     // Walks the Catmull-Rom curve through the path and swings it to either side along its normal, a smooth periodic
     // wave whose phase advances one per wavelength; size and spacing of the bends wander with the noise, and the
     // bends fade in from the source and out towards the end, which stays on the shore or the river joined. Strength
-    // and level are linear along each step, so the level never rises. Records where each region's point lands.
-    internal static double[] Meander(List<double> path, List<int> regions, SimplexNoise noise, int river, Vec2?[] passes)
+    // and level are linear along each step, so the level never rises; one that starts as a `brook` grows from it. Records where each region's point lands.
+    internal static double[] Meander(List<double> path, List<int> regions, SimplexNoise noise, int river, Vec2?[] passes, bool brook)
     {
         int n = path.Count / Stride;
         double At(int i, int k) => path[(Math.Clamp(i, 0, n - 1) * Stride) + k];
@@ -149,7 +163,7 @@ public static class Rivers
             // Drawn on along the course at every bend, back between them: round loops on steep limbs, not a zigzag.
             double drawn = -0.05 * wavelength * fade * size * Wave(2 * phase);
             double px = Math.Round(x - (ty * offset) + (tx * drawn), 3, MidpointRounding.ToEven), py = Math.Round(y + (tx * offset) + (ty * drawn), 3, MidpointRounding.ToEven);
-            (output[k * Stride], output[(k * Stride) + 1], output[(k * Stride) + 2], output[(k * Stride) + 3]) = (px, py, Math.Round(strength, 2, MidpointRounding.ToEven), level);
+            (output[k * Stride], output[(k * Stride) + 1], output[(k * Stride) + 2], output[(k * Stride) + 3]) = (px, py, Math.Round(strength * (brook ? 0.3 + (0.7 * SmoothStep(at / Head)) : 1), 2, MidpointRounding.ToEven), level);
             if (node < n && x == At(node, 0) && y == At(node, 1))
             {
                 if (regions[node] >= 0)

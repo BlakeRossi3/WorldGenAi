@@ -75,7 +75,7 @@ export function prepare(
 		land: tile.cover.includes(0),
 		trees:
 			pixel < TREE_PIXEL ? plantTrees(tile, map, x * span, y * span, pixel, lines, seed) : null,
-		buildings: raise(tile, map.tileSize, pixel)
+		buildings: raise(tile, map.tileSize, pixel, (lines[0] + lines[1]) / 2)
 	};
 }
 

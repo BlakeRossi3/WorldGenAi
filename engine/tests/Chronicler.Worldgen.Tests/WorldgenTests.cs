@@ -396,6 +396,14 @@ public class TerrainDetailTests
     }
 
     [Fact]
+    public void Hills_cast_the_shadows_of_the_spurs_they_are_cut_into()
+    {
+        // A valley floor 200 m below the smooth hills the spurs are cut from.
+        TerrainTile tile = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(5))).Tile(12, 1087, 338);
+        Assert.True(tile.Shadow.Count(s => s > 0.9) < 0.05 * tile.Shadow.Length);
+    }
+
+    [Fact]
     public void Neighbouring_tiles_share_their_border()
     {
         TerrainTile left = Detail.Tile(5, 12, 9), right = Detail.Tile(5, 13, 9);
@@ -1064,7 +1072,7 @@ public class RiverTests
                 double[] p = river.Points;
                 Assert.Equal(0, p.Length % Rivers.Stride);
                 Assert.True(p.Length >= 2 * Rivers.Stride);
-                Assert.True(p[2] >= 1, "a source carries at least the river threshold");
+                Assert.True(p[2] < 1 || p[3] == p[Rivers.Stride + 3], "a river grows from a brook, or starts on the level of a lake");
                 for (int k = Rivers.Stride; k < p.Length; k += Rivers.Stride)
                 {
                     Assert.True(p[k + 3] <= p[k - 1], $"seed {seed}: surface rises from {p[k - 1]} to {p[k + 3]}");
@@ -1076,6 +1084,17 @@ public class RiverTests
 
 public class MeanderTests
 {
+    [Fact]
+    public void A_river_leaves_a_lake_level_with_it()
+    {
+        GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(3));
+        IReadOnlyList<double[]> surfaces = new TerrainDetail(world).RiverSurfaces;
+        int river = Enumerable.Range(0, surfaces.Count).First(r => world.Rivers[r].Points[2] > 1);
+        double lake = world.Rivers[river].Points[3];
+        Assert.True(lake > Heightmap.SeaLevel + 0.01);
+        Assert.All(surfaces[river].Take(24), surface => Assert.Equal(lake, surface, 1e-3));
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(42)]

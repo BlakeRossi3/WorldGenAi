@@ -16,8 +16,9 @@ import {
 	ZeroFactor
 } from 'three';
 import { picture, type Easel } from './easel.ts';
-import { cellLibrary } from './rock.ts';
+import { cellLibrary } from './cellular.ts';
 import { library } from './water.ts';
+import { seasonLibrary } from './seasons.ts';
 import { SHADOW, TREE_STRIDE } from './vegetation.ts';
 import { lavaMapLibrary } from './lava.ts';
 import { airLibrary, lightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
@@ -141,6 +142,7 @@ in vec4 aTree;     // x, y (metres from the tile's corner), crown radius, height
 in vec4 aLook;     // shape, form seed, lean x, y (m)
 in vec4 aColour;   // sunlit foliage rgb, bloom
 in vec3 aGround;   // height of the ground, m; its rise over run east and south
+in vec3 aYear;     // the year's mean temperature, C, how far winter falls below it, and 1 if the tree sheds its leaves
 uniform float uTime;
 uniform vec2 uCorner; // the tile's corner, metres from the point looked at
 uniform float uGrown; // 0 to 1 as a new tile's trees spring up
@@ -170,6 +172,9 @@ vec2 crownOffset() {
 `;
 
 const crownVertex = /* glsl */ `${vertexHead}
+${seasonLibrary}
+flat out float vLeafless;
+flat out float vSnow;
 out vec3 vAt;      // on the crown, metres east, south and up from the tree's foot
 out vec3 vNormal;
 out vec2 vCorner;  // on a bough, -1 to 1 across it
@@ -183,6 +188,9 @@ void main() {
 	gl_Position = place(uCorner + aTree.xy, aGround.x);
 	float grown = grownHere();
 	if (grown == 0.0) return;
+	float now = aYear.x - uSeason.x * aYear.y;
+	vLeafless = aYear.z * leafless(now);
+	vSnow = snowed(now, 1000.0);
 	int shape = int(aLook.x + 0.5);
 	bool palm = shape == 7 || shape == 9;
 	float R = aTree.z, H = aTree.w, deep = H * crownDepth(shape, R, H), u = aPosition.z;
@@ -242,7 +250,7 @@ void main() {
 			if (shape == 0 || shape == 5) size.y = max(size.y, 0.2 * deep * aBough.z * aBough.z);
 			at += aBough.x * size.x * across + aBough.y * size.y * along;
 		} else if (leafy) {
-			float core = shape == 1 || shape == 3 ? 0.4 : shape == 0 ? 0.4 : 0.76;
+			float core = (shape == 1 || shape == 3 ? 0.4 : shape == 0 ? 0.4 : 0.76) * (1.0 - 0.7 * vLeafless);
 			at = mix(vec3(0.0, 0.0, H - 0.5 * deep), at, vec3(core, core, shape == 0 ? 0.97 : core));
 		}
 		at.xy += crownOffset();
@@ -255,7 +263,7 @@ void main() {
 	vSeed = aLook.y;
 	vRadius = R;
 	vHeight = H;
-	vColour = aColour.rgb;
+	vColour = aYear.z > 0.5 ? turning(aColour.rgb, now, fract(aLook.y * 7.0)) : aColour.rgb;
 	vBloom = aColour.a;
 }
 `;
@@ -270,6 +278,8 @@ flat in float vDown;
 flat in vec3 vColour;
 flat in float vBloom;
 flat in float vTrunk;
+flat in float vLeafless;
+flat in float vSnow;
 uniform sampler2D uFoliage;
 uniform mat4 viewMatrix;
 out vec4 outColour;
@@ -344,7 +354,7 @@ void main() {
 		if (r > 1.0) discard;
 		vec2 at = vCorner * vWide / ${FOLIAGE}.0 * (shape == 0 ? vec2(2.0, 1.4) : vec2(1.0));
 		vec4 leaf = texture(uFoliage, at + 7.0 * vNormal.xy + vSeed * vec2(37.0, 53.0));
-		alpha = smoothstep(-0.05, 0.05, leaf.z - mix(shape == 1 || shape == 3 || shape == 6 ? 0.3 : 0.1, 0.85, r));
+		alpha = smoothstep(-0.05, 0.05, leaf.z - mix(shape == 1 || shape == 3 || shape == 6 ? 0.3 : 0.1, 0.85, r) - 0.3 * vLeafless);
 		vec3 across = vec3(viewMatrix[0][0], -viewMatrix[1][0], viewMatrix[2][0]);
 		vec3 along = vec3(viewMatrix[0][1], -viewMatrix[1][1], viewMatrix[2][1]);
 		vec2 bulge = 0.7 * vCorner - 2.0 * (leaf.xy - 0.5);
@@ -374,6 +384,8 @@ void main() {
 			sky = 0.05 + (spire ? 1.1 : 0.6) * leaf.z * leaf.z;
 		}
 	}
+	tone *= 1.0 + 0.25 * vLeafless; // light falls through bare boughs
+	colour = mix(colour, vec3(0.88, 0.91, 0.95), vSnow * 0.9 * smoothstep(shape == 10 ? 0.35 : 0.1, 0.8, n.z + 0.3 * (tone - 1.0)));
 	alpha *= GROW;
 	if (alpha < 0.12) discard;
 	// Leaves let some light through, so a crown's far side isn't black.
@@ -548,7 +560,8 @@ export function treeMeshes(shared: Shared, trees: Float32Array) {
 			['aTree', 4, 0],
 			['aLook', 4, 4],
 			['aColour', 4, 8],
-			['aGround', 3, 12]
+			['aGround', 3, 12],
+			['aYear', 3, 15]
 		] as const)
 			geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, size, offset));
 		geometry.setIndex(index);

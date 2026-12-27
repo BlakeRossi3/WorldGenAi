@@ -12,14 +12,14 @@ describe('riverStrips', () => {
 		expect(strips.index).toHaveLength(8 * 6);
 	});
 
-	it('carries distance downstream, side, width and the distance left to the mouth', () => {
+	it('carries distance downstream, side, width and the distance to the nearer end', () => {
 		const last = strips.flow.length - 8;
 		// 15 m wide at the source.
 		expect(strips.flow.slice(0, 3)).toEqual([0, 1, 15]);
 		expect(strips.flow.slice(4, 7)).toEqual([0, -1, 15]);
 		expect(strips.flow[last]).toBeCloseTo(2500, 6);
 		expect(strips.flow.slice(last + 1, last + 3)).toEqual([1, 400]);
-		expect(strips.mouth.slice(0, 2)).toEqual([2500, 2500]);
+		expect(strips.mouth[0]).toBe(0);
 		expect(strips.tangent.slice(0, 2)).toEqual([1, 0]);
 	});
 });

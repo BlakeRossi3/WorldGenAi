@@ -22,6 +22,7 @@ import { Pace } from './pace.ts';
 import { atlas } from './palette.ts';
 import { rockTexture } from './rock.ts';
 import { Waves } from './sea.ts';
+import { SEASONS, type Season } from './seasons.ts';
 import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
 import { TileLayer } from './TileLayer.ts';
 import { foliageTexture } from './trees.ts';
@@ -56,6 +57,7 @@ export class MapRenderer {
 	private destroyed = false;
 	/** The hour it is, or is becoming: 0 day, 0.5 dusk, 1 night. */
 	hour = 0;
+	season: Season = 'summer';
 
 	/** Draws `world` in `host`, from `view` if given, calling `moved` whenever the camera has moved; until its ground shows. */
 	async mount(
@@ -87,7 +89,8 @@ export class MapRenderer {
 			uSwell: { value: null },
 			uChop: { value: null },
 			uLava: { value: null },
-			uFire: { value: [0, 0, 0] }
+			uFire: { value: [0, 0, 0] },
+			uSeason: { value: SEASONS.summer }
 		};
 		const scene = new Scene();
 		const easel = new Easel(renderer);
@@ -193,6 +196,7 @@ export class MapRenderer {
 			camera.update();
 			const hour = shared.uNight;
 			hour.value += Math.min(dt / NIGHTFALL, Math.max(-dt / NIGHTFALL, this.hour - hour.value));
+			shared.uSeason.value = SEASONS[this.season];
 			tickWater(shared, dt, camera.mpp / ratio);
 			shared.uMpp.value = camera.mpp / ratio;
 			shared.uSharp.value = ratio / dpr;

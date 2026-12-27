@@ -146,7 +146,7 @@ public sealed partial class TerrainDetail
                 double level = Math.Min(p[(k * Rivers.Stride) + 3], k > 0 ? surface[k - 1] : double.MaxValue), high = 0;
                 for (int side = -4; side <= 4; side++)
                 {
-                    double g = Ground(cx[k] - (dy * reach * side / 4), cy[k] + (dx * reach * side / 4), SurfaceDetail);
+                    double g = GroundOrLake(cx[k] - (dy * reach * side / 4), cy[k] + (dx * reach * side / 4));
                     (level, high) = (Math.Min(level, g), Math.Max(high, g));
                 }
                 surface[k] = Math.Max(level, Heightmap.SeaLevel);
@@ -176,7 +176,7 @@ public sealed partial class TerrainDetail
             for (int k = 0; k < surface.Length; k++)
             {
                 double x = p[k * Rivers.Stride], y = p[(k * Rivers.Stride) + 1];
-                double left = Math.Max(Carve(x, y, Ground(x, y, SurfaceDetail), false).Elevation, p[^1]);
+                double left = Math.Max(Carve(x, y, GroundOrLake(x, y), false).Elevation, p[^1]);
                 surface[k] = Math.Min(surface[k], Math.Min(left, k > 0 ? surface[k - 1] : double.MaxValue));
             }
         }
@@ -206,6 +206,12 @@ public sealed partial class TerrainDetail
             }
         }
         _segments = [.. segments];
+
+        double GroundOrLake(double x, double y)
+        {
+            (double ground, double lake, double inside) = (Ground(x, y, SurfaceDetail), _lake[Node(x, y)], Smooth(_inLake, x, y).H);
+            return lake < 0 ? ground : inside > 0.5 ? Math.Max(ground, lake) : Contain(ground, lake, inside);
+        }
     }
 
     // How far ice shaped the coast at map row y, 0 to 1, from the sea-level temperature there (WG-028).

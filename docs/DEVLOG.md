@@ -1081,3 +1081,27 @@ Shadows of trees at the edge of a gorge hung over it in mid-air; they now lie fr
 ![Falls in worlds 42 and 3](devlog/2026-12-27-falls.jpg)
 
 **Next**: seasons.
+
+## 2026-12-27 (session 8) — Seasons, and two old bugs (engine 0.47.0)
+
+A second button turns the year: autumn, winter, spring, summer (RENDER-034, D-062).
+- **Winter** depends on the place. Snow lies where the month is below freezing: all of a northern world but only the peaks of a
+  southern one, more of it on slopes that face north and in hollows. Broadleaves stand bare, conifers carry snow, roofs too. Small
+  lakes freeze over, with cracks and swept dark patches; large deep ones and mild coasts stay open; rivers freeze from the banks.
+- **Autumn** turns broadleaves and larches gold, orange and russet, each tree its own colour, sooner in the cold. Wheat gives way
+  to ploughland and stubble.
+- **Spring** brings fresh green from the south and the lowlands up. Dry warm coasts are green in winter, and tropical savannas
+  parched, for that is their dry season.
+
+**Bugs found on the way.**
+- Looking for a winter town, one lay in the sea, and so did 2 to 8% of the towns by world: they were chosen on the smooth ground,
+  and the finer relief had cut it lower (D-063). None does now, in the eight worlds measured.
+- Close up, 5 to 6% of the land in worlds 1 and 3 lay in full shade with the sun shining on it, and in some hill country whole
+  tiles. The hills that cast shadows were the smooth ones, up to 200 m higher than the ground cut out of them. They are now the
+  real ones; a tile takes about 4 ms longer.
+- Rivers began up to 25 m wide with a blunt end. They now grow from a brook over their first 5 km; one that drains a lake leaves it
+  at full width and level with it. Those had begun some way off, with nothing between them and their lake.
+
+**Not done**: the sea does not freeze, no snow falls through the air, and the change is a cut from tile to tile, not a fade.
+
+![Seasons](devlog/2026-12-27-seasons.jpg)

@@ -478,3 +478,14 @@ ground stands above the ice, for the rubble beside it); rubble shares the byte t
 Keeping the river up on a ledge would need ground there that its valley has cut away. So the channel is cut down and back
 from below, as falls retreat. The drop always lies in the first tenth of a step between two points of the course, where the
 web's strips have vertices too (`STEPS` in water.ts): change both together.
+
+## D-062: Seasons are worked out on the web, from the snowline and the rain (2026-12-27)
+A tile's yearly mean temperature already comes from the snowline. How far winter falls below it follows from the latitude, which
+the snowline gives too, and from the distance to the sea by Gorczynski's index of continentality, for which rain stands in: the
+engine and the contract need nothing new. A season repaints the tiles' textures, four a frame, so once painted it costs nothing.
+Summer is the land as it was, and every formula leaves it alone.
+
+## D-063: Towns keep off low ground that is cut into spurs (2026-12-27)
+Towns are chosen on the smooth ground, and the finer relief can put that under the sea. Looking at every spot close up took 9 to 14
+seconds a world; instead no one settles below 90 m where the relief is worn at all. It costs no towns worth mentioning (110
+became 109 in world 5, none in four others).

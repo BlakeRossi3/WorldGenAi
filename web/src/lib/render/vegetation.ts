@@ -1,6 +1,7 @@
 import type { MapInfo } from '#lib/data/contract.ts';
 import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
 import { hash } from './cells.ts';
+import { swing } from './seasons.ts';
 
 /**
  * What grows where at close zoom (D-022). The engine's climate decides the mean tree cover a spot allows (the same
@@ -66,6 +67,8 @@ interface Species {
 	colour: number;
 	/** Chance (0–1) a tree is in flower. */
 	bloom?: number;
+	/** Whether it sheds its leaves for the winter. */
+	sheds?: boolean;
 	/** How well the spot suits it; weights between species. */
 	niche: (g: Ground) => number;
 }
@@ -139,6 +142,7 @@ const species: Species[] = [
 		radius: [1.9, 3.1],
 		height: [14, 26],
 		colour: 0x6c8044,
+		sheds: true,
 		niche: (g) => 0.35 * band(g.t, -0.5, 1.5, 2, 6)
 	},
 	{
@@ -153,6 +157,7 @@ const species: Species[] = [
 		radius: [1.6, 2.8],
 		height: [12, 22],
 		colour: 0x6f8443,
+		sheds: true,
 		niche: (g) => 0.3 * band(g.t, 0.5, 2.5, 9, 13)
 	},
 	// Krummholz: stunted conifers at the treeline.
@@ -169,6 +174,7 @@ const species: Species[] = [
 		radius: [3.5, 6.5],
 		height: [16, 28],
 		colour: 0x3e5c2b,
+		sheds: true,
 		niche: (g) => band(g.t, 5, 8, 15, 19) * band(g.rain, 450, 650, 1500, 2200)
 	},
 	{
@@ -176,6 +182,7 @@ const species: Species[] = [
 		radius: [3.5, 6],
 		height: [22, 35],
 		colour: 0x4c6c2e,
+		sheds: true,
 		niche: (g) => band(g.t, 4, 7, 12, 15) * smooth((g.rain - 700) / 400)
 	},
 	{
@@ -183,6 +190,7 @@ const species: Species[] = [
 		radius: [3, 5],
 		height: [16, 26],
 		colour: 0x587530,
+		sheds: true,
 		niche: (g) => 0.6 * band(g.t, 3, 6, 14, 18)
 	},
 	// Along rivers and lakes: willow, alder, poplar.
@@ -191,6 +199,7 @@ const species: Species[] = [
 		radius: [2.5, 4.5],
 		height: [8, 16],
 		colour: 0x74854f,
+		sheds: true,
 		niche: (g) => 2.5 * riparian(g) * band(g.t, 0.5, 3.5, 17, 21)
 	},
 	{
@@ -198,6 +207,7 @@ const species: Species[] = [
 		radius: [2, 3.5],
 		height: [12, 20],
 		colour: 0x3b5632,
+		sheds: true,
 		niche: (g) => 1.5 * riparian(g) * band(g.t, 1.5, 4, 14, 18)
 	},
 	{
@@ -205,6 +215,7 @@ const species: Species[] = [
 		radius: [1.4, 2.2],
 		height: [20, 30],
 		colour: 0x5d7c3a,
+		sheds: true,
 		niche: (g) => 1.2 * riparian(g) * band(g.t, 4, 8, 18, 23)
 	},
 	// Warm and dry: cypress, holm oak, olive, stone pine.
@@ -332,7 +343,7 @@ function noise(x: number, y: number, salt: number): number {
 const TREELINE = 2.5;
 
 /** Mean annual temperature (°C) at `metres` above sea level where the snowline stands at `line` (D-020). */
-const temperature = (line: number, metres: number) =>
+export const temperature = (line: number, metres: number) =>
 	-6 + (6.5 * (line - Math.max(0, metres))) / 1000;
 
 /**
@@ -486,7 +497,7 @@ export const SHADOW = 0.495;
 const SPACING = 3.2;
 
 /** Floats per tree in plantTrees' output. */
-export const TREE_STRIDE = 15;
+export const TREE_STRIDE = 18;
 
 /** Where buildings stand, a little beyond their walls, so no tree grows into them: 1 a pixel. */
 function footprints({ buildings }: TerrainTile, size: number, pixel: number): Uint8Array {
@@ -518,7 +529,7 @@ function footprints({ buildings }: TerrainTile, size: number, pixel: number): Ui
  * Returns TREE_STRIDE floats a tree, shortest first (so taller crowns draw over lower ones): x, y (metres from the
  * tile's corner), crown radius, height, shape, form seed (0–1), lean x, y (metres the crown stands off its trunk's
  * base), r, g, b (0–1), bloom (0 none, else 1–4 a flower colour), the ground's height (m) and its rise over run east and
- * south, for its shadow to lie on. Where rock and scree keep trees out, boulders lie instead.
+ * south, for its shadow to lie on, the year's mean temperature and its swing (seasons.ts), and 1 if it sheds its leaves. Where rock and scree keep trees out, boulders lie instead.
  */
 export function plantTrees(
 	tile: TerrainTile,
@@ -571,7 +582,8 @@ export function plantTrees(
 					const grey = shaded * (0.55 + 0.17 * u(h2, 1));
 					trees.push([
 						...[x - x0, y - y0, size, size * (0.6 + 0.5 * u(h2, 0)), Shape.boulder, u(h1, 0), 0, 0],
-						...[grey, grey * 0.97, grey * 0.92, 0, foot - 0.1 * size, east, south]
+						...[grey, grey * 0.97, grey * 0.92, 0, foot - 0.1 * size, east, south],
+						...[g.t, swing(line, g.rain), 0]
 					]);
 				}
 				continue;
@@ -633,7 +645,10 @@ export function plantTrees(
 				bloom,
 				foot,
 				east + off / 2,
-				south + off / 2
+				south + off / 2,
+				g.t,
+				swing(line, g.rain),
+				sp.sheds ? 1 : 0
 			]);
 		}
 	}

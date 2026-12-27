@@ -13,7 +13,7 @@ of [DEVLOG](DEVLOG.md).
 - Blake prefers short answers: what to do, the commands, the result. He is often on his phone.
 
 ## Where things stand
-Engine **0.45.0**. The map is one 3D scene from the whole continent down to single trees (`#mapX,mapY,mpp,pitch,bearing`).
+Engine **0.47.0**. The map is one 3D scene from the whole continent down to single trees (`#mapX,mapY,mpp,pitch,bearing`).
 - **Land**: plates and uplift → coarse mesh; `TerrainDetail` adds the relief water leaves, at ~2 km, ~700 m and ~140 m (WG-035,
   D-051), then small noise close up. `.Drainage.cs` wears the land, `.Ground.cs` gives height and slope at a point, `.Tiles.cs`
   makes tiles.
@@ -21,6 +21,9 @@ Engine **0.45.0**. The map is one 3D scene from the whole continent down to sing
   `vegetation.ts` the woods, `space.ts` light, haze and sky, `lava.ts` lava, `volcanoes.ts` its smoke and sparks, `glow.ts` the glow (D-055), `mist.ts` mist, `TileLayer.ts` and `prepare.ts` load tiles (in a worker).
 - **People** (D-058): `engine/src/Chronicler.Peoples`: `Settlements.cs` finds towns and villages, `Roads.cs` roads, `Plans.cs` streets and houses, `LandUse.cs` what a tile shows of them; `buildings.ts` draws houses,
   `fields` and `town` in `ground.ts` the ground around them.
+- **Hour and season**: one button each. `hour()` in `space.ts` turns the finished colour to dusk or night (D-059); `seasons.ts` works out
+  snow, leaves and ice from the climate (D-062) and the tiles are painted anew.
+- **Ice and falls**: `.Glaciers.cs` (D-060), falls in `.Rivers.cs` (D-061); the web takes river levels from `/api/worlds/{seed}/rivers`.
 - Never measured on a real phone or graphics card since the 3D map came (PERF-004): Blake's `?fps` readings decide what to speed up.
 
 ## Open decisions for Blake (ask, don't assume)
@@ -77,6 +80,8 @@ Map units: 1 unit = 1.25 km.
 
 ## Known weak spots
 - A few pools behind the shore are still drawn as sea: those behind bars thinner than the ~375 m grid the sea is traced on (D-052).
+- The coast shifts a little between zoom 8 and 9, where the finer spurs of the hills set in.
+- Up to a quarter of the falls (by world) show less than half of their drop, where another valley has cut the ground lower.
 - Worlds without a 12-cell mountain area (e.g. seed 10) have no range names.
 - How high ground stands above its river (`Hand`) jumps where the river's valley ends on flat land; anything drawn from it can show that edge (mist did).
 - The limit of the spur test (1.15) is close to what the terrain scores (1.16); ground without spurs has 1.11.

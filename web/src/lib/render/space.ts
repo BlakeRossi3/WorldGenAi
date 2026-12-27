@@ -14,6 +14,8 @@ export type Shared = Record<
 	> & {
 		/** The nearest active crater: metres east and south of the point looked at, and its rim's height, or 0 if there is none. */
 		uFire: IUniform<number[]>;
+		/** The season: see SEASONS. */
+		uSeason: IUniform<readonly number[]>;
 	};
 
 /**

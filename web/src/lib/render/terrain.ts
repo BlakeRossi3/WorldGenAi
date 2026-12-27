@@ -15,7 +15,8 @@ import { material } from './easel.ts';
 import { lavaLibrary } from './lava.ts';
 import { mistLibrary } from './mist.ts';
 import type { Prepared } from './prepare.ts';
-import { cellLibrary, rockLibrary } from './rock.ts';
+import { cellLibrary } from './cellular.ts';
+import { rockLibrary } from './rock.ts';
 import { seaFragment } from './sea.ts';
 import { airLibrary, heightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
 import { library } from './water.ts';
@@ -231,7 +232,8 @@ export const patchUniforms = (shared: Shared) => ({
 	uFade: { value: 1 },
 	uFoot: { value: 1 },
 	uClose: { value: 0 },
-	uWave: { value: [0, 0] }
+	uWave: { value: [0, 0] },
+	uLine: { value: [0, 0] }
 });
 
 /** The land's and the sea's materials for one patch. */

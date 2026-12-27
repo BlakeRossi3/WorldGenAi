@@ -82,7 +82,7 @@ public static class Deltas
                     }
                     var middle = new Vec2(((from.X + tip.X) / 2) - (sway * (tip.Y - from.Y)), ((from.Y + tip.Y) / 2) + (sway * (tip.X - from.X)));
                     List<double> path = [.. new[] { from, middle, tip }.SelectMany(p => new[] { p.X, p.Y, share * strength, Heightmap.SeaLevel })];
-                    double[] course = Rivers.Meander(path, [-1, -1, -1], noise, rivers.Count, []);
+                    double[] course = Rivers.Meander(path, [-1, -1, -1], noise, rivers.Count, [], brook: false);
                     rivers.Add(new River(course));
                     arms.AddRange([(from, middle), (middle, tip)]);
                     return course;

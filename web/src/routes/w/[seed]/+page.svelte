@@ -6,6 +6,7 @@
 	import type { WorldDocument } from '#lib/data/contract.ts';
 	import { loadWorld } from '#lib/data/world.ts';
 	import type { MapRenderer, View } from '#lib/render/MapRenderer.ts';
+	import type { Season } from '#lib/render/seasons.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -17,10 +18,13 @@
 	let bearing = $state(0);
 	let pitch = $state(0);
 	let hour = $state(0); // 0 day, 0.5 dusk, 1 night
+	const seasons: Season[] = ['summer', 'autumn', 'winter', 'spring'];
+	let season = $state(0);
+	const next = $derived((season + 1) % 4);
 
 	$effect(() => renderer?.setMeshVisible(showMesh));
 	$effect(() => {
-		if (renderer) renderer.hour = hour;
+		if (renderer) [renderer.hour, renderer.season] = [hour, seasons[season]];
 	});
 
 	// The view lives in the address, so a link or a reload comes back to the same spot.
@@ -107,6 +111,24 @@
 					{:else}
 						<circle cx="12" cy="12" r="4.5" />
 						<path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" />
+					{/if}
+				</svg>
+			</button>
+			<button type="button" onclick={() => (season = next)} aria-label={seasons[next]}>
+				<svg class="hour" viewBox="0 0 24 24" aria-hidden="true">
+					{#if next === 0}
+						<path d="M12 21V9M12 13C6 13 5 9 5 6c5 0 7 3 7 7ZM12 16c5 0 7-3 7-7-5 0-7 3-7 7Z" />
+					{:else if next === 1}
+						<path d="M5 20 9 15M9 15C4 8 11 4 20 4c0 9-4 16-11 11ZM9 15l7-7" />
+					{:else if next === 2}
+						<path
+							d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"
+						/>
+					{:else}
+						<circle cx="12" cy="12" r="2" />
+						<path
+							d="M12 10c-3-3-2-6 0-7 2 1 3 4 0 7M12 14c-3 3-2 6 0 7 2-1 3-4 0-7M10 12c-3-3-6-2-7 0 1 2 4 3 7 0M14 12c3-3 6-2 7 0-1 2-4 3-7 0"
+						/>
 					{/if}
 				</svg>
 			</button>

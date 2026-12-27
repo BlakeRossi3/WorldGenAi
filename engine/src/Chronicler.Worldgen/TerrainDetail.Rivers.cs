@@ -67,7 +67,7 @@ public sealed partial class TerrainDetail
     // the lowest line of its valley. Where valleys meet the lowest wins, which keeps the ground continuous.
     // Also returns the lowest river surface whose valley reaches the point (-1 if none) and the distance from the
     // nearest channel's water (PositiveInfinity beyond its banks).
-    private (double Elevation, double Drain, double Bank) Carve(double x, double y, double ground, bool inWater)
+    private (double Elevation, double Drain, double Bank) Carve(double x, double y, double ground, bool inWater, double lake = -1, double inLake = 0)
     {
         int bx = Bucket(x), by = Bucket(y);
         double e = double.MaxValue, drain = -1, bank = double.PositiveInfinity, water = double.MaxValue;
@@ -96,7 +96,7 @@ public sealed partial class TerrainDetail
                 drain = drain < 0 ? level : Math.Min(drain, level); // water runs to the lowest river that drains here (HYD-010)
             }
         }
-        e = drain < 0 ? ground : e;
+        e = drain < 0 ? ground : lake < 0 ? e : Contain(e, lake, inLake); // only the channel cuts through the shore that holds a lake
         if (_channels.TryGetValue((Cell(y) << 32) + Cell(x), out List<int>? channels))
         {
             double rough = 1 + (0.8 * _noise.Fractal((x / 0.05) - 11.3, (y / 0.05) + 6.8, 3)); // the walls of its gorges have ribs and bays

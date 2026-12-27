@@ -8,7 +8,9 @@ import {
 } from 'three';
 import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
 import { material } from './easel.ts';
+import { seasonLibrary, swing } from './seasons.ts';
 import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
+import { temperature } from './vegetation.ts';
 
 /*
  * Houses, churches, walls, castles and bridges (ZOOM-005, D-058): one instance a building, all of one shape: four walls under
@@ -18,17 +20,18 @@ import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts'
  */
 
 /** Floats a building in raise's output. */
-const STRIDE = 14;
+const STRIDE = 16;
 
 /**
  * A tile's buildings as the shaders take them, STRIDE floats each: x, y (metres from the tile's corner), the way the longer
  * side runs, its length, the shorter side's, height of the walls, kind, look (0–1), the ground's height (m) and its rise
- * over run east and south, and the shares of the sun and the sky its hills leave it.
+ * over run east and south, the shares of the sun and the sky its hills leave it, and the year's mean temperature and its swing.
  */
 export function raise(
-	{ buildings, elevation, shadow, sky }: TerrainTile,
+	{ buildings, elevation, shadow, sky, rain }: TerrainTile,
 	size: number,
-	pixel: number
+	pixel: number,
+	line: number
 ): Float32Array<ArrayBuffer> {
 	const out = new Float32Array(buildings.length * STRIDE);
 	const at = (i: number, j: number) => elevation[(j + BORDER) * (size + 2 * BORDER) + i + BORDER];
@@ -42,7 +45,8 @@ export function raise(
 				...[height, kind, look / 255, at(i, j)],
 				(at(i + 1, j) - at(i - 1, j)) / (2 * pixel),
 				(at(i, j + 1) - at(i, j - 1)) / (2 * pixel),
-				...[1 - shadow[p] / 255, sky[p] / 255]
+				...[1 - shadow[p] / 255, sky[p] / 255],
+				...[temperature(line, at(i, j)), swing(line, 16 * rain[p])]
 			],
 			k * STRIDE
 		);
@@ -58,7 +62,7 @@ in vec3 aNormal;   // along, across, up; z 1 on a roof
 in vec4 aPlace;    // x, y (metres from the tile's corner), the way of the longer side
 in vec4 aSize;     // length, breadth, height (m), kind
 in vec4 aGround;   // look, height of the ground (m), its rise over run east and south
-in vec2 aLight;    // shares of the sun and of the sky
+in vec4 aLight;    // shares of the sun and of the sky; the year's mean temperature and how far winter falls below it, C
 uniform vec2 uCorner; // the tile's corner, metres from the point looked at
 uniform float uGrown; // 0 to 1 as they rise out of the ground
 ${placeLibrary}
@@ -70,6 +74,8 @@ vec2 roof(int kind) {
 `;
 
 const vertex = /* glsl */ `${vertexHead}
+${seasonLibrary}
+flat out float vSnow;
 out vec2 vFace;        // metres along the face, and up from the ground
 out vec3 vNormal;      // east, south, up
 flat out vec4 vSize;   // the face's length, height of the eaves; kind, look
@@ -90,7 +96,8 @@ void main() {
 	vSize = vec4(aNormal.x != 0.0 ? aSize.y : aSize.x, aSize.z, aSize.w, aGround.x);
 	vFace = vec2(aNormal.x != 0.0 ? at.y : at.x, at.z);
 	vNormal = vec3(n.x * along + n.y * across, n.z);
-	vLight = aLight;
+	vLight = aLight.xy;
+	vSnow = snowed(aLight.z - uSeason.x * aLight.w, 1000.0);
 	if (aNormal.x * vRoof != 0.0 && top.y == 1.0) at = vec3(0.0); // no hipped end over a gable
 	gl_Position = place(uCorner + aPlace.xy + at.x * along + at.y * across, aGround.y + uGrown * at.z / uLift);
 }
@@ -104,6 +111,7 @@ in vec3 vNormal;
 flat in vec4 vSize;
 flat in vec2 vLight;
 flat in float vRoof;
+flat in float vSnow;
 out vec4 outColour;
 uniform float uMpp;
 ${lightLibrary}
@@ -159,6 +167,8 @@ void main() {
 		} else if (vFace.y > vSize.y - 0.9 && lines(vFace.x, 1.8, 0.8, pixel) > 0.5 && pixel < 0.6) discard; // battlements
 	}
 	vec3 n = normalize(vNormal);
+	// Snow slides off here and there, sooner on the sunny side.
+	if (vRoof > 0.5) c = mix(c, vec3(0.88, 0.91, 0.95), vSnow * (0.65 + 0.3 * own) * (1.0 - 0.35 * max(0.0, dot(n.xy, SUN.xy))));
 	sky = vLight.y * (vRoof > 0.5 ? 1.0 : mix(0.45, 0.9, clamp(vFace.y / 4.0, 0.0, 1.0)));
 	outColour = vec4(air(shown(lit(c, daylight(dot(n, SUN), n.z, vLight.x, sky) + BOUNCE * vLight.x * sky, vec3(0.0))), uMpp), 1.0);
 }
@@ -238,7 +248,7 @@ export function houseMeshes(shared: Shared, buildings: Float32Array) {
 			['aPlace', 4, 0],
 			['aSize', 4, 4],
 			['aGround', 4, 8],
-			['aLight', 2, 12]
+			['aLight', 4, 12]
 		] as const)
 			geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, size, offset));
 		geometry.setIndex(index);

@@ -8,7 +8,8 @@ namespace Chronicler.Worldgen;
 /// <param name="Brook">Metres above the nearest brook, river or lake.</param>
 /// <param name="Bank">Metres from a river's water, infinite beyond <see cref="TerrainTile.BankReach"/>.</param>
 /// <param name="Rain">Annual rainfall, mm.</param>
-public readonly record struct Site(bool Dry, double Metres, double East, double South, double Brook, double Bank, double Rain)
+/// <param name="Worn">Whether brooks have cut the ground into spurs and hollows, which only a close look shows.</param>
+public readonly record struct Site(bool Dry, double Metres, double East, double South, double Brook, double Bank, double Rain, bool Worn)
 {
     /// <summary>Rise over run, uphill.</summary>
     public double Slope => Math.Sqrt((East * East) + (South * South));

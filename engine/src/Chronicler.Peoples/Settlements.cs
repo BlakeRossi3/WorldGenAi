@@ -143,7 +143,7 @@ public sealed partial class Settlements
             {
                 Site site = _detail.SiteAt(x, y);
                 bool within = Math.Min(x, y) > Reach && x < _world.Settings.Width - Reach && y < _world.Settings.Height - Reach;
-                if (!within || !site.Dry || site.Metres < 6 || site.Brook < 2 || site.Slope > 0.15)
+                if (!within || !site.Dry || Drowns(site) || site.Metres < 6 || site.Brook < 2 || site.Slope > 0.15)
                 {
                     continue;
                 }
@@ -164,8 +164,10 @@ public sealed partial class Settlements
             }
         }
         return best;
-
     }
+
+    // Whether the sea may cover the site close up, where hollows are cut into the hills.
+    private static bool Drowns(Site site) => site.Worn && site.Metres < 90;
 
     /// <summary>The village of parish (<paramref name="column"/>, <paramref name="row"/>), if people live there.</summary>
     internal Settlement? Village(int column, int row) => _parishes.GetOrAdd((column, row), at =>
@@ -179,7 +181,7 @@ public sealed partial class Settlements
             var spot = new Vec2((at.Item1 + rng.NextDouble(0.12, 0.88)) * Parish, (at.Item2 + rng.NextDouble(0.12, 0.88)) * Parish);
             Site site = _detail.SiteAt(spot.X, spot.Y);
             double score = Ease(1 - (Math.Abs(site.Brook - 12) / 40)) - (8 * site.Slope) + rng.NextDouble(0, 0.3);
-            if (score > most && site.Dry && site.Bank > TerrainTile.BankReach && site.Metres > 3 && site.Brook > 2 && site.Slope < 0.16)
+            if (score > most && site.Dry && !Drowns(site) && site.Bank > TerrainTile.BankReach && site.Metres > 3 && site.Brook > 2 && site.Slope < 0.16)
             {
                 (best, most, settled) = (spot, score, Settled(spot, site));
             }

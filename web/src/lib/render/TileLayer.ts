@@ -17,7 +17,7 @@ import type { Camera } from './camera.ts';
 import type { Easel } from './easel.ts';
 import { Painter } from './ground.ts';
 import { patchMaterials, patchUniforms, tileTextures, type TileTextures } from './terrain.ts';
-import { CELLS, rangeAt, TREE_PIXEL, type Prepared, type Square } from './prepare.ts';
+import { CELLS, rangeAt, snowline, TREE_PIXEL, type Prepared, type Square } from './prepare.ts';
 import type { Shared } from './space.ts';
 import type { TileRequest } from './tile.worker.ts';
 import { treeMeshes, type Trees } from './trees.ts';
@@ -35,6 +35,8 @@ interface Tile {
 	houses: Houses | null;
 	/** Milliseconds (performance.now) it was painted (0: not yet), for the fade-in, and last shown, for eviction. */
 	born: number;
+	/** The season it is painted in. */
+	season?: readonly number[];
 	shown: number;
 }
 
@@ -211,7 +213,7 @@ export class TileLayer {
 		void loadRiverLevels(world.seed).then((levels) => {
 			for (const rivers of this.rivers) rivers.level(levels);
 		});
-		this.painter = new Painter(easel, this.map, shared.uFoliage);
+		this.painter = new Painter(easel, this.map, shared);
 		let level: Square[] = [[0, 0, 0]];
 		for (let z = 0; z <= BASE; z++) {
 			this.base.push(...level);
@@ -229,12 +231,20 @@ export class TileLayer {
 			this.zoomedAt = now;
 		}
 		const settled = now - this.zoomedAt >= SETTLE;
+		const season = this.shared.uSeason.value;
 		let painted = 0;
 		for (const tile of this.tiles.values())
 			if (!tile.born && painted++ < (settled ? 2 : 1)) {
 				this.painter.paint(tile.textures, tile.square);
-				tile.born = now;
+				[tile.born, tile.season] = [now, season];
 			}
+
+		// When the season changes, those in view come first.
+		const late = [...this.tiles.values()].filter((t) => t.born && t.season !== season);
+		for (const tile of late.sort((a, b) => b.shown - a.shown).slice(0, 4)) {
+			this.painter.paint(tile.textures, tile.square);
+			tile.season = season;
+		}
 
 		const range = (s: Square) => this.range(s);
 		const wanted = select(this.map, camera, this.dpr, DETAIL, range);
@@ -260,7 +270,11 @@ export class TileLayer {
 				.sort((a, b) => a[1].shown - b[1].shown)
 				.slice(0, spare.length - CACHE)
 				.forEach(([k, t]) => t.shown < now && this.remove(k, t));
-		return wanted.length > 0 && wanted.every((s) => now - (this.ready(s)?.born ?? now) > FADE);
+		return (
+			!late.length &&
+			wanted.length > 0 &&
+			wanted.every((s) => now - (this.ready(s)?.born ?? now) > FADE)
+		);
 	}
 
 	/** Whether there is ground to show yet. */
@@ -337,6 +351,7 @@ export class TileLayer {
 		u.uRect.value = within(s, z - tz);
 		u.uTile.value = [tx * tileSize, ty * tileSize, tileSize, this.metres];
 		u.uWave.value = wrapped(tx * span, ty * span);
+		u.uLine.value = [ty, ty + 1].map((row) => snowline(this.map, row * tileSize));
 		u.uFoot.value = Math.min(1, this.map.height / tileSize - ty);
 		u.uClose.value = pixel < TREE_PIXEL ? 1 : 0;
 		const { elev, wet, near, used, paint } = tile.textures;

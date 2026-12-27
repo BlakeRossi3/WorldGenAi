@@ -73,6 +73,8 @@ Self-hosted through Fontsource npm packages (no third-party font CDN at runtime)
   villages; pale limewash and dark timber. A town's name shows only where its houses can't be told apart.
 - Glaciers: grey-white, blue only in cracks and shade; dark stripes of rubble run with the flow. Never turquoise all over: that is a lake.
 - Dusk: gold on what faces the sun, slate blue in the shade. Night: blue-grey, never black; amber for every lamp; warm light only where someone lives, or lava runs.
+- Seasons: summer is the look above; the others follow the place's own climate, never one filter over the whole map. Autumn is gold and
+  russet, not neon.
 - Rivers: true width close up, never thinner than about 1.4 screen pixels.
 - Labels: serif, curved along features, letter-spaced for large regions, zoom-dependent detail, collision-free. Waters slant and are pale
   over a dark halo; seas in capitals; a river's name lies beside its straightest stretch in view. Few names at a time (Blake, 2026-12-26):

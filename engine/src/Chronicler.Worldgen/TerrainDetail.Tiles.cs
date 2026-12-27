@@ -36,7 +36,7 @@ public sealed partial class TerrainDetail
         // The grid reaches ShadowSteps pixels further north and west, towards the sun, for the hills that shade this tile.
         // Close up the hills themselves vary as slowly, and come off the lattice too.
         double spur = _reliefStep / SpurFiner;
-        bool spurs = pixel < 1.2 * spur, near = Lattice * pixel < 0.4 * spur;
+        bool spurs = Spurred(pixel), near = Lattice * pixel < 0.4 * spur;
         int octaves = Octaves(2 * pixel), smooth = Octaves(64 * pixel);
         const int Nodes = ((End + ShadowSteps) / Lattice) + 4, Wide = End + ShadowSteps, Values = 12;
         int first = (((x * TileSize) - ShadowSteps) / Lattice) - 1, firstRow = (((y * TileSize) - ShadowSteps) / Lattice) - 1;
@@ -102,6 +102,9 @@ public sealed partial class TerrainDetail
         (float[] shadow, float[] sky) = Daylight(surface, Wide, x, y, pixel);
         return new TerrainTile(elevation, depth, cover, rain, hand, bank, shadow, sky, sand, ice);
     }
+
+    // Whether nodes so far apart show the spurs of the hills.
+    private bool Spurred(double apart) => apart < 1.2 * _reliefStep / SpurFiner;
 
     // The share of open sea in the country some 400 m around a pixel of tile (x, y), from a grid 250 m wide (four pixels on wide
     // views). A river's mouth counts for little.
@@ -181,13 +184,14 @@ public sealed partial class TerrainDetail
         {
             int receivers = (TileSize / spacing) + 2, columns = receivers + (2 * ShadowSteps), octaves = Octaves(2 * spacing * pixel);
             (int first, int firstRow) = (Cut(x * TileSize, spacing).Node, Cut(y * TileSize, spacing).Node);
+            bool spurs = Spurred(spacing * pixel);
             double[] hills = new double[columns * columns], lines = new double[receivers * receivers], open = new double[lines.Length];
             for (int n = 0; n < hills.Length; n++)
             {
                 double px = (((first - ShadowSteps + (n % columns)) * spacing) + 0.5) * pixel;
                 double py = (((firstRow - ShadowSteps + (n / columns)) * spacing) + 0.5) * pixel;
                 Country country = CountryAt(px, py);
-                Relief ground = Base(px, py);
+                Relief ground = Base(px, py, spurs);
                 (float e, float d, _, _, _) = Sample(px, py, ground.H + Detail(px, py, ground, country, default, 0, octaves).H);
                 hills[n] = e + d;
             }
@@ -249,7 +253,7 @@ public sealed partial class TerrainDetail
         ground = Contain(ground, Heightmap.SeaLevel, inSea);
         (double silt, bool marsh) = Fan(x, y, inSea > 0.5);
         (marsh, ground) = (marsh && silt > ground, Math.Max(ground, silt));
-        (double e, double drain, double bank) = Carve(x, y, ground, inLake > 0.5 || inSea > 0.5);
+        (double e, double drain, double bank) = Carve(x, y, ground, inLake > 0.5 || inSea > 0.5, lake, inLake);
         // The tide keeps a delta's marsh wet; no river drains the open sea, though its valley runs on into it.
         drain = marsh ? Math.Max(drain, Math.Max(Heightmap.SeaLevel, e - (2.4 / MetresPerElevation))) : !marsh && inSea > 0.5 && ground <= Heightmap.SeaLevel ? -1 : drain;
         drain = inLake > 0.5 || e >= lake ? Math.Max(drain, lake) : drain; // land below a lake, past its dam, does not drain to it

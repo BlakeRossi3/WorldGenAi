@@ -76,7 +76,21 @@ public sealed partial class TerrainDetail
         const double Fall = MetresPerElevation / MetresPerUnit;
         double brook = Math.Max(0, drain < 0 ? ground.Brook : Math.Min(ground.Brook, (e - drain) * MetresPerElevation));
         return new Site(cover == Water.Land && bank > 0 && IceLevel(x, y) < Math.Max(e, ground.H), (e + depth - Heightmap.SeaLevel) * MetresPerElevation, (ground.X + detail.X) * Fall, (ground.Y + detail.Y) * Fall,
-            brook, bank * MetresPerUnit, Smooth(_rain, x, y).H);
+            brook, bank * MetresPerUnit, Smooth(_rain, x, y).H, Worn(x, y));
+    }
+
+    // Whether spurs and hollows (see Spurs) shape the ground close up.
+    private bool Worn(double x, double y)
+    {
+        int i = Math.Clamp((int)Math.Floor(x / _reliefStep) + 2, 1, _reliefColumns - 3), j = Math.Clamp((int)Math.Floor(y / _reliefStep) + 2, 1, _reliefRows - 3);
+        for (int k = 0; k < 16; k++)
+        {
+            if (_steep[((j - 1 + (k / 4)) * _reliefColumns) + i - 1 + (k % 4)] > 0)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     // The share a block of spurs has at t of its width: neighbours fade into each other.
