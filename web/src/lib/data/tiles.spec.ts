@@ -7,7 +7,7 @@ describe('decodeTile', () => {
 		const map = { tileSize: 2, seaLevel: 0.25, metresPerElevation: 1000 } as MapInfo;
 		const side = 2 + 2 * BORDER;
 		const n = side * side;
-		const bytes = new Uint8Array(8 + n * 2 + 9 * 4 + 13);
+		const bytes = new Uint8Array(8 + n * 2 + 10 * 4 + 13);
 		const view = new DataView(bytes.buffer);
 		view.setFloat32(0, 0.25, true);
 		view.setFloat32(4, 0.75, true);
@@ -56,6 +56,10 @@ describe('decodeTile', () => {
 				32,
 				255,
 				0,
+				0,
+				50,
+				60,
+				0,
 				...[0, 128, 0, 64, 127, 0, 95, 0, 44, 1, 17, 2, 51]
 			],
 			8 + n * 2
@@ -76,6 +80,7 @@ describe('decodeTile', () => {
 		expect([...tile.sky]).toEqual([255, 1, 2, 3]);
 		expect([...tile.use]).toEqual([100, 178, 255, 0]);
 		expect([...tile.road]).toEqual([8, 32, 255, 0]);
+		expect([...tile.ice]).toEqual([0, 50, 60, 0]);
 		expect(tile.buildings).toEqual([
 			{ x: 0.5, y: 0.25, way: [1, 0], width: 9.5, depth: 30, height: 4.25, kind: 2, look: 51 }
 		]);

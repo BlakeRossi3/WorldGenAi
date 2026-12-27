@@ -28,7 +28,7 @@ public sealed partial class TerrainDetail
         const int N = TileSize + (2 * TerrainTile.Border), End = TileSize + TerrainTile.Border;
         float[] elevation = new float[N * N], depth = new float[N * N];
         var cover = new Water[TileSize * TileSize];
-        float[] rain = new float[TileSize * TileSize], hand = new float[TileSize * TileSize], bank = new float[TileSize * TileSize], sand = new float[TileSize * TileSize];
+        float[] rain = new float[TileSize * TileSize], hand = new float[TileSize * TileSize], bank = new float[TileSize * TileSize], sand = new float[TileSize * TileSize], ice = new float[TileSize * TileSize];
 
         // Octaves wider than 64 pixels vary slowly, as do the country's traits: they are worked out on a lattice every Lattice
         // pixels and read back bicubically, so only the finest few octaves are summed per pixel. Lattice nodes sit at whole
@@ -38,9 +38,10 @@ public sealed partial class TerrainDetail
         double spur = _reliefStep / SpurFiner;
         bool spurs = pixel < 1.2 * spur, near = Lattice * pixel < 0.4 * spur;
         int octaves = Octaves(2 * pixel), smooth = Octaves(64 * pixel);
-        const int Nodes = ((End + ShadowSteps) / Lattice) + 4, Wide = End + ShadowSteps, Values = 11;
+        const int Nodes = ((End + ShadowSteps) / Lattice) + 4, Wide = End + ShadowSteps, Values = 12;
         int first = (((x * TileSize) - ShadowSteps) / Lattice) - 1, firstRow = (((y * TileSize) - ShadowSteps) / Lattice) - 1;
         Func<int, int, double>? salt = null; // only tiles with low country need it
+        bool iced = Lattice * pixel > _reliefStep; // whether there may be glaciers about
         double[] surface = new double[Wide * Wide], low = new double[Nodes * Nodes * Values], line = new double[Nodes * Values];
         for (int n = 0; n < Nodes * Nodes; n++)
         {
@@ -48,8 +49,9 @@ public sealed partial class TerrainDetail
             Country country = CountryAt(nx, ny);
             Relief ground = Base(nx, ny, spurs), sum = Detail(nx, ny, ground, country, default, 0, smooth);
             new ReadOnlySpan<double>([sum.H, sum.X, sum.Y, Smooth(_rain, nx, ny).H, country.Rolling, country.Ragged,
-                ground.H, ground.X, ground.Y, ground.Level, ground.Brook])
+                ground.H, ground.X, ground.Y, ground.Level, ground.Brook, IceLevel(nx, ny)])
                 .CopyTo(low.AsSpan(n * Values));
+            iced |= low[(n * Values) + 11] > ground.H - (150 / MetresPerElevation);
         }
         Span<double> v = stackalloc double[Values];
         for (int j = -ShadowSteps; j < End; j++)
@@ -66,6 +68,11 @@ public sealed partial class TerrainDetail
                 (double desert, double sandy) = Desert(px, py, ground, r, 2 * pixel);
                 (float e, float d, Water w, double drain, double edge) = Sample(px, py, ground.H + Detail(px, py, ground, country, detail, smooth, octaves).H + desert);
                 (w, drain) = IsPool(px, py, w, drain, pixel) ? (Water.Lake, Heightmap.SeaLevel) : (w, drain);
+                double level = iced ? near ? v[11] : IceLevel(px, py) : -1, above = level - Math.Max(e + d, ground.H);
+                if (above > 0)
+                {
+                    (e, d, w, drain, edge) = ((float)level, 0, Water.Land, -1, double.PositiveInfinity);
+                }
                 surface[((j + ShadowSteps) * Wide) + i + ShadowSteps] = e + d;
                 if (i < -TerrainTile.Border || j < -TerrainTile.Border)
                 {
@@ -76,11 +83,11 @@ public sealed partial class TerrainDetail
                 if (i >= 0 && j >= 0 && i < TileSize && j < TileSize)
                 {
                     int p = (j * TileSize) + i;
-                    (cover[p], rain[p]) = (w, (float)Math.Max(0, r));
+                    (cover[p], rain[p], ice[p]) = (w, (float)Math.Max(0, r), (float)(above * MetresPerElevation));
                     // Brooks are too narrow to draw, but keep the ground beside them wet, the less of it the drier the country; not
                     // the sand they run out over at the shore. So does the sea the low plains behind the shore.
                     double metres = (e - Heightmap.SeaLevel) * MetresPerElevation, wet = double.PositiveInfinity;
-                    if (w == Water.Land)
+                    if (w == Water.Land && above <= 0)
                     {
                         wet = ground.Brook < 255 ? 1 + Math.Max(0, ground.Brook) + Math.Max(0, 12 - metres) : wet;
                         wet = metres < 30 ? Math.Min(wet, 2.4 + (3 * Math.Max(0, metres - 7)) + (50 * Math.Max(0, (salt ??= Salt(x, y, pixel))(i, j) - 0.2))) : wet;
@@ -88,12 +95,12 @@ public sealed partial class TerrainDetail
                     }
                     hand[p] = (float)Math.Min(wet, drain < 0 ? double.PositiveInfinity : Math.Max(0, e - drain) * MetresPerElevation);
                     bank[p] = (float)(edge * MetresPerUnit);
-                    sand[p] = (float)sandy * Math.Clamp((hand[p] - 5) / 15, 0, 1);
+                    sand[p] = above > 0 ? (float)Rubble(px, py, pixel) : (float)sandy * Math.Clamp((hand[p] - 5) / 15, 0, 1);
                 }
             }
         }
         (float[] shadow, float[] sky) = Daylight(surface, Wide, x, y, pixel);
-        return new TerrainTile(elevation, depth, cover, rain, hand, bank, shadow, sky, sand);
+        return new TerrainTile(elevation, depth, cover, rain, hand, bank, shadow, sky, sand, ice);
     }
 
     // The share of open sea in the country some 400 m around a pixel of tile (x, y), from a grid 250 m wide (four pixels on wide

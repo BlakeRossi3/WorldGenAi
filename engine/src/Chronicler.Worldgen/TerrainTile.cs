@@ -14,8 +14,10 @@ namespace Chronicler.Worldgen;
 /// <see cref="BankReach"/>); interior pixels.</param>
 /// <param name="Shadow">Share of the sun that hills and mountains hide, 0 to 1; interior pixels (RENDER-021).</param>
 /// <param name="Sky">Share of the sky seen from the ground, 1 in the open; interior pixels (RENDER-022).</param>
-/// <param name="Sand">How deep the land lies under blown sand, 0 to 1; interior pixels (WG-034).</param>
-public sealed record TerrainTile(float[] Elevation, float[] Depth, Water[] Cover, float[] Rain, float[] Hand, float[] Bank, float[] Shadow, float[] Sky, float[] Sand)
+/// <param name="Sand">How deep the land lies under blown sand, or a glacier under rubble, 0 to 1; interior pixels (WG-034).</param>
+/// <param name="Ice">How deep a glacier lies over the ground, metres; below 0 how far the ground stands above the ice beside it,
+/// at least where that is not much; interior pixels (WG-040).</param>
+public sealed record TerrainTile(float[] Elevation, float[] Depth, Water[] Cover, float[] Rain, float[] Hand, float[] Bank, float[] Shadow, float[] Sky, float[] Sand, float[] Ice)
 {
     /// <summary>Pixels of <see cref="Elevation"/> beyond each edge of the tile.</summary>
     public const int Border = 8;

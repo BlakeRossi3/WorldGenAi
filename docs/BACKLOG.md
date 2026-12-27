@@ -85,6 +85,9 @@ Look:
 - [x] RENDER-030 Living volcanoes — AC: active volcanoes have a glowing crater and smoke that drifts; a touch of glow around very bright things; sleeping ones have neither; steps down when frames are slow. *Done 2026-12-26 (D-055).*
 - [x] RENDER-032 Lava worth looking at (Blake: "Lava could be way better") — AC: the lake is no even net of cracks; walls lit by it; streams run down the flanks along the ground, cooling as they go, with no trees in them; readable without the glow; little extra cost. *Done 2026-12-26 (D-056).*
 - [x] RENDER-033 Dusk and night — AC: one button; lit windows, lava, stars and moon; the whole map readable at night; the day unchanged. *Done 2026-12-27 (D-059).*
+- [x] WG-040 Glaciers — AC: ice only where snow outlasts the summer above it; tongues in the valleys, peaks out of the ice; moraines, streaks and crevasses that follow its flow; no trees, towns or rivers on it. *Done 2026-12-27 (engine 0.46.0, D-060).*
+- [x] HYD-011 Rapids and waterfalls — AC: steep rivers run white; big drops are falls in a gorge, the same at every zoom. *Done 2026-12-27 (D-061).*
+- [ ] HYD-012 Falls to their full height — AC: under a tenth of falls show less than half of their drop (now 32 to 63%); no gap at the foot where the course turns.
 - [x] RENDER-031 Mist in the valleys — AC: thin mist lies low in valleys, clearest in the tilted view; peaks stand clear of it; no visible cost. *Done 2026-12-26.*
 
 ### Mesh

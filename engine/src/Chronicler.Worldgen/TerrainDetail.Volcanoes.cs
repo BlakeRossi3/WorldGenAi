@@ -30,7 +30,8 @@ public sealed partial class TerrainDetail
 
     /// <summary>
     /// Where lava has run down the flanks of volcano <paramref name="index"/>, the longest first: courses of points (map units)
-    /// 40 m apart, each from below the rim down the steepest way, along the gullies, to the sea, level ground or 5 km out.
+    /// 40 m apart, each from below the rim down the steepest way, along the gullies and over ice, to the sea, level
+    /// ground or 5 km out.
     /// </summary>
     public List<List<Vec2>> LavaFlows(int index)
     {
@@ -48,14 +49,14 @@ public sealed partial class TerrainDetail
             (wayX, wayY) = (wayX / length, wayY / length);
             var at = new Vec2(middle.X + (start * wayX), middle.Y + (start * wayY));
             var course = new List<Vec2>();
-            while (at.DistanceSquaredTo(middle) < Square(Out) && Base(at.X, at.Y, true) is var ground && ground.H > Heightmap.SeaLevel && ground.H < last)
+            while (at.DistanceSquaredTo(middle) < Square(Out) && Surface(at.X, at.Y) is var h && h > Heightmap.SeaLevel && h < last)
             {
                 course.Add(at);
-                (double fallX, double fallY) = (ground.H - Base(at.X + Step, at.Y, true).H, ground.H - Base(at.X, at.Y + Step, true).H);
+                (double fallX, double fallY) = (h - Surface(at.X + Step, at.Y), h - Surface(at.X, at.Y + Step));
                 double slope = Math.Sqrt(Square(fallX) + Square(fallY)) + 1e-9;
                 (wayX, wayY) = ((0.6 * wayX) + (0.4 * fallX / slope), (0.6 * wayY) + (0.4 * fallY / slope)); // it has some momentum
                 length = Math.Sqrt(Square(wayX) + Square(wayY)) + 1e-9;
-                (wayX, wayY, last) = (wayX / length, wayY / length, ground.H);
+                (wayX, wayY, last) = (wayX / length, wayY / length, h);
                 at = new Vec2(at.X + (Step * wayX), at.Y + (Step * wayY));
             }
             courses.Add(course);
@@ -69,6 +70,8 @@ public sealed partial class TerrainDetail
             }
         }
         return kept;
+
+        double Surface(double x, double y) => Math.Max(Base(x, y, true).H, IceLevel(x, y));
     }
 
     // `ground` with the volcanoes on it.

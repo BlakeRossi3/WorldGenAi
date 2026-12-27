@@ -5,7 +5,6 @@ import {
 	LinearMipmapLinearFilter,
 	RedFormat,
 	RGBAFormat,
-	RGFormat,
 	UnsignedByteType,
 	WebGLRenderTarget,
 	type PixelFormat,
@@ -282,7 +281,7 @@ export function tileTextures(tile: Prepared, size: number): TileTextures {
 		elev: data(tile.elevation, size + 2 * BORDER, RedFormat, FloatType),
 		wet: data(tile.wet, size, RGBAFormat, UnsignedByteType),
 		near: data(tile.near, size, RGBAFormat, UnsignedByteType),
-		used: data(tile.used, size, RGFormat, UnsignedByteType),
+		used: data(tile.used, size, RGBAFormat, UnsignedByteType),
 		paint
 	};
 }

@@ -123,7 +123,7 @@ public sealed partial class TerrainDetail
             fine[n] = Math.Min(fine[n], (float)Smooth(_coarse, ((n % _reliefColumns) - 2) * _reliefStep, ((n / _reliefColumns) - 2) * _reliefStep).H);
         }
         float[] brook = Wear(fine, steep, _reliefColumns, _reliefRows, _reliefStep, 2, GatherArea, Courses(_reliefColumns, _reliefRows, _reliefStep));
-        Glaciers(fine, brook, _reliefColumns, _reliefStep, -2);
+        Troughs(fine, brook, _reliefColumns, _reliefStep, -2);
         for (int n = 0; n < fine.Length; n++)
         {
             int at = Holder(n);
@@ -176,7 +176,7 @@ public sealed partial class TerrainDetail
 
     // Where glaciers were, valleys are troughs: a broad floor between walls cut back steep (WG-033). The grid's first row lies
     // `top` steps down the map.
-    private void Glaciers(float[] h, float[] brook, int columns, double step, int top)
+    private void Troughs(float[] h, float[] brook, int columns, double step, int top)
     {
         for (int n = 0; n < h.Length; n++)
         {
@@ -196,13 +196,14 @@ public sealed partial class TerrainDetail
     {
         double step = _reliefStep / SpurFiner;
         (int left, int top) = (((column * SpurBlock) - SpurMargin) * SpurFiner, ((row * SpurBlock) - SpurMargin) * SpurFiner);
-        float[] before = new float[SpurSide * SpurSide], h = new float[before.Length], rise = new float[before.Length];
+        float[] before = new float[SpurSide * SpurSide], valley = new float[before.Length], h = new float[before.Length], rise = new float[before.Length];
         bool any = false;
         for (int n = 0; n < h.Length; n++)
         {
             (int i, int j) = (left + (n % SpurSide), top + (n / SpurSide));
             double x = i * step, y = j * step;
-            before[n] = (float)(Smooth(_coarse, x, y).H + Bicubic(_relief, _reliefColumns, _reliefRows, _reliefStep, x, y, _brook).H);
+            Relief valleys = Bicubic(_relief, _reliefColumns, _reliefRows, _reliefStep, x, y, _brook);
+            (before[n], valley[n]) = ((float)(Smooth(_coarse, x, y).H + valleys.H), (float)valleys.Brook);
             h[n] = before[n] + (float)(0.0003 * _noise.Sample((x / 0.4) - 47.3, (y / 0.4) + 12.9));
             int at = (Math.Clamp(((j + 2) / SpurFiner) + 2, 0, _reliefRows - 1) * _reliefColumns) + Math.Clamp(((i + 2) / SpurFiner) + 2, 0, _reliefColumns - 1);
             double face = Inside(n, SpurSide, SpurSide) ? _steep[at] : 0, high = Math.Min(1, (4 * face / ReliefSlope) - 1.4); // mountains have cliffs, not low country
@@ -215,7 +216,7 @@ public sealed partial class TerrainDetail
             return null;
         }
         float[] brook = Wear(h, rise, SpurSide, SpurSide, step, 8, SpurArea, [], (top * 40000) + left, 40000 - SpurSide);
-        Glaciers(h, brook, SpurSide, step, top);
+        Troughs(h, brook, SpurSide, step, top);
         for (int n = 0; n < h.Length; n++)
         {
             h[n] -= before[n];
@@ -225,6 +226,7 @@ public sealed partial class TerrainDetail
         for (int n = 0; n < h.Length; n++)
         {
             h[n] = (h[n] - mean[n]) * Math.Max(0, (2 * worn[n]) - 1); // 0 at the edge of the sea or flat ground
+            h[n] = Math.Min(h[n], Math.Max(0, valley[n] + 10) / (float)MetresPerElevation); // no spur runs right across a great valley, whose water comes from beyond the block
             float land = Math.Max(0, before[n] - (float)Heightmap.SeaLevel);
             h[n] = h[n] < 0 ? h[n] * land / (land - h[n]) : h[n]; // no hollow of low country reaches down to the sea
         }

@@ -133,6 +133,7 @@ out vec4 vFlow;
 out vec2 vTangent;
 out vec2 vEdge;
 out vec2 vUV;
+out float vFall;
 ${heightLibrary}
 ${placeLibrary}
 void main() {
@@ -142,10 +143,12 @@ void main() {
 	// The water stands level across the river, at the height of the bed carved along its middle.
 	float h = heightAt(uElev, uv);
 	place(corner + uv * metres, h);
+	vec2 d = aTangent * max(6.0, uPatch.w) / metres;
+	vFall = max(0.0, heightAt(uElev, uv - 3.0 * d) - heightAt(uElev, uv + d)) / (4.0 * length(d) * metres);
 	// Drawn at true width, but never under about three device pixels, so rivers stay visible when zoomed out.
 	float halfWidth = max(0.5 * aFlow.z, 1.4 * vMpp);
 	vUV = uv + vec2(-aTangent.y, aTangent.x) * aFlow.y * halfWidth / metres;
-	gl_Position = lifted(place(corner + vUV * metres, h), 1.0 + 4.0 * uPatch.w * uLift);
+	gl_Position = lifted(place(corner + vUV * metres, h), 1.0 + 4.0 * uPatch.w * uLift + (2.0 + 4.0 * uPatch.w) * min(vFall, 1.0));
 	vFlow = aFlow;
 	vTangent = aTangent;
 	vEdge = vec2(2.0 * halfWidth, aMouth); // drawn width, metres to the mouth
@@ -159,6 +162,7 @@ in vec4 vFlow;
 in vec2 vTangent;
 in vec2 vEdge;
 in vec2 vUV;
+in float vFall; // how steeply it has come down hereabouts, rise over run
 uniform vec3 uRect;
 uniform float uMpp;
 out vec4 outColour;
@@ -166,6 +170,7 @@ ${library}
 ${airLibrary}
 ${mistLibrary}
 uniform sampler2D uWet;
+uniform sampler2D uUsed;
 uniform vec2 uWave;
 uniform vec4 uPatch;
 
@@ -227,9 +232,13 @@ void main() {
 	vec2 q = vec2(vFlow.x, across * 0.5 * width);
 	// Pools and riffles alternate every six widths or so: deep, dark and smooth, then shallow, quick and broken.
 	float riffle = smoothstep(0.15, 0.5, noiseAt(vec2(vFlow.x / (6.0 * width), 0.5), 1.0));
+	float rapid = smoothstep(0.012, 0.08, vFall), fall;
+	// How steep the water itself hangs: what it sinks from pixel to pixel over how far it runs.
+	fall = smoothstep(0.15, 0.4, length(vec2(dFdx(vHigh), dFdy(vHigh))) / (length(vec2(dFdx(vFlow.x), dFdy(vFlow.x))) + 1e-6));
+	riffle = max(riffle, rapid);
 	float speed = (0.6 + width / 150.0) * (1.0 + 0.4 * riffle); // surface current in the middle, m/s
 	float v = speed * (1.0 - 0.7 * a * a);                      // slower towards the banks
-	float chop = 0.02 + 0.02 * riffle;
+	float chop = 0.02 + 0.02 * riffle + 0.05 * rapid;
 
 	// The bed: deep outside a bend, where the current cuts its bank, and shallow inside, where it drops gravel. 0 at the
 	// water's level, 1 in the middle of a straight reach; where it rises above the water lie bars, islands in broad rivers.
@@ -274,15 +283,20 @@ void main() {
 	// where the current drags along the banks.
 	float white = riffle * riffle * smoothstep(0.6, 0.95, foamTexture(carried * vec2(0.3, 1.0)) + 0.2 * length(slope) / chop);
 	float bank = smoothstep(0.25, 0.0, deep) * 0.5 * foamTexture(carried);
+	white += (1.2 * rapid + smoothstep(0.2, 0.8, vFall)) * smoothstep(0.25, 0.75, foamTexture(carried * vec2(0.15, 1.0) + vec2(-2.0 * uTime, 0.0)));
 	float foam = clamp((lines / sqrt(weights) * (0.35 + width / 600.0) + 0.7 * white) * detail + bank, 0.0, 1.0);
 	colour = mix(colour, FOAM, foam);
+	// Over a fall it comes down in strands.
+	float strands = noiseAt(vec2(0.12 * q.x - 1.2 * uTime, q.y), 2.0) + 0.6 * noiseAt(vec2(0.1 * q.x - 1.5 * uTime, q.y), 0.5) * resolved(0.5);
+	colour = mix(colour, FOAM * (0.86 + 0.4 * strands), 0.92 * fall);
 
 	// Bars of gravel and sand, wet at the water's edge; grass takes them from the land.
-	float dry = smoothstep(-1.0, 1.0, -deep / max(fwidth(deep), 1e-4));
+	float dry = smoothstep(-1.0, 1.0, -deep / max(fwidth(deep), 1e-4)) * (1.0 - fall);
 	vec3 gravel = vec3(0.62, 0.57, 0.47) * (0.9 + 0.3 * stones) * mix(0.62, 1.0, smoothstep(0.0, 0.12, -deep));
 	colour = mix(colour, gravel, dry);
 	float water = 1.0 - smoothstep(1.0 - edgeWidth(), 1.0, abs(across));
 	water *= 1.0 - dry * smoothstep(0.55, 0.95, a + 0.5 * uneven);
+	water *= 1.0 - smoothstep(50.0, 52.0, 255.0 * texture(uUsed, vUV).b); // glaciers bury it
 	colour = misty(colour, vUV, uWave + vUV * 256.0 * uPatch.w, texture(uWet, vUV).a, 0.0);
 	outColour = vec4(air(shown(colour), uMpp), 1.0) * water * mouth();
 }
@@ -325,13 +339,13 @@ export interface RiverStrips {
 }
 
 /**
- * Builds strips along river courses ([x, y, strength] points in map units), in `steps` pieces from point to point.
+ * Builds strips along river courses ([x, y, strength] points in map units), with a pair of vertices at `steps` (shares of the way) from each point to the next.
  * Rivers are min(400, 15 × strength^1.5) m wide.
  */
 export function riverStrips(
 	rivers: { points: number[] }[],
 	metresPerUnit: number,
-	steps: number
+	steps: readonly number[]
 ): RiverStrips {
 	const out: RiverStrips = { position: [], flow: [], tangent: [], mouth: [], index: [] };
 	for (const river of rivers) {
@@ -441,16 +455,21 @@ export class Rivers {
 }
 
 /**
- * Catmull-Rom through every [x, y, strength] point, `steps` points per segment: the course's corners vanish close up
- * while it stays within metres of the engine's course, well inside the valley carved along it.
+ * Shares of the way between two points of a course where rivers are drawn from. The first two lie close together, for between
+ * them the engine lets a river fall (TerrainDetail).
  */
-export function subdivide(path: number[], steps: number): number[] {
+export const STEPS = [0, 0.1, 0.4, 0.7] as const;
+
+/**
+ * Catmull-Rom through every [x, y, strength] point, read at `steps` (shares) of the way to the next: the course's corners
+ * vanish close up while it stays within metres of the engine's course, well inside the valley carved along it.
+ */
+export function subdivide(path: number[], steps: readonly number[]): number[] {
 	const n = path.length / 3;
 	const at = (i: number, k: number) => path[Math.max(0, Math.min(n - 1, i)) * 3 + k];
 	const out: number[] = [];
 	for (let i = 0; i < n - 1; i++) {
-		for (let step = 0; step < steps; step++) {
-			const t = step / steps;
+		for (const t of steps) {
 			for (let k = 0; k < 3; k++) {
 				const [p0, p1, p2, p3] = [at(i - 1, k), at(i, k), at(i + 1, k), at(i + 2, k)];
 				out.push(

@@ -466,3 +466,15 @@ Suitability is one score for now; separate scores for wealth, defence and exposu
 The sun's light is baked into each tile when it is painted; a sun that moves would have to repaint every tile in view all the time. So we do as films did ("day for night"): the moon stands where the sun stood, and one function, `hour()`, called
 where every material adds its haze, grades the finished colour: bright parts red and dark parts blue at dusk, nearly grey and blue at night, for the eye tells no colours by so little light (the Purkinje shift). What gives off light
 of its own (`lamps`: windows, lava) is added after that. Lights of far towns are drawn with the names, on their canvas.
+
+## D-060: Ice by a balance along the drainage, filled to a level (2026-12-27)
+Papers simulate ice as a thin fluid (Argudo et al. 2020); on 5 million nodes that would take far too long. We sum gain and loss
+down the drainage instead, once, and take the depth from the flow and the slope. The surface is stored as a level, not as a
+depth, so the margin follows every detail of the ground at every zoom; where there is no ice the level lies 1 km down, below
+any side valley (300 m left false ice that showed only close up). Tiles carry the depth in 2 m steps (below 50: how far the
+ground stands above the ice, for the rubble beside it); rubble shares the byte that holds sand elsewhere.
+
+## D-061: Falls are cut into the ground the valleys leave (2026-12-27)
+Keeping the river up on a ledge would need ground there that its valley has cut away. So the channel is cut down and back
+from below, as falls retreat. The drop always lies in the first tenth of a step between two points of the course, where the
+web's strips have vertices too (`STEPS` in water.ts): change both together.

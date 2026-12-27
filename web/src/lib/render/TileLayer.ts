@@ -20,7 +20,7 @@ import { CELLS, rangeAt, TREE_PIXEL, type Prepared, type Square } from './prepar
 import type { Shared } from './space.ts';
 import type { TileRequest } from './tile.worker.ts';
 import { treeMeshes, type Trees } from './trees.ts';
-import { riverMaterial, riverStrips, Rivers, wrapped } from './water.ts';
+import { riverMaterial, riverStrips, Rivers, STEPS, wrapped } from './water.ts';
 
 interface Tile {
 	square: Square;
@@ -206,7 +206,9 @@ export class TileLayer {
 	) {
 		this.map = world.map;
 		this.metres = this.map.kilometresPerUnit * 1000;
-		this.rivers = [1, 4].map((steps) => new Rivers(riverStrips(world.rivers, this.metres, steps)));
+		this.rivers = [[0], STEPS].map(
+			(steps) => new Rivers(riverStrips(world.rivers, this.metres, steps))
+		);
 		this.painter = new Painter(easel, this.map, shared.uFoliage);
 		let level: Square[] = [[0, 0, 0]];
 		for (let z = 0; z <= BASE; z++) {

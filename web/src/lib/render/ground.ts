@@ -89,7 +89,7 @@ layout(location = 1) out vec4 outMatter;
 uniform sampler2D uElev; // heights, metres, border included; over water, its surface
 uniform sampler2D uWet;  // r ocean, g lake (0 or 1), b sqrt(depth / 1250 m) (on land: blown sand), a rain / 16 mm
 uniform sampler2D uNear; // r metres above drainage, g decimetres from a river's water (255: far), b shadow of the hills, a sky seen
-uniform sampler2D uUsed; // r how much people use the land (0 wild .. 0.7 all fields .. 1 built up), g 8ths of 8 pixels from a road
+uniform sampler2D uUsed; // r how much people use the land (0 wild .. 0.7 all fields .. 1 built up), g 8ths of 8 pixels from a road, b depth of glacier ice / 510 m + 50 / 255
 uniform sampler2D uFoliage;
 uniform float uPixel;    // metres per height sample
 uniform float uTrees;    // 1 on tiles that draw trees
@@ -164,10 +164,12 @@ struct Ground {
 	float lake;   // share of the water that is lake
 	float depth;  // m
 	float sand;   // share of the ground under blown sand
+	float rubble; // the same of a glacier under rubble
 	float arid;   // 0 where grass grows .. 1 desert
 	float wash;   // m above the dry bed of its brook, in a desert
 	float use;    // how much people use it: 0 wild .. 0.7 all fields .. 1 built up
 	float road;   // pixels from a road, 8 at most
+	float ice;    // depth of the glacier, m; below 0 how far the ground stands above it
 };
 
 // Relief is drawn stronger as pixels grow (1x to 15 m a pixel, 6x from 540), so ranges read from afar.
@@ -212,12 +214,14 @@ Ground ground() {
 	g.water = smoothstep(0.3, 0.7, wet.r + wet.g);
 	g.lake = wet.g / max(wet.r + wet.g, 0.001);
 	g.depth = wet.b * wet.b * 1250.0;
-	g.sand = wet.b * (1.0 - g.water);
 	g.arid = sat(4.0 * (0.95 - g.rain / dryLimit(g.t)));
 	g.wash = g.arid > 0.0 ? g.hand - 1.0 - max(0.0, (500.0 - g.rain) / 20.0) : 1e9;
-	vec2 used = texture(uUsed, vUV).rg;
+	vec3 used = texture(uUsed, vUV).rgb;
 	g.use = used.r;
 	g.road = 255.0 / 32.0 * used.g;
+	g.ice = 510.0 * used.b - 100.0;
+	g.sand = g.ice > 0.0 ? 0.0 : wet.b * (1.0 - g.water);
+	g.rubble = wet.b;
 	return g;
 }
 
@@ -242,7 +246,7 @@ float tilled(Ground g) {
 
 // Mean tree cover: vegetation.ts canopy().
 float canopy(Ground g, bool beach, float mangal) {
-	if (g.water >= 0.5 || g.bank < 1.5 || g.road * uPixel < 1.5) return 0.0;
+	if (g.water >= 0.5 || g.bank < 1.5 || g.road * uPixel < 1.5 || g.ice > -6.0) return 0.0;
 	if (beach) return 0.3 * sm((g.t - 20.0) / 3.0) * sm((g.rain - 700.0) / 500.0);
 	float dry = dryLimit(g.t);
 	float grass = grassLimit(g.t);
@@ -378,6 +382,33 @@ float crowns(vec2 w, inout float wood, out float kind) {
 	return tone * mix(1.0, 0.1 + 0.9 * smoothstep(0.1, 0.8, crown.z) - 2.0 * dot(crown.xy - 0.5, SUN.xy), seen) * (1.0 + 0.25 * kind);
 }
 
+// A glacier (WG-040): old snow above the snowline, below it bare ice, dirtier the lower it lies, in bands bent by its flow. It
+// cracks across its way where it runs steeply; its level lines show that way, and lie the closer the steeper it is.
+// Rubble hems it, and buries its end.
+vec3 glacier(Ground g, inout float shade, out float snow) {
+	float melted = g.line - g.metres + 200.0 * mosaic(g.m, 2500.0, 80);
+	snow = sat(0.5 - melted / 250.0);
+	float dirt = sat((melted - 350.0) / 1300.0) + 0.5 * mosaic(g.m, 500.0, 81);
+	vec3 c = mix(mix(vec3(0.84, 0.87, 0.88), vec3(0.71, 0.79, 0.83), sat(0.5 + mosaic(g.m, 900.0, 82))), vec3(0.52, 0.53, 0.52), sat(dirt));
+	// Streaks along its way: noise averaged along it.
+	vec2 d = vec2(6.0 / 256.0, 0.0), way = vec2(height(vUV + d) - height(vUV - d), height(vUV + d.yx) - height(vUV - d.yx));
+	way /= length(way) + 0.01;
+	float grain = max(45.0, 4.0 * mpp), streak = 0.0;
+	for (float k = -4.0; k < 4.5; k++) streak += vnoise((g.m + 0.8 * k * grain * way) / grain, 89) - 0.5;
+	c *= 1.0 + 0.07 * streak * (1.0 - 0.8 * snow);
+	float bent = g.metres + 6.0 * mosaic(g.m, 400.0, 83), run = max(g.slope, 0.04);
+	c *= 1.0 + 0.09 * sin(0.251 * bent) * smoothstep(3.0, 8.0, 25.0 / (run * mpp)) * (1.0 - snow) * sm(3.0 * mosaic(g.m, 4000.0, 91));
+	float torn = sm((g.slope - 0.12 + 0.12 * mosaic(g.m, 700.0, 84)) / 0.25) * sm(g.slope / 0.05 - 1.0), seen = smoothstep(2.0, 6.0, 9.0 / (run * mpp));
+	float across = fract(bent / 9.0 + 1.6 * vnoise(g.m / 130.0, 85)), wide = 0.12 + 0.25 * torn;
+	float crack = smoothstep(wide, 0.5 * wide, abs(across - 0.5)) * sm((vnoise(g.m / 60.0, 86) + torn - 0.95) / 0.2);
+	c = mix(c, mix(vec3(0.27, 0.43, 0.54), vec3(0.55, 0.68, 0.78), snow), 0.8 * crack * seen);
+	c = mix(c, vec3(0.55, 0.69, 0.77), 0.4 * torn * (1.0 - seen) * (1.0 - 0.5 * snow));
+	shade *= 1.0 - 0.35 * crack * seen * snow;
+	c = mix(c, SNOW, snow * (1.0 - 0.9 * crack * seen));
+	float covered = max(max(sat(1.2 - g.ice / 25.0), sm(dirt - 0.6)), g.rubble > 0.0 ? sm(1.5 * g.rubble - 0.15 + 0.3 * streak + 1.2 * (vnoise(g.m / 500.0, 90) - 0.5)) : 0.0);
+	return mix(c, SCREE * 0.72, (1.0 - snow) * covered * 0.85);
+}
+
 // Land colour, unlit; what it is made of (rock, stones and sand, snow; b its share of the sun) for the close-up; its texture's shading.
 vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	float mangal = mangrove(g);
@@ -462,8 +493,18 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	float road = (1.0 - smoothstep(0.35, 1.0, g.road)) * mix(0.9, 0.4, smoothstep(6.0, 150.0, uPixel)) * (1.0 - 0.5 * built * step(5.0, uPixel));
 	c = mix(c, vec3(0.67, 0.59, 0.46) * (1.0 + 0.15 * mosaic(g.m, 20.0, 54)), road);
 	c = mix(c, SNOW * (1.0 + 0.05 * patchy), g.snow);
+	float iced = smoothstep(-4.0, 4.0, g.ice + 6.0 * mosaic(g.m, 60.0, 87));
+	if (g.ice > -60.0) {
+		float moraine = sm((60.0 + g.ice) / 40.0) * sm((g.line + 100.0 - g.metres) / 300.0); // the rubble it has pushed aside
+		c = mix(c, SCREE * (0.9 + 0.2 * mosaic(g.m, 80.0, 88)), 0.7 * moraine * (1.0 - g.snow));
+	}
+	if (iced > 0.0) {
+		float snow;
+		c = mix(c, glacier(g, shade, snow), iced);
+	}
 	float loose = max(max(beach ? 1.0 : bare, 0.5 * max(road, built)), max(scree, gravel));
-	matter = vec4(rock * (1.0 - g.snow), loose * (1.0 - g.snow), 1.0 - g.shadow, g.snow);
+	float under = max(g.snow, iced);
+	matter = vec4(rock * (1.0 - under), loose * (1.0 - under), 1.0 - g.shadow, under);
 	return c;
 }
 

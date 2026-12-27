@@ -30,6 +30,7 @@ describe('prepare', () => {
 		sky: plane(1, 1, 2),
 		use: plane(3, 4, 5),
 		road: plane(6, 7, 8),
+		ice: plane(9, 0, 1),
 		buildings: []
 	};
 	const ready = prepare(tile, map, [4, 0, 0], 1);
@@ -37,7 +38,7 @@ describe('prepare', () => {
 	it('packs the fields the shaders read together', () => {
 		expect([...ready.wet.slice(0, 12)]).toEqual([255, 0, 7, 10, 0, 255, 8, 20, 0, 0, 0, 30]);
 		expect([...ready.near.slice(0, 12)]).toEqual([1, 4, 7, 1, 2, 5, 8, 1, 3, 6, 9, 2]);
-		expect([...ready.used.slice(0, 6)]).toEqual([3, 6, 4, 7, 5, 8]);
+		expect([...ready.used.slice(0, 8)]).toEqual([3, 6, 9, 0, 4, 7, 0, 0]);
 		expect(ready.water).toBe(true);
 		expect(ready.land).toBe(true);
 	});

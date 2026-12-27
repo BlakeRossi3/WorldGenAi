@@ -99,12 +99,13 @@ public sealed partial class TerrainDetail
         e = drain < 0 ? ground : e;
         if (_channels.TryGetValue((Cell(y) << 32) + Cell(x), out List<int>? channels))
         {
+            double rough = 1 + (0.8 * _noise.Fractal((x / 0.05) - 11.3, (y / 0.05) + 6.8, 3)); // the walls of its gorges have ribs and bays
             foreach (int id in channels)
             {
                 if (Reach(id, x, y) is (double side, double surface, double beyond))
                 {
                     double bed = inWater ? surface - EstuaryDepth : surface; // the sea or lake runs up the channel to its shore
-                    e = Math.Min(e, bed + (Math.Max(0, ground - bed) * Ease(side)));
+                    e = Math.Min(e, bed + (Math.Max(0, ground - bed) * Ease(side * rough)));
                     bank = Math.Min(bank, beyond);
                     water = beyond > 0 ? water : Math.Min(water, surface);
                 }

@@ -1034,3 +1034,33 @@ brightest thing for miles, and a whole world seen from above is dark but for its
 
 Names on land turn pale over dark at night. By day nothing changed; frames in the four benchmark views take 117, 202, 52 and 205 ms (before: 125, 203, 51, 205; software renderer).
 **Not done**: the sun does not move, so shadows keep their places at dusk (D-059).
+
+## 2026-12-27 (session 8) — Glaciers, rapids and waterfalls (WG-040, HYD-011, D-060, D-061)
+
+**Glaciers.** Snow above the snowline becomes ice, which runs down the valleys and melts below it, as it does in life: each
+node of the relief grid passes on what it gains (up to a metre a year) or loses, so a big catchment sends a tongue far down,
+up to 1.5 km below the snowline, and a small one none. The ice fills its valley to a level, as a lake does, so peaks stand
+out of it. World 3 has some 3,600 km² of it, world 1 2,400; worlds 7, 21 and 42 have next to none.
+
+What makes ice look like a glacier and not like water is the trace of its flow: where two meet, the rubble on their edges
+runs on between them as a dark stripe (a medial moraine), placed by how much ice comes from each side; the ice is streaked
+along its way, cracked across it where it is steep, banded below, and dirtier towards its end.
+
+![A trunk glacier with its moraines, an icefield from above, a waterfall in its gorge, a snowy volcano](devlog/2026-12-27-ice-falls.jpg)
+
+**Waterfalls.** Rivers already came down in steps, but were drawn as ramps: where a river falls steeply, its own wide valley
+further down had cut away the slope it falls over. The channel now follows the ground its valleys leave, and a drop of 6 m or
+more over a step of its course is one fall, from whose foot it runs on level in a gorge. The five worlds measured have 30 to
+310 of them, up to 55 m high (world 42, east of the middle). White water shows wherever a river runs steeply, churning on
+below a fall. Rivers no longer run over glaciers.
+
+**Bugs found on the way.** Glaciers showed that some mountain valleys were dammed: the finer relief is worn in blocks that
+know nothing of the water coming in, so it built a crest up to 500 m high across a great valley near a block's edge. No spur
+now rises above a great valley's floor by more than the valley's own sides. And lava runs over ice instead of under it.
+
+**Cost**: a world takes 0.3 to 0.5 s longer to prepare (about 10%), wide tiles 7 to 10 ms longer each, close ones and frames
+as long as before.
+
+**Not done**: about half of the falls (32 to 63% by world) show less than half of their drop, mostly where another river's
+valley has cut the ground lower. Where the course turns right at the foot of a fall a small dark gap can show. No icebergs,
+nor lakes dammed by moraines.

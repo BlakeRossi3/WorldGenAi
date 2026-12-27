@@ -373,9 +373,11 @@ function readGround(
 	g.sand = g.water ? 0 : tile.depth[p] / 255;
 	g.use = tile.use[p] / 255;
 	g.road = tile.road[p] === 255 ? Infinity : (tile.road[p] / 32) * pixel;
-	// Snow lies up to 500 m lower on shaded north faces, and not on cliffs.
+	// Snow lies up to 500 m lower on shaded north faces, and not on cliffs. Nothing grows on glaciers either.
 	g.snow =
-		clamp((g.metres - line + 150 + 500 * clamp(dy)) / 300) * (1 - clamp((g.slope - 0.8) / 0.3));
+		tile.ice[p] > 47
+			? 1
+			: clamp((g.metres - line + 150 + 500 * clamp(dy)) / 300) * (1 - clamp((g.slope - 0.8) / 0.3));
 	return g;
 }
 

@@ -44,7 +44,7 @@ public sealed partial class TerrainDetail
     private readonly int _bucketColumns, _bucketRows;
 
     private const int SegmentStride = 12, ValleyStep = 6; // ValleyStep: course points between valley segments
-    private const int ChannelPieces = 4; // channel pieces per step of a course
+    private const double LeastFall = 6 / MetresPerElevation; // drop over a step of its course from which a river falls
     private const double ChannelBank = TerrainTile.BankReach / MetresPerUnit, ChannelCell = 0.1; // bank width; channel grid square (map units)
     private const double SurfaceDetail = 0.05; // finest detail (map units, ~60 m) a river's surface is kept beneath
     private const double MetresPerUnit = KilometresPerUnit * 1000;
@@ -105,6 +105,8 @@ public sealed partial class TerrainDetail
         _cones = [.. world.Volcanoes.Select(v => world.Mesh.RegionPosition(v.Region)).Select(at => Cone(at.X, at.Y))];
 
         DrownFjords(sea);
+        (_ice, int[] below, float[] flow, List<int> upwards) = Freeze();
+        Moraines(below, flow, upwards);
         _inSea = Around(sea, 1, Share);
         for (int n = 0; n < _ragged.Length; n++)
         {
@@ -115,6 +117,7 @@ public sealed partial class TerrainDetail
 
         // River segments, bucketed by the squares their valley can reach.
         var segments = new List<double>();
+        var surfaces = new List<double[]>();
         _bucketColumns = Bucket(world.Settings.Width) + 1;
         _bucketRows = Bucket(world.Settings.Height) + 1;
         _buckets = new List<int>[_bucketColumns * _bucketRows];
@@ -161,23 +164,43 @@ public sealed partial class TerrainDetail
                 double sides = ValleyHalfWidth(strength) + (ValleyWidening * high / (1 + (high / GorgeWall)));
                 AddSegment(segments, cx[k], cy[k], cx[e], cy[e], floor, floor + sides, surface[k], surface[e], channel: false);
             }
-            // The channel follows a Catmull-Rom curve through the course points, ChannelPieces straight pieces a step, so
-            // it has no corners close up (HYD-010).
+            surfaces.Add(surface);
+        }
+        _segments = [.. segments];
+        foreach ((River river, double[] surface) in world.Rivers.Zip(surfaces))
+        {
+            // Where a river runs down steeply, its valley further down has cut into the slope above. There the channel comes
+            // down to that ground, in falls that have eaten their way back into it.
+            double[] p = river.Points;
+            for (int k = 0; k < surface.Length; k++)
+            {
+                double x = p[k * Rivers.Stride], y = p[(k * Rivers.Stride) + 1];
+                double left = Math.Max(Carve(x, y, Ground(x, y, SurfaceDetail), false).Elevation, p[^1]);
+                surface[k] = Math.Min(surface[k], Math.Min(left, k > 0 ? surface[k - 1] : double.MaxValue));
+            }
+        }
+        foreach ((River river, double[] surface) in world.Rivers.Zip(surfaces))
+        {
+            // The channel follows a Catmull-Rom curve through the course points, in four straight pieces a step, so it has no
+            // corners close up (HYD-010); the first is short, and a fall comes down in it.
+            double[] p = river.Points;
+            int n = surface.Length;
             double px = p[0], py = p[1];
             for (int k = 0; k + 1 < n; k++)
             {
                 double bank = RiverHalfWidth(Math.Max(p[(k * Rivers.Stride) + 2], p[((k + 1) * Rivers.Stride) + 2]));
-                for (int piece = 1; piece <= ChannelPieces; piece++)
+                double level = surface[k];
+                for (int piece = 1; piece <= 4; piece++)
                 {
-                    double along = (double)piece / ChannelPieces, qx = 0, qy = 0;
+                    double along = (0.3 * piece) - 0.2, qx = 0, qy = 0;
                     for (int c = -1; c <= 2; c++)
                     {
                         int at = Math.Clamp(k + c, 0, n - 1) * Rivers.Stride;
                         (qx, qy) = (qx + (CatmullRom(along, c) * p[at]), qy + (CatmullRom(along, c) * p[at + 1]));
                     }
-                    double from = surface[k] + ((along - (1.0 / ChannelPieces)) * (surface[k + 1] - surface[k])), to = surface[k] + (along * (surface[k + 1] - surface[k]));
-                    AddSegment(segments, px, py, qx, qy, bank, bank + ChannelBank, from, to, channel: true);
-                    (px, py) = (qx, qy);
+                    double to = surface[k] + ((surface[k] - surface[k + 1] > LeastFall ? 1 : along) * (surface[k + 1] - surface[k]));
+                    AddSegment(segments, px, py, qx, qy, bank, bank + ChannelBank, level, to, channel: true);
+                    (px, py, level) = (qx, qy, to);
                 }
             }
         }

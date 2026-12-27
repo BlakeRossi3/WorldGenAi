@@ -702,6 +702,57 @@ public class MountainReliefTests
         }
     }
 
+    [Theory]
+    [InlineData(3, 8, 4)] // glaciers
+    [InlineData(7, 10, 4)] // high mountains without: ice that filled their side valleys showed only close up
+    public void Close_up_there_is_as_much_ice_as_from_afar(uint seed, int column, int row)
+    {
+        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(seed)));
+        double Share(int finer)
+        {
+            int side = 1 << finer, iced = 0;
+            for (int n = 0; n < side * side; n++)
+            {
+                iced += detail.Tile(4 + finer, (column * side) + (n % side), (row * side) + (n / side)).Ice.Count(metres => metres > 0);
+            }
+            return iced / (double)(side * side * TerrainDetail.TileSize * TerrainDetail.TileSize);
+        }
+        Assert.Equal(Share(0), Share(2), 0.02);
+    }
+
+    [Fact]
+    public void Glaciers_fill_valleys_from_the_snow_down_to_where_they_melt()
+    {
+        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(3)));
+        const int Z = 6;
+        double size = detail.World.Settings.Width / (1 << Z), pixel = size / TerrainDetail.TileSize;
+        int iced = 0, lowest = int.MaxValue, stripes = 0;
+        for (int x = 31; x <= 33; x++)
+        {
+            for (int y = 16; y <= 20; y++)
+            {
+                TerrainTile tile = detail.Tile(Z, x, y);
+                for (int p = 0; p < tile.Ice.Length; p++)
+                {
+                    if (tile.Ice[p] <= 0)
+                    {
+                        continue;
+                    }
+                    double down = ((y * size) + ((p / TerrainDetail.TileSize) * pixel)) / detail.World.Settings.Height;
+                    double metres = (tile.Elevation[TerrainTile.Inside(p)] - Heightmap.SeaLevel) * TerrainDetail.MetresPerElevation;
+                    Assert.Equal(Water.Land, tile.Cover[p]); // nothing but ice lies there
+                    Assert.True(double.IsPositiveInfinity(tile.Bank[p]) && metres > 0);
+                    lowest = Math.Min(lowest, (int)(metres - detail.World.Climate.Snowline(down)));
+                    stripes += tile.Sand[p] > 0.5 && metres < detail.World.Climate.Snowline(down) ? 1 : 0;
+                    iced++;
+                }
+            }
+        }
+        Assert.InRange(iced / (15.0 * TerrainDetail.TileSize * TerrainDetail.TileSize), 0.05, 0.4);
+        Assert.InRange(lowest, -1700, -700); // its tongues reach far below the snowline
+        Assert.InRange(stripes / (double)iced, 0.005, 0.15);
+    }
+
     [Fact]
     public void Spurs_and_side_valleys_run_down_the_mountains()
     {
@@ -805,6 +856,25 @@ public class PoolTests
 
 public class RiverValleyTests
 {
+    [Fact]
+    public void A_river_that_drops_steeply_falls_over_a_lip_into_a_gorge()
+    {
+        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(42)));
+        double size = detail.World.Settings.Width / (1 << TerrainDetail.MaxZoom);
+        TerrainTile tile = detail.Tile(TerrainDetail.MaxZoom, (int)(747 / size), (int)(506.26 / size)); // one of its highest falls
+        int side = TerrainDetail.TileSize + (2 * TerrainTile.Border), steepest = 0;
+        double Metres(int n) => tile.Elevation[n] * TerrainDetail.MetresPerElevation;
+        for (int p = 0; p < tile.Bank.Length; p++)
+        {
+            int n = TerrainTile.Inside(p);
+            if (tile.Bank[p] == 0) // the drop from water to water at most ~11 m on
+            {
+                steepest = Math.Max(steepest, (int)new[] { 8, -8, 8 * side, -8 * side }.Max(step => Metres(n) - Metres(n + step)));
+            }
+        }
+        Assert.InRange(steepest, 25, 60);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(42)]

@@ -75,7 +75,7 @@ public sealed partial class TerrainDetail
         (float e, float depth, Water cover, double drain, double bank) = Sample(x, y, ground.H + detail.H);
         const double Fall = MetresPerElevation / MetresPerUnit;
         double brook = Math.Max(0, drain < 0 ? ground.Brook : Math.Min(ground.Brook, (e - drain) * MetresPerElevation));
-        return new Site(cover == Water.Land && bank > 0, (e + depth - Heightmap.SeaLevel) * MetresPerElevation, (ground.X + detail.X) * Fall, (ground.Y + detail.Y) * Fall,
+        return new Site(cover == Water.Land && bank > 0 && IceLevel(x, y) < Math.Max(e, ground.H), (e + depth - Heightmap.SeaLevel) * MetresPerElevation, (ground.X + detail.X) * Fall, (ground.Y + detail.Y) * Fall,
             brook, bank * MetresPerUnit, Smooth(_rain, x, y).H);
     }
 
