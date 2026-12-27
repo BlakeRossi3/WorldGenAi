@@ -729,6 +729,13 @@ public class MountainReliefTests
     }
 
     [Fact]
+    public void Ice_does_not_fill_a_wide_hollow_to_its_brim()
+    {
+        TerrainTile plain = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(123456))).Tile(5, 10, 5);
+        Assert.InRange(plain.Ice.Count(metres => metres > 0) / (double)plain.Ice.Length, 0, 0.1); // it was 0.8
+    }
+
+    [Fact]
     public void Glaciers_fill_valleys_from_the_snow_down_to_where_they_melt()
     {
         var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(3)));

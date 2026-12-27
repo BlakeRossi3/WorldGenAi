@@ -1110,7 +1110,10 @@ stand in the world, and one that leaves the box on one side comes in on the othe
 of the forest's; most of the rest is ground, shaded and then covered. Trees and houses are now drawn first, so the depth test skips
 the ground behind them (PERF-006): 386 ms in the forest, 167 in the town. Skipping trees out of view gained nothing, and is not in.
 
-**Review**: the gallery of 48 worlds shows no broken one.
+**Review**: the gallery of 48 worlds shows no broken one, but a closer look at the coldest (8, 99, 123456) found slabs and ridges of ice
+with straight edges on their high plains. Ice filled every hollow on its way to a 2% slope, however wide, up to 2,100 m
+thick in world 123456. It now fills hollows of up to 150 m and ends in deeper ones, at most 600 m
+thick there (WG-042, **engine 0.48.0**), and the mountains under the slabs show.
 
 **Not done**: the sea does not freeze, and the change of season is a cut from tile to tile, not a fade.
 

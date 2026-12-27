@@ -9,6 +9,8 @@ public sealed partial class TerrainDetail
     private const double IceReach = 1500; // metres below the snowline to which the longest glaciers come down
     private const double LeastIce = 5, LeastJoining = 9; // km² of ice a year (see Freeze) from which a valley has a glacier, and that leaves a stripe where it joins another
 
+    private const double DeepestHollow = 150 / MetresPerElevation; // of the hollows that ice fills on its way; in a deeper one it ends
+
     private readonly float[] _ice; // per node of the relief grid: the level ice fills its valley to; where there is none, far below any side valley
 
     private readonly Dictionary<(int Column, int Row), List<(Vec2 From, Vec2 To, double Wide)>> _moraines = []; // stripes of rubble on the ice, by square of the map
@@ -19,7 +21,7 @@ public sealed partial class TerrainDetail
     // more comes through a valley and the gentler it is, the deeper the ice in it, which fills the valley to that level.
     private (float[] Level, int[] Below, float[] Flow, List<int> Upwards) Freeze()
     {
-        float[] ground = new float[_relief.Length], gain = new float[_relief.Length], level = new float[_relief.Length];
+        float[] ground = new float[_relief.Length], gain = new float[_relief.Length], hollow = new float[_relief.Length], level = new float[_relief.Length];
         Array.Fill(ground, float.NaN); // out of the ice's reach
         for (int n = 0; n < ground.Length; n++)
         {
@@ -60,7 +62,8 @@ public sealed partial class TerrainDetail
                 if (!float.IsNaN(ground[m]) && below[m] < 0)
                 {
                     below[m] = n;
-                    ground[m] = Math.Max(ground[m], ground[n] + gentle);
+                    hollow[m] = Math.Max(0, ground[n] + gentle - ground[m]);
+                    ground[m] += hollow[m];
                     queue.Add(m, ground[m]);
                 }
             }
@@ -70,7 +73,7 @@ public sealed partial class TerrainDetail
         for (int k = upwards.Count - 1; k >= 0; k--)
         {
             int n = upwards[k];
-            flow[n] = Math.Max(0, flow[n] + (float)(gain[n] * area));
+            flow[n] = hollow[n] > DeepestHollow ? 0 : Math.Max(0, flow[n] + (float)(gain[n] * area));
             flow[below[n]] += flow[n];
         }
         var beside = new HashSet<int>(); // the ice and the ground next to it, where a lower level would pinch it
@@ -82,7 +85,7 @@ public sealed partial class TerrainDetail
                 level[m] += beside.Add(m) ? 700 / (float)MetresPerElevation : 0;
             }
         }
-        foreach (int n in upwards)
+        foreach (int n in upwards.Where(n => hollow[n] <= DeepestHollow))
         {
             float slope = Math.Max(0.02f, (ground[n] - (float.IsNaN(ground[below[n]]) ? ground[n] : ground[below[n]])) * (float)(MetresPerElevation / (_reliefStep * MetresPerUnit)));
             double deep = flow[n] < LeastIce ? 0 : 80 * Math.Sqrt(Math.Sqrt(flow[n] - LeastIce)) * Math.Min(1.6, Math.Sqrt(0.15 / slope));

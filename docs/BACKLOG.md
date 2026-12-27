@@ -93,6 +93,7 @@ Look:
 - [x] PERF-006 Trees and houses before the ground — AC: same picture, less ground shaded behind it. *Done 2026-12-27: 10 to 13% off a frame close up.*
 - [ ] PERF-007 Cheaper ground close up — AC: seed 1 at `738,492,0.6,62,20` takes a quarter less time a frame; three quarters of it is the ground's shader.
 - [x] WG-041 Towns out of the water, and no false shade — AC: no town's middle under water close up; no level ground in shade without a hill to cast it. *Done 2026-12-27 (engine 0.47.0).*
+- [x] WG-042 No slabs of ice on high plains — AC: worlds 8, 99 and 123456 show mountains and valley glaciers, no straight edges. *Done 2026-12-27 (engine 0.48.0).*
 - [x] HYD-013 Rivers begin as brooks, or at the lake they drain — AC: no blunt end at a source; the river leaves its lake level with it. *Done 2026-12-27 (engine 0.47.0).*
 - [x] RENDER-031 Mist in the valleys — AC: thin mist lies low in valleys, clearest in the tilted view; peaks stand clear of it; no visible cost. *Done 2026-12-26.*
 
