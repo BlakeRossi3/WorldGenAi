@@ -26,15 +26,29 @@ describe('riverStrips', () => {
 
 describe('Rivers', () => {
 	it('gives a square the stretches that reach it, and nothing where no river runs', () => {
-		const rivers = new Rivers(
-			riverStrips([{ points: [10, 5, 1, 60, 5, 1, 110, 5, 1] }], 1250, STEPS)
-		);
+		const rivers = new Rivers([{ points: [10, 5, 1, 60, 5, 1, 110, 5, 1] }], 1250, STEPS);
 		const quads = (x: number, y: number, size: number) =>
 			(rivers.within(x, y, size, 0.1)?.getIndex()?.count ?? 0) / 6;
 		expect(quads(0, 0, 200)).toBe(8); // two steps of four, each once though it spans squares
 		expect(quads(15, 0, 10)).toBe(1);
 		expect(quads(15, 5.05, 10)).toBe(1); // just outside, within the margin
 		expect(quads(15, 6, 10)).toBe(0);
+	});
+});
+
+describe('Rivers.level', () => {
+	it('lets a river fall in the first tenth of a step, and foam on below', () => {
+		const rivers = new Rivers(
+			[{ points: [0, 0, 1, 0.1, 0, 1, 0.2, 0, 1, 0.3, 0, 1] }],
+			1250,
+			STEPS
+		);
+		rivers.level([[50, 50, 20, 19.9]]);
+		const water = rivers.within(0, 0, 1, 0)!.getAttribute('aWater');
+		const at = (k: number) => [water.getX(2 * k), water.getY(2 * k)].map((v) => +v.toFixed(2));
+		expect([0, 4, 5, 6, 7, 8].map((k) => at(k)[0])).toEqual([50, 50, 20, 20, 20, 20]);
+		expect([at(0)[1], at(5)[1]]).toEqual([0, 1]);
+		expect(at(12)[1]).toBeLessThan(0.3);
 	});
 });
 

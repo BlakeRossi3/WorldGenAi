@@ -18,7 +18,7 @@ import {
 import { picture, type Easel } from './easel.ts';
 import { cellLibrary } from './rock.ts';
 import { library } from './water.ts';
-import { TREE_STRIDE } from './vegetation.ts';
+import { SHADOW, TREE_STRIDE } from './vegetation.ts';
 import { lavaMapLibrary } from './lava.ts';
 import { airLibrary, lightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
 
@@ -129,7 +129,7 @@ float crownDepth(int shape, float radius, float height) {
 
 // Shadows fall south-east, 0.7 of a tree's height long (the sun 55° up: higher than the hills' 35°, so
 // long shadows don't hide the forest).
-const sun = 'const vec2 SUN = vec2(0.495);';
+const sun = `const vec2 SUN = vec2(${SHADOW});`;
 
 const vertexHead = /* glsl */ `
 precision highp float;

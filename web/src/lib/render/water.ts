@@ -125,6 +125,7 @@ in vec4 aPosition; // on the course, map units: whole part, then fraction, so no
 in vec4 aFlow;     // metres downstream from the source, across (±1: the banks), width m, how sharply it bends to +1's side
 in vec2 aTangent;  // downstream direction
 in float aMouth;   // metres left to the mouth
+in vec2 aWater;    // the water's height, m, or 0 while not known, and how much it foams
 uniform sampler2D uElev;
 uniform vec4 uPatch; // see terrain.ts
 uniform vec3 uRect;
@@ -133,7 +134,7 @@ out vec4 vFlow;
 out vec2 vTangent;
 out vec2 vEdge;
 out vec2 vUV;
-out float vFall;
+out float vFoam;
 ${heightLibrary}
 ${placeLibrary}
 void main() {
@@ -141,14 +142,15 @@ void main() {
 	float metres = uTile.z * uTile.w;
 	vec2 corner = uPatch.xy - uRect.xy * metres; // the tile's, from the point looked at
 	// The water stands level across the river, at the height of the bed carved along its middle.
-	float h = heightAt(uElev, uv);
+	// Beyond the tile's edge the engine tells it, or a fall across the edge would not meet the next tile's.
+	vec2 off = abs(uv - 0.5);
+	float h = max(off.x, off.y) > 0.505 && aWater.x > 0.0 ? aWater.x : heightAt(uElev, uv);
 	place(corner + uv * metres, h);
-	vec2 d = aTangent * max(6.0, uPatch.w) / metres;
-	vFall = max(0.0, heightAt(uElev, uv - 3.0 * d) - heightAt(uElev, uv + d)) / (4.0 * length(d) * metres);
+	vFoam = aWater.y;
 	// Drawn at true width, but never under about three device pixels, so rivers stay visible when zoomed out.
 	float halfWidth = max(0.5 * aFlow.z, 1.4 * vMpp);
 	vUV = uv + vec2(-aTangent.y, aTangent.x) * aFlow.y * halfWidth / metres;
-	gl_Position = lifted(place(corner + vUV * metres, h), 1.0 + 4.0 * uPatch.w * uLift + (2.0 + 4.0 * uPatch.w) * min(vFall, 1.0));
+	gl_Position = lifted(place(corner + vUV * metres, h), 1.0 + 4.0 * uPatch.w * uLift + (2.0 + 4.0 * uPatch.w) * vFoam);
 	vFlow = aFlow;
 	vTangent = aTangent;
 	vEdge = vec2(2.0 * halfWidth, aMouth); // drawn width, metres to the mouth
@@ -162,7 +164,7 @@ in vec4 vFlow;
 in vec2 vTangent;
 in vec2 vEdge;
 in vec2 vUV;
-in float vFall; // how steeply it has come down hereabouts, rise over run
+in float vFoam; // how much it foams, 0 to 1
 uniform vec3 uRect;
 uniform float uMpp;
 out vec4 outColour;
@@ -225,20 +227,20 @@ void main() {
 	mpp = vMpp;
 	view = normalize(vView);
 	vec2 inside = (vUV - uRect.xy) / uRect.z; // each patch draws the stretch that crosses it
-	if (min(inside.x, inside.y) < 0.0 || max(inside.x, inside.y) > 1.0) discard;
+	vec2 seam = 1.5 * fwidth(inside); // no hairline shows between two
+	if (any(lessThan(inside, -seam)) || any(greaterThan(inside, 1.0 + seam))) discard;
 	float across = vFlow.y;
 	float a = min(abs(across), 1.0);
 	float width = vFlow.z;
 	vec2 q = vec2(vFlow.x, across * 0.5 * width);
 	// Pools and riffles alternate every six widths or so: deep, dark and smooth, then shallow, quick and broken.
 	float riffle = smoothstep(0.15, 0.5, noiseAt(vec2(vFlow.x / (6.0 * width), 0.5), 1.0));
-	float rapid = smoothstep(0.012, 0.08, vFall), fall;
 	// How steep the water itself hangs: what it sinks from pixel to pixel over how far it runs.
-	fall = smoothstep(0.15, 0.4, length(vec2(dFdx(vHigh), dFdy(vHigh))) / (length(vec2(dFdx(vFlow.x), dFdy(vFlow.x))) + 1e-6));
-	riffle = max(riffle, rapid);
+	float fall = smoothstep(0.15, 0.4, length(vec2(dFdx(vHigh), dFdy(vHigh))) / (length(vec2(dFdx(vFlow.x), dFdy(vFlow.x))) + 1e-6));
+	riffle = max(riffle, vFoam);
 	float speed = (0.6 + width / 150.0) * (1.0 + 0.4 * riffle); // surface current in the middle, m/s
 	float v = speed * (1.0 - 0.7 * a * a);                      // slower towards the banks
-	float chop = 0.02 + 0.02 * riffle + 0.05 * rapid;
+	float chop = 0.02 + 0.02 * riffle + 0.05 * vFoam;
 
 	// The bed: deep outside a bend, where the current cuts its bank, and shallow inside, where it drops gravel. 0 at the
 	// water's level, 1 in the middle of a straight reach; where it rises above the water lie bars, islands in broad rivers.
@@ -283,12 +285,16 @@ void main() {
 	// where the current drags along the banks.
 	float white = riffle * riffle * smoothstep(0.6, 0.95, foamTexture(carried * vec2(0.3, 1.0)) + 0.2 * length(slope) / chop);
 	float bank = smoothstep(0.25, 0.0, deep) * 0.5 * foamTexture(carried);
-	white += (1.2 * rapid + smoothstep(0.2, 0.8, vFall)) * smoothstep(0.25, 0.75, foamTexture(carried * vec2(0.15, 1.0) + vec2(-2.0 * uTime, 0.0)));
+	vec2 churned = vec2(0.35 * carried.x - 2.0 * uTime, carried.y);
+	float clumps = 0.5 + 0.7 * noiseAt(churned, 6.0) + 0.5 * noiseAt(churned, 2.0) * resolved(2.0) + 0.4 * noiseAt(churned, 0.7) * resolved(0.7);
+	white += 1.5 * smoothstep(1.1 - 0.9 * vFoam, 1.45 - 0.7 * vFoam, clumps);
 	float foam = clamp((lines / sqrt(weights) * (0.35 + width / 600.0) + 0.7 * white) * detail + bank, 0.0, 1.0);
 	colour = mix(colour, FOAM, foam);
-	// Over a fall it comes down in strands.
-	float strands = noiseAt(vec2(0.12 * q.x - 1.2 * uTime, q.y), 2.0) + 0.6 * noiseAt(vec2(0.1 * q.x - 1.5 * uTime, q.y), 0.5) * resolved(0.5);
-	colour = mix(colour, FOAM * (0.86 + 0.4 * strands), 0.92 * fall);
+	// Over a fall it comes down in strands, thinner towards the sides, with dark wet rock between them.
+	vec2 s = vec2(0.25 * vHigh + 3.0 * uTime, q.y);
+	float strands = noiseAt(s * vec2(0.3, 1.0), 4.0) + 0.7 * noiseAt(s, 1.4) * resolved(1.4) + 0.5 * noiseAt(s, 0.5) * resolved(0.5);
+	float sheet = smoothstep(-0.35, 0.45, strands + 0.75 - 1.1 * a * a);
+	colour = mix(colour, mix(vec3(0.16, 0.2, 0.2), FOAM * (0.85 + 0.25 * strands), sheet), fall);
 
 	// Bars of gravel and sand, wet at the water's edge; grass takes them from the land.
 	float dry = smoothstep(-1.0, 1.0, -deep / max(fwidth(deep), 1e-4)) * (1.0 - fall);
@@ -297,6 +303,7 @@ void main() {
 	float water = 1.0 - smoothstep(1.0 - edgeWidth(), 1.0, abs(across));
 	water *= 1.0 - dry * smoothstep(0.55, 0.95, a + 0.5 * uneven);
 	water *= 1.0 - smoothstep(50.0, 52.0, 255.0 * texture(uUsed, vUV).b); // glaciers bury it
+	water *= 1.0 - fall * smoothstep(0.75, 1.0, a + 0.3 * strands); // frayed at the sides
 	colour = misty(colour, vUV, uWave + vUV * 256.0 * uPatch.w, texture(uWet, vUV).a, 0.0);
 	outColour = vec4(air(shown(colour), uMpp), 1.0) * water * mouth();
 }
@@ -390,17 +397,27 @@ const SQUARE = 50;
 /** The rivers of the world, handed out tile by tile. */
 export class Rivers {
 	private readonly attributes: Record<string, BufferAttribute>;
+	private readonly strips: RiverStrips;
 	/** First index of every quad reaching each square, by square. */
 	private readonly squares = new Map<string, number[]>();
 
-	constructor(private readonly strips: RiverStrips) {
+	constructor(
+		rivers: { points: number[] }[],
+		metresPerUnit: number,
+		private readonly steps: readonly number[]
+	) {
+		const strips = (this.strips = riverStrips(rivers, metresPerUnit, steps));
 		const attribute = (values: number[], size: number) =>
 			new BufferAttribute(new Float32Array(values), size);
 		this.attributes = {
 			aPosition: attribute(strips.position, 4),
 			aFlow: attribute(strips.flow, 4),
 			aTangent: attribute(strips.tangent, 2),
-			aMouth: attribute(strips.mouth, 1)
+			aMouth: attribute(strips.mouth, 1),
+			aWater: attribute(
+				strips.tangent.map(() => 0),
+				2
+			)
 		};
 		for (let q = 0; q < strips.index.length; q += 6) {
 			const { left, top, right, bottom } = this.box(q, 0);
@@ -411,6 +428,32 @@ export class Rivers {
 					this.squares.get(key)!.push(q);
 				}
 		}
+	}
+
+	/** Takes the `levels` loadRiverLevels gives: how high the water stands, and how much it foams where it runs steeply. */
+	level(levels: number[][]): void {
+		const water = this.attributes.aWater;
+		const along = (v: number) => this.strips.flow[4 * v]; // metres from the source
+		let v = 0;
+		for (const river of levels) {
+			let foam = 0; // carried on down the river, dying away
+			for (let k = 0; k < river.length; k++) {
+				const last = k + 1 === river.length;
+				const drop = last ? 0 : river[k] - river[k + 1];
+				const slope = last ? 0 : drop / (along(v + 2 * this.steps.length) - along(v));
+				for (const t of last ? [0] : this.steps) {
+					const fallen = drop > LEAST_FALL && t > 0;
+					if (k + t > 0) foam *= Math.exp((along(v - 2) - along(v)) / 35);
+					foam = Math.max(
+						foam,
+						Math.min(1, fallen && t === this.steps[1] ? drop / 12 : 4 * slope - 0.05)
+					);
+					for (let bank = 0; bank < 2; bank++)
+						water.setXY(v++, river[k] - drop * (fallen ? 1 : t), foam);
+				}
+			}
+		}
+		water.needsUpdate = true;
 	}
 
 	/** Geometry of the river stretches within `margin` of the square at (x, y), `size` wide (map units); null if none. */
@@ -459,6 +502,9 @@ export class Rivers {
  * them the engine lets a river fall (TerrainDetail).
  */
 export const STEPS = [0, 0.1, 0.4, 0.7] as const;
+
+/** Metres a river drops from one point of its course to the next from which it falls (TerrainDetail). */
+const LEAST_FALL = 6;
 
 /**
  * Catmull-Rom through every [x, y, strength] point, read at `steps` (shares) of the way to the next: the course's corners

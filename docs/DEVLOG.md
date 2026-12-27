@@ -1064,3 +1064,20 @@ as long as before.
 **Not done**: about half of the falls (32 to 63% by world) show less than half of their drop, mostly where another river's
 valley has cut the ground lower. Where the course turns right at the foot of a fall a small dark gap can show. No icebergs,
 nor lakes dammed by moraines.
+
+## 2026-12-27 (session 8) — Falls to their full height (HYD-012)
+
+The pool below a fall also dug away its lip, for each stretch of channel was cut with a round end upstream. It no longer is:
+falls that show less than half of their drop went from 32 to 63% down to 3 to 24% by world.
+
+The gap at the foot of some falls was no matter of bends, as the entry above has it: it lay where two tiles meet. A tile knows
+heights only 2 pixels past its edge, so a fall across the edge was drawn at two slopes. The engine now serves the level of
+every river along its course (`/api/worlds/{seed}/rivers`, ~40 kB), which the web takes beyond a tile's edge. Foam comes from
+the same levels: it gathers at a fall and dies away downstream, where it used to end in a line. The falling water comes in
+strands, frayed at the sides.
+
+Shadows of trees at the edge of a gorge hung over it in mid-air; they now lie from the trunk down to where the tip falls.
+
+![Falls in worlds 42 and 3](devlog/2026-12-27-falls.jpg)
+
+**Next**: seasons.

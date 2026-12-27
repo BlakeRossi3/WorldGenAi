@@ -80,7 +80,7 @@ public sealed partial class TerrainDetail
         double steepen = 1 + (2 * Math.Clamp(0.4 + (1.2 * _noise.Fractal((x / 5) - 37.1, (y / 5) + 58.6, 4)), 0, 1));
         foreach (int id in valleys)
         {
-            if (Reach(id, x, y) is (double side, double surface, _))
+            if (Reach(id, x, y, false) is (double side, double surface, _))
             {
                 double relief = ground - surface;
                 if (relief < 0 && inWater)
@@ -102,7 +102,7 @@ public sealed partial class TerrainDetail
             double rough = 1 + (0.8 * _noise.Fractal((x / 0.05) - 11.3, (y / 0.05) + 6.8, 3)); // the walls of its gorges have ribs and bays
             foreach (int id in channels)
             {
-                if (Reach(id, x, y) is (double side, double surface, double beyond))
+                if (Reach(id, x, y, true) is (double side, double surface, double beyond))
                 {
                     double bed = inWater ? surface - EstuaryDepth : surface; // the sea or lake runs up the channel to its shore
                     e = Math.Min(e, bed + (Math.Max(0, ground - bed) * Ease(side * rough)));
@@ -115,8 +115,9 @@ public sealed partial class TerrainDetail
     }
 
     // For a segment that reaches (x, y): how far up its side the point is (0 on its floor, 1 at its reach),
-    // the surface level there, and the distance beyond its floor.
-    private (double Side, double Surface, double Beyond)? Reach(int id, double x, double y)
+    // the surface level there, and the distance beyond its floor. A channel's reaches nothing upstream of its start, where the
+    // one before ends: the pool below a fall would eat its lip.
+    private (double Side, double Surface, double Beyond)? Reach(int id, double x, double y, bool channel)
     {
         int s = id * SegmentStride;
         if (x < _segments[s + 8] || y < _segments[s + 9] || x > _segments[s + 10] || y > _segments[s + 11])
@@ -125,7 +126,12 @@ public sealed partial class TerrainDetail
         }
         double ax = _segments[s], ay = _segments[s + 1], dx = _segments[s + 2] - ax, dy = _segments[s + 3] - ay;
         double length2 = (dx * dx) + (dy * dy);
-        double t = length2 > 0 ? Math.Clamp((((x - ax) * dx) + ((y - ay) * dy)) / length2, 0, 1) : 0;
+        double t = length2 > 0 ? (((x - ax) * dx) + ((y - ay) * dy)) / length2 : 0;
+        if (channel && t < 0)
+        {
+            return null;
+        }
+        t = Math.Clamp(t, 0, 1);
         double ox = x - (ax + (t * dx)), oy = y - (ay + (t * dy));
         double floor = _segments[s + 4], reach = _segments[s + 5], distance2 = (ox * ox) + (oy * oy);
         if (distance2 >= reach * reach)

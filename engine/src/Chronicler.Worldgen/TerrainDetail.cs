@@ -167,6 +167,7 @@ public sealed partial class TerrainDetail
             surfaces.Add(surface);
         }
         _segments = [.. segments];
+        RiverSurfaces = surfaces;
         foreach ((River river, double[] surface) in world.Rivers.Zip(surfaces))
         {
             // Where a river runs down steeply, its valley further down has cut into the slope above. There the channel comes
@@ -217,6 +218,9 @@ public sealed partial class TerrainDetail
     // The grid node nearest to (x, y).
     private int Node(double x, double y) =>
         (Math.Clamp((int)Math.Round(y / _step) + 2, 0, _rows - 1) * _columns) + Math.Clamp((int)Math.Round(x / _step) + 2, 0, _columns - 1);
+
+    /// <summary>The elevation of each river's water at each point of its course. Drops of over 6 m from one to the next are falls, just below the upper.</summary>
+    public IReadOnlyList<double[]> RiverSurfaces { get; }
 
     /// <summary>The world this detail refines.</summary>
     public GeneratedWorld World { get; }

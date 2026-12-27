@@ -86,6 +86,17 @@ app.MapGet("/api/worlds/{seed}/summits", (string seed, HttpContext http) =>
         .Concat(detail.Volcanoes).Select(at => new[] { at.X, at.Y, at.Metres }));
 });
 
+// How high each river's water stands, metres, at each point of its course.
+app.MapGet("/api/worlds/{seed}/rivers", (string seed, HttpContext http) =>
+{
+    if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed))
+    {
+        return BadSeed();
+    }
+    Cacheable(http, $"{worldSeed}-rivers");
+    return Results.Ok(Recall(worldSeed).Detail.Value.RiverSurfaces.Select(river => river.Select(level => Math.Round((level - Heightmap.SeaLevel) * TerrainDetail.MetresPerElevation, 1))));
+});
+
 // Where lava has run, for each volcano: its flows, the longest first, each a line of x, y (map units).
 app.MapGet("/api/worlds/{seed}/lava", (string seed, HttpContext http) =>
 {

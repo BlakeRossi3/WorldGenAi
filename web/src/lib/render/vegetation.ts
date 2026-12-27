@@ -479,6 +479,9 @@ const boulders = (g: Ground) =>
 	(1 - g.sand) *
 	(1 - clamp(3 * g.use));
 
+/** How far east, and south, a tree's shadow reaches, in heights of the tree (trees.ts). */
+export const SHADOW = 0.495;
+
 /** Metres between neighbouring points of the lattice trees grow on. */
 const SPACING = 3.2;
 
@@ -515,7 +518,7 @@ function footprints({ buildings }: TerrainTile, size: number, pixel: number): Ui
  * Returns TREE_STRIDE floats a tree, shortest first (so taller crowns draw over lower ones): x, y (metres from the
  * tile's corner), crown radius, height, shape, form seed (0–1), lean x, y (metres the crown stands off its trunk's
  * base), r, g, b (0–1), bloom (0 none, else 1–4 a flower colour), the ground's height (m) and its rise over run east and
- * south. Where rock and scree keep trees out, boulders lie instead.
+ * south, for its shadow to lie on. Where rock and scree keep trees out, boulders lie instead.
  */
 export function plantTrees(
 	tile: TerrainTile,
@@ -611,6 +614,10 @@ export function plantTrees(
 			);
 			const bloom =
 				sp.bloom && u(hash(h1, 5, seed), 0) < sp.bloom ? 1 + (hash(h1, 6, seed) % 4) : 0;
+			// Its shadow lies along the ground, down into a gorge if there is one: from the foot to where the top's shadow falls.
+			const cast = SHADOW * height;
+			const within = (k: number) => Math.min(size, Math.floor(k + cast / pixel));
+			const off = (at(within(i), within(j)) - foot) / cast - east - south;
 			trees.push([
 				x - x0,
 				y - y0,
@@ -625,8 +632,8 @@ export function plantTrees(
 				rgb[2],
 				bloom,
 				foot,
-				east,
-				south
+				east + off / 2,
+				south + off / 2
 			]);
 		}
 	}

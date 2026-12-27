@@ -87,7 +87,7 @@ Look:
 - [x] RENDER-033 Dusk and night — AC: one button; lit windows, lava, stars and moon; the whole map readable at night; the day unchanged. *Done 2026-12-27 (D-059).*
 - [x] WG-040 Glaciers — AC: ice only where snow outlasts the summer above it; tongues in the valleys, peaks out of the ice; moraines, streaks and crevasses that follow its flow; no trees, towns or rivers on it. *Done 2026-12-27 (engine 0.46.0, D-060).*
 - [x] HYD-011 Rapids and waterfalls — AC: steep rivers run white; big drops are falls in a gorge, the same at every zoom. *Done 2026-12-27 (D-061).*
-- [ ] HYD-012 Falls to their full height — AC: under a tenth of falls show less than half of their drop (now 32 to 63%); no gap at the foot where the course turns.
+- [x] HYD-012 Falls to their full height — AC: under a tenth of falls show less than half of their drop (it was 32 to 63%); no gap at the foot; foam fades down the river; no shadows hanging over gorges. *Mostly done 2026-12-27 (engine 0.46.1): the first now 3 to 24% by world, so met in two of the five measured; the rest met.*
 - [x] RENDER-031 Mist in the valleys — AC: thin mist lies low in valleys, clearest in the tilted view; peaks stand clear of it; no visible cost. *Done 2026-12-26.*
 
 ### Mesh

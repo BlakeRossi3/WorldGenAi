@@ -73,5 +73,8 @@ export interface Town {
 /** Fetches the towns, greatest first; none if the engine fails to answer. */
 export const loadTowns = (seed: number) => loadPlaces<Town>(seed, 'towns');
 
+/** Fetches how high each river's water stands (metres) at each point of its course; or none. */
+export const loadRiverLevels = (seed: number) => loadPlaces<number[]>(seed, 'rivers');
+
 /** Fetches where lava has run: for each volcano its flows, the longest first, each x, y, x, y ... in map units; or none. */
 export const loadLava = (seed: number) => loadPlaces<number[][]>(seed, 'lava');
