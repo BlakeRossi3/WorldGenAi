@@ -73,7 +73,8 @@ void main() {
 	if (alpha < 0.004) discard;
 	vec3 out3 = normalize(vCorner.x * vAcross + vCorner.y * vUp + sqrt(1.0 - r * r) * normalize(vView) + 0.8 * n);
 	vec3 c = lit(vec3(mix(0.5, 0.78, sqrt(vAge))), daylight(0.5 + 0.5 * dot(out3, SUN), out3.z, 0.9, 1.0), vec3(0.0));
-	c = sqrt(c * c + melt(0.3) * smoothstep(0.14, 0.0, vAge) * (0.7 - 0.5 * out3.z)); // lit from below
+	lamps = sqrt(melt(0.3) * smoothstep(0.14, 0.0, vAge) * (0.7 - 0.5 * out3.z)); // lit from below
+	c = sqrt(c * c + lamps * lamps);
 	outColour = vec4(air(shown(c), uMpp), 1.0) * alpha;
 }
 `;

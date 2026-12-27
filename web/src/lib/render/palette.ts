@@ -5,5 +5,6 @@ export const atlas = {
 	inkFaded: 0x8a7558,
 	sea: 0xc9d3c4,
 	waterName: 0xe4eef0,
-	waterDeep: 0x1d3a4c
+	waterDeep: 0x1d3a4c,
+	nightDeep: 0x10151f
 } as const;

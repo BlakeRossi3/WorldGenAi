@@ -1024,3 +1024,13 @@ to water as one zoomed in. A hollow now gets shallower the nearer its land is to
 
 Cost: finding the towns takes under a second, roads 2 to 3 s once, a tile about 10 to 40 ms more. In the software renderer a view over a whole city takes 235 ms a frame, about what woods and sea took yesterday; views without
 houses cost what they did. **Not checked** on a phone.
+
+## 2026-12-27 (session 8) — Dusk and night (RENDER-033, D-059)
+
+A button over the compass turns day to dusk, dusk to night and night to day; the light changes over five seconds. At dusk it is low and red and the shade blue. At night the moon shines, stars come out, windows are lit, lava is the
+brightest thing for miles, and a whole world seen from above is dark but for its towns.
+
+![A range and a city at dusk; the city and a world by night](devlog/2026-12-27-dusk-night.jpg)
+
+Names on land turn pale over dark at night. By day nothing changed; frames in the four benchmark views take 117, 202, 52 and 205 ms (before: 125, 203, 51, 205; software renderer).
+**Not done**: the sun does not move, so shadows keep their places at dusk (D-059).

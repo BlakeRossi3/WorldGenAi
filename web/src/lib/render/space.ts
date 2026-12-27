@@ -5,7 +5,7 @@ import { BORDER } from '#lib/data/tiles.ts';
 
 /** Uniforms every material shares: the camera's scale, exaggeration and haze, the water's clock, and the textures of rock, foliage and waves. */
 export type Shared = Record<
-	'uTime' | 'uDrift' | 'uMpp' | 'uFlow' | 'uDist' | 'uLift' | 'uSharp',
+	'uTime' | 'uDrift' | 'uNight' | 'uMpp' | 'uFlow' | 'uDist' | 'uLift' | 'uSharp',
 	IUniform<number>
 > &
 	Record<
@@ -87,6 +87,17 @@ vec3 daylight(float facing, float up, float sun, float sky) {
 	vec3 above = mix(vec3(0.14, 0.15, 0.1), vec3(0.24, 0.325, 0.44), 0.5 + 0.5 * up);
 	return sun * max(facing, 0.0) * SUNLIGHT + mix(vec3(0.1, 0.095, 0.075), above, sky);
 }
+
+// The same scene at another hour (RENDER-033): at dusk the light is low and red and the shade blue; at night the moon stands
+// where the sun stood, and by so little light the eye sees hardly any colour, and what it sees is blue.
+uniform float uNight; // 0 by day, 0.5 at dusk, 1 at night
+vec3 hour(vec3 c) {
+	vec3 l = c * c;
+	float grey = dot(l, vec3(0.2, 0.5, 0.3));
+	vec3 dusk = l * mix(vec3(0.35, 0.38, 0.68), vec3(1.15, 0.7, 0.4), smoothstep(0.02, 0.4, grey));
+	vec3 night = mix(l, vec3(grey), 0.7) * vec3(0.14, 0.19, 0.3) * (0.55 + 0.9 * grey);
+	return sqrt(uNight < 0.5 ? mix(l, dusk, 2.0 * uNight) : mix(dusk, night, 2.0 * uNight - 1.0));
+}
 vec3 lit(vec3 colour, vec3 light, vec3 shine) { return pow(pow(colour, vec3(2.2)) * light + shine, vec3(1.0 / 2.2)); }
 
 // The air's colour along a way of looking (east, south): warmer towards the sun in the north-west; and the clear sky's.
@@ -119,12 +130,16 @@ in float vAway;
 in float vHigh;
 in vec3 vView;
 uniform float uDist;
+vec3 lamps = vec3(0.0); // what gives off light of its own, as it shows at night
 // Aerial perspective (RENDER-010, RENDER-018): the far view, and in a tilted one the distance, are seen through more air,
 // thickest over low country, so ranges stand out of it. It takes the blue out of the ground's light and adds its own first.
 vec3 air(vec3 c, float mppAhead) {
 	float veil = 0.12 * smoothstep(30.0, 800.0, mppAhead);
 	float thick = 0.08 + 0.12 * exp(-max(vHigh, 0.0) / 900.0);
 	vec3 through = (1.0 - veil) * exp(-thick * max(0.0, vAway - 1.1) * vec3(0.8, 1.0, 1.3));
-	return mix(haze(-vView.xy), c, through);
+	c = mix(haze(-vView.xy), c, through);
+	if (uNight <= 0.0) return c;
+	c = hour(c);
+	return shown(sqrt(c * c + lamps * lamps * smoothstep(0.3, 0.8, uNight)));
 }
 `;

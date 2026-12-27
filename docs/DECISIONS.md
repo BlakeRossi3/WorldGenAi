@@ -461,3 +461,8 @@ jumps to its next size only where the other alone shows, so no seam appears. Tri
 Towns are found once a world; villages, lanes, plans and houses only where a tile asks for them, each from its own key, so any tile gives the same answer whatever was asked before. A tile carries two more planes (use of the land, distance to
 a road) and, from zoom 11, 13 bytes a building. The world document is unchanged: `/api/worlds/{seed}/towns` lists the towns. When history comes (M2, M3) it can take these places as given and decide who holds, founds or burns them.
 Suitability is one score for now; separate scores for wealth, defence and exposure wait for the simulation that reads them. Roads follow Galin et al. (2011): a cheapest path over a grid, cheaper where a road already runs.
+
+## D-059: Dusk and night are the day's picture, seen by other light (2026-12-27)
+The sun's light is baked into each tile when it is painted; a sun that moves would have to repaint every tile in view all the time. So we do as films did ("day for night"): the moon stands where the sun stood, and one function, `hour()`, called
+where every material adds its haze, grades the finished colour: bright parts red and dark parts blue at dusk, nearly grey and blue at night, for the eye tells no colours by so little light (the Purkinje shift). What gives off light
+of its own (`lamps`: windows, lava) is added after that. Lights of far towns are drawn with the names, on their canvas.

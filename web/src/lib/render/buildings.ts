@@ -138,6 +138,7 @@ void main() {
 		float window = step(kind == 0 ? 0.7 : 0.45, hash(floor(cell.x) * 3.1 + floor(cell.y) * 5.7 + look * 40.0)) * step(vFace.y, vSize.y);
 		window *= mix(0.12, (1.0 - smoothstep(0.4, 0.4 + pixel, in_.x)) * (1.0 - smoothstep(0.55, 0.55 + pixel, in_.y)), smoothstep(1.2, 0.5, pixel));
 		c = mix(c, vec3(0.1, 0.1, 0.12), window);
+		if (uNight > 0.0) lamps = window * step(0.5, hash(floor(cell.x) * 1.7 + floor(cell.y) * 9.1 + look * 23.0)) * vec3(1.35, 0.82, 0.32);
 		if (vFace.y < 0.6) c = vec3(0.5, 0.47, 0.42);
 	} else {
 		// Coursed stone.
@@ -150,6 +151,7 @@ void main() {
 			vec2 at = vec2((fract((vFace.x - 0.5 * vSize.x) / bay) - 0.5) * bay, max(vFace.y - high + 0.6, 0.0));
 			float window = (1.0 - smoothstep(0.6, 0.6 + pixel, length(at))) * smoothstep(0.25 * vSize.y, 0.25 * vSize.y + pixel, vFace.y);
 			c = mix(c, vec3(0.12, 0.13, 0.17), window);
+			lamps = window * vec3(0.85, 0.48, 0.18);
 		} else if (kind == 7) {
 			// Arches: the river runs under them.
 			float span = vSize.x / max(1.0, floor(vSize.x / 14.0 + 0.5)), x = (fract((vFace.x - 0.5 * vSize.x) / span) - 0.5) * span;

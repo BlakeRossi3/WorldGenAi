@@ -71,6 +71,7 @@ Self-hosted through Fontsource npm packages (no third-party font CDN at runtime)
   erosion alone (WG-035); noise only breaks up rock faces.
 - People (ZOOM-005): fields in muted corn, green and earth, in blocks that turn with the land, never a camouflage of blobs; soft edges to the woods. Roofs of weathered red-brown tile with a slate one here and there, thatch in
   villages; pale limewash and dark timber. A town's name shows only where its houses can't be told apart.
+- Dusk: gold on what faces the sun, slate blue in the shade. Night: blue-grey, never black; amber for every lamp; warm light only where someone lives, or lava runs.
 - Rivers: true width close up, never thinner than about 1.4 screen pixels.
 - Labels: serif, curved along features, letter-spaced for large regions, zoom-dependent detail, collision-free. Waters slant and are pale
   over a dark halo; seas in capitals; a river's name lies beside its straightest stretch in view. Few names at a time (Blake, 2026-12-26):

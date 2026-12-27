@@ -16,8 +16,12 @@
 	let showMesh = $state(false);
 	let bearing = $state(0);
 	let pitch = $state(0);
+	let hour = $state(0); // 0 day, 0.5 dusk, 1 night
 
 	$effect(() => renderer?.setMeshVisible(showMesh));
+	$effect(() => {
+		if (renderer) renderer.hour = hour;
+	});
 
 	// The view lives in the address, so a link or a reload comes back to the same spot.
 	let remember = 0;
@@ -90,6 +94,22 @@
 		></div>
 		{#if !charted}{@render charting()}{/if}
 		<div class="view">
+			<button
+				type="button"
+				onclick={() => (hour = (hour + 0.5) % 1.5)}
+				aria-label={['Dusk', 'Night', 'Day'][hour * 2]}
+			>
+				<svg class="hour" viewBox="0 0 24 24" aria-hidden="true">
+					{#if hour === 0}
+						<path d="M6 15a6 6 0 0 1 12 0M2 15h20M7 19h10M12 3v3M4 7l2 2M20 7l-2 2" />
+					{:else if hour === 0.5}
+						<path d="M19 15A8 8 0 0 1 9 5a8 8 0 1 0 10 10Z" />
+					{:else}
+						<circle cx="12" cy="12" r="4.5" />
+						<path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" />
+					{/if}
+				</svg>
+			</button>
 			<button type="button" onclick={() => renderer?.north()} aria-label="Turn north up">
 				<svg class="needle" viewBox="0 0 24 24" style:rotate="{-bearing}deg" aria-hidden="true">
 					<path d="M12 2 16 12H8Z" /><path class="south" d="M12 22 16 12H8Z" />
@@ -155,6 +175,14 @@
 	.needle {
 		width: 1.75rem;
 		fill: var(--ink);
+	}
+	.hour {
+		width: 1.5rem;
+		fill: none;
+		stroke: var(--ink);
+		stroke-width: 1.6;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 	.needle .south {
 		fill: none;

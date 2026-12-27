@@ -66,6 +66,7 @@ uniform sampler2D uPaint;
 uniform sampler2D uPaintOld;
 uniform sampler2D uMatter;
 uniform sampler2D uWet;
+uniform sampler2D uUsed;
 uniform vec3 uRectOld;
 uniform float uFade;
 uniform float uMpp;
@@ -146,6 +147,12 @@ vec3 rock(vec3 c, float firm, inout float bare, vec2 w, inout vec3 tilt) {
 	return c * (1.0 + 1.4 * bare * tone);
 }
 
+// Lit windows, at most one in each cell of a grid.
+float windowsAt(vec2 p) {
+	vec4 q = cells(p);
+	return step(0.4, fract(7.3 * q.w)) * smoothstep(0.4, 0.05, length(q.yz)) * (0.4 + fract(11.7 * q.w));
+}
+
 void main() {
 	mpp = vMpp;
 	vec4 paint = texture(uPaint, vUV);
@@ -193,6 +200,16 @@ void main() {
 		c = sqrt(c * c * min(change, 2.5) + shine); // lit(), near enough, for a tenth of the work
 	}
 	if (nearFire(fire)) c = burnt(c, fire, vRise);
+	if (uNight > 0.0) {
+		if (nearFire(fire)) lamps = c * (1.3 * smoothstep(0.25, 0.65, c.r - c.b) + 0.7 * vec3(1.0, 0.3, 0.06) * exp(-length(fire) / 700.0));
+		// Light from the houses of towns: windows where they are too small to be drawn, and what falls on the ground.
+		float built = smoothstep(0.72, 1.0, texture(uUsed, vUV).r);
+		if (built > 0.0) {
+			float k = max(0.0, log2(mpp / 2.5));
+			float windows = mix(windowsAt(w / (9.0 * exp2(floor(k)))), windowsAt(w / (18.0 * exp2(floor(k)))), fract(k));
+			lamps += built * vec3(1.0, 0.6, 0.25) * (0.13 + 0.3 * noiseAt(w, 32.0) + 1.8 * windows * smoothstep(1.5, 3.0, mpp));
+		}
+	}
 	c = misty(c, vUV, w, wet.a, length(vRise)) * clouds(w);
 	outColour = vec4(air(shown(c), uMpp), 1.0);
 }
@@ -205,6 +222,7 @@ export const patchUniforms = (shared: Shared) => ({
 	uElevOld: { value: null as DataTexture | null },
 	uWet: { value: null as DataTexture | null },
 	uNear: { value: null as DataTexture | null },
+	uUsed: { value: null as DataTexture | null },
 	uPaint: { value: null as unknown },
 	uPaintOld: { value: null as unknown },
 	uMatter: { value: null as unknown },
@@ -234,7 +252,6 @@ export interface TileTextures {
 	elev: DataTexture;
 	wet: DataTexture;
 	near: DataTexture;
-	/** Read for the picture alone. */
 	used: DataTexture;
 	/** Colour, and on the finest tiles what the ground is made of (rock, stones, snow) and its share of the sun. */
 	paint: WebGLRenderTarget;

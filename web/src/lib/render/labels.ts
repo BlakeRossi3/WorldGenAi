@@ -167,6 +167,24 @@ class Name {
 	}
 }
 
+function lampPicture(): HTMLCanvasElement {
+	const canvas = document.createElement('canvas');
+	canvas.width = canvas.height = 64;
+	const pen = canvas.getContext('2d')!;
+	const light = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
+	for (const [at, alpha] of [
+		[0, 1],
+		[0.1, 0.75],
+		[0.3, 0.25],
+		[0.6, 0.07],
+		[1, 0]
+	])
+		light.addColorStop(at, `rgb(255 ${200 - 60 * at} ${120 - 60 * at} / ${alpha})`);
+	pen.fillStyle = light;
+	pen.fillRect(0, 0, 64, 64);
+	return canvas;
+}
+
 /** A river's strength halfway down its course. */
 const halfway = (points: number[]) => points[3 * Math.floor(points.length / 6) + 2];
 
@@ -194,6 +212,9 @@ export class MapLabels {
 	private towns: Town[] = [];
 	/** What the last drawing showed; the same view needs no new one. */
 	private drawn = '';
+	/** The light of a town seen from afar. */
+	private readonly lamp = lampPicture();
+	private night = 0;
 
 	/** `summits` and `towns` as loadSummits and loadTowns give them. */
 	constructor(world: WorldDocument, summits: Promise<number[][]>, towns: Promise<Town[]>) {
@@ -253,13 +274,22 @@ export class MapLabels {
 		this.drawn = '';
 	}
 
-	/** Lays out and draws the names `camera` sees; `heightAt` gives the ground's height (metres) at a map point. */
-	draw(camera: Camera, heightAt: (x: number, y: number) => number): void {
+	/** Lays out and draws the names `camera` sees at this hour (`night` 0 to 1), and at night the lights of far towns; `heightAt` gives the ground's height (metres) at a map point. */
+	draw(camera: Camera, night: number, heightAt: (x: number, y: number) => number): void {
 		const { x, y, mpp, pitch, bearing, ground } = camera;
-		const view = [x * 1000, y * 1000, mpp * 100, pitch * 1000, bearing * 1000, ground / mpp];
+		const view = [
+			x * 1000,
+			y * 1000,
+			mpp * 100,
+			pitch * 1000,
+			bearing * 1000,
+			ground / mpp,
+			night * 40
+		];
 		const key = view.map(Math.round).join();
 		if (key === this.drawn) return;
 		this.drawn = key;
+		this.night = night;
 		this.pen.clearRect(0, 0, camera.width, camera.height);
 		const placed: Box[] = [];
 		// Claims the boxes if they lie `apart` or more from all those already claimed.
@@ -275,6 +305,16 @@ export class MapLabels {
 			}) && placed.push(...boxes) > 0;
 		const project = (px: number, py: number) =>
 			camera.project(px, py, heightAt(px, py) * camera.lift);
+
+		this.pen.globalAlpha = Math.max(0, 2 * night - 1) * Math.min(1, Math.max(0, mpp / 40 - 1));
+		if (this.pen.globalAlpha > 0)
+			for (const { kind, x, y } of this.towns) {
+				const at = project(x, y);
+				if (!at || at[2] > 5) continue;
+				const wide = Math.max([30, 22, 14][kind], [2400, 1700, 900][kind] / mpp / at[2]);
+				this.pen.drawImage(this.lamp, at[0] - wide / 2, at[1] - wide / 2, wide, wide);
+			}
+		this.pen.globalAlpha = 1;
 
 		// Writes a name along an arc if it is free: a box a letter, so a slanting name doesn't claim the whole rectangle
 		// around it.
@@ -379,14 +419,22 @@ export class MapLabels {
 		}
 	}
 
+	/** At night names on land are pale over dark, as those on water always are. */
+	private lettering(style: Lettering): Lettering {
+		return this.night > 0.6 && style.halo === atlas.parchment
+			? { ...style, ink: atlas.parchment, halo: atlas.nightDeep }
+			: style;
+	}
+
 	/** Marks a town: a dot, in a ring if it is a city, in two if it is the capital. */
 	private mark(x: number, y: number, kind: number): void {
 		const { pen } = this;
+		const { ink, halo } = this.lettering(land);
 		for (const [r, colour] of [
-			[[7, 5.5, 4][kind], css(atlas.parchment, 0.9)],
-			[[5.5, 4, 2.5][kind], css(atlas.ink)],
-			[[4, 2.7, 0][kind], css(atlas.parchment)],
-			[[2, 1.3, 0][kind], css(atlas.ink)]
+			[[7, 5.5, 4][kind], css(halo, 0.9)],
+			[[5.5, 4, 2.5][kind], css(ink)],
+			[[4, 2.7, 0][kind], css(halo)],
+			[[2, 1.3, 0][kind], css(ink)]
 		] as const) {
 			pen.fillStyle = colour;
 			pen.beginPath();
@@ -401,10 +449,11 @@ export class MapLabels {
 		x: number,
 		y: number,
 		size: number,
-		{ ink, halo, italic }: Lettering,
+		style: Lettering,
 		angle = 0
 	): void {
 		const { pen } = this;
+		const { ink, halo, italic } = this.lettering(style);
 		pen.save();
 		pen.translate(x, y);
 		pen.rotate(angle);

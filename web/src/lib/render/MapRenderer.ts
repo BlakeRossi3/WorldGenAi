@@ -39,6 +39,8 @@ const TILTED = 58 * DEGREE;
 const HORIZON = 50 * DEGREE;
 /** Milliseconds after the view last changed that it counts as still. */
 const STILL = 400;
+/** Seconds from day to night, or back. */
+const NIGHTFALL = 5;
 /** Fewest milliseconds between frames of a still view: 30 a second are plenty for water, and keep a phone cool. */
 const RESTING = 30;
 
@@ -52,6 +54,8 @@ export class MapRenderer {
 	private lines?: LineSegments;
 	private stop = () => {};
 	private destroyed = false;
+	/** The hour it is, or is becoming: 0 day, 0.5 dusk, 1 night. */
+	hour = 0;
 
 	/** Draws `world` in `host`, from `view` if given, calling `moved` whenever the camera has moved; until its ground shows. */
 	async mount(
@@ -71,6 +75,7 @@ export class MapRenderer {
 		const shared: Shared = {
 			uTime: uniform(0),
 			uDrift: uniform(0),
+			uNight: uniform(0),
 			uFlow: uniform(0),
 			uMpp: uniform(1),
 			uDist: uniform(1),
@@ -186,6 +191,8 @@ export class MapRenderer {
 			);
 			camera.ground += (stand - camera.ground) * (camera.ground ? 1 - Math.exp(-dt * 8) : 1);
 			camera.update();
+			const hour = shared.uNight;
+			hour.value += Math.min(dt / NIGHTFALL, Math.max(-dt / NIGHTFALL, this.hour - hour.value));
 			tickWater(shared, dt, camera.mpp / ratio);
 			shared.uMpp.value = camera.mpp / ratio;
 			shared.uSharp.value = ratio / dpr;
@@ -209,7 +216,7 @@ export class MapRenderer {
 			if (glowing > 0.02) glow.draw(glowing);
 			if (tiles.charted) {
 				charted();
-				labels.draw(camera, (x, y) => tiles.heightAt(x, y));
+				labels.draw(camera, hour.value, (x, y) => tiles.heightAt(x, y));
 			}
 			const view: View = [
 				camera.x,
@@ -365,6 +372,16 @@ void main() {
 	vec2 p = ray.xy / (up + 0.06) * vec2(0.5, 1.0) - WIND * uTime * 0.004; // on a layer overhead, drawn out by the wind
 	float n = pnoise(p, 512.0) + 0.5 * pnoise(p * 2.0 + 3.0, 512.0) + 0.25 * pnoise(p * 4.0 + 7.0, 512.0);
 	c = mix(c, vec3(1.0, 0.99, 0.97), 0.7 * smoothstep(0.0, 0.7, n) * smoothstep(0.02, 0.14, up));
+	if (uNight > 0.0) {
+		c = hour(c) * mix(vec3(1.0), vec3(0.55, 0.6, 0.8), uNight * smoothstep(0.0, 0.4, up));
+		// Stars, none by the moon; it stands where the sun stood.
+		vec2 q = 70.0 * ray.xy / (1.0 + ray.z), i = floor(q), h = hash22(i);
+		float clear = smoothstep(0.5, 1.0, uNight) * smoothstep(0.03, 0.3, up) * (1.0 - 0.8 * smoothstep(0.0, 0.7, n)), moon = acos(min(dot(ray, SUN), 1.0));
+		c += clear * smoothstep(0.1, 0.02, length(q - i - 0.5 - 0.35 * h)) * vec3(0.8, 0.85, 1.0) * pow(fract(17.0 * h.x), 4.0) * smoothstep(0.05, 0.2, moon);
+		float band = dot(ray, vec3(0.6, 0.48, 0.64)); // the stars too far off to tell apart
+		c += 0.16 * clear * exp(-30.0 * band * band) * (0.6 + pnoise(ray.xy * 5.0, 512.0) + 0.7 * pnoise(ray.xy * 13.0, 512.0)) * vec3(0.8, 0.82, 1.0) * smoothstep(0.1, 0.5, moon);
+		c += smoothstep(0.45, 1.0, uNight) * (vec3(0.95, 0.93, 0.85) * smoothstep(0.0125, 0.0115, moon) + 0.25 * vec3(0.5, 0.6, 0.8) * exp(-9.0 * moon));
+	}
 	outColour = vec4(c, 1.0);
 }
 `,
