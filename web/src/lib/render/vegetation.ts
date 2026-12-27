@@ -35,6 +35,10 @@ export interface Ground {
 	snow: number;
 	/** Share of the ground under blown sand. */
 	sand: number;
+	/** How much people use it: 0 wild .. 0.7 all fields .. 1 built up. */
+	use: number;
+	/** Metres from a road (Infinity beyond 8 pixels). */
+	road: number;
 }
 
 /** Crown forms the tree shader draws (trees.ts). */
@@ -367,6 +371,8 @@ function readGround(
 		tile.hand[p] === 255 ? Infinity : tile.hand[p] * (0.4 + 1.2 * noise(g.x / 130, g.y / 130, 21));
 	g.bank = tile.bank[p] === 255 ? Infinity : tile.bank[p] / 10;
 	g.sand = g.water ? 0 : tile.depth[p] / 255;
+	g.use = tile.use[p] / 255;
+	g.road = tile.road[p] === 255 ? Infinity : (tile.road[p] / 32) * pixel;
 	// Snow lies up to 500 m lower on shaded north faces, and not on cliffs.
 	g.snow =
 		clamp((g.metres - line + 150 + 500 * clamp(dy)) / 300) * (1 - clamp((g.slope - 0.8) / 0.3));
@@ -386,8 +392,21 @@ export const ground = (): Ground => ({
 	slope: 0,
 	south: 0,
 	snow: 0,
-	sand: 0
+	sand: 0,
+	use: 0,
+	road: Infinity
 });
+
+/** Whether the spot is a field: fields fill the land around a village with ragged edges, and leave woods and pasture between. */
+const tilled = ({ x, y, use }: Ground) =>
+	smooth(
+		(1.2 * Math.min(1, use / 0.7) -
+			0.1 -
+			0.65 * noise(x / 500, y / 500, 50) -
+			0.35 * noise(x / 170, y / 170, 51)) /
+			0.05 +
+			0.5
+	);
 
 /**
  * Mean tree cover (0–1) the climate and the ground allow: desert scrub, scattered trees on grassland, savanna
@@ -395,6 +414,7 @@ export const ground = (): Ground => ({
  * above the treeline, on cliffs, under snow, in water or on beaches (except palms on warm ones).
  */
 export function canopy(g: Ground): number {
+	if (g.road < 1.5) return 0;
 	if (g.water !== 0 || g.bank < 1.5) return 0;
 	if (beach(g)) return 0.3 * smooth((g.t - 20) / 3) * smooth((g.rain - 700) / 500);
 	const dry = dryLimit(g.t);
@@ -414,6 +434,8 @@ export function canopy(g: Ground): number {
 	c = Math.max(c, 0.24 * arid * clamp(g.metres) * (1 - smooth((wash - 1) / 5))) * (1 - g.sand);
 	c += 1.2 * c * (1 - c) * Math.min(0.5, Math.max(-0.5, 2 * g.south)); // shaded slopes keep their water
 	c *= 1 - 0.6 * marsh(g) * (1 - mangal);
+	const built = smooth((g.use - 0.7) / 0.1);
+	c = c * (1 - tilled(g)) * (1 - built) + 0.07 * built; // in yards and gardens a few
 	return (
 		c *
 		smooth((g.t - TREELINE + 1.5) / 3) *
@@ -452,13 +474,33 @@ function cover(g: Ground): number {
 const boulders = (g: Ground) =>
 	(0.004 + 0.02 * smooth((4 - g.t) / 8) + 0.16 * band(g.slope, 0.35, 0.6, 0.7, 0.9)) *
 	(1 - g.snow) *
-	(1 - g.sand);
+	(1 - g.sand) *
+	(1 - clamp(3 * g.use));
 
 /** Metres between neighbouring points of the lattice trees grow on. */
 const SPACING = 3.2;
 
 /** Floats per tree in plantTrees' output. */
 export const TREE_STRIDE = 15;
+
+/** Where buildings stand, a little beyond their walls, so no tree grows into them: 1 a pixel. */
+function footprints({ buildings }: TerrainTile, size: number, pixel: number): Uint8Array {
+	const built = new Uint8Array(size * size);
+	for (const { x, y, way, width, depth } of buildings) {
+		const reach = Math.ceil((Math.hypot(width, depth) / 2 + 2) / pixel);
+		const [ci, cj] = [Math.floor(x * size), Math.floor(y * size)];
+		for (let j = Math.max(0, cj - reach); j <= Math.min(size - 1, cj + reach); j++)
+			for (let i = Math.max(0, ci - reach); i <= Math.min(size - 1, ci + reach); i++) {
+				const [dx, dy] = [(i + 0.5 - x * size) * pixel, (j + 0.5 - y * size) * pixel];
+				if (
+					Math.abs(dx * way[0] + dy * way[1]) < width / 2 + 2 &&
+					Math.abs(dy * way[0] - dx * way[1]) < depth / 2 + 2
+				)
+					built[j * size + i] = 1;
+			}
+	}
+	return built;
+}
 
 /**
  * The trees on a tile: a candidate on every point of one global hex lattice (SPACING metres, jittered), kept with the
@@ -490,6 +532,7 @@ export function plantTrees(
 	const g = ground();
 	const weights = new Float64Array(species.length);
 	const trees: number[][] = [];
+	const built = footprints(tile, size, pixel);
 	const at = (i: number, j: number) =>
 		tile.elevation[(j + BORDER) * (size + 2 * BORDER) + i + BORDER];
 	for (let r = Math.floor(y0 / row) - 1; r * row < y0 + width + row; r++) {
@@ -502,7 +545,7 @@ export function plantTrees(
 			const x = (q + (r & 1) * 0.5 + (u(h1, 0) - 0.5) * 0.7) * SPACING;
 			const y = (r + (u(h1, 1) - 0.5) * 0.7) * row;
 			const [i, j] = [Math.floor((x - x0) / pixel), Math.floor((y - y0) / pixel)];
-			if (i < 0 || j < 0 || i >= size || j >= size) continue;
+			if (i < 0 || j < 0 || i >= size || j >= size || built[j * size + i]) continue;
 			const line = snowline[0] + ((snowline[1] - snowline[0]) * (j + 0.5)) / size;
 			readGround(tile, map, x0, y0, pixel, line, i, j, g);
 			const c = cover(g);

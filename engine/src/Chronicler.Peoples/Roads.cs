@@ -1,0 +1,304 @@
+using System.Collections.Concurrent;
+using Chronicler.Geometry;
+using Chronicler.Worldgen;
+
+namespace Chronicler.Peoples;
+
+/// <summary>A road, street or lane: its line, map units, and its width, metres.</summary>
+public sealed record Road(Vec2[] Points, double Width);
+
+// The roads between the towns, and the lanes between villages.
+public sealed partial class Settlements
+{
+    private const double Node = 1.2, LongestRoad = 170, LongestLane = 5, NearRoad = 3.2; // map units
+
+    private readonly Lazy<IReadOnlyList<Road>> _roads;
+    private readonly ConcurrentDictionary<(ulong, ulong), Road?> _lanes = new();
+    private readonly ConcurrentDictionary<Road, Building[]> _bridges = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>The roads between the towns: from a gate or a fork to the next.</summary>
+    public IReadOnlyList<Road> Roads => _roads.Value;
+
+    // Each town is joined to those around it with no third between, the nearest first, so that later roads fall in with older ones.
+    private List<Road> BuildRoads()
+    {
+        var pairs = new List<(double Apart, Settlement A, Settlement B)>();
+        for (int i = 0; i < Towns.Count; i++)
+        {
+            for (int j = 0; j < i; j++)
+            {
+                double apart = Towns[i].At.DistanceSquaredTo(Towns[j].At);
+                if (apart < LongestRoad * LongestRoad && Joined(Towns[i], Towns[j], Towns))
+                {
+                    pairs.Add((apart, Towns[j], Towns[i]));
+                }
+            }
+        }
+        var sites = new Dictionary<(int, int), Site>();
+        var ways = new Dictionary<(int X, int Y), SortedDictionary<(int X, int Y), double>>(); // the steps from each place, and their width
+        foreach ((_, Settlement a, Settlement b) in pairs.OrderBy(pair => pair.Apart))
+        {
+            List<(int, int)> route = Route(NodeAt(a.At), NodeAt(b.At), sites, ways);
+            double width = a.Kind == SettlementKind.Town || b.Kind == SettlementKind.Town ? 5 : 7;
+            for (int k = 1; k < route.Count; k++)
+            {
+                foreach ((var from, var to) in new[] { (route[k - 1], route[k]), (route[k], route[k - 1]) })
+                {
+                    SortedDictionary<(int, int), double> steps = ways.TryGetValue(from, out var known) ? known : ways[from] = [];
+                    steps[to] = Math.Max(width, steps.GetValueOrDefault(to));
+                }
+            }
+        }
+        Dictionary<(int, int), Settlement> towns = Towns.ToDictionary(town => NodeAt(town.At));
+        var roads = new List<Road>();
+        foreach (var end in ways.Keys.Where(node => ways[node].Count != 2 || towns.ContainsKey(node)).Order())
+        {
+            foreach ((var first, double width) in ways[end].ToList())
+            {
+                var nodes = new List<(int, int)> { end, first };
+                while (ways[nodes[^1]].Count == 2 && !towns.ContainsKey(nodes[^1]))
+                {
+                    nodes.Add(ways[nodes[^1]].Keys.First(node => node != nodes[^2]));
+                }
+                if (nodes[^1].CompareTo(end) < 0)
+                {
+                    continue; // built from its other end
+                }
+                List<Vec2> line = Drawn([.. nodes.Select(node => towns.TryGetValue(node, out Settlement? town) ? town.At : Place(node))]);
+                line = towns.TryGetValue(end, out Settlement? start) ? FromGate(line, start) : line;
+                line = towns.TryGetValue(nodes[^1], out Settlement? goal) ? FromGate(line, goal, last: true) : line;
+                roads.Add(new Road(Rounded(line), width));
+            }
+        }
+        return roads;
+    }
+
+    // Whether no third place lies in the circle between two.
+    private static bool Joined(Settlement a, Settlement b, IEnumerable<Settlement> all) =>
+        !all.Any(c => c != a && c != b && c.At.DistanceSquaredTo(a.At) + c.At.DistanceSquaredTo(b.At) < a.At.DistanceSquaredTo(b.At));
+
+    private static (int X, int Y) NodeAt(Vec2 at) => ((int)Math.Round(at.X / Node), (int)Math.Round(at.Y / Node));
+
+    private static Vec2 Place((int X, int Y) node) => new(node.X * Node, node.Y * Node);
+
+    // The easiest way from one place to another over a grid (A*): short, level, by land, on roads already there where it can.
+    // Empty if there is none.
+    private List<(int, int)> Route((int X, int Y) start, (int X, int Y) end, Dictionary<(int, int), Site> sites, Dictionary<(int X, int Y), SortedDictionary<(int X, int Y), double>> ways)
+    {
+        Site At((int X, int Y) node) => sites.TryGetValue(node, out Site site) ? site : sites[node] = _detail.SiteAt(node.X * Node, node.Y * Node);
+
+        var cost = new Dictionary<(int, int), double> { [start] = 0 };
+        var before = new Dictionary<(int, int), (int, int)>();
+        var open = new PriorityQueue<(int X, int Y), double>();
+        open.Enqueue(start, 0);
+        var done = new HashSet<(int, int)>();
+        while (open.TryDequeue(out (int X, int Y) here, out _) && done.Count < 30_000)
+        {
+            if (here == end)
+            {
+                var route = new List<(int, int)> { end };
+                while (before.TryGetValue(route[^1], out (int, int) last))
+                {
+                    route.Add(last);
+                }
+                return route;
+            }
+            if (!done.Add(here))
+            {
+                continue;
+            }
+            Site site = At(here);
+            for (int k = 0; k < 9; k++)
+            {
+                (int X, int Y) next = (here.X + (k % 3) - 1, here.Y + (k / 3) - 1);
+                Site there = At(next);
+                if (done.Contains(next) || (AtSea(there) && next != end))
+                {
+                    continue;
+                }
+                bool worn = ways.TryGetValue(here, out var steps) && steps.ContainsKey(next);
+                double so = cost[here] + (Effort(site, there, k % 2 == 0 ? Node * 1.4142 : Node) * (worn ? 0.5 : 1));
+                if (!cost.TryGetValue(next, out double old) || so < old)
+                {
+                    (cost[next], before[next]) = (so, here);
+                    open.Enqueue(next, so + (0.5 * Math.Sqrt(Place(next).DistanceSquaredTo(Place(end)))));
+                }
+            }
+        }
+        return [];
+    }
+
+    // Water that no bridge spans: the sea or a lake.
+    private static bool AtSea(Site site) => !site.Dry && site.Bank > 0;
+
+    // What a stretch of road between two places costs: its length, more the steeper it is and the hill it crosses.
+    private static double Effort(Site a, Site b, double length)
+    {
+        double grade = (b.Metres - a.Metres) / (length * Unit) / 0.05;
+        return length * (1 + (grade * grade) + (4 * b.Slope));
+    }
+
+    // A route over the grid as a road runs: straight where nothing stands in the way, then bent to the ground.
+    private List<Vec2> Drawn(Vec2[] route)
+    {
+        const int Ahead = 9;
+        const double Step = Node / 2;
+        var line = new List<Vec2> { route[0] };
+        double Straight(Vec2 a, Vec2 b)
+        {
+            double length = Math.Sqrt(a.DistanceSquaredTo(b)), sum = 0;
+            int steps = (int)Math.Ceiling(length / Step);
+            Site before = _detail.SiteAt(a.X, a.Y);
+            for (int k = 1; k <= steps; k++)
+            {
+                Site here = _detail.SiteAt(a.X + (k * (b.X - a.X) / steps), a.Y + (k * (b.Y - a.Y) / steps));
+                sum += AtSea(here) ? 1000 : Effort(before, here, length / steps);
+                before = here;
+            }
+            return sum;
+        }
+        for (int from = 0, to; from < route.Length - 1; from = to)
+        {
+            double along = Straight(route[from], route[to = from + 1]);
+            for (int next = from + 2; next < Math.Min(route.Length, from + Ahead); next++)
+            {
+                along += Straight(route[next - 1], route[next]);
+                to = Straight(route[from], route[next]) < 1.05 * along ? next : to;
+            }
+            Bend(route[from], route[to], line);
+        }
+        return line;
+    }
+
+    // Adds the way from a to b to `line`, halved again and again, each middle moved aside to where the ground is easiest, or
+    // where it happened to be trodden.
+    private void Bend(Vec2 a, Vec2 b, List<Vec2> line)
+    {
+        double run = Math.Sqrt(a.DistanceSquaredTo(b));
+        if (run < 0.3)
+        {
+            line.Add(b);
+            return;
+        }
+        double ha = _detail.SiteAt(a.X, a.Y).Metres, hb = _detail.SiteAt(b.X, b.Y).Metres, least = double.MaxValue;
+        Vec2 middle = default;
+        for (int k = -3; k <= 3; k++)
+        {
+            double aside = 0.08 * k;
+            var at = new Vec2((0.5 * (a.X + b.X)) + (aside * (b.Y - a.Y)), (0.5 * (a.Y + b.Y)) - (aside * (b.X - a.X)));
+            Site site = _detail.SiteAt(at.X, at.Y);
+            double cost = ((Math.Abs(site.Metres - ha) + Math.Abs(site.Metres - hb)) / (run * Unit)) + (0.5 * site.Slope) + (0.012 * Math.Abs(k)) + (0.08 * _wander.Sample(1.7 * at.X, 1.7 * at.Y))
+                + (AtSea(site) ? 1 : site.Dry ? site.Brook < 1.5 ? 0.05 : 0 : 0.3);
+            (middle, least) = cost < least ? (at, cost) : (middle, least);
+        }
+        Bend(a, middle, line);
+        Bend(middle, b, line);
+    }
+
+    // Corners cut once.
+    private static Vec2[] Rounded(List<Vec2> line)
+    {
+        var round = new List<Vec2> { line[0] };
+        for (int k = 1; k < line.Count; k++)
+        {
+            (Vec2 a, Vec2 b) = (line[k - 1], line[k]);
+            round.Add(new Vec2((0.75 * a.X) + (0.25 * b.X), (0.75 * a.Y) + (0.25 * b.Y)));
+            round.Add(new Vec2((0.25 * a.X) + (0.75 * b.X), (0.25 * a.Y) + (0.75 * b.Y)));
+        }
+        round.Add(line[^1]);
+        return [.. round];
+    }
+
+    // The line without what lies within the town it starts from, or ends in.
+    private static List<Vec2> FromGate(List<Vec2> line, Settlement town, bool last = false)
+    {
+        List<Vec2> way = [.. last ? line.AsEnumerable().Reverse() : line];
+        double radius = town.Radius / Unit;
+        int first = Math.Max(1, way.FindLastIndex(at => at.DistanceSquaredTo(town.At) < radius * radius) + 1);
+        first = Math.Min(first, way.Count - 1);
+        Vec2 out_ = way[first];
+        double share = radius / Math.Sqrt(Math.Max(out_.DistanceSquaredTo(town.At), radius * radius));
+        way.RemoveRange(0, first);
+        way.Insert(0, new Vec2(town.At.X + (share * (out_.X - town.At.X)), town.At.Y + (share * (out_.Y - town.At.Y))));
+        if (last)
+        {
+            way.Reverse();
+        }
+        return way;
+    }
+
+    // The lanes among these villages, and from each to a road that passes near; none through water or up steep hills.
+    private IEnumerable<Road> Lanes(List<Settlement> villages, List<Vec2> onRoads)
+    {
+        for (int i = 0; i < villages.Count; i++)
+        {
+            Settlement a = villages[i];
+            for (int j = 0; j < i; j++)
+            {
+                Settlement b = villages[j];
+                if (a.At.DistanceSquaredTo(b.At) < LongestLane * LongestLane && Joined(a, b, villages) && Lane(b.At, a.At, b.Key, a.Key) is { } lane)
+                {
+                    yield return lane;
+                }
+            }
+            (Vec2 on, double near) = (default, NearRoad * NearRoad);
+            foreach (Vec2 at in onRoads)
+            {
+                double away = at.DistanceSquaredTo(a.At);
+                (on, near) = away < near ? (at, away) : (on, near);
+            }
+            if (near < NearRoad * NearRoad && Lane(a.At, on, a.Key, 0) is { } link)
+            {
+                yield return link;
+            }
+        }
+    }
+
+    private Road? Lane(Vec2 from, Vec2 to, ulong a, ulong b) => _lanes.GetOrAdd((a, b), _ =>
+    {
+        var line = new List<Vec2> { from };
+        Bend(from, to, line);
+        double before = double.NaN;
+        foreach (Vec2 at in line)
+        {
+            Site site = _detail.SiteAt(at.X, at.Y);
+            if (AtSea(site) || Math.Abs(site.Metres - before) > 50)
+            {
+                return null;
+            }
+            before = site.Metres;
+        }
+        return new Road(Rounded(line), 3);
+    });
+
+    // The bridges that carry a road over rivers.
+    private IEnumerable<Building> Bridges(Road road)
+    {
+        const double Step = 4, Widest = 200; // metres
+        Vec2? last = null, shore = null;
+        for (int k = 1; k < road.Points.Length; k++)
+        {
+            (Vec2 a, Vec2 b) = (road.Points[k - 1], road.Points[k]);
+            double length = Math.Sqrt(a.DistanceSquaredTo(b));
+            for (double t = 0; t < length; t += Step / Unit)
+            {
+                var at = new Vec2(a.X + (t / length * (b.X - a.X)), a.Y + (t / length * (b.Y - a.Y)));
+                bool wet = _detail.SiteAt(at.X, at.Y).Bank == 0;
+                shore = wet ? shore ?? last : shore;
+                if (!wet && shore is { } from)
+                {
+                    double span = Math.Sqrt(from.DistanceSquaredTo(at));
+                    var middle = new Vec2((from.X + at.X) / 2, (from.Y + at.Y) / 2);
+                    double deck = Math.Max(_detail.SiteAt(from.X, from.Y).Metres, _detail.SiteAt(at.X, at.Y).Metres) - _detail.SiteAt(middle.X, middle.Y).Metres;
+                    if (span * Unit < Widest)
+                    {
+                        yield return new Building(middle, new Vec2((at.X - from.X) / span, (at.Y - from.Y) / span),
+                            (span * Unit) + 8, road.Width + 1, Math.Clamp(deck + 1, 2.5, 12), BuildingKind.Bridge, 0);
+                    }
+                    shore = null;
+                }
+                last = at;
+            }
+        }
+    }
+}

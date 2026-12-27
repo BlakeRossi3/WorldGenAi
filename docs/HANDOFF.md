@@ -1,4 +1,4 @@
-# Handoff — continue from here (2026-12-26)
+# Handoff — continue from here (2026-12-27)
 
 For a new session, so it can carry on as if nothing changed. Read [CLAUDE.md](../CLAUDE.md) first (working agreement, determinism rules), then this, then the last entries
 of [DEVLOG](DEVLOG.md).
@@ -13,12 +13,14 @@ of [DEVLOG](DEVLOG.md).
 - Blake prefers short answers: what to do, the commands, the result. He is often on his phone.
 
 ## Where things stand
-Engine **0.44.0**. The map is one 3D scene from the whole continent down to single trees (`#mapX,mapY,mpp,pitch,bearing`).
+Engine **0.45.0**. The map is one 3D scene from the whole continent down to single trees (`#mapX,mapY,mpp,pitch,bearing`).
 - **Land**: plates and uplift → coarse mesh; `TerrainDetail` adds the relief water leaves, at ~2 km, ~700 m and ~140 m (WG-035,
   D-051), then small noise close up. `.Drainage.cs` wears the land, `.Ground.cs` gives height and slope at a point, `.Tiles.cs`
   makes tiles.
 - **Look**: `web/src/lib/render/`: `ground.ts` and `rock.ts` colour the land, `sea.ts` and `water.ts` the water, `trees.ts` and
   `vegetation.ts` the woods, `space.ts` light, haze and sky, `lava.ts` lava, `volcanoes.ts` its smoke and sparks, `glow.ts` the glow (D-055), `mist.ts` mist, `TileLayer.ts` and `prepare.ts` load tiles (in a worker).
+- **People** (D-058): `engine/src/Chronicler.Peoples`: `Settlements.cs` finds towns and villages, `Roads.cs` roads, `Plans.cs` streets and houses, `LandUse.cs` what a tile shows of them; `buildings.ts` draws houses,
+  `fields` and `town` in `ground.ts` the ground around them.
 - Never measured on a real phone or graphics card since the 3D map came (PERF-004): Blake's `?fps` readings decide what to speed up.
 
 ## Open decisions for Blake (ask, don't assume)
@@ -83,3 +85,4 @@ Map units: 1 unit = 1.25 km.
 1. PERF-004: Blake's `?fps` readings on his phone.
 2. CLIM-003 seasonal weather.
 Then the hosting decision above whenever Blake wants the phone to work without the computer.
+- A town now and then (2 of 457) stands on ground that is under water close up, and has few houses or none.

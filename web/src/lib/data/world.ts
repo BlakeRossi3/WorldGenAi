@@ -62,5 +62,16 @@ const loadPlaces = async <T>(seed: number, what: string): Promise<T[]> => {
 /** Fetches where the summits stand (x, y, metres): the ranges', then the volcanoes'; none if the engine fails to answer. */
 export const loadSummits = (seed: number) => loadPlaces<number[]>(seed, 'summits');
 
+/** A town as the map names it: kind 0 for the capital, 1 for cities, 2 for towns. */
+export interface Town {
+	name: string;
+	kind: number;
+	x: number;
+	y: number;
+}
+
+/** Fetches the towns, greatest first; none if the engine fails to answer. */
+export const loadTowns = (seed: number) => loadPlaces<Town>(seed, 'towns');
+
 /** Fetches where lava has run: for each volcano its flows, the longest first, each x, y, x, y ... in map units; or none. */
 export const loadLava = (seed: number) => loadPlaces<number[][]>(seed, 'lava');

@@ -89,6 +89,7 @@ layout(location = 1) out vec4 outMatter;
 uniform sampler2D uElev; // heights, metres, border included; over water, its surface
 uniform sampler2D uWet;  // r ocean, g lake (0 or 1), b sqrt(depth / 1250 m) (on land: blown sand), a rain / 16 mm
 uniform sampler2D uNear; // r metres above drainage, g decimetres from a river's water (255: far), b shadow of the hills, a sky seen
+uniform sampler2D uUsed; // r how much people use the land (0 wild .. 0.7 all fields .. 1 built up), g 8ths of 8 pixels from a road
 uniform sampler2D uFoliage;
 uniform float uPixel;    // metres per height sample
 uniform float uTrees;    // 1 on tiles that draw trees
@@ -165,6 +166,8 @@ struct Ground {
 	float sand;   // share of the ground under blown sand
 	float arid;   // 0 where grass grows .. 1 desert
 	float wash;   // m above the dry bed of its brook, in a desert
+	float use;    // how much people use it: 0 wild .. 0.7 all fields .. 1 built up
+	float road;   // pixels from a road, 8 at most
 };
 
 // Relief is drawn stronger as pixels grow (1x to 15 m a pixel, 6x from 540), so ranges read from afar.
@@ -212,6 +215,9 @@ Ground ground() {
 	g.sand = wet.b * (1.0 - g.water);
 	g.arid = sat(4.0 * (0.95 - g.rain / dryLimit(g.t)));
 	g.wash = g.arid > 0.0 ? g.hand - 1.0 - max(0.0, (500.0 - g.rain) / 20.0) : 1e9;
+	vec2 used = texture(uUsed, vUV).rg;
+	g.use = used.r;
+	g.road = 255.0 / 32.0 * used.g;
 	return g;
 }
 
@@ -226,9 +232,17 @@ float mangrove(Ground g) {
 	return m > 0.0 ? m * sm((vnoise(g.m / 900.0, 7) - 0.55) / 0.1) : 0.0;
 }
 
+// Share of the ground that is fields: vegetation.ts tilled(), and its mean where it is too small to see.
+float tilled(Ground g) {
+	float share = min(g.use / 0.7, 1.0);
+	if (share == 0.0) return 0.0;
+	float edge = 0.65 * vnoise(g.m / 500.0, 50) + 0.35 * vnoise(g.m / 170.0, 51);
+	return mix(share, sm((1.2 * share - 0.1 - edge) / 0.05 + 0.5), smoothstep(2.0, 5.0, 500.0 / mpp));
+}
+
 // Mean tree cover: vegetation.ts canopy().
 float canopy(Ground g, bool beach, float mangal) {
-	if (g.water >= 0.5 || g.bank < 1.5) return 0.0;
+	if (g.water >= 0.5 || g.bank < 1.5 || g.road * uPixel < 1.5) return 0.0;
 	if (beach) return 0.3 * sm((g.t - 20.0) / 3.0) * sm((g.rain - 700.0) / 500.0);
 	float dry = dryLimit(g.t);
 	float grass = grassLimit(g.t);
@@ -241,6 +255,7 @@ float canopy(Ground g, bool beach, float mangal) {
 	c = max(c, 0.24 * g.arid * sat(g.metres) * (1.0 - sm((g.wash - 1.0) / 5.0))) * (1.0 - g.sand);
 	c += 1.2 * c * (1.0 - c) * clamp(2.0 * g.grad.y, -0.5, 0.5);
 	c *= 1.0 - 0.6 * marsh(g) * (1.0 - mangal);
+	c = mix(c * (1.0 - tilled(g)), 0.07, sm((g.use - 0.7) / 0.1)); // in yards and gardens a few
 	return c * sm((g.t - 1.0) / 3.0) * (1.0 - sm((g.slope - 0.7) / 0.7)) * (1.0 - sm(g.snow / 0.3));
 }
 
@@ -285,6 +300,43 @@ vec3 grassland(Ground g, out float bare) {
 	float stony = sat((-3.0 - g.t + 2.0 * mosaic(g.m, 1500.0, 70) - g.hollow) / 3.0);
 	bare = max(stony, sat((dry - rain) / (0.4 * dry)));
 	return mix(c, SCREE, stony);
+}
+
+// Fields (ZOOM-005): the land of a village lies in a few great fields, each cut its own way into furlongs of long strips; a
+// furlong is sown with one crop, ripe or green, or lies fallow, or is grazed, with tracks and hedges between.
+vec3 fields(Ground g, out float hedge) {
+	const float GREAT = 850.0, DEEP = 190.0;
+	vec4 q = cells(g.m / GREAT + 0.03 * vec2(noiseAt(g.w, 256.0), noiseAt(g.w + 77.0, 256.0)));
+	float turn = 40.0 * q.w;
+	int id = int(1e4 * (q.w + 1.0));
+	vec2 p = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * q.yz * GREAT;
+	float row = floor(p.y / DEEP), wide = 90.0 + 190.0 * hash(id, int(row), 53), column = floor(p.x / wide + hash(id, int(row), 54));
+	vec2 in_ = vec2(fract(p.x / wide + hash(id, int(row), 54)) * wide, fract(p.y / DEEP) * DEEP); // metres into the furlong
+	float pick = hash(id + int(column), int(row), 55);
+	float lush = sat((g.t - 18.0) / 5.0) * sat((g.rain - 1100.0) / 400.0);
+	vec3 wheat = mix(vec3(0.68, 0.6, 0.37), vec3(0.56, 0.57, 0.27), lush), green = vec3(0.45, 0.5, 0.29);
+	vec3 plough = mix(vec3(0.51, 0.44, 0.33), vec3(0.45, 0.38, 0.28), lush), graze = vec3(0.47, 0.51, 0.31);
+	vec3 crop = pick < 0.38 ? wheat : pick < 0.62 ? green : pick < 0.76 ? plough : graze;
+	float strip = hash(int(floor(p.x / 14.0)), int(row) + id, 52) - 0.5;
+	crop *= 1.0 + 0.2 * strip * resolved(14.0) + (pick < 0.76 ? 0.07 : 0.0) * sin(0.8976 * p.x) * resolved(7.0);
+	float edge = min(min(min(in_.x, wide - in_.x), min(in_.y, DEEP - in_.y)), 0.35 * GREAT * q.x), rough = 2.0 * noiseAt(g.w, 16.0) + 1.2 * noiseAt(g.w, 4.0);
+	hedge = (1.0 - smoothstep(0.8, 2.2, edge + rough)) * step(0.45, hash(id + int(column), int(row), 56)) * resolved(8.0);
+	crop = mix(crop, vec3(0.5, 0.52, 0.33), (1.0 - smoothstep(1.0, 2.5, edge)) * resolved(6.0)); // a grassy balk
+	// From afar each great field has one colour: they take turns at winter corn, spring corn and rest.
+	float turn_ = fract(7.3 * q.w);
+	vec3 afar = mix(vec3(0.52, 0.52, 0.32), turn_ < 0.35 ? wheat : turn_ < 0.7 ? green : plough, 0.75 * smoothstep(1.5, 5.0, GREAT / mpp));
+	return mix(afar, crop, 0.35 * smoothstep(2.5, 6.0, DEEP / mpp) + 0.65 * smoothstep(10.0, 40.0, DEEP / mpp));
+}
+
+// Where people live: trodden earth and gardens, and under tiles that don't draw the houses, their roofs.
+vec3 town(Ground g, inout float shade) {
+	vec3 c = mix(vec3(0.42, 0.47, 0.27), vec3(0.54, 0.48, 0.38), sat(5.0 * (g.use - 0.8) + 1.6 * mosaic(g.m, 60.0, 53)));
+	if (uPixel < 5.0) return c;
+	vec4 q = cells(g.m / 11.0);
+	float roof = sm((q.w + 2.0 * g.use - 1.4) / 0.2) * smoothstep(0.05, 0.15, q.x), seen = resolved(11.0);
+	shade *= 1.0 + seen * roof * (0.9 * dot(q.yz, SUN.xy) + 0.1);
+	vec3 tiles = mix(vec3(0.56, 0.33, 0.23), vec3(0.5, 0.43, 0.32), fract(q.w * 9.1));
+	return mix(c, tiles, mix(0.6 * sm((g.use - 0.7) / 0.3), roof, seen));
 }
 
 // The canopy from afar: dark conifers in the cold, broadleaf green, tropical, and olive where it is dry; stands of
@@ -368,12 +420,22 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	c = mix(c, stone, rock);
 	c = mix(c, c * 0.6 + TUNDRA * 0.3, 0.5 * scree * sat(mosaic(g.m, 90.0, 230)));
 
+	shade = 1.0;
+	float farmed = 0.0, built = sm((g.use - 0.72 + 0.12 * mosaic(g.m, 200.0, 57)) / 0.2);
+	if (g.use > 0.0) {
+		farmed = tilled(g);
+		float hedge;
+		vec3 crop = fields(g, hedge);
+		c = mix(c, crop * (1.0 + 0.12 * patchy), 0.9 * farmed);
+		c = mix(c, canopyColour(g), 0.8 * farmed * hedge);
+		c = mix(c, town(g, shade), built);
+	}
+
 	float open = canopy(g, beach, mangal);
 	float wood = cover(g.m, g.hand, open);
 	// Woods grow up the gullies between the crags of grassy hills, where the tile is too coarse to show each tree.
 	wood = max(wood, 0.7 * sat(3.0 * g.hollow - 0.8) * sm((g.t - 2.0) / 3.0) * sm((g.rain - 0.7 * grassLimit(g.t)) / 250.0) * smoothstep(6.0, 30.0, uPixel) * (1.0 - g.snow));
 	bool trees = uTrees > 0.5;
-	shade = 1.0;
 	if (open > 0.0 || wood > 0.0) {
 		// A wood stands above the meadows: its sunward edge is bright, and its shadow falls to the south-east.
 		float reach = max(14.0, 1.5 * mpp);
@@ -396,8 +458,11 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	float grain = 0.0;
 	for (float w = 64.0; w >= 2.0; w *= 0.5) grain += (1.0 - smoothstep(14.0, 40.0, w / mpp)) * seenNoise(g.w + w, w);
 	shade *= 1.0 + (trees ? 0.08 : 0.22) * (1.0 - 0.7 * g.snow) * (1.0 - 0.8 * g.sand) * grain;
+	// Roads of trodden earth: a line at least a pixel wide, the fainter the wider that is.
+	float road = (1.0 - smoothstep(0.35, 1.0, g.road)) * mix(0.9, 0.4, smoothstep(6.0, 150.0, uPixel)) * (1.0 - 0.5 * built * step(5.0, uPixel));
+	c = mix(c, vec3(0.67, 0.59, 0.46) * (1.0 + 0.15 * mosaic(g.m, 20.0, 54)), road);
 	c = mix(c, SNOW * (1.0 + 0.05 * patchy), g.snow);
-	float loose = max(beach ? 1.0 : bare, max(scree, gravel));
+	float loose = max(max(beach ? 1.0 : bare, 0.5 * max(road, built)), max(scree, gravel));
 	matter = vec4(rock * (1.0 - g.snow), loose * (1.0 - g.snow), 1.0 - g.shadow, g.snow);
 	return c;
 }
@@ -488,6 +553,7 @@ export class Painter {
 		uElev: { value: null },
 		uWet: { value: null },
 		uNear: { value: null },
+		uUsed: { value: null },
 		uPixel: { value: 1 },
 		uTrees: { value: 0 },
 		uCorner: { value: null },
@@ -514,6 +580,7 @@ export class Painter {
 		u.uElev.value = textures.elev;
 		u.uWet.value = textures.wet;
 		u.uNear.value = textures.near;
+		u.uUsed.value = textures.used;
 		u.uPixel.value = pixel;
 		u.uTrees.value = pixel < TREE_PIXEL ? 1 : 0;
 		u.uCorner.value = corner;

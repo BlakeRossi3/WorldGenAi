@@ -11,7 +11,7 @@ import {
 	WebGLRenderer
 } from 'three';
 import type { WorldDocument } from '#lib/data/contract.ts';
-import { loadLava, loadSummits } from '#lib/data/world.ts';
+import { loadLava, loadSummits, loadTowns } from '#lib/data/world.ts';
 import { Camera } from './camera.ts';
 import { cellEdges } from './cells.ts';
 import { Controls } from './controls.ts';
@@ -103,7 +103,7 @@ export class MapRenderer {
 		const glow = new Glow(easel, renderer);
 		let glowing = 1;
 		scene.add(tiles.group, volcanoes.group, table, heaven, lines);
-		const labels = new MapLabels(world, summits);
+		const labels = new MapLabels(world, summits, loadTowns(world.seed));
 		host.append(renderer.domElement, labels.canvas);
 		const meter = new URLSearchParams(location.search).has('fps') ? fpsMeter(host) : null;
 

@@ -1,6 +1,8 @@
 using System.Text;
 using Chronicler.Core;
 using Chronicler.Export.Contract;
+using Chronicler.Geometry;
+using Chronicler.Peoples;
 using Chronicler.Worldgen;
 
 namespace Chronicler.Export.Tests;
@@ -48,7 +50,7 @@ public class ExportTests
         float[] depth = new float[side * side];
         depth[TerrainTile.Inside(0, size)] = 1250 / (float)TerrainDetail.MetresPerElevation; // the first pixel lies under 1,250 m of water
         var tile = new TerrainTile(elevation, depth, [Water.Ocean, Water.Land, Water.Land, Water.Lake], [160, 0, 0, 0], [3, 0, 0, 0], [0.5f, 0, 0, 0], [1, 0, 0, 0], [0.2f, 0, 0, 0], [0, 0.4f, 0, 0]);
-        byte[] bytes = TileExporter.ToBytes(tile);
+        byte[] bytes = TileExporter.ToBytes(tile, new LandUse([0.7f, 0, 1, 0], [8, 0, 0.25f, 1], [new Building(new Vec2(0.5, 0.25), new Vec2(0, -1), 9.5, 30, 4.25, BuildingKind.Church, 51)]));
 
         // Reference decoder: undo the prediction, then scale the levels back over the tile's range.
         float low = BitConverter.ToSingle(bytes, 0), high = BitConverter.ToSingle(bytes, 4);
@@ -66,6 +68,8 @@ public class ExportTests
         Assert.Equal([1, 0, 0, 2], bytes[planes..(planes + 4)]);
         Assert.Equal([255, 102], bytes[(planes + 4)..(planes + 6)]); // depth, and sand on land
         Assert.Equal([10, 3, 5, 255, 51], new[] { bytes[planes + 8], bytes[planes + 12], bytes[planes + 16], bytes[planes + 20], bytes[planes + 24] }); // rain, hand, bank, shadow, sky
+        Assert.Equal([178, 0, 255, 0, 255, 0, 8, 32], bytes[(planes + 28)..(planes + 36)]); // use, road
+        Assert.Equal([0, 128, 0, 64, 0, 129, 95, 0, 44, 1, 17, 2, 51], bytes[(planes + 36)..]); // the building
     }
 
     [Fact]

@@ -66,6 +66,19 @@ public sealed partial class TerrainDetail
         return (x, y, (height - Heightmap.SeaLevel) * MetresPerElevation);
     }
 
+    /// <summary>What the ground is like at (<paramref name="x"/>, <paramref name="y"/>); <paramref name="close"/> up, with every
+    /// spur and hollow of its hills, which takes far longer over a wide country.</summary>
+    public Site SiteAt(double x, double y, bool close = false)
+    {
+        Country country = CountryAt(x, y);
+        Relief ground = Base(x, y, close), detail = Detail(x, y, ground, country, default, 0, Octaves(close ? 0.02 : 0.2));
+        (float e, float depth, Water cover, double drain, double bank) = Sample(x, y, ground.H + detail.H);
+        const double Fall = MetresPerElevation / MetresPerUnit;
+        double brook = Math.Max(0, drain < 0 ? ground.Brook : Math.Min(ground.Brook, (e - drain) * MetresPerElevation));
+        return new Site(cover == Water.Land && bank > 0, (e + depth - Heightmap.SeaLevel) * MetresPerElevation, (ground.X + detail.X) * Fall, (ground.Y + detail.Y) * Fall,
+            brook, bank * MetresPerUnit, Smooth(_rain, x, y).H);
+    }
+
     // The share a block of spurs has at t of its width: neighbours fade into each other.
     private static double Within(double t) => Ease((Math.Min(t, 1 - t) + SpurFade) / (2 * SpurFade));
 

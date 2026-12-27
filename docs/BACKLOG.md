@@ -113,7 +113,7 @@ Look:
 - [x] ZOOM-007 Animated water (Blake, 2026-12-12: "high quality, different but same style for ocean, lake and river") — AC: GPU-shaded moving water in the close-up: ocean swell, surf and glints; calmer lakes with wind ripples; rivers flowing downstream at a speed set by their size; shared lighting; seamless across tiles; 60 fps.
 - [x] ZOOM-008 Meanders — AC: rivers wind at sub-cell scale (engine-side, so courses and carved valleys stay one source).
 - [x] ZOOM-004 Ground cover — AC (after CLIM-002): forests as individual trees, grassland, rock, snow, beaches, reef shallows, drawn from biomes at close zoom.
-- [ ] ZOOM-005 Settlements and homes — AC (after M3 places settlements): roads, fields, town and village layouts, castles and individual building footprints with realistic roofs at the closest zoom.
+- [x] ZOOM-005 Settlements and homes — AC: roads, fields, town and village layouts, castles and individual building footprints with realistic roofs at the closest zoom. *Done 2026-12-27 (engine 0.45.0, D-058).*
 
 ### Landforms (Blake, 2026-12-12: mountains, plateaus, volcanoes and reefs must all exist)
 - [x] WG-010 Plateaus and landform classes — AC: `plateau` template op (flat top, steep escarpment); every land cell classed plains / hills / mountains / plateau from elevation and local slope; exported per cell; each archetype yields mountains on every gallery seed and plateaus on some; tests on fixtures.
@@ -151,7 +151,7 @@ Look:
 ## Terrain-driven history (design intent for M3–M5; Blake, 2026-12-12)
 Terrain must *heavily* shape what houses and characters do. These items are placeholders so the design isn't lost;
 see WORLD_BIBLE "Terrain shapes history" and D-015.
-- [ ] PPL-TERRAIN Settlement suitability from terrain — resources (forest, farmland, mines, fisheries, reefs), defensibility (hills, plateaus, river bends, mountain passes) and exposure (open plains, forest edges, coasts) each score separately, so "rich but raided" places exist.
+- [ ] PPL-TERRAIN Settlement suitability from terrain — resources (forest, farmland, mines, fisheries, reefs), defensibility (hills, plateaus, river bends, mountain passes) and exposure (open plains, forest edges, coasts) each score separately, so "rich but raided" places exist. *Begun 2026-12-27 (D-058): towns stand by one score of food, water, level ground and climate; separate scores wait for M2.*
 - [ ] AI-TERRAIN Terrain considerations in the utility AI — e.g. covet rich neighbours (forests, river valleys), fear exposed borders, prefer defensible seats in wartime, avoid winter campaigns through mountains; every one logged in `causes[]`.
 - [ ] SIM-WEATHER Weather in the tick loop — harvests, famine, campaign seasons, storms at sea and impassable winter passes come from CLIM-003.
 - [ ] SIM-VOLCANO Eruptions — active volcanoes erupt (rarely), destroying nearby holdings and enriching soil afterwards; logged as notable events.

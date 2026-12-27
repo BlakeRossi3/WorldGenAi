@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using Chronicler.Peoples;
 using Chronicler.Worldgen;
 
 namespace Chronicler.Export;
@@ -8,10 +9,13 @@ namespace Chronicler.Export;
 /// <c>(TileSize + 2 × <see cref="TerrainTile.Border"/>)²</c> elevations (row-major, border included; over water its flat surface, which a 3D view stands on: the bed is the depth
 /// plane below it, D-032) as 14-bit levels over the tile's own range,
 /// each stored as its difference from the prediction left + up − up-left (left on the top row, up in the left column,
-/// 0 first), an int16 split into a plane of low bytes and then one of high bytes; then seven planes of
+/// 0 first), an int16 split into a plane of low bytes and then one of high bytes; then nine planes of
 /// <c>TileSize²</c> bytes: water cover (0 land, 1 ocean, 2 lake), √(water depth / 1,250 m) × 255 (on land, how sandy it is × 255), rainfall in 16 mm
 /// steps, height above the nearest drainage in metres, distance from a river's water in decimetres (255 beyond
-/// 25 m), each capped at 255 (D-022), and the shares of the sun that hills hide and of the sky seen × 255 (D-040, D-044). Scaling per tile keeps steps far below a pixel: close up a tile spans metres,
+/// 25 m), each capped at 255 (D-022), the shares of the sun that hills hide and of the sky seen × 255 (D-040, D-044), and
+/// <see cref="LandUse"/>'s use × 255 and distance from a road in 32nds of a pixel (D-058). What follows are buildings, 13 bytes
+/// each: across and down the tile in 65,536ths (uint16), the way its front runs × 127 (two int8), width and depth in
+/// decimetres (uint16), height in quarter metres, kind, look. Scaling per tile keeps steps far below a pixel: close up a tile spans metres,
 /// not the whole 5 km relief; 14 bits keep the light on smooth snow free of steps, and the predicted differences
 /// compress to about half the size of the raw levels.
 /// </summary>
@@ -20,14 +24,17 @@ public static class TileExporter
     /// <summary>Elevation levels: 14 bits.</summary>
     public const int Levels = 16383;
 
+    private const int BuildingBytes = 13;
+
     /// <summary>Encodes a tile.</summary>
-    public static byte[] ToBytes(TerrainTile tile)
+    public static byte[] ToBytes(TerrainTile tile, LandUse people)
     {
         ArgumentNullException.ThrowIfNull(tile);
+        ArgumentNullException.ThrowIfNull(people);
         int n = tile.Elevation.Length, side = (int)Math.Sqrt(n), size = side - (2 * TerrainTile.Border), plane = tile.Cover.Length;
         float[] surface = [.. tile.Elevation.Zip(tile.Depth, (ground, depth) => ground + depth)];
         float low = surface.Min(), high = surface.Max();
-        byte[] bytes = new byte[8 + (n * 2) + (7 * plane)];
+        byte[] bytes = new byte[8 + (n * 2) + (9 * plane) + (BuildingBytes * people.Buildings.Count)];
         BinaryPrimitives.WriteSingleLittleEndian(bytes, low);
         BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), high);
         int[] level = new int[n];
@@ -54,6 +61,19 @@ public static class TileExporter
             bytes[offset + (4 * plane) + i] = Byte(tile.Bank[i] * 10);
             bytes[offset + (5 * plane) + i] = Byte(tile.Shadow[i] * 255);
             bytes[offset + (6 * plane) + i] = Byte(tile.Sky[i] * 255);
+            bytes[offset + (7 * plane) + i] = Byte(people.Use[i] * 255);
+            bytes[offset + (8 * plane) + i] = Byte(people.Road[i] * 32);
+        }
+        Span<byte> rest = bytes.AsSpan(offset + (9 * plane));
+        foreach (Building b in people.Buildings)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(rest, (ushort)(b.At.X * 65536));
+            BinaryPrimitives.WriteUInt16LittleEndian(rest[2..], (ushort)(b.At.Y * 65536));
+            (rest[4], rest[5]) = ((byte)(sbyte)Math.Round(b.Way.X * 127), (byte)(sbyte)Math.Round(b.Way.Y * 127));
+            BinaryPrimitives.WriteUInt16LittleEndian(rest[6..], (ushort)Math.Round(b.Width * 10));
+            BinaryPrimitives.WriteUInt16LittleEndian(rest[8..], (ushort)Math.Round(b.Depth * 10));
+            (rest[10], rest[11], rest[12]) = (Byte(b.Height * 4), (byte)b.Kind, b.Look);
+            rest = rest[BuildingBytes..];
         }
         return bytes;
     }

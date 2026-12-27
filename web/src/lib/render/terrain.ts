@@ -5,6 +5,7 @@ import {
 	LinearMipmapLinearFilter,
 	RedFormat,
 	RGBAFormat,
+	RGFormat,
 	UnsignedByteType,
 	WebGLRenderTarget,
 	type PixelFormat,
@@ -233,6 +234,8 @@ export interface TileTextures {
 	elev: DataTexture;
 	wet: DataTexture;
 	near: DataTexture;
+	/** Read for the picture alone. */
+	used: DataTexture;
 	/** Colour, and on the finest tiles what the ground is made of (rock, stones, snow) and its share of the sun. */
 	paint: WebGLRenderTarget;
 }
@@ -262,6 +265,7 @@ export function tileTextures(tile: Prepared, size: number): TileTextures {
 		elev: data(tile.elevation, size + 2 * BORDER, RedFormat, FloatType),
 		wet: data(tile.wet, size, RGBAFormat, UnsignedByteType),
 		near: data(tile.near, size, RGBAFormat, UnsignedByteType),
+		used: data(tile.used, size, RGFormat, UnsignedByteType),
 		paint
 	};
 }

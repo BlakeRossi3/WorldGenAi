@@ -1,4 +1,5 @@
 import type { WorldDocument } from '#lib/data/contract.ts';
+import type { Town } from '#lib/data/world.ts';
 import type { Camera } from './camera.ts';
 import { atlas } from './palette.ts';
 
@@ -22,7 +23,14 @@ const STEEPEST = Math.PI / 4.5;
 const STEEPEST_RIVER = Math.PI / 2.6; // rivers' names keep to their course
 
 /** Pixels kept free around each kind of name: few names, each easy to read. */
-const APART = { area: 100, river: 60, summit: 20 };
+const APART = { area: 100, town: 50, river: 60, summit: 20 };
+
+/** By kind of town (capital, city, town): the size of its name, and the metres a pixel may cover for it to show. */
+const TOWNS = [
+	{ size: 18, from: 8000 },
+	{ size: 16, from: 800 },
+	{ size: 14, from: 220 }
+];
 
 /** A river is named once this many pixels of its course are in view. */
 const RIVER_IN_VIEW = 260;
@@ -183,11 +191,12 @@ export class MapLabels {
 	private readonly metresPerUnit: number;
 	/** Summits; a volcano's name keeps off its crater, `wide` metres from the middle to beyond the rim. */
 	private points: { x: number; y: number; name: string; height: string; wide: number }[] = [];
+	private towns: Town[] = [];
 	/** What the last drawing showed; the same view needs no new one. */
 	private drawn = '';
 
-	/** `summits` as loadSummits gives them. */
-	constructor(world: WorldDocument, summits: Promise<number[][]>) {
+	/** `summits` and `towns` as loadSummits and loadTowns give them. */
+	constructor(world: WorldDocument, summits: Promise<number[][]>, towns: Promise<Town[]>) {
 		const { mesh } = world;
 		this.metresPerUnit = world.map.kilometresPerUnit * 1000;
 		const site = (cell: number) => [mesh.sites[cell * 2], mesh.sites[cell * 2 + 1]];
@@ -216,6 +225,10 @@ export class MapLabels {
 		this.rivers = world.rivers.flatMap(({ name, points }) =>
 			name ? [{ name: new Name(name, halfway(points) >= 3 ? 15 : 13, water), points }] : []
 		);
+		void towns.then((all) => {
+			this.towns = all;
+			this.drawn = '';
+		});
 		const names = [...world.ranges.map((r) => r.peakName), ...world.volcanoes.map((v) => v.name)];
 		// Summits show once the engine has found them.
 		void summits.then((all) => {
@@ -290,6 +303,26 @@ export class MapLabels {
 			writeAlong(name, arc, widths, gap, APART.area);
 		}
 
+		// Towns: beside a mark while they are too small to see, then under their streets.
+		for (const { name, kind, x, y } of this.towns) {
+			const { size, from } = TOWNS[kind];
+			if (mpp > from || mpp < 1) break; // the rest are smaller; and close up, its streets need no name over them
+			const at = project(x, y);
+			if (!at || at[2] > 5) continue;
+			const [sx, sy] = at;
+			this.pen.font = font(size, false);
+			const half = this.pen.measureText(name).width / 2 + 3;
+			const small = mpp > 25;
+			const spot = (small ? [half + 8, -half - 8] : [0]).find((off) => {
+				const [cx, cy] = [sx + off, small ? sy : sy + 0.7 * size];
+				const [left, right] = [Math.min(cx - half, sx - 5), Math.max(cx + half, sx + 5)];
+				return free(APART.town, { left, top: cy - 0.7 * size, right, bottom: cy + 0.7 * size });
+			});
+			if (spot === undefined) continue;
+			if (small) this.mark(sx, sy, kind);
+			this.write(name, sx + spot, small ? sy : sy + 0.7 * size, size, land);
+		}
+
 		// Rivers: beside the water, wherever in view, clear of its edges and the title bar, the course runs straightest.
 		const reach = ((camera.width + camera.height) * mpp) / this.metresPerUnit;
 		for (const { name, points } of this.rivers) {
@@ -301,7 +334,12 @@ export class MapLabels {
 				const at =
 					Math.hypot(points[i] - x, points[i + 1] - y) < reach && project(points[i], points[i + 1]);
 				const seen =
-					at && at[0] > 20 && at[0] < camera.width - 20 && at[1] > 80 && at[1] < camera.height - 20;
+					at &&
+					heightAt(points[i], points[i + 1]) > 0.3 && // its course runs on under the sea
+					at[0] > 20 &&
+					at[0] < camera.width - 20 &&
+					at[1] > 80 &&
+					at[1] < camera.height - 20;
 				course.push(seen ? at[0] : NaN, seen ? at[1] : NaN);
 			}
 			let inView = 0;
@@ -338,6 +376,22 @@ export class MapLabels {
 			if (!spot) continue;
 			this.write(name, spot[0], spot[1] + 9, 15, summit);
 			this.write(height, spot[0], spot[1] + 24, 11, { ...summit, ink: atlas.inkFaded });
+		}
+	}
+
+	/** Marks a town: a dot, in a ring if it is a city, in two if it is the capital. */
+	private mark(x: number, y: number, kind: number): void {
+		const { pen } = this;
+		for (const [r, colour] of [
+			[[7, 5.5, 4][kind], css(atlas.parchment, 0.9)],
+			[[5.5, 4, 2.5][kind], css(atlas.ink)],
+			[[4, 2.7, 0][kind], css(atlas.parchment)],
+			[[2, 1.3, 0][kind], css(atlas.ink)]
+		] as const) {
+			pen.fillStyle = colour;
+			pen.beginPath();
+			pen.arc(x, y, r, 0, 2 * Math.PI);
+			pen.fill();
 		}
 	}
 

@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
+import { raise } from './buildings.ts';
+
+describe('raise', () => {
+	it('stands a building on its ground, its ridge along the longer side', () => {
+		const size = 4;
+		const side = size + 2 * BORDER;
+		const tile = {
+			// Rising 2 m a pixel to the east.
+			elevation: Float32Array.from({ length: side * side }, (_, i) => 2 * ((i % side) - BORDER)),
+			shadow: new Uint8Array(size * size).fill(51),
+			sky: new Uint8Array(size * size).fill(255),
+			buildings: [
+				{ x: 0.5, y: 0.25, way: [1, 0], width: 6, depth: 10, height: 5, kind: 1, look: 0 }
+			]
+		} as unknown as TerrainTile;
+		const [x, y, east, south, length, breadth, ...rest] = raise(tile, size, 8);
+		expect([x, y]).toEqual([16, 8]);
+		expect([Math.abs(east), south]).toEqual([0, 1]);
+		expect([length, breadth]).toEqual([10, 6]);
+		expect(rest.slice(0, 6)).toEqual([5, 1, 0, 4, 0.25, 0]);
+		expect(rest[6]).toBeCloseTo(0.8);
+	});
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MapInfo } from '#lib/data/contract.ts';
-import { BORDER } from '#lib/data/tiles.ts';
+import { BORDER, type Building } from '#lib/data/tiles.ts';
 import { canopy, ground, plantTrees, Shape, TREE_STRIDE, type Ground } from './vegetation.ts';
 
 const map = { tileSize: 64 } as MapInfo;
@@ -15,7 +15,10 @@ function flat(t: number, rain: number, metres = 100, hand = 255, size = map.tile
 		hand: new Uint8Array(size * size).fill(hand),
 		bank: new Uint8Array(size * size).fill(255),
 		shadow: new Uint8Array(size * size),
-		sky: new Uint8Array(size * size).fill(255)
+		sky: new Uint8Array(size * size).fill(255),
+		use: new Uint8Array(size * size),
+		road: new Uint8Array(size * size).fill(255),
+		buildings: [] as Building[]
 	};
 	const line = ((t + 6) / 6.5) * 1000 + metres; // the snowline that makes it t °C here (D-020)
 	return { tile, snowline: [line, line] as [number, number] };
@@ -42,6 +45,13 @@ const share = (trees: Float32Array[], shapes: number[]) =>
 	trees.filter((t) => shapes.includes(t[4])).length / trees.length;
 
 describe('canopy', () => {
+	it('clears roads and fields, and leaves a village a few trees', () => {
+		const forest = { t: 10, rain: 1500 };
+		expect(canopy(at({ ...forest, road: 1 }))).toBe(0);
+		expect(canopy(at({ ...forest, use: 0.7 }))).toBe(0);
+		expect(canopy(at({ ...forest, use: 0.9 }))).toBeCloseTo(0.07);
+	});
+
 	it('closes in wet forest climates and opens towards grassland and desert', () => {
 		expect(canopy(at({ t: 10, rain: 1500 }))).toBeGreaterThan(0.95);
 		expect(canopy(at({ t: 10, rain: 600 }))).toBeLessThan(0.15);
@@ -64,6 +74,14 @@ describe('canopy', () => {
 });
 
 describe('plantTrees', () => {
+	it('grows no tree into a building', () => {
+		const wood = flat(10, 1500);
+		const house = { x: 0.5, y: 0.5, width: 20, depth: 10, height: 5, kind: 1, look: 0 };
+		wood.tile.buildings = [{ ...house, way: [0, 1] }];
+		const near = planted(wood).filter(([x, y]) => Math.abs(x - 32) < 5 && Math.abs(y - 32) < 10);
+		expect(near).toHaveLength(0);
+	});
+
 	it('fills a closed forest with hundreds of different trees a hectare, shortest first', () => {
 		const trees = plant(10, 1500);
 		expect(trees.length / 0.4096).toBeGreaterThan(150); // per hectare

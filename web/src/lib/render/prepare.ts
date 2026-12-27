@@ -1,5 +1,6 @@
 import type { MapInfo } from '#lib/data/contract.ts';
 import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
+import { raise } from './buildings.ts';
 import { plantTrees } from './vegetation.ts';
 
 /** A square of the map: zoom, column, row. */
@@ -20,12 +21,16 @@ export interface Prepared {
 	wet: Uint8Array<ArrayBuffer>;
 	/** Per pixel: height above drainage, distance from a river's water, shadow of the hills, sky seen. */
 	near: Uint8Array<ArrayBuffer>;
+	/** Per pixel: how much the land is used, and how far a road is. */
+	used: Uint8Array<ArrayBuffer>;
 	/** Any sea or lake on the tile. */
 	water: boolean;
 	/** Any ground above water. */
 	land: boolean;
 	/** plantTrees' output, on the finest tiles. */
 	trees: Float32Array | null;
+	/** raise's output: the buildings on it. */
+	buildings: Float32Array;
 }
 
 /** Height of the permanent snowline (m) at map row `y`. */
@@ -46,6 +51,7 @@ export function prepare(
 	const n = tile.cover.length;
 	const wet = new Uint8Array(n * 4);
 	const near = new Uint8Array(n * 4);
+	const used = new Uint8Array(n * 2);
 	for (let p = 0; p < n; p++) {
 		wet[p * 4] = tile.cover[p] === 1 ? 255 : 0;
 		wet[p * 4 + 1] = tile.cover[p] === 2 ? 255 : 0;
@@ -55,15 +61,20 @@ export function prepare(
 		near[p * 4 + 1] = tile.bank[p];
 		near[p * 4 + 2] = tile.shadow[p];
 		near[p * 4 + 3] = tile.sky[p];
+		used[p * 2] = tile.use[p];
+		used[p * 2 + 1] = tile.road[p];
 	}
 	return {
 		elevation: tile.elevation,
 		ranges: ranges(tile.elevation, map.tileSize),
 		wet,
 		near,
+		used,
 		water: tile.cover.some((c) => c !== 0),
 		land: tile.cover.includes(0),
-		trees: pixel < TREE_PIXEL ? plantTrees(tile, map, x * span, y * span, pixel, lines, seed) : null
+		trees:
+			pixel < TREE_PIXEL ? plantTrees(tile, map, x * span, y * span, pixel, lines, seed) : null,
+		buildings: raise(tile, map.tileSize, pixel)
 	};
 }
 

@@ -13,12 +13,15 @@ namespace Chronicler.Peoples;
 /// <param name="Volcanoes">One per <see cref="GeneratedWorld.Volcanoes"/>.</param>
 /// <param name="Waters">One per <see cref="Geography.Waters"/>.</param>
 /// <param name="Rivers">One per <see cref="GeneratedWorld.Rivers"/>; null for brooks and for the arms of a delta.</param>
-public sealed record Placenames(IReadOnlyList<string> Ranges, IReadOnlyList<string> Peaks, IReadOnlyList<string> Volcanoes, IReadOnlyList<string> Waters, IReadOnlyList<string?> Rivers)
+/// <param name="Towns">As many as were asked for.</param>
+public sealed record Placenames(IReadOnlyList<string> Ranges, IReadOnlyList<string> Peaks, IReadOnlyList<string> Volcanoes, IReadOnlyList<string> Waters, IReadOnlyList<string?> Rivers, IReadOnlyList<string> Towns)
 {
     private const double RiverStrength = 1.3, RiverLength = 25; // a river this strong halfway down and this long (map units) has a name
 
-    /// <summary>Names a world's features.</summary>
-    public static Placenames Name(GeneratedWorld world)
+    private static readonly string[] TownKeys = ["town", "ford", "haven", "hill", "field", "market"];
+
+    /// <summary>Names a world's features, and then a number of <paramref name="towns"/>.</summary>
+    public static Placenames Name(GeneratedWorld world, int towns = 0)
     {
         ArgumentNullException.ThrowIfNull(world);
         Pcg32 rng = WorldRng.Derive(world.Seed.Key, "names");
@@ -42,7 +45,7 @@ public sealed record Placenames(IReadOnlyList<string> Ranges, IReadOnlyList<stri
         })];
         int courses = world.Rivers.Count - world.Deltas.Sum(delta => delta.Arms.Count / 2);
         string?[] rivers = [.. world.Rivers.Select((river, i) => i < courses && river.Points[(river.Points.Length / 2 / Worldgen.Rivers.Stride * Worldgen.Rivers.Stride) + 2] >= RiverStrength && Length(river.Points) >= RiverLength ? language.Name(rng.Chance(0.4) ? "river" : null) : null)];
-        return new Placenames(ranges, peaks, volcanoes, waters, rivers);
+        return new Placenames(ranges, peaks, volcanoes, waters, rivers, [.. Enumerable.Range(0, towns).Select(_ => language.Name(rng.Chance(0.4) ? rng.Pick(TownKeys) : null))]);
     }
 
     private static double Length(double[] course)

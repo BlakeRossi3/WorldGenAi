@@ -31,11 +31,15 @@ public class WorldGoldenTests
     public void Terrain_tiles_match_golden_hashes()
     {
         var detail = new Worldgen.TerrainDetail(Worldgen.WorldGenerator.Generate(new WorldSeed(42)));
+        var people = new Peoples.Settlements(detail);
+        double size = detail.World.Settings.Width / (1 << 11);
+        (int, int, int) town = (11, (int)(people.Towns[0].At.X / size), (int)(people.Towns[0].At.Y / size));
         var output = new StringBuilder();
         output.Append("# z x y sha256(tile) for seed 42 — engine ").Append(EngineInfo.EngineVersion).Append('\n');
-        foreach ((int z, int x, int y) in new[] { (0, 0, 0), (4, 7, 4), (9, 260, 160), (13, 4100, 2600) })
+        foreach ((int z, int x, int y) in new[] { (0, 0, 0), (4, 7, 4), (9, 260, 160), (13, 4100, 2600), town })
         {
-            byte[] tile = TileExporter.ToBytes(detail.Tile(z, x, y));
+            Worldgen.TerrainTile ground = detail.Tile(z, x, y);
+            byte[] tile = TileExporter.ToBytes(ground, people.Of(ground, z, x, y));
             output.Append($"{z} {x} {y} ").Append(Convert.ToHexStringLower(SHA256.HashData(tile))).Append('\n');
         }
         GoldenFile.Verify("tile-hashes.txt", output.ToString());

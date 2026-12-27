@@ -102,9 +102,11 @@ public sealed record Climate(double North, double South, Vec2 Wind, float[] Temp
     /// map's top edge (0) to its bottom (1). Linear in <paramref name="down"/>, so the edges' values describe it.</summary>
     public double Snowline(double down) => (AtSeaLevel(down) - SnowTemperature) / Lapse * 1000;
 
-    // Sea-level temperature: a quadratic fit of the Earth's annual zonal mean (27 °C at the equator, 12 °C at 45°,
-    // 1 °C at 60°), taken at both edges and blended linearly between them (a map spans about 11°).
-    internal double AtSeaLevel(double down)
+    /// <summary>Mean annual temperature at sea level, °C, at a fraction <paramref name="down"/> of the way from the map's top
+    /// edge (0) to its bottom (1).</summary>
+    /// <remarks>A quadratic fit of the Earth's annual zonal mean (27 °C at the equator, 12 °C at 45°,
+    /// 1 °C at 60°), taken at both edges and blended linearly between them (a map spans about 11°).</remarks>
+    public double AtSeaLevel(double down)
     {
         double north = 27 - (0.0072 * North * North), south = 27 - (0.0072 * South * South);
         return north + ((south - north) * down);

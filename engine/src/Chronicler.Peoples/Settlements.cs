@@ -1,0 +1,220 @@
+using System.Collections.Concurrent;
+using Chronicler.Core.Hashing;
+using Chronicler.Core.Random;
+using Chronicler.Geometry;
+using Chronicler.Worldgen;
+
+namespace Chronicler.Peoples;
+
+/// <summary>How great a settlement is.</summary>
+public enum SettlementKind
+{
+    /// <summary>The first city of the world.</summary>
+    Capital,
+    /// <summary>A walled city that a wide country looks to.</summary>
+    City,
+    /// <summary>A walled market town.</summary>
+    Town,
+    /// <summary>A few dozen houses and their fields.</summary>
+    Village,
+}
+
+/// <summary>A place where people live.</summary>
+/// <param name="Name">Its name; empty for a village.</param>
+/// <param name="Kind">How great it is.</param>
+/// <param name="At">Its middle, map units.</param>
+/// <param name="Radius">How far its houses reach, metres.</param>
+/// <param name="Fields">How far its fields reach, metres.</param>
+/// <param name="Key">What its plan is drawn from.</param>
+public sealed record Settlement(string Name, SettlementKind Kind, Vec2 At, double Radius, double Fields, ulong Key);
+
+/// <summary>
+/// Where people live (PPL-TERRAIN): towns where the land favours them - on rivers and good harbours, in farmland, on ground that is
+/// easy to build on and hard to flood - and villages over the country they feed on, a parish each, thinning out into the wild.
+/// Towns are found once; villages are worked out where they are asked for. Streams "settlements", "villages" and "roads".
+/// </summary>
+public sealed partial class Settlements
+{
+    /// <summary>Metres per map unit.</summary>
+    internal const double Unit = TerrainDetail.KilometresPerUnit * 1000;
+
+    private const double TownSpacing = 62, CitySpacing = 170; // map units
+    private const double Parish = 3.2; // side of the square a village has to itself, map units
+    private const double MostFields = 2300; // how far those of the largest village reach, metres
+
+    private readonly TerrainDetail _detail;
+    private readonly GeneratedWorld _world;
+    private readonly ulong _villages;
+    private readonly SimplexNoise _wander; // how roads stray where the ground does not lead them
+    private readonly ConcurrentDictionary<(int, int), Settlement?> _parishes = new();
+
+    /// <summary>Settles the world of <paramref name="detail"/>.</summary>
+    public Settlements(TerrainDetail detail)
+    {
+        ArgumentNullException.ThrowIfNull(detail);
+        (_detail, _world) = (detail, detail.World);
+        _villages = StableHash.Combine(_world.Seed.Key, "villages");
+        Towns = FindTowns();
+        _wander = new SimplexNoise(WorldRng.Derive(_world.Seed.Key, "roads"));
+        _roads = new(() => BuildRoads());
+    }
+
+    /// <summary>The towns, greatest first: the capital, the cities, the rest.</summary>
+    public IReadOnlyList<Settlement> Towns { get; }
+
+    private Settlement[] FindTowns()
+    {
+        Pcg32 rng = WorldRng.Derive(_world.Seed.Key, "settlements");
+        DualMesh mesh = _world.Mesh;
+        double[] worth = [.. Enumerable.Range(0, _world.Biomes.Length).Select(r => mesh.IsBoundaryRegion(r) ? 0 : Worth(r) * rng.NextDouble(0.85, 1.15))];
+        var chosen = new List<Vec2>();
+        var towns = new List<Vec2>();
+        foreach (int r in Enumerable.Range(0, worth.Length).Where(r => worth[r] > 0.22).OrderByDescending(r => worth[r]))
+        {
+            Vec2 at = mesh.RegionPosition(r);
+            if (chosen.TrueForAll(other => other.DistanceSquaredTo(at) > TownSpacing * TownSpacing) && !_world.Volcanoes.Any(v => mesh.RegionPosition(v.Region).DistanceSquaredTo(at) < 144))
+            {
+                chosen.Add(at);
+                if (Ground(at, _world.Land.CoastDistance[r] <= 2) is Vec2 spot)
+                {
+                    towns.Add(spot);
+                }
+            }
+        }
+        // The best places are cities, as long as they are far enough apart.
+        var cities = new List<Vec2>();
+        foreach (Vec2 at in towns)
+        {
+            if (cities.Count < 1 + (towns.Count / 7) && cities.TrueForAll(city => city.DistanceSquaredTo(at) > CitySpacing * CitySpacing))
+            {
+                cities.Add(at);
+            }
+        }
+        Vec2[] ranked = [.. cities, .. towns.Except(cities)];
+        IReadOnlyList<string> names = Placenames.Name(_world, ranked.Length).Towns;
+        return [.. ranked.Select((at, i) =>
+        {
+            SettlementKind kind = i == 0 ? SettlementKind.Capital : i < cities.Count ? SettlementKind.City : SettlementKind.Town;
+            (double radius, double fields) = kind switch { SettlementKind.Capital => (620, 7000), SettlementKind.City => (420, 5500), _ => (230, 3800) };
+            double size = rng.NextDouble(0.85, 1.15);
+            return new Settlement(names[i], kind, at, radius * size, fields * size, StableHash.Combine(StableHash.Combine(_world.Seed.Key, "towns"), (ulong)i));
+        })];
+    }
+
+    // What a region offers a town, 0 to about 1: food from it and its neighbours, a river, a coast, level ground, a mild climate.
+    private double Worth(int r)
+    {
+        if (_world.Water.Cover[r] != Water.Land)
+        {
+            return 0;
+        }
+        var around = new List<int>(8);
+        _world.Mesh.RegionsAroundRegion(r, around);
+        around.RemoveAll(n => n >= _world.Biomes.Length);
+        double food = around.Append(r).Average(n => Math.Max(Biomes.Traits[(int)_world.Biomes[n]].Food, Biomes.Traits[(int)_world.Biomes[n]].Fish)) / 5.0;
+        double river = Math.Clamp(Math.Sqrt(_world.Water.Flux[r] / (Hydrology.RiverFlux * 12)), 0, 1) * (_world.Water.Flux[r] >= Hydrology.RiverFlux ? 1 : 0);
+        double coast = _world.Land.CoastDistance[r] == 1 ? 1 : 0;
+        double level = _world.Land.Landforms[r] switch { Landform.Plains => 1, Landform.Hills => 0.75, Landform.Plateau => 0.7, _ => 0.15 };
+        double mild = Ease((_world.Climate.Temperature[r] + 1) / 6);
+        double rain = Math.Max(Ease((_world.Climate.Rainfall[r] - 250) / 350), 0.8 * river); // or a river from wetter country
+        return level * mild * rain * ((0.4 * food) + (0.35 * river) + (0.15 * coast) + (0.2 * coast * river));
+    }
+
+    // The best spot for a town near `at`: level, dry, beside a river or on a harbour if it can be; null if there is none.
+    private Vec2? Ground(Vec2 at, bool coastal)
+    {
+        const double Reach = 8, Step = 0.5, Beside = 0.35; // Beside: from the middle of the town to the middle of a small river
+        var river = new List<(Vec2 At, double Strength)>();
+        foreach (double[] p in _world.Rivers.Select(course => course.Points))
+        {
+            for (int k = 0; k < p.Length; k += Rivers.Stride)
+            {
+                var point = new Vec2(p[k], p[k + 1]);
+                if (point.DistanceSquaredTo(at) < 144)
+                {
+                    river.Add((point, p[k + 2]));
+                }
+            }
+        }
+        (Vec2? best, double most) = (null, 0.2);
+        for (double y = at.Y - Reach; y <= at.Y + Reach; y += Step)
+        {
+            for (double x = at.X - Reach; x <= at.X + Reach; x += Step)
+            {
+                Site site = _detail.SiteAt(x, y);
+                bool within = Math.Min(x, y) > Reach && x < _world.Settings.Width - Reach && y < _world.Settings.Height - Reach;
+                if (!within || !site.Dry || site.Metres < 6 || site.Brook < 2 || site.Slope > 0.15)
+                {
+                    continue;
+                }
+                var spot = new Vec2(x, y);
+                double score = 1 - (6 * site.Slope) - (spot.DistanceSquaredTo(at) / 200) - (Ease((site.Brook - 30) / 60) * 0.5);
+                double water = 0;
+                foreach ((Vec2 point, double strength) in river)
+                {
+                    double off = Math.Sqrt(point.DistanceSquaredTo(spot)) - (Rivers.Width(strength) / 2 / Unit);
+                    water = Math.Max(water, Ease(1 - (Math.Abs(off - Beside) / 0.8)) * Math.Min(1.3, 0.6 + (0.2 * strength)));
+                }
+                if (coastal)
+                {
+                    int wet = Ways.Count(way => !_detail.SiteAt(x + (0.5 * way.X), y + (0.5 * way.Y)).Dry);
+                    water = Math.Max(water, wet is >= 1 and <= 5 ? 0.8 + (0.1 * wet) : 0); // the more of a bay, the better
+                }
+                (best, most) = score + water > most ? (spot, score + water) : (best, most);
+            }
+        }
+        return best;
+
+    }
+
+    /// <summary>The village of parish (<paramref name="column"/>, <paramref name="row"/>), if people live there.</summary>
+    internal Settlement? Village(int column, int row) => _parishes.GetOrAdd((column, row), at =>
+    {
+        ulong key = StableHash.Combine(StableHash.Combine(_villages, (ulong)at.Item1), (ulong)at.Item2);
+        var rng = new Pcg32(key, key ^ 1);
+        double chance = rng.NextDouble();
+        (Vec2 best, double most, double settled) = (default, double.MinValue, 0);
+        for (int k = 0; k < 10; k++)
+        {
+            var spot = new Vec2((at.Item1 + rng.NextDouble(0.12, 0.88)) * Parish, (at.Item2 + rng.NextDouble(0.12, 0.88)) * Parish);
+            Site site = _detail.SiteAt(spot.X, spot.Y);
+            double score = Ease(1 - (Math.Abs(site.Brook - 12) / 40)) - (8 * site.Slope) + rng.NextDouble(0, 0.3);
+            if (score > most && site.Dry && site.Bank > TerrainTile.BankReach && site.Metres > 3 && site.Brook > 2 && site.Slope < 0.16)
+            {
+                (best, most, settled) = (spot, score, Settled(spot, site));
+            }
+        }
+        double size = rng.NextDouble() * rng.NextDouble();
+        return chance >= settled ? null
+            : new Settlement("", SettlementKind.Village, best, 60 + (130 * size), MostFields * (0.4 + (0.6 * Math.Sqrt(size))), key);
+    });
+
+    /// <summary>The share of parishes around <paramref name="at"/> with a village: the more, the milder the climate and the nearer a town.</summary>
+    internal double Settled(Vec2 at, Site site)
+    {
+        double celsius = _world.Climate.AtSeaLevel(Math.Clamp(at.Y / _world.Settings.Height, 0, 1)) - (Climate.Lapse * Math.Max(0, site.Metres) / 1000);
+        double watered = Math.Max(Ease((site.Rain - Biomes.DryLimit(celsius)) / 250), 0.9 * Ease((25 - site.Brook) / 15));
+        double climate = watered * Ease((celsius - 1) / 5) * (1 - (0.6 * Ease((site.Rain - 1900) / 700)));
+        double near = 0.1;
+        foreach (Settlement town in Towns)
+        {
+            double away = Math.Sqrt(town.At.DistanceSquaredTo(at));
+            if (away * Unit < town.Radius + 1100)
+            {
+                return 0; // its own fields
+            }
+            near = Math.Max(near, 0.95 * Ease(1.25 * (1 - (away / (town.Kind == SettlementKind.Town ? 55 : 90)))));
+        }
+        return climate * near * Math.Clamp(0.65 + (0.7 * _wander.Sample(at.X / 14, at.Y / 14)), 0.1, 1); // some valleys fill up, others stay wood
+    }
+
+    // Eight ways around, evenly spread.
+    private static readonly Vec2[] Ways = [new(1, 0), new(0.7071, 0.7071), new(0, 1), new(-0.7071, 0.7071), new(-1, 0), new(-0.7071, -0.7071), new(0, -1), new(0.7071, -0.7071)];
+
+    // Smoothstep over [0, 1].
+    private static double Ease(double t)
+    {
+        double u = Math.Clamp(t, 0, 1);
+        return u * u * (3 - (2 * u));
+    }
+}

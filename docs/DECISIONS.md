@@ -456,3 +456,8 @@ and the trees both read: no ribbons of mesh to keep on the ground at every zoom.
 Clouds, mist, slicks and gusts were each summed from two to four layers of noise at every pixel of every frame. They are now drawn once into a repeating 1024-pixel picture (128 m a pixel) and
 read once each. Noise finer than ~500 m is still worked out in place: it would need a larger picture, or show its repeats. Rock is read with the graphics card's own choice of sharpness: of two copies at different sizes, each
 jumps to its next size only where the other alone shows, so no seam appears. Tried and dropped: drawing tiles nearest first (no gain; hills hide little of each other).
+
+## D-058: Settlements are worked out from the land, on demand, and sent with the tiles (2026-12-27)
+Towns are found once a world; villages, lanes, plans and houses only where a tile asks for them, each from its own key, so any tile gives the same answer whatever was asked before. A tile carries two more planes (use of the land, distance to
+a road) and, from zoom 11, 13 bytes a building. The world document is unchanged: `/api/worlds/{seed}/towns` lists the towns. When history comes (M2, M3) it can take these places as given and decide who holds, founds or burns them.
+Suitability is one score for now; separate scores for wealth, defence and exposure wait for the simulation that reads them. Roads follow Galin et al. (2011): a cheapest path over a grid, cheaper where a road already runs.

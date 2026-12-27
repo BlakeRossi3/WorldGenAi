@@ -1,6 +1,7 @@
 using Chronicler.Core;
 using Chronicler.Export;
 using Chronicler.Geometry;
+using Chronicler.Peoples;
 using Chronicler.Worldgen;
 using Microsoft.AspNetCore.ResponseCompression;
 
@@ -15,21 +16,22 @@ var app = builder.Build();
 app.UseResponseCompression();
 app.UseCors(DevCors);
 
-var recent = new List<(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail)>(); // the worlds last asked for, newest at the end
-(Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail) Recall(WorldSeed seed)
+var recent = new List<(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail, Lazy<Settlements> People)>(); // the worlds last asked for, newest at the end
+(Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail, Lazy<Settlements> People) Recall(WorldSeed seed)
 {
     lock (recent)
     {
         int at = recent.FindIndex(entry => entry.Seed == seed.Value);
         // Lazy: requests that arrive together wait for one world instead of each making it.
         var world = new Lazy<GeneratedWorld>(() => WorldGenerator.Generate(seed));
-        var entry = at >= 0 ? recent[at] : (seed.Value, world, new(() => new TerrainDetail(world.Value)));
+        var detail = new Lazy<TerrainDetail>(() => new TerrainDetail(world.Value));
+        var entry = at >= 0 ? recent[at] : (seed.Value, world, detail, new(() => new Settlements(detail.Value)));
         if (at >= 0 || recent.Count == 4)
         {
             recent.RemoveAt(Math.Max(at, 0));
         }
         recent.Add(entry);
-        return (entry.World, entry.Detail);
+        return (entry.World, entry.Detail, entry.People);
     }
 }
 
@@ -43,8 +45,8 @@ app.MapGet("/api/worlds/{seed}", (string seed, HttpContext http) =>
         return BadSeed();
     }
     Cacheable(http, $"{worldSeed}");
-    (Lazy<GeneratedWorld> world, Lazy<TerrainDetail> detail) = Recall(worldSeed);
-    _ = Task.Run(() => detail.Value); // takes seconds: under way by the time the map asks for its tiles
+    (Lazy<GeneratedWorld> world, _, Lazy<Settlements> people) = Recall(worldSeed);
+    _ = Task.Run(() => people.Value.Roads); // takes seconds: under way by the time the map asks for its tiles
     return Results.Bytes(WorldExporter.ToJsonBytes(WorldExporter.ToDocument(world.Value)), "application/json");
 });
 
@@ -54,7 +56,8 @@ app.MapGet("/api/worlds/{seed}/tiles/{z:int}/{x:int}/{y:int}", (string seed, int
     {
         return BadSeed();
     }
-    TerrainDetail detail = Recall(worldSeed).Detail.Value;
+    (_, Lazy<TerrainDetail> ground, Lazy<Settlements> people) = Recall(worldSeed);
+    TerrainDetail detail = ground.Value;
     if (z < 0 || z > TerrainDetail.MaxZoom || x < 0 || x >= 1 << z || y < 0 || y >= detail.Rows(z))
     {
         return Results.NotFound();
@@ -65,7 +68,8 @@ app.MapGet("/api/worlds/{seed}/tiles/{z:int}/{x:int}/{y:int}", (string seed, int
     {
         http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
     }
-    return Results.Bytes(TileExporter.ToBytes(detail.Tile(z, x, y)), "application/octet-stream");
+    TerrainTile tile = detail.Tile(z, x, y);
+    return Results.Bytes(TileExporter.ToBytes(tile, people.Value.Of(tile, z, x, y)), "application/octet-stream");
 });
 
 // Where the summits of the ranges, then the volcanoes, stand on the detailed ground: x, y (map units), metres.
@@ -92,6 +96,17 @@ app.MapGet("/api/worlds/{seed}/lava", (string seed, HttpContext http) =>
     TerrainDetail detail = Recall(worldSeed).Detail.Value;
     Cacheable(http, $"{worldSeed}-lava");
     return Results.Ok(detail.Volcanoes.Select((_, i) => detail.LavaFlows(i).Select(flow => flow.SelectMany(at => new[] { Math.Round(at.X, 4), Math.Round(at.Y, 4) }))));
+});
+
+// The towns, greatest first: name, kind (0 the capital, 1 cities, 2 towns), x, y (map units).
+app.MapGet("/api/worlds/{seed}/towns", (string seed, HttpContext http) =>
+{
+    if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed))
+    {
+        return BadSeed();
+    }
+    Cacheable(http, $"{worldSeed}-towns");
+    return Results.Ok(Recall(worldSeed).People.Value.Towns.Select(town => new { town.Name, town.Kind, town.At.X, town.At.Y }));
 });
 
 app.Run();

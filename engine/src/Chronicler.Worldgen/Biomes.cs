@@ -63,7 +63,7 @@ public static class Biomes
     private const double MarshHeight = 80;
 
     /// <summary>Annual rainfall (mm) below which land is desert, at a mean temperature (°C).</summary>
-    internal static double DryLimit(double celsius) => 250 + (12 * Math.Max(0, celsius));
+    public static double DryLimit(double celsius) => 250 + (12 * Math.Max(0, celsius));
 
     /// <summary>A biome per mesh region: Whittaker-style from mean temperature and rainfall (drier thresholds where
     /// warmth evaporates more), with ice above the snowline, alpine on cold mountains and marsh on wet lowland.</summary>

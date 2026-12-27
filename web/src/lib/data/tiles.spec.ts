@@ -3,11 +3,11 @@ import type { MapInfo } from './contract.ts';
 import { BORDER, decodeTile } from './tiles.ts';
 
 describe('decodeTile', () => {
-	it('undoes the elevation prediction, scales levels over the tile range to metres above the sea, then reads the seven planes', () => {
+	it('undoes the elevation prediction, scales levels over the tile range to metres above the sea, then reads the nine planes and the buildings', () => {
 		const map = { tileSize: 2, seaLevel: 0.25, metresPerElevation: 1000 } as MapInfo;
 		const side = 2 + 2 * BORDER;
 		const n = side * side;
-		const bytes = new Uint8Array(8 + n * 2 + 7 * 4);
+		const bytes = new Uint8Array(8 + n * 2 + 9 * 4 + 13);
 		const view = new DataView(bytes.buffer);
 		view.setFloat32(0, 0.25, true);
 		view.setFloat32(4, 0.75, true);
@@ -20,8 +20,43 @@ describe('decodeTile', () => {
 		residual(side + 1, 3); // predicted 16382 + 0 - 16383 = -1, so level 2
 		bytes.set(
 			[
-				0, 1, 2, 0, 255, 0, 7, 0, 50, 51, 52, 53, 0, 1, 255, 3, 9, 8, 7, 6, 0, 255, 9, 0, 255, 1, 2,
-				3
+				0,
+				1,
+				2,
+				0,
+				255,
+				0,
+				7,
+				0,
+				50,
+				51,
+				52,
+				53,
+				0,
+				1,
+				255,
+				3,
+				9,
+				8,
+				7,
+				6,
+				0,
+				255,
+				9,
+				0,
+				255,
+				1,
+				2,
+				3,
+				100,
+				178,
+				255,
+				0,
+				8,
+				32,
+				255,
+				0,
+				...[0, 128, 0, 64, 127, 0, 95, 0, 44, 1, 17, 2, 51]
 			],
 			8 + n * 2
 		);
@@ -39,5 +74,10 @@ describe('decodeTile', () => {
 		expect([...tile.bank]).toEqual([9, 8, 7, 6]);
 		expect([...tile.shadow]).toEqual([0, 255, 9, 0]);
 		expect([...tile.sky]).toEqual([255, 1, 2, 3]);
+		expect([...tile.use]).toEqual([100, 178, 255, 0]);
+		expect([...tile.road]).toEqual([8, 32, 255, 0]);
+		expect(tile.buildings).toEqual([
+			{ x: 0.5, y: 0.25, way: [1, 0], width: 9.5, depth: 30, height: 4.25, kind: 2, look: 51 }
+		]);
 	});
 });

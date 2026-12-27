@@ -11,6 +11,7 @@ import {
 } from 'three';
 import type { MapInfo, WorldDocument } from '#lib/data/contract.ts';
 import { BORDER } from '#lib/data/tiles.ts';
+import { houseMeshes, type Houses } from './buildings.ts';
 import type { Camera } from './camera.ts';
 import type { Easel } from './easel.ts';
 import { Painter } from './ground.ts';
@@ -30,6 +31,7 @@ interface Tile {
 	textures: TileTextures;
 	rivers: BufferGeometry | null;
 	trees: Trees | null;
+	houses: Houses | null;
 	/** Milliseconds (performance.now) it was painted (0: not yet), for the fade-in, and last shown, for eviction. */
 	born: number;
 	shown: number;
@@ -227,12 +229,14 @@ export class TileLayer {
 		for (const tile of this.tiles.values())
 			if (!tile.born && painted++ < (settled ? 2 : 1)) {
 				this.painter.paint(tile.textures, tile.square);
+				tile.textures.used.dispose(); // the picture holds it now
 				tile.born = now;
 			}
 
 		const range = (s: Square) => this.range(s);
 		const wanted = select(this.map, camera, this.dpr, DETAIL, range);
-		for (const tile of this.tiles.values()) if (tile.trees) tile.trees.group.visible = false;
+		for (const { trees, houses } of this.tiles.values())
+			for (const things of [trees, houses]) if (things) things.group.visible = false;
 		let used = 0;
 		const show = (s: Square, down: number) => {
 			const tile = this.ready(s);
@@ -354,9 +358,15 @@ export class TileLayer {
 		patch.river.visible = tile.rivers !== null;
 		if (tile.rivers) patch.river.geometry = tile.rivers;
 		tile.shown = now;
+		const corner = [east(tx * tileSize), south(ty * tileSize)];
+		if (tile.houses) {
+			const { group, uniforms } = tile.houses;
+			group.visible = true;
+			uniforms.uCorner.value = corner;
+			uniforms.uGrown.value = old && !old.houses ? fade : 1; // those of the coarser tile already stand
+		}
 		if (tile.trees) {
 			const { group, uniforms, level } = tile.trees;
-			const corner = [east(tx * tileSize), south(ty * tileSize)];
 			group.visible = true;
 			uniforms.uCorner.value = corner;
 			uniforms.uGrown.value = fade;
@@ -433,7 +443,8 @@ export class TileLayer {
 		const size = map.width / 2 ** z;
 		const pixel = (size * metres) / map.tileSize;
 		const trees = tile.trees?.length ? treeMeshes(this.shared, tile.trees) : null;
-		if (trees) this.group.add(trees.group);
+		const houses = tile.buildings.length ? houseMeshes(this.shared, tile.buildings) : null;
+		for (const things of [trees, houses]) if (things) this.group.add(things.group);
 		// Rivers are drawn at least a few pixels wide, so they reach further into coarse tiles.
 		const reach = (RIVER_REACH + 3 * pixel) / metres;
 		this.tiles.set(k, {
@@ -445,23 +456,25 @@ export class TileLayer {
 			textures: tileTextures(tile, map.tileSize),
 			rivers: this.rivers[z <= FAR ? 0 : 1].within(x * size, y * size, size, reach),
 			trees,
+			houses,
 			born: 0,
 			shown: performance.now()
 		});
 	}
 
 	private remove(k: string, tile: Tile): void {
-		const { elev, wet, near, paint } = tile.textures;
-		for (const t of [elev, wet, near, paint]) t.dispose();
+		const { elev, wet, near, used, paint } = tile.textures;
+		for (const t of [elev, wet, near, used, paint]) t.dispose();
 		if (tile.rivers) {
 			// Its vertices are every tile's (Rivers): only the index is its own.
 			for (const name of Object.keys(tile.rivers.attributes)) tile.rivers.deleteAttribute(name);
 			tile.rivers.dispose();
 		}
-		if (tile.trees) {
-			this.group.remove(tile.trees.group);
-			tile.trees.destroy();
-		}
+		for (const things of [tile.trees, tile.houses])
+			if (things) {
+				this.group.remove(things.group);
+				things.destroy();
+			}
 		this.tiles.delete(k);
 	}
 }

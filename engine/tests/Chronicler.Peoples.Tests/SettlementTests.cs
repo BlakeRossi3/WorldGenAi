@@ -1,0 +1,73 @@
+using Chronicler.Core;
+using Chronicler.Geometry;
+using Chronicler.Worldgen;
+
+namespace Chronicler.Peoples.Tests;
+
+public class SettlementTests
+{
+    private const double Unit = TerrainDetail.KilometresPerUnit * 1000;
+    private static readonly TerrainDetail Detail = new(WorldGenerator.Generate(new WorldSeed(42)));
+    private static readonly Settlements People = new(Detail);
+
+    [Fact]
+    public void Towns_stand_on_level_dry_ground_apart_from_each_other()
+    {
+        Assert.True(People.Towns.Count > 10);
+        Assert.Equal(SettlementKind.Capital, People.Towns[0].Kind);
+        Assert.Equal(People.Towns.Count, People.Towns.Select(t => t.Name).Distinct().Count());
+        Assert.Single(People.Towns, t => t.Kind == SettlementKind.Capital);
+        foreach (Settlement town in People.Towns)
+        {
+            Site site = Detail.SiteAt(town.At.X, town.At.Y);
+            Assert.True(site.Dry && site.Slope < 0.2, $"{town}: {site}");
+            Assert.All(People.Towns, other => Assert.True(other == town || other.At.DistanceSquaredTo(town.At) > 30 * 30));
+        }
+    }
+
+    [Fact]
+    public void Roads_join_the_towns_and_keep_out_of_the_sea()
+    {
+        int joined = People.Towns.Count(town => People.Roads.Any(road => new[] { road.Points[0], road.Points[^1] }.Any(end => end.DistanceSquaredTo(town.At) < 1)));
+        // Some have an island to themselves.
+        Assert.True(joined > 0.6 * People.Towns.Count, $"{joined} of {People.Towns.Count} towns have a road");
+        List<Vec2> points = [.. People.Roads.SelectMany(road => road.Points).Where((_, i) => i % 20 == 0)];
+        Assert.True(points.Count(at => Detail.SiteAt(at.X, at.Y) is { Dry: false, Bank: > 0 }) < 0.02 * points.Count);
+    }
+
+    [Fact]
+    public void Houses_stand_apart_on_dry_ground_around_their_town()
+    {
+        foreach (Settlement town in People.Towns.Take(2).Append(People.Towns[^1]))
+        {
+            List<Building> houses = [.. People.PlanOf(town).Buildings.Where(b => b.Kind == BuildingKind.House)];
+            Assert.True(houses.Count > 100, $"{town.Name} has {houses.Count} houses");
+            for (int i = 0; i < houses.Count; i++)
+            {
+                Building house = houses[i];
+                Assert.True(Detail.SiteAt(house.At.X, house.At.Y, true).Dry);
+                double apart = Math.Min(house.Width, house.Depth) * 0.95 / Unit;
+                Assert.DoesNotContain(houses.Skip(i + 1), other => other.At.DistanceSquaredTo(house.At) < apart * apart * Math.Min(1, Math.Pow(other.Width / house.Width, 2)) / 2);
+            }
+        }
+    }
+
+    [Fact]
+    public void Neighbouring_tiles_agree_on_fields_and_roads()
+    {
+        Vec2 at = People.Towns[0].At;
+        foreach (int z in new[] { 8, 11 })
+        {
+            const int N = TerrainDetail.TileSize;
+            double size = Detail.World.Settings.Width / (1 << z);
+            (int x, int y) = ((int)(at.X / size), (int)(at.Y / size));
+            LandUse here = People.Of(Detail.Tile(z, x, y), z, x, y), east = People.Of(Detail.Tile(z, x + 1, y), z, x + 1, y);
+            Assert.Contains(here.Use, use => use > 0.3);
+            // No more jumps from one tile to the next than between two columns of one.
+            int Jumps(LandUse a, int i, LandUse b, int j) => Enumerable.Range(0, N).Count(row =>
+                Math.Abs(a.Use[(row * N) + i] - b.Use[(row * N) + j]) > 0.1 || Math.Abs(a.Road[(row * N) + i] - b.Road[(row * N) + j]) > 1.01);
+            int across = Jumps(here, N - 1, east, 0), within = Jumps(here, N - 2, here, N - 1);
+            Assert.True(across <= within + 8, $"zoom {z}: {across} jumps across, {within} within");
+        }
+    }
+}

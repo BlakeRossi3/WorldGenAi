@@ -225,6 +225,8 @@ public sealed partial class TerrainDetail
         for (int n = 0; n < h.Length; n++)
         {
             h[n] = (h[n] - mean[n]) * Math.Max(0, (2 * worn[n]) - 1); // 0 at the edge of the sea or flat ground
+            float land = Math.Max(0, before[n] - (float)Heightmap.SeaLevel);
+            h[n] = h[n] < 0 ? h[n] * land / (land - h[n]) : h[n]; // no hollow of low country reaches down to the sea
         }
         return (h, brook);
     }

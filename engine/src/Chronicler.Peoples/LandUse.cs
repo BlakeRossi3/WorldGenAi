@@ -1,0 +1,158 @@
+using Chronicler.Geometry;
+using Chronicler.Worldgen;
+
+namespace Chronicler.Peoples;
+
+/// <summary>What people have made of the ground of a tile; per interior pixel, row-major.</summary>
+/// <param name="Use">How much of the land is used: 0 wild, up to <see cref="Tilled"/> the share under the plough, 1 built up.</param>
+/// <param name="Road">Pixels to the edge of the nearest road, at most <see cref="Beyond"/>.</param>
+/// <param name="Buildings">On the finest tiles, the buildings whose middle lies on it, that middle given as shares of the way across and down it.</param>
+public sealed record LandUse(float[] Use, float[] Road, IReadOnlyList<Building> Buildings)
+{
+    /// <summary><see cref="Use"/> where all is fields and nothing is built.</summary>
+    public const double Tilled = 0.7;
+
+    /// <summary>Distances from a road are told up to this many pixels.</summary>
+    public const double Beyond = 8;
+}
+
+// What a tile shows of people.
+public sealed partial class Settlements
+{
+    private const int VillagesFrom = 5, LanesFrom = 8, PlansFrom = 9, BuildingsFrom = 11; // zooms
+
+    /// <summary>What people have made of the ground of <paramref name="tile"/> (<paramref name="z"/>, <paramref name="x"/>, <paramref name="y"/>).</summary>
+    public LandUse Of(TerrainTile tile, int z, int x, int y)
+    {
+        ArgumentNullException.ThrowIfNull(tile);
+        const int N = TerrainDetail.TileSize;
+        double size = _world.Settings.Width / (1 << z), pixel = size / N, left = x * size, top = y * size;
+        float[] use = new float[N * N], road = new float[N * N];
+        Array.Fill(road, (float)LandUse.Beyond);
+        var buildings = new List<Building>();
+        List<Settlement> villages = z < VillagesFrom ? [] : VillagesIn(left, top, size, z < LanesFrom ? 1.6 * MostFields / Unit : 1.5 * LongestLane);
+        List<Settlement> towns = [.. Towns.Where(town => Near(town.At, 1.6 * town.Fields))];
+        bool Near(Vec2 at, double metres) => at.X > left - (metres / Unit) && at.Y > top - (metres / Unit) && at.X < left + size + (metres / Unit) && at.Y < top + size + (metres / Unit);
+
+        foreach (Settlement place in villages.Concat(towns))
+        {
+            // Whoever lives in a pixel larger than their village still farms their share of it.
+            double fields = Math.Max(place.Fields / Unit, pixel), built = place.Radius / Unit;
+            Each(place.At, 1.6 * fields, (n, at) =>
+            {
+                double away = Math.Sqrt(at.DistanceSquaredTo(place.At));
+                double stray = 1 + (0.5 * _wander.Sample(at.X / 1.6, at.Y / 1.6)) + (0.25 * _wander.Sample(at.X / 0.5, (at.Y / 0.5) + 9)); // good soil runs on here and ends there
+                double share = LandUse.Tilled * Ease(2.2 * (1 - (away * stray / fields))), town = (place.Kind == SettlementKind.Village ? 0.5 : 1) * Ease((1.15 - (away / built)) / 0.25);
+                use[n] = Math.Max(use[n], (float)(town > 0 ? Math.Max(share, (LandUse.Tilled * Ease(3 * town)) + ((1 - LandUse.Tilled) * town)) : share));
+            });
+        }
+        if (z < VillagesFrom)
+        {
+            const int Coarser = 4;
+            for (int n = 0; n < N * N; n += n % N == N - Coarser ? ((Coarser - 1) * N) + Coarser : Coarser)
+            {
+                var at = new Vec2(left + (((n % N) + (Coarser / 2.0)) * pixel), top + (((n / N) + (Coarser / 2.0)) * pixel));
+                Site site = _detail.SiteAt(at.X, at.Y);
+                float share = site.Dry ? (float)(0.45 * Settled(at, site) * Ease((0.2 - site.Slope) / 0.12)) : 0;
+                for (int k = 0; k < Coarser * Coarser; k++)
+                {
+                    int m = n + (k / Coarser * N) + (k % Coarser);
+                    use[m] = Math.Max(use[m], share);
+                }
+            }
+        }
+        else
+        {
+            Wild(tile, use, pixel * Unit);
+        }
+
+        if (z >= VillagesFrom)
+        {
+            const double Around = (1.5 * LongestLane) + NearRoad;
+            List<Road> roads = [.. Roads];
+            if (z >= LanesFrom)
+            {
+                roads.AddRange(Lanes(villages, [.. Roads.SelectMany(road => road.Points).Where(at => Near(at, Around * Unit))]));
+            }
+            roads.ForEach(Draw);
+            if (z >= BuildingsFrom)
+            {
+                buildings.AddRange(roads.Where(road => road.Points.Any(at => Near(at, 500))).SelectMany(road => _bridges.GetOrAdd(road, _ => [.. Bridges(road)])));
+            }
+        }
+        if (z >= PlansFrom)
+        {
+            foreach (Plan plan in villages.Concat(towns).Where(place => Near(place.At, place.Fields)).Select(PlanOf))
+            {
+                foreach (Road street in plan.Streets)
+                {
+                    Draw(street);
+                }
+                if (z >= BuildingsFrom)
+                {
+                    buildings.AddRange(plan.Buildings);
+                }
+            }
+        }
+        return new LandUse(use, road, [.. buildings.Where(b => b.At.X >= left && b.At.Y >= top && b.At.X < left + size && b.At.Y < top + size)
+            .Select(b => b with { At = new Vec2((b.At.X - left) / size, (b.At.Y - top) / size) })]);
+
+        void Draw(Road line)
+        {
+            double half = line.Width / 2 / Unit, reach = half + (LandUse.Beyond * pixel);
+            for (int k = 1; k < line.Points.Length; k++)
+            {
+                (Vec2 a, Vec2 b) = (line.Points[k - 1], line.Points[k]);
+                if (Math.Min(a.X, b.X) > left + size + reach || Math.Max(a.X, b.X) < left - reach || Math.Min(a.Y, b.Y) > top + size + reach || Math.Max(a.Y, b.Y) < top - reach)
+                {
+                    continue;
+                }
+                Box(new Vec2(Math.Min(a.X, b.X) - reach, Math.Min(a.Y, b.Y) - reach), new Vec2(Math.Max(a.X, b.X) + reach, Math.Max(a.Y, b.Y) + reach),
+                    (n, at) => road[n] = Math.Min(road[n], (float)(Math.Max(0, Away(at, a, b) - half) / pixel)));
+            }
+        }
+        void Each(Vec2 middle, double reach, Action<int, Vec2> pixels) => Box(new Vec2(middle.X - reach, middle.Y - reach), new Vec2(middle.X + reach, middle.Y + reach), pixels);
+        void Box(Vec2 from, Vec2 to, Action<int, Vec2> pixels)
+        {
+            int Pixel(double t) => (int)Math.Clamp(Math.Floor(t / pixel), 0, N - 1);
+            for (int j = Pixel(from.Y - top); j <= Pixel(to.Y - top); j++)
+            {
+                for (int i = Pixel(from.X - left); i <= Pixel(to.X - left); i++)
+                {
+                    pixels((j * N) + i, new Vec2(left + ((i + 0.5) * pixel), top + ((j + 0.5) * pixel)));
+                }
+            }
+        }
+    }
+
+    private List<Settlement> VillagesIn(double left, double top, double size, double margin)
+    {
+        var villages = new List<Settlement>();
+        int Cell(double at) => (int)Math.Floor(at / Parish);
+        for (int row = Cell(top - margin); row <= Cell(top + size + margin); row++)
+        {
+            for (int column = Cell(left - margin); column <= Cell(left + size + margin); column++)
+            {
+                if (Village(column, row) is { } village)
+                {
+                    villages.Add(village);
+                }
+            }
+        }
+        return villages;
+    }
+
+    // Leaves what no plough reaches: steep slopes, wet ground, and in dry country all but the land by the river.
+    private static void Wild(TerrainTile tile, float[] use, double metres)
+    {
+        const int N = TerrainDetail.TileSize, Side = N + (2 * TerrainTile.Border);
+        for (int n = 0; n < use.Length; n++)
+        {
+            int p = TerrainTile.Inside(n);
+            double east = (tile.Elevation[p + 1] - tile.Elevation[p - 1]) * TerrainDetail.MetresPerElevation / (2 * metres), south = (tile.Elevation[p + Side] - tile.Elevation[p - Side]) * TerrainDetail.MetresPerElevation / (2 * metres);
+            double level = Ease((0.26 - Math.Sqrt((east * east) + (south * south))) / 0.12), dry = Ease((tile.Hand[n] - 1) / 2), rain = Math.Max(Ease((tile.Rain[n] - 350) / 150), Ease((22 - tile.Hand[n]) / 10));
+            double share = tile.Cover[n] == Water.Land ? level * dry * rain : 0;
+            use[n] *= (float)(use[n] > LandUse.Tilled ? Math.Max(share, tile.Cover[n] == Water.Land ? 1 : 0) : share);
+        }
+    }
+}

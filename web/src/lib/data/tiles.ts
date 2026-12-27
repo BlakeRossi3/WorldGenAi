@@ -3,6 +3,22 @@ import type { MapInfo } from './contract.ts';
 /** Heights a tile holds beyond each of its edges (TerrainTile.Border). */
 export const BORDER = 8;
 
+/** A building (Chronicler.Peoples Building): its middle across and down the tile, 0 to 1. */
+export interface Building {
+	x: number;
+	y: number;
+	/** The way its front runs, about a unit vector. */
+	way: [number, number];
+	/** Along its front, across it and up to its eaves, metres. */
+	width: number;
+	depth: number;
+	height: number;
+	/** 0 cottage, 1 house, 2 church, 3 steeple, 4 wall, 5 tower, 6 keep, 7 bridge. */
+	kind: number;
+	/** 0 to 255, its own. */
+	look: number;
+}
+
 /** A terrain tile: heights with a border, and per pixel inside it water, rainfall, nearness to water and light. */
 export interface TerrainTile {
 	/** (size + 2 BORDER)² heights above sea level, metres, row-major, border included; over water, its surface. */
@@ -21,12 +37,19 @@ export interface TerrainTile {
 	shadow: Uint8Array;
 	/** size² shares of the sky seen × 255. */
 	sky: Uint8Array;
+	/** size² shares of the land used: 0 wild, up to 178 under the plough, 255 built up. */
+	use: Uint8Array;
+	/** size² distances from a road, 32nds of a pixel (255: far). */
+	road: Uint8Array;
+	/** On the finest tiles, the buildings that stand on it. */
+	buildings: Building[];
 }
 
 /**
  * Decodes the engine's binary tile format (TileExporter): float32 lowest and highest elevation, then (size + 2 BORDER)²
  * 14-bit elevation levels stored as int16 differences from the prediction left + up − up-left (a plane of low bytes,
- * then one of high bytes), then size² bytes each of cover, depth, rain, hand, bank, shadow and sky.
+ * then one of high bytes), then size² bytes each of cover, depth, rain, hand, bank, shadow, sky, use
+ * and road, then 13 bytes a building.
  */
 export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 	const size = map.tileSize;
@@ -51,6 +74,18 @@ export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 		level[i] = predicted + (((bytes[8 + i] | (bytes[8 + n + i] << 8)) << 16) >> 16);
 		elevation[i] = (low + level[i] * step - map.seaLevel) * map.metresPerElevation;
 	}
+	const buildings: Building[] = [];
+	for (let p = 8 + n * 2 + 9 * size * size; p < buffer.byteLength; p += 13)
+		buildings.push({
+			x: view.getUint16(p, true) / 65536,
+			y: view.getUint16(p + 2, true) / 65536,
+			way: [view.getInt8(p + 4) / 127, view.getInt8(p + 5) / 127],
+			width: view.getUint16(p + 6, true) / 10,
+			depth: view.getUint16(p + 8, true) / 10,
+			height: bytes[p + 10] / 4,
+			kind: bytes[p + 11],
+			look: bytes[p + 12]
+		});
 	const plane = (k: number) => new Uint8Array(buffer, 8 + n * 2 + k * size * size, size * size);
 	return {
 		elevation,
@@ -60,7 +95,10 @@ export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 		hand: plane(3),
 		bank: plane(4),
 		shadow: plane(5),
-		sky: plane(6)
+		sky: plane(6),
+		use: plane(7),
+		road: plane(8),
+		buildings
 	};
 }
 

@@ -1006,3 +1006,21 @@ drawn at the start (`weather.ts`), and the rock texture is read once or twice a 
 | Woods and sea, tilted (seed 1000) | 243-247 ms | 269 ms | 205 ms |
 
 A graphics card weighs things differently, so these say "faster", not how much on a phone (PERF-004). The view from high above is still a little slower than before the surfaces work.
+
+## 2026-12-27 (session 8) — Towns, villages, roads and houses (PPL-TERRAIN, ZOOM-005, D-058; engine 0.45.0)
+
+People live in the world now, from a dot on the continent down to a cottage. A town stands where its land favours it: farmland around, a river or a harbour, level ground that does not flood, a mild climate. A world has 100 to 200
+towns, one of them the capital and one in seven a walled city; each has a name. Villages fill the country towns feed on, thickly in some valleys and hardly in others, and thin out into the wild.
+
+- **Roads** join towns to their neighbours by the easiest way over the ground, share their ways, bridge rivers and keep out of the sea. Lanes join villages.
+- **Fields**: great fields in one crop each, cut into furlongs of strips with hedges and balks between. None on steep, wet or dry ground. Woods give way to them raggedly.
+- **Plans**: a village is a street or two of thatched cottages, sometimes with a church. A town has a market, a church, streets from its gates, blocks of houses, a wall with towers, and a castle on its highest ground if it is a city.
+- **Houses** are drawn from one shape, one instance each; timber, tiles, windows and stone are worked out by the shader.
+
+**A fault in the land, found through the towns**: a fifth of world 42's towns came out empty, because close up their ground was sea. The finest valleys (WG-035) were cut below sea level in low country near a coast, so land turned
+to water as one zoomed in. A hollow now gets shallower the nearer its land is to the sea. Two of 457 towns in three worlds still stand on ground that floods close up.
+
+![A capital, a bridge and fields, streets, a village](devlog/2026-12-27-towns.jpg)
+
+Cost: finding the towns takes under a second, roads 2 to 3 s once, a tile about 10 to 40 ms more. In the software renderer a view over a whole city takes 235 ms a frame, about what woods and sea took yesterday; views without
+houses cost what they did. **Not checked** on a phone.
