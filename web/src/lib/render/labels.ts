@@ -1,3 +1,4 @@
+import { armsOf, layers, SHIELD, SHIELDS, type Arms } from '#lib/data/arms.ts';
 import type { WorldDocument } from '#lib/data/contract.ts';
 import type { History, Moment } from '#lib/data/history.ts';
 import type { Town } from '#lib/data/world.ts';
@@ -226,7 +227,7 @@ export class MapLabels {
 	private points: { x: number; y: number; name: string; height: string; wide: number }[] = [];
 	private towns: Town[] = [];
 	/** At the moment told: names of realms, and who lives where no realm rules, with the height of the ground there. */
-	private realms: { name: Name; arc: Arc }[] = [];
+	private realms: { name: Name; arc: Arc; arms?: Arms }[] = [];
 	private camps: { x: number; y: number; up: number; people: number; fires: boolean }[] = [];
 	private burning: { x: number; y: number; up: number }[] = [];
 	private fields: { x: number; y: number; up: number; year: number; number: number }[] = [];
@@ -356,7 +357,11 @@ export class MapLabels {
 					...land,
 					ink: darker(REALMS[history.hues[realm]])
 				}),
-				arc: within(fitArc(at), map.width, map.height)
+				arc: within(fitArc(at), map.width, map.height),
+				arms:
+					now.craft[doc.realms[realm].seat] >= SHIELDS
+						? armsOf(doc, history.hues, realm, now.year)
+						: undefined
 			}));
 	}
 
@@ -425,15 +430,14 @@ export class MapLabels {
 		const writeAlong = (name: Name, arc: Arc, widths: number[], gap: number, apart: number) => {
 			const spots = alongArc(arc, widths, gap);
 			const r = name.size * 0.6;
-			if (
-				free(
-					apart,
-					...spots.map((s) => ({ left: s.x - r, top: s.y - r, right: s.x + r, bottom: s.y + r }))
-				)
-			)
-				name.letters.forEach((c, i) =>
-					this.write(c, spots[i].x, spots[i].y, name.size, name.style, spots[i].angle)
-				);
+			const boxes = spots.map((s) => ({
+				...{ left: s.x - r, top: s.y - r, right: s.x + r, bottom: s.y + r }
+			}));
+			if (!free(apart, ...boxes)) return false;
+			name.letters.forEach((c, i) =>
+				this.write(c, spots[i].x, spots[i].y, name.size, name.style, spots[i].angle)
+			);
+			return true;
 		};
 
 		// Who lives where no realm rules: glowing campfires, then villages.
@@ -453,9 +457,9 @@ export class MapLabels {
 
 		// Wars, cities they have just burnt, and eruptions.
 		if (mpp > 250) {
-			for (const { from, to, colour } of this.armies.marches) {
+			for (const { from, to, arms } of this.armies.marches) {
 				const [a, b] = [project(...from), project(...to)];
-				if (a && b && Math.max(a[2], b[2]) < 5) this.arrow(a, b, colour);
+				if (a && b && Math.max(a[2], b[2]) < 5) this.arrow(a, b, arms.field);
 			}
 			for (const { x, y, up } of this.burning) {
 				const at = project(x, y, up);
@@ -463,7 +467,8 @@ export class MapLabels {
 			}
 		}
 
-		for (const { name, arc: ground } of mpp > 60 ? [...this.realms, ...this.areas] : this.areas) {
+		const named: typeof this.realms = mpp > 60 ? [...this.realms, ...this.areas] : this.areas;
+		for (const { name, arc: ground, arms } of named) {
 			const arc = onScreen(ground, project);
 			if (!arc) continue;
 			// A name shows once its feature is wide enough for it, its letters spaced out to 70% of the feature.
@@ -471,7 +476,15 @@ export class MapLabels {
 			const used = sum(widths);
 			if (used * 1.6 > arc.length) continue;
 			const gap = Math.min(0.8 * name.size, (0.7 * arc.length - used) / (widths.length - 1));
-			writeAlong(name, arc, widths, gap, APART.area);
+			const written = writeAlong(name, arc, widths, gap, APART.area);
+			if (written && arms) {
+				// Its arms over the middle of its name.
+				const [half, high] = [0.6 * name.size, 0.7 * name.size];
+				const off = 0.7 * name.size + Math.abs(arc.dy) * half + arc.dx * high;
+				const [x, y] = [arc.cx + arc.dy * off, arc.cy - arc.dx * off];
+				if (free(0, { left: x - half, top: y - high, right: x + half, bottom: y + high }))
+					this.shield(arms, x - half, y - high, high / 14);
+			}
 		}
 
 		// Towns: beside a mark while they are too small to see, then under their streets.
@@ -561,11 +574,11 @@ export class MapLabels {
 
 		// Armies: a banner, until they can be seen themselves.
 		if (mpp > 1.2 && mpp < 250)
-			for (const { road, colour } of this.armies.marches) {
+			for (const { road, arms } of this.armies.marches) {
 				if (!road?.length) continue;
 				const half = 2 * Math.floor(road.length / 4);
 				const at = project(road[half], road[half + 1]);
-				if (at && at[2] < 5) this.banner(at[0], at[1], colour);
+				if (at && at[2] < 5) this.banner(at[0], at[1], arms.field);
 			}
 
 		// Market towns: a coin.
@@ -636,6 +649,31 @@ export class MapLabels {
 		pen.stroke();
 		pen.fillStyle = css(darker(colour), 0.95);
 		pen.fill();
+	}
+
+	/** A coat of arms whose box begins at (x, y). */
+	private shield(arms: Arms, x: number, y: number, size: number): void {
+		const { pen } = this;
+		pen.save();
+		pen.translate(x, y);
+		pen.scale(size, size);
+		const rim = new Path2D(SHIELD);
+		[pen.lineWidth, pen.strokeStyle] = [5, css(this.lettering(land).halo, 0.8)];
+		pen.stroke(rim);
+		pen.save();
+		pen.clip(rim);
+		for (const [path, colour, left, top, scale] of layers(arms)) {
+			pen.save();
+			pen.translate(left, top);
+			pen.scale(scale, scale);
+			pen.fillStyle = css(colour, 1);
+			pen.fill(new Path2D(path));
+			pen.restore();
+		}
+		pen.restore();
+		[pen.lineWidth, pen.strokeStyle] = [1.6, css(atlas.ink)];
+		pen.stroke(rim);
+		pen.restore();
 	}
 
 	/** Two crossed swords, where a battle was fought. */

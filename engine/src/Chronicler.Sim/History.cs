@@ -171,6 +171,28 @@ public sealed record Ruler(string Name, int From, int Born, Kin Kin, Gift Gift, 
 
     /// <summary>How many parts in a hundred of what their people made they took, at most.</summary>
     public int Tax { get; internal set; }
+
+    /// <summary>Which ruler of the realm was their father or mother, or -1.</summary>
+    public int Parent { get; internal init; } = -1;
+
+    /// <summary>Their children, eldest first.</summary>
+    public IReadOnlyList<Child> Children => Brood;
+
+    internal List<Child> Brood { get; } = [];
+}
+
+/// <summary>A child of a ruler. One who came to rule has the same year of birth as that <see cref="Ruler"/>.</summary>
+/// <param name="Born">The year they were born.</param>
+public sealed record Child(int Born)
+{
+    /// <summary>The year they died, or would have.</summary>
+    public int Died { get; internal set; }
+
+    /// <summary>The realm whose ruling house they married into, or -1.</summary>
+    public int To { get; internal set; } = -1;
+
+    /// <summary>The year they did.</summary>
+    public int Wed { get; internal set; }
 }
 
 /// <summary>A people that has come to rule itself.</summary>

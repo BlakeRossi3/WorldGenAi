@@ -325,6 +325,36 @@ export function trades(craft: number, herding: boolean, wood: number): [string, 
 		.sort((a, b) => b[1] - a[1]);
 }
 
+/**
+ * Who lives how long, by craft and whether they live in a market town: of a hundred born how many live to 15 and to 60, and of a
+ * hundred alive how many are children and how many over 60. Numbers hold steady: as many are born as die. The rulers' children
+ * in the history follow the same table (HistoryMaker.Houses).
+ */
+export function ages(craft: number, town: boolean) {
+	const grown = craft < 1 ? 0.57 : town ? 0.45 : 0.51;
+	const infants = craft < 1 ? 0.23 : town ? 0.3 : 0.27;
+	const alive = [1];
+	for (let age = 1; age < 85; age++) {
+		// Age itself takes them at 45 to 84, mostly about 64; before that fevers, falls and births take 12 in 1,000 a year.
+		const worn = Math.min(1, Math.max(0, (age - 45) / 39));
+		const strong = worn < 0.5 ? 1 - 2 * worn * worn : 2 * (1 - worn) ** 2;
+		alive.push(
+			age <= 15
+				? 1 - infants - ((age - 1) / 14) * (1 - infants - grown)
+				: grown * 0.988 ** (age - 15) * strong
+		);
+	}
+	const living = (from: number, to: number) =>
+		alive.slice(from, to).reduce((sum, share) => sum + share, 0);
+	const percent = (share: number) => Math.round(100 * share);
+	return {
+		grown: percent(grown),
+		old: percent(alive[60]),
+		children: percent(living(0, 15) / living(0, 85)),
+		elders: percent(living(60, 85) / living(0, 85))
+	};
+}
+
 /** Wood a head uses a year, m³: firewood by how cold it is, and what is built and smelted by age (HistoryMaker.Land). */
 export const woodUse = (celsius: number, craft: number): number =>
 	1 +

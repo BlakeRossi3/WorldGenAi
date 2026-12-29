@@ -1451,3 +1451,23 @@ TIME-020 and TIME-050 are done, from the list in [SIMULATION](SIMULATION.md) (12
 **Next**: the twelve items left in the list: families and children, coats of arms, pilgrims, legends, a yearly fair, coal, gems, clothes, stone from ruins, drowned villages, trees taken beside a house.
 
 ![An orchard in blossom and charcoal burners in world 8, a fishing village in world 3, midsummer and harvest feasts in world 7, a mine's charcoal burners in world 42](devlog/2026-12-29-work.jpg)
+
+## 2026-12-29 (session 7, continued) — Ruling houses with real families, family trees and coats of arms
+
+Three more items of the list in [SIMULATION](SIMULATION.md) are in (130 of 139). Engine 0.63.0, schema 23, D-085.
+
+- **Families**: every ruler has children, and half of them die young, as they did. Who follows is whoever is left: the eldest child, or in a young realm a grown brother or sister first. Those passed over may claim the throne.
+- **Marriages** name the child who married, and may bring a whole realm along when no one else is left.
+- **Family tree**: tap a realm, then "Its ruling house". It shows only what had happened by the year on the slider.
+- **Coats of arms** on cards, on the wide map and on banners. A region that breaks away keeps the sign in other colours; a realm that inherits another bears both.
+- **How long people live** is told on the card, and close up more children and a few old people with sticks walk the roads.
+
+**Goldens**: every history changes, because other people rule; the land does not. Files with the engine version in them change too.
+
+**Checked** over 24 worlds against 0.62.0: reigns of 14.7 years (15.1 before, 14.5 in Europe), 15% murdered (16%), wars as many (1,592 and 1,601), realms live a little longer (190 and 167 years), and fewer pass by marriage (79 and 140 a world, joined by treaty included).
+
+**Limits**: children who never ruled have no names. A banner shows the colours and a lozenge, not the sign itself. No one marries before the child is 15, though princes' children were often promised earlier. Not tried on a phone.
+
+**Next**: pilgrims, legends, stone from ruins, drowned villages and a yearly fair.
+
+![The arms and family tree of two realms of world 3, and the map with its realms' arms](devlog/2026-12-29-houses.jpg)

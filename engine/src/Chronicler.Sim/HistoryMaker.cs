@@ -9,7 +9,7 @@ namespace Chronicler.Sim;
 /// Plays out a world's history on its map cells, a decade at a time (D-066, D-067). No outcome is set: land feeds people, who grow,
 /// clear woods, dig for metal and move on; crafts are thought of where many live together; realms rise, go to war for a reason, and lose
 /// what they fail to feed, reach or persuade. Chance is left where it rules in life: weather, plague, ore, battles and who
-/// inherits. Streams "history", "ores", "weather", "landslides", "brine" and, for the names of each people, "tongue:n".
+/// inherits. Streams "history", "houses", "ores", "weather", "landslides", "brine" and, for the names of each people, "tongue:n".
 /// </summary>
 public sealed partial class HistoryMaker
 {
@@ -28,7 +28,7 @@ public sealed partial class HistoryMaker
     private HistoryMaker(GeneratedWorld world)
     {
         _world = world;
-        _rng = WorldRng.Derive(world.Seed.Key, "history");
+        (_rng, _cradle) = (WorldRng.Derive(world.Seed.Key, "history"), WorldRng.Derive(world.Seed.Key, "houses"));
         int n = world.CellCount;
         _dry = [.. Enumerable.Range(0, n).Select(c => world.Water.Cover[world.RegionOfCell(c)] == Water.Land)];
         _at = [.. Enumerable.Range(0, n).Select(c => world.Mesh.RegionPosition(world.RegionOfCell(c)))];

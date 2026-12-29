@@ -148,10 +148,24 @@ a tenth can't be seen: there the ground would have to be cut 30 m deep.
 
 ### Rulers
 Each year a ruler has a 1% chance of being murdered and 2.5% of dying of a fever or a fall; else they die at 24 to 84, mostly around 54. More die at the head of their army. That
-gives reigns of 15.3 years and 16% murdered. Europe's kings from 600 to 1800 ruled 14.5 years, and about 15% were murdered.
+gives reigns of 14.7 years and 15% murdered. Europe's kings from 600 to 1800 ruled 14.5 years, and about 15% were murdered.
 
-A child follows if there is a grown one, else a brother or sister, else a cousin. The further off, or the younger, the more often others claim the throne. For 20 years then the realm
+- **Children**: one ruler's marriage in six stays childless; the others have a child every 2 to 4 years for some 20 years, 4.2 on average with the childless and those who died early. Of 100 born, 27 die in their first year and 49 before they are 15.
+  Those who grow up die at 46 on average. That was so for nearly all peoples of the past whose children were counted (26.8 and 48.8 in 100).
+- **Who follows**: the eldest living child. While a realm is young, a grown brother or sister comes before a child under 16; from about the time of kingdoms the law puts the child first, as in western Europe between 1000 and 1300. Those passed over
+  may claim the throne later. Where no one is left there is a cousin, or a new house. In 24 worlds 49% of rulers followed a parent, 36% a brother or sister, 5% a cousin, 9% no one. A quarter of the children who followed were under 16.
+- **Marriages**: a grown child may marry into the house of a neighbour of the same faith, about 5 times in 1,000 years of a realm.
+
+The further off an heir, or the younger, the more often others claim the throne. For 20 years then the realm
 fights with 70% of its strength, its regions are readier to leave, and neighbours may come for the crown. Where no one is left, a ruler who married into the house can inherit the realm.
+
+### How long people live
+Of 100 born to foragers 57 reach 15, to farmers 51, in market towns 45, for more fevers go round there (*ours*). After that 12 in 1,000 die each year, until age takes the rest at 45 to 84. So about one in three people alive is a child, and 6 in 100
+are over 60. Close up, 3 in 10 on the roads and in the fields are children, and 7 in 100 of those on the roads walk with a stick.
+
+### Coats of arms
+A realm bears a sign: what it is known for, or what its faith reveres. From about the time of kingdoms the sign stands on a shield, in the colour the map gives the realm; in Europe that began between 1120 and 1160. A region that breaks away keeps the sign and
+changes the colours, as younger branches of a house did, unless it left over its faith, its tongue or an old conquest. A realm that inherits another bears both arms in quarters. Armies carry the colours.
 
 ### Alliances and tribute
 When one realm attacks another, the other's lord and those who pay it tribute must help. So may neighbours of the attacker who are weaker than it, above all if it has conquered much.
@@ -213,32 +227,32 @@ A tenth of the fields' silt reaches the sea (*ours*), if no lake lies on the way
   That closed 18 harbours in 24 worlds, none of them in world 42; trade left most of them within 250 years. Ephesus and Miletus went the same way, and now lie kilometres inland.
 
 ## 2. What comes out
-24 worlds, engine 0.62.0, nothing re-rolled. Median, with lowest and highest:
+24 worlds, engine 0.63.0, nothing re-rolled. Median, with lowest and highest:
 
 | | |
 |---|---|
-| First strongholds; kingdoms; high age | year 7,450; 8,700 (4 worlds never); 9,700 (10 worlds never) |
-| Realms that ever were; still there in the end | 993 (283 to 1,616); 46 (14 to 126) |
-| **Realms that reach the high age and last** | **1 or 2 (0 to 6), under 1% of all; none in 10 of the 24 worlds** |
-| Conquered; inherited or merged; fell apart | 571; 140; 166 |
-| The largest realm ever, share of the land | 33% (9 to 58%) |
-| Life of a realm | 167 years |
-| Reigns; rulers murdered | 15.1 years; 16% |
-| Wars; with allies; with soldiers for hire | 1,601; 34%; 8% |
-| Risings put down | 622 (8 to 1,795) |
-| City republics | 5 (0 to 17) |
-| Peoples with a tongue of their own, ever; in the end | 55; 17 |
-| Famines; cities sacked; plagues | 55; 134; 13 |
-| Raids that killed over 150; forts | 24 (0 to 193); 323 (1 to 1,012) |
-| Eruptions | 21 (none to 88) |
+| First strongholds; kingdoms; high age | year 7,400; 8,600 (2 worlds never); 9,500 (6 worlds never) |
+| Realms that ever were; still there in the end | 891 (269 to 1,415); 44 (15 to 92) |
+| **Realms that reach the high age and last** | **2 or 3 (0 to 19), under 1% of all; none in 6 of the 24 worlds** |
+| Conquered; inherited or merged; fell apart | 601; 79; 129 |
+| The largest realm ever, share of the land | 32% (7 to 52%) |
+| Life of a realm | 190 years |
+| Reigns; rulers murdered | 14.7 years; 15% |
+| Wars; with allies; with soldiers for hire | 1,592; 35%; 10% |
+| Risings put down | 672 (22 to 1,788) |
+| City republics | 6 (0 to 31) |
+| Peoples with a tongue of their own, ever; in the end | 57; 16 |
+| Famines; cities sacked; plagues | 51; 161; 17 |
+| Raids that killed over 150; forts | 29 (0 to 280); 357 (3 to 1,189) |
+| Eruptions | 18 (none to 86) |
 | Valleys dammed | 118 |
-| Markets ever; open in the last year, of them ports; the first | 36 (1 to 121); 21 (0 to 57), 13; about the year 6,330 |
-| What the last year's markets live on | iron 28%, salt 17%, copper 16%, furs 11%, silver 10%, wine 9%, grain 7%, spices 3% |
-| The largest capital and its country | 42,000 people (3,500 to 80,000) |
-| People in the last year | 6.4 million (0.9 to 14.0) |
-| Trees left | 86% (75 to 96%) |
-| Why regions left | a disputed throne 26%, misrule 24%, hunger 20%, distance 20%, faith 9% |
-| Why wars began | land 56%, a disputed throne 21%, faith 10%, timber 5%, glory 3%, revenge 3%, metal 2%, freedom 1%, trade 1% |
+| Markets ever; open in the last year, of them ports; the first | 42 (1 to 122); 21 (0 to 51), 15; about the year 6,480 |
+| What the last year's markets live on | iron 32%, salt 15%, copper 12%, wine 12%, furs 11%, silver 11%, grain 4%, spices 2% |
+| The largest capital and its country | 36,000 people (4,900 to 86,000) |
+| People in the last year | 6.3 million (1.0 to 14.9) |
+| Trees left | 84% (69 to 96%) |
+| Why regions left | a disputed throne 28%, misrule 22%, distance 21%, hunger 20%, faith 8% |
+| Why wars began | land 58%, a disputed throne 18%, faith 9%, timber 5%, glory 4%, revenge 3%, metal 2%, freedom 1%, trade 1% |
 
 ## 3. The list
 Blake's list had about 14 things. **In** means simulated and shown today, on the whole map. The rest name the phase of PLAN-time they belong to.
@@ -252,7 +266,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 6. What share farms, herds, cuts wood, builds, trades, fights, prays. **In**
 7. People you can see walking the roads and working by their houses and fields, most of them home by night. **In**, close up
 8. Carts and pack animals on the roads. **In**, close up and on the whole map
-9. Children, elders, how long people live. Phase 7
+9. Children, elders, how long people live. **In**
 10. Refugees who flee a lost battle to their own side. **In**
 11. Capitals that draw people in from the villages, and shrink when the realm does. **In**
 12. Languages that drift apart as peoples do, with names of their own. **In**
@@ -328,7 +342,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 67. Chiefs, kings, city republics, temple states. **In**
 68. Realms that pay tribute to another. **In**
 69. Capitals that move. **In** only when the seat falls
-70. Banners and coats of arms. Phase 7
+70. Banners and coats of arms. **In**
 
 **War**
 
@@ -383,7 +397,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 107. One line on what matters most right now. **In**
 108. A list of events that takes you to the place and the year. **In**
 109. The chronicle of one realm through all its years. **In**
-110. Family trees. Phase 7
+110. Family trees. **In**, of ruling houses
 
 **Added 2026-12-29**
 
@@ -419,6 +433,9 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 
 ## 4. Sources
 - Rulers: [Eisner, "Killing kings"](https://www.cam.ac.uk/research/news/killing-kings), 1,513 monarchs in 45 European monarchies, AD 600 to 1800; [reigns](https://sites.exeter.ac.uk/exhistoria/wp-content/uploads/sites/123/2025/04/Morris_1-19.pdf).
+- Families: [children's deaths in the past](https://hraf.yale.edu/documents/1064) (Volk and Atkinson); [how long foragers live](https://gurven.anth.ucsb.edu/sites/secure.lsit.ucsb.edu.anth.d7_gurven/files/sitefiles/papers/GurvenKaplan2007pdr.pdf) (Gurven and Kaplan);
+  [marriages of British dukes](https://scilit.com/publications/43b177bd548ce9245382b2bef4fd5a3e), one in six childless; [when the eldest child came first](https://www.cambridge.org/core/journals/american-political-science-review/article/delivering-stabilityprimogeniture-and-autocratic-survival-in-european-monarchies-10001800/2399079C174599A840E5230E8827609C).
+- Arms: [the history of heraldry](https://en.wikipedia.org/wiki/History_of_heraldry), [coats of arms](https://en.wikipedia.org/wiki/Coat_of_arms).
 - First farmers' boom and bust: [Shennan and others](https://pmc.ncbi.nlm.nih.gov/articles/PMC3806351), with [the press figure](https://sciencenews.org/?p=14838) for its size.
 - Salt: [a review](https://core.ac.uk/download/18456728.pdf) of Jacobsen and Adams's figures, which others dispute. Soil without dung: [Broadbalk](https://repository.rothamsted.ac.uk/id/eprint/24705).
 - Cold: [Kelly and Ó Gráda](https://cepr.org/publications/dp7816), wheat in England. Kinship and war: [a study of Europe's royal houses](https://www.aeaweb.org/doi/10.1257/app.20180521).

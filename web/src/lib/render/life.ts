@@ -1,4 +1,5 @@
 import {
+	Color,
 	Float32BufferAttribute,
 	Group,
 	InstancedBufferGeometry,
@@ -7,6 +8,7 @@ import {
 	Mesh
 } from 'three';
 import type { MapInfo } from '#lib/data/contract.ts';
+import type { Arms } from '#lib/data/arms.ts';
 import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
 import { hash } from './cells.ts';
 import { material } from './easel.ts';
@@ -305,10 +307,11 @@ vec3 body(out vec3 n, out float above) {
 		else if (part < 4) p = p * vec3(0.07, 0.07, 0.36) + vec3(0.45 * swing * left * (0.72 - (0.36 + 0.36 * p.z)), left * 0.09, 0.36);
 		else if (part == 6) p = p * vec3(0.17 - 0.04 * p.z, 0.21 - 0.03 * p.z, 0.2) + vec3(0.0, 0.0, 0.72); // the skirt of a tunic
 		else if (part == 7) p = p * vec3(0.12, 0.105, 0.06) * vec3(vec2(1.0 - 0.3 * p.z), 1.0) + vec3(-0.01, 0.0, 1.7); // hair, a hood or a helmet
-		else p = vec3(0.0);
+		else p = kind < 2 && own > 0.93 && part == 8 ? p * vec3(0.02, 0.02, 0.5) + vec3(0.42 - 0.12 * p.z, 0.3, 0.5) : vec3(0.0); // an old one's stick
+		if (kind < 2 && own > 0.93 && part != 8) p.x += 0.3 * max(0.0, p.z - 0.8);
 		if (kind == ${WORKER} && moving == 0.0) p.x += 0.3 * max(0.0, p.z - 0.7); // bent over it
 		if (kind != ${SOLDIER}) {
-			p *= (own < 0.2 ? 0.68 : 0.92 + 0.12 * fract(look * 9.1)) * clamp(2.4 * vMpp, 1.0, 1.6); // children too; and a little larger from afar
+			p *= (own < 0.3 ? 0.5 + 1.3 * own : 0.92 + 0.12 * fract(look * 9.1)) * clamp(2.4 * vMpp, 1.0, 1.6); // children too, of 3 to 14; and a little larger from afar
 			p.y += 0.6; // each keeps to their side
 		}
 	}
@@ -335,6 +338,7 @@ vec3 body(out vec3 n, out float above) {
 
 const vertex = /* glsl */ `${common}
 uniform vec3 uBanner; // the colour of an army's realm
+out vec2 vCloth; // where on a banner, -1 to 1, or beyond
 out vec3 vColour;
 out vec3 vNormal;
 flat out vec2 vLight;
@@ -366,9 +370,11 @@ void main() {
 		if (kind == ${BOAT}) vColour = part < 3 ? 1.1 * wood : part == 3 ? mix(vec3(0.84, 0.8, 0.7), vec3(0.62, 0.3, 0.22), step(0.75, dye)) : part < 6 ? vColour : skin;
 		else if (fights && (part == 3 && kind == ${RIDER} || part == 0 || part > 6)) vColour = part == 1 || part == 8 && kind == ${RIDER} && aPosition.z < 0.0 ? skin : dye < 0.4 && part < 7 ? 0.75 * uBanner : iron;
 		else if (part == 1) vColour = skin;
-		else if (part == 7) vColour = dye > 0.6 ? 0.8 * vColour : mix(vec3(0.12, 0.08, 0.06), vec3(0.5, 0.36, 0.2), fract(look * 23.0)); // a hood, or hair
+		else if (part == 8) vColour = 1.25 * wood;
+		else if (part == 7) vColour = kind < 2 && fract(look * 31.7) > 0.93 ? vec3(0.7) : dye > 0.6 ? 0.8 * vColour : mix(vec3(0.12, 0.08, 0.06), vec3(0.5, 0.36, 0.2), fract(look * 23.0)); // grey hair, a hood, or hair
 		else if (part == 2 || part == 3) vColour = vec3(0.3, 0.24, 0.18);
 	}
+	vCloth = fights && part == 5 && look > 0.9 ? aPosition.xz : vec2(9.0);
 	vLight = aSince.zw;
 	gl_Position = lifted(place(at.xy, at.z), kind == ${BOAT} ? 2.0 * uLift : 0.0); // boats above the sea, itself lifted off its bed
 }
@@ -378,14 +384,24 @@ const fragment = /* glsl */ `
 precision highp float;
 in vec3 vColour;
 in vec3 vNormal;
+in vec2 vCloth;
 flat in vec2 vLight;
 uniform float uMpp;
+uniform vec3 uOther, uMetal; // the banner's other colour, and that of its sign
+uniform int uParted;
 out vec4 outColour;
 ${lightLibrary}
 ${airLibrary}
 void main() {
 	vec3 n = normalize(vNormal);
-	outColour = vec4(air(shown(lit(vColour, daylight(dot(n, SUN), n.z, vLight.x, vLight.y), vec3(0.0))), uMpp), 1.0);
+	vec3 c = vColour;
+	if (vCloth.x < 2.0) {
+		// Parted as the arms are (arms.ts), with the sign as a lozenge, for a cloth is small.
+		vec2 q = vCloth;
+		if (uParted == 1 && q.x > 0.0 || uParted == 2 && q.y < 0.0 || uParted == 3 && q.y < -q.x || uParted == 4 && q.y > 0.5 || uParted == 5 && abs(abs(q.x) - 0.4) < 0.2) c = uOther;
+		if (abs(q.x) * 1.5 + abs(q.y) < 0.62) c = uMetal;
+	}
+	outColour = vec4(air(shown(lit(c, daylight(dot(n, SUN), n.z, vLight.x, vLight.y), vec3(0.0))), uMpp), 1.0);
 }
 `;
 
@@ -448,7 +464,10 @@ export function lifeMeshes(shared: Shared, life: Float32Array) {
 		...shared,
 		uCorner: { value: [0, 0] },
 		uOrigin: { value: [0, 0] },
-		uBanner: { value: [0, 0, 0] }
+		uBanner: { value: [0, 0, 0] },
+		uOther: { value: [0, 0, 0] },
+		uMetal: { value: [0, 0, 0] },
+		uParted: { value: 0 }
 	};
 	const meshes = [
 		new Mesh(geometry, material(vertex, fragment, uniforms, { side: 2 })),
@@ -472,6 +491,14 @@ export function lifeMeshes(shared: Shared, life: Float32Array) {
 		group,
 		uniforms,
 		buffer,
+		/** Puts an army under a realm's colours. */
+		dress({ field, other, metal, parted }: Arms) {
+			const colour = (hex: number) => new Color().setHex(hex, '').toArray();
+			uniforms.uBanner.value = colour(field);
+			uniforms.uOther.value = colour(other);
+			uniforms.uMetal.value = colour(metal);
+			uniforms.uParted.value = parted;
+		},
 		destroy: () => {
 			geometry.dispose();
 			for (const mesh of meshes) mesh.material.dispose();

@@ -11,6 +11,7 @@ public sealed record HistoryDocument(
     [property: Description("How much warmer than usual it was, by frame, °C.")] double[] Warmth,
     [property: Description("Realms, in order of their founding.")] RealmInfo[] Realms,
     [property: Description("Wars, in order.")] WarInfo[] Wars,
+    [property: Description("Marriages between ruling houses, by realm.")] WeddingInfo[] Weddings,
     [property: Description("Who paid tribute to whom, in order.")] BondInfo[] Bonds,
     [property: Description("Great risings that were put down, in order.")] RevoltInfo[] Revolts,
     [property: Description("Leagues of free towns, in order.")] LeagueInfo[] Leagues,
@@ -54,7 +55,18 @@ public sealed record RulerInfo(
     [property: Description("Their faith, or -1.")] int Faith,
     [property: Description("Why the one before was overthrown, if so.")] int Rose,
     [property: Description("How their time ended: 0 in bed, 1 in battle, 2 by murder, 3 overthrown, 4 with their realm.")] int Death,
-    [property: Description("How many parts in a hundred of what their people made they took, at most.")] int Tax);
+    [property: Description("How many parts in a hundred of what their people made they took, at most.")] int Tax,
+    [property: Description("Which ruler of the realm was their father or mother, or -1.")] int Parent,
+    [property: Description("Their children, eldest first, two numbers each: how old they were when it was born, and how old it became, or would have. One who came to rule is a ruler born that year.")] int[] Children);
+
+/// <summary>A marriage between two ruling houses.</summary>
+[Description("A marriage between two ruling houses.")]
+public sealed record WeddingInfo(
+    [property: Description("When.")] int Year,
+    [property: Description("The realm whose ruler's child it was.")] int Realm,
+    [property: Description("That ruler, by number in its line.")] int Ruler,
+    [property: Description("The child, by number.")] int Child,
+    [property: Description("The realm whose house it married into.")] int To);
 
 /// <summary>A war.</summary>
 [Description("A war.")]

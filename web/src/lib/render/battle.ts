@@ -1,10 +1,10 @@
-import { Color, Group } from 'three';
+import { Group } from 'three';
+import { armsOf, type Arms } from '#lib/data/arms.ts';
 import type { WorldDocument } from '#lib/data/contract.ts';
 import type { History, Moment } from '#lib/data/history.ts';
 import type { Camera } from './camera.ts';
 import { hash } from './cells.ts';
 import { LIFE_STRIDE, lifeMeshes, RIDER, SOLDIER, WORKER, type Life } from './life.ts';
-import { REALMS } from './palette.ts';
 import type { Shared } from './space.ts';
 import { CAMP, FIELD, standing, THROWERS, THROWN, turnOf } from './works.ts';
 
@@ -107,8 +107,8 @@ interface Scene {
 	spot: string;
 	number: number;
 	siege: boolean;
-	/** The colours of those who win and of those who lose. */
-	colours: [number, number];
+	/** The arms of those who win and of those who lose. */
+	arms: Arms[];
 	men: number;
 	craft: number;
 }
@@ -132,16 +132,20 @@ export class Battles {
 
 	tell(history: History, now: Moment): void {
 		const { wars, disasters } = history.doc;
-		const colour = (realm: number) => REALMS[history.hues[realm]];
 		this.scenes = standing(history, now)
 			.filter(({ what }) => what === FIELD || what === CAMP)
 			.map(({ spot, number, what, cell }) => {
 				const siege = what === CAMP;
 				const { won, lost } = siege ? history.siege(disasters[number])! : { won: -1, lost: -1 };
-				const [victor, loser] = siege ? [won, lost] : history.victor(wars[number]);
+				const sides = siege ? [won, lost] : history.victor(wars[number]);
 				const dead = siege ? MOST : wars[number].battle[2] / (LOSE + WIN);
 				return {
-					...{ spot, number, siege, colours: [colour(victor), colour(loser)] },
+					...{
+						spot,
+						number,
+						siege,
+						arms: sides.map((r) => armsOf(history.doc, history.hues, r, now.year))
+					},
 					men: Math.round(Math.min(MOST, Math.max(FEWEST, dead))),
 					craft: now.craft[cell]
 				};
@@ -176,7 +180,7 @@ export class Battles {
 		const sizes = siege ? [this.camp.length] : this.lines.map((all) => all.length);
 		this.lives = sizes.map((n, k) => {
 			const life = lifeMeshes(this.shared, new Float32Array(n * LIFE_STRIDE));
-			life.uniforms.uBanner.value = new Color().setHex(scene.colours[k], '').toArray();
+			life.dress(scene.arms[k]);
 			this.group.add(life.group);
 			return life;
 		});

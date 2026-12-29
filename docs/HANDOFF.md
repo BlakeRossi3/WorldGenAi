@@ -13,7 +13,7 @@ of [DEVLOG](DEVLOG.md).
 - Blake prefers short answers: what to do, the commands, the result. He is often on his phone.
 
 ## Where things stand
-Engine **0.62.0**. The map is one 3D scene from the whole continent down to single trees (`#mapX,mapY,mpp,pitch,bearing`).
+Engine **0.63.0**. The map is one 3D scene from the whole continent down to single trees (`#mapX,mapY,mpp,pitch,bearing`).
 - **Land**: plates and uplift → coarse mesh; `TerrainDetail` adds the relief water leaves, at ~2 km, ~700 m and ~140 m (WG-035,
   D-051), then small noise close up. `.Drainage.cs` wears the land, `.Ground.cs` gives height and slope at a point, `.Tiles.cs`
   makes tiles.
@@ -21,8 +21,8 @@ Engine **0.62.0**. The map is one 3D scene from the whole continent down to sing
   `vegetation.ts` the woods, `space.ts` light, haze and sky, `lava.ts` lava, `deltas.ts` the sea where a delta hasn't come yet, `volcanoes.ts` its smoke and sparks, `works.ts` forts, temples, mounds and stone rings, `lakes.ts` lakes behind landslides, `trade.ts` sea lanes, roads and who travels them on the wide map, `army.ts` armies on the march (D-079), `battle.ts` battles and sieges (D-081), `glow.ts` the glow (D-055), `mist.ts` mist, `TileLayer.ts` and `prepare.ts` load tiles (in a worker).
 - **People** (D-058): `engine/src/Chronicler.Peoples`: `Settlements.cs` finds towns and villages, `Roads.cs` roads, `Ores.cs` ores and mines (D-070), `Plans.cs` streets, blocks and houses (D-065), `Mills.cs` mills and quarries (D-078, drawn by `quarryLibrary` in `rock.ts`), `Trades.cs` what they work at around their houses, and their feasts (D-084), `Materials.cs` what they build with (D-064), `LandUse.cs` what a tile shows of them; `buildings.ts` draws houses,
   `fields` and `town` in `ground.ts` the ground around them.
-- **Time** (D-066, D-067): `engine/src/Chronicler.Sim` plays out 10,000 years once (`HistoryMaker.Trade.cs`: goods and markets, D-077; `.Silt.cs`: soil and deltas; `.Money.cs`: taxes, soldiers for hire, serfs, leagues, D-083), `HistoryExporter.cs` sends them as one file, and on the web `data/history.ts` reads it, `Timeline.svelte`
-  is the bar, `Card.svelte` what a tap shows, `Chronicle.svelte` the list of events (`data/chronicle.ts` words them), `render/realms.ts` paints realms over the wide map,
+- **Time** (D-066, D-067): `engine/src/Chronicler.Sim` plays out 10,000 years once (`HistoryMaker.Houses.cs`: rulers' children and heirs, D-085; `.Trade.cs`: goods and markets, D-077; `.Silt.cs`: soil and deltas; `.Money.cs`: taxes, soldiers for hire, serfs, leagues, D-083), `HistoryExporter.cs` sends them as one file, and on the web `data/history.ts` reads it, `Timeline.svelte`
+  is the bar, `Card.svelte` what a tap shows, `Chronicle.svelte` the list of events (`data/chronicle.ts` words them), `Family.svelte` the family tree (`data/house.ts`), `data/arms.ts` coats of arms, `render/realms.ts` paints realms over the wide map,
   and what the year makes of the land close up: `past.ts` turns that into fields, houses, trees and stumps (D-068), `raised()` in `buildings.ts` into the homes of each age (D-069), the years before it into ruins (D-072), and `life.ts` puts people, herds, wild animals and boats there (D-071). Tiles hold for every year.
 - **Hour and season**: one button each. `hour()` in `space.ts` turns the finished colour to dusk or night (D-059); `seasons.ts` works out
   snow, leaves and ice from the climate (D-062) and the tiles are painted anew; `snowfall.ts` lets it snow close up.

@@ -1,7 +1,9 @@
 <script lang="ts">
 	import type { WorldDocument } from '#lib/data/contract.ts';
+	import { armsOf, SHIELDS } from '#lib/data/arms.ts';
 	import {
 		AGES,
+		ages,
 		count,
 		crops,
 		GIFTS,
@@ -19,6 +21,8 @@
 		type History,
 		type Moment
 	} from '#lib/data/history.ts';
+	import { GROWN } from '#lib/data/house.ts';
+	import Arms from './Arms.svelte';
 	import Card from './Card.svelte';
 
 	/** Who lives in one cell at one moment, and how. */
@@ -29,6 +33,7 @@
 		cell,
 		close,
 		chronicle,
+		family,
 		visit
 	}: {
 		world: WorldDocument;
@@ -38,6 +43,8 @@
 		close: () => void;
 		/** Shows what happened to a realm. */
 		chronicle: (realm: number) => void;
+		/** Shows the family tree of its rulers. */
+		family: (realm: number) => void;
 		/** Goes to a spot, as loadSpot takes it. */
 		visit: (spot: string) => void;
 	} = $props();
@@ -96,6 +103,7 @@
 	);
 	const biome = $derived(mesh.biome[cell]);
 	const wood = $derived(woodUse(mesh.temperature[cell], craft));
+	const lives = $derived(ages(craft, !!market));
 	const work = $derived(trades(craft, [2, 7, 8, 9].includes(biome), wood));
 
 	// What a ruler was to the one before, and the founder of their house.
@@ -121,6 +129,11 @@
 	label="This place in {year}"
 	{close}
 >
+	{#snippet sign()}
+		{#if realm}
+			<Arms arms={armsOf(doc, history.hues, id, year)} shield={now.craft[realm.seat] >= SHIELDS} />
+		{/if}
+	{/snippet}
 	{#if realm}
 		<p>
 			{kind}, founded in {realm.founded} by {realm.rulers[0].name}{#if realm.parent >= 0}, when it
@@ -128,12 +141,10 @@
 			{RENOWN[realm.renown]}.
 		</p>
 		<p>
-			Ruled by <strong>{ruler.name}</strong>, {line}, {GIFTS[ruler.gift]}, aged {year - ruler.born >
-			0
-				? year - ruler.born
-				: 'under one'}, since {ruler.from}{#if ruler.rose}, who rose against {REASONS[
-					ruler.rose
-				]}{/if}.
+			Ruled by <strong>{ruler.name}</strong>, {line}, {year - ruler.born < GROWN
+				? 'a child, for whom others rule'
+				: GIFTS[ruler.gift]}, aged {year - ruler.born > 0 ? year - ruler.born : 'under one'}, since {ruler.from}{#if ruler.rose},
+				who rose against {REASONS[ruler.rose]}{/if}.
 			{#if ruler.tax}Takes up to {ruler.tax} of every 100 sacks in tax.{/if}
 		</p>
 		{#if decrees.length}
@@ -178,6 +189,9 @@
 			</p>
 		{/each}
 		<button type="button" onclick={() => chronicle(id)}>Its chronicle</button>
+		{#if ruler.kin !== 4}
+			<button type="button" onclick={() => family(id)}>Its ruling house</button>
+		{/if}
 	{:else}
 		<p>{people > 0 ? 'No one rules here.' : 'No one lives here.'}</p>
 	{/if}
@@ -198,6 +212,11 @@
 				{work.map(([what, n]) => `${n} ${what}`).join(', ')}{#if now.bound[cell] > 0.02}; {Math.round(
 						100 * now.bound[cell]
 					)} are not free{/if}
+			</dd>
+			<dt>Of 100 born</dt>
+			<dd>
+				{lives.grown} live to be 15, {lives.old} to be 60. Of 100 alive {lives.children} are children,
+				{lives.elders} are over 60
 			</dd>
 			{#if age}
 				<dt>Food</dt>

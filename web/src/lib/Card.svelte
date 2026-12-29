@@ -6,13 +6,21 @@
 		title,
 		label,
 		close,
+		sign,
 		children
-	}: { title: string; label: string; close: () => void; children: Snippet } = $props();
+	}: {
+		title: string;
+		label: string;
+		close: () => void;
+		/** Before the title. */
+		sign?: Snippet;
+		children: Snippet;
+	} = $props();
 </script>
 
 <section aria-label={label}>
 	<button type="button" onclick={close} aria-label="Close">×</button>
-	<h2>{title}</h2>
+	<h2>{@render sign?.()}{title}</h2>
 	{@render children()}
 </section>
 

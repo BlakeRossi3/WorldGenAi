@@ -4,6 +4,7 @@ using Chronicler.Geometry;
 using Chronicler.Peoples;
 using Chronicler.Sim;
 using Chronicler.Worldgen;
+using System.IO.Compression;
 using Microsoft.AspNetCore.ResponseCompression;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -12,6 +13,7 @@ builder.Services.AddCors(options => options.AddPolicy(DevCors, policy =>
     policy.WithOrigins("http://localhost:5173", "http://127.0.0.1:5173").AllowAnyHeader().WithMethods("GET")));
 builder.Services.AddResponseCompression(options =>
     options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(["application/octet-stream"]));
+builder.Services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Optimal);
 
 var app = builder.Build();
 app.UseResponseCompression();

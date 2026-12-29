@@ -90,9 +90,39 @@ public class HistoryTests
         Assert.InRange(all.Count(r => r.Death == Death.Murder) / (double)all.Count(r => r.Death != Death.None), 0.12, 0.2);
         Assert.All(Histories.SelectMany(h => h.Realms), realm => Assert.All(realm.Rulers.Zip(realm.Rulers.Skip(1)), pair =>
         {
-            Assert.True(pair.First.From <= pair.Second.From && pair.Second.Born < pair.Second.From, $"{pair}");
+            Assert.True(pair.First.From <= pair.Second.From && pair.Second.Born <= pair.Second.From, $"{pair}");
             Assert.True(pair.Second.Kin != Kin.Child || pair.Second.Born > pair.First.Born + 14, $"{pair}");
         }));
+    }
+
+    [Fact]
+    public void Heirs_are_living_children_of_their_house_and_half_of_all_children_die_young()
+    {
+        List<int> lives = [];
+        foreach (History history in Histories)
+        {
+            foreach (Realm realm in history.Realms)
+            {
+                for (int k = 0; k < realm.Rulers.Count; k++)
+                {
+                    Ruler ruler = realm.Rulers[k];
+                    if (ruler.Parent >= 0)
+                    {
+                        // A child follows their parent, a sibling another child of the same one; some in the year their parent died.
+                        Assert.True(ruler.Parent < k && ruler.Kin == (ruler.Parent == k - 1 ? Kin.Child : Kin.Sibling), $"{ruler}");
+                        Assert.Contains(realm.Rulers[ruler.Parent].Children, child => child.Born == ruler.Born && child.Born <= ruler.From && child.Died >= ruler.From);
+                    }
+                    foreach (Child child in ruler.Children)
+                    {
+                        lives.Add(child.Died - child.Born);
+                        Assert.True(child.To < 0 || (child.Wed >= child.Born + 15 && child.Wed <= child.Died && history.Realms[child.To].Founded <= child.Wed), $"{child}");
+                    }
+                }
+            }
+        }
+        // Volk and Atkinson: 27% die in their first year, 49% before 15 (docs/SIMULATION.md).
+        Assert.InRange(lives.Count(years => years < 1) / (double)lives.Count, 0.25, 0.29);
+        Assert.InRange(lives.Count(years => years < 15) / (double)lives.Count, 0.46, 0.52);
     }
 
     [Fact]

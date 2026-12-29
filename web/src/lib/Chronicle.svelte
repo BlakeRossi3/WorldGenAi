@@ -1,26 +1,29 @@
 <script lang="ts">
 	import { told, type Happening } from '#lib/data/chronicle.ts';
-	import { AGES, type History } from '#lib/data/history.ts';
+	import { armsOf, SHIELDS } from '#lib/data/arms.ts';
+	import { AGES, type History, type Moment } from '#lib/data/history.ts';
+	import Arms from './Arms.svelte';
 	import Card from './Card.svelte';
 
 	/** What happened in the age shown, or to one realm; each line takes you there. */
 	let {
 		history,
 		all,
-		year,
+		now,
 		realm,
 		close,
 		visit
 	}: {
 		history: History;
 		all: Happening[];
-		year: number;
+		now: Moment;
 		/** The realm told of, or -1. */
 		realm: number;
 		close: () => void;
 		visit: (happening: Happening) => void;
 	} = $props();
 
+	const { year } = $derived(now);
 	const age = $derived(history.ages.findLastIndex((from) => from <= year));
 	const lines = $derived(
 		realm < 0
@@ -34,6 +37,15 @@
 	label="Chronicle"
 	{close}
 >
+	{#snippet sign()}
+		{#if realm >= 0}
+			{@const { seat } = history.doc.realms[realm]}
+			<Arms
+				arms={armsOf(history.doc, history.hues, realm, year)}
+				shield={now.craft[seat] >= SHIELDS}
+			/>
+		{/if}
+	{/snippet}
 	{#if realm >= 0 && lines.some((line) => !line.song)}
 		<p>As its own scribes tell it.</p>
 	{/if}

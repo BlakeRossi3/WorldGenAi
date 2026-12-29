@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CellMesh, HistoryDocument } from './contract.ts';
 import { happenings, news, told } from './chronicle.ts';
-import { count, History, hues, placeOf, trades, yearAt } from './history.ts';
+import { ages, count, History, hues, placeOf, trades, yearAt } from './history.ts';
 
 /** A world of two cells over 200 years: the second is settled, comes to farm, and is ruled from year 150. */
 const history = () => {
@@ -141,4 +141,13 @@ it('gives neighbours of the same time different colours, and may use one again f
 	);
 	expect(a).not.toBe(b);
 	expect(c).toBe(2);
+});
+
+describe('ages', () => {
+	it('has the lives that are known of foragers and farmers', () => {
+		expect(ages(0, false).grown).toBe(57); // of a hundred born, 57 live to 15 (Gurven and Kaplan)
+		expect(ages(3, true).grown).toBeLessThan(ages(3, false).grown);
+		expect(ages(3, false).children).toBeGreaterThan(30);
+		expect(ages(3, false).elders).toBeGreaterThan(3);
+	});
 });

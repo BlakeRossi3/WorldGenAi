@@ -1,11 +1,11 @@
-import { Color, Group } from 'three';
+import { Group } from 'three';
+import { armsOf, type Arms } from '#lib/data/arms.ts';
 import type { WorldDocument } from '#lib/data/contract.ts';
 import type { History, Moment } from '#lib/data/history.ts';
 import { loadSpot } from '#lib/data/world.ts';
 import type { Camera } from './camera.ts';
 import { hash } from './cells.ts';
 import { CART, LIFE_STRIDE, lifeMeshes, PACK, RIDER, SOLDIER, type Life } from './life.ts';
-import { REALMS } from './palette.ts';
 import type { Shared } from './space.ts';
 
 /* Armies on the march (TIME-030): those who began a war walk along the road nearest to where the map's arrow points, under their realm's colours. */
@@ -23,7 +23,7 @@ const [PACE, STEP] = [1.2, 8];
 export interface March {
 	from: [number, number];
 	to: [number, number];
-	colour: number;
+	arms: Arms;
 	men: number;
 	/** What they know (0 to 5): who rides, and what they carry. */
 	craft: number;
@@ -124,7 +124,7 @@ export class Armies {
 				return [
 					{
 						...march(ours.at, theirs.at, (now.year - from) / Math.max(1, to - from)),
-						colour: REALMS[history.hues[attacker]],
+						arms: armsOf(history.doc, history.hues, attacker, now.year),
 						men: Math.round(Math.min(MOST, Math.max(FEWEST, ours.people / ONE_IN))),
 						craft: ours.craft
 					}
@@ -168,7 +168,7 @@ export class Armies {
 		this.men = column(march.men, march.craft);
 		this.rows = new Float32Array(this.men.length * LIFE_STRIDE);
 		this.life = lifeMeshes(this.shared, this.rows);
-		this.life.uniforms.uBanner.value = new Color().setHex(march.colour, '').toArray();
+		this.life.dress(march.arms);
 		this.group.add(this.life.group);
 		const metres = 1000 * this.world.map.kilometresPerUnit;
 		this.walked = [0];

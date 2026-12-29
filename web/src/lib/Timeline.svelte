@@ -5,6 +5,7 @@
 	import { loadSpot } from '#lib/data/world.ts';
 	import type { MapRenderer } from '#lib/render/MapRenderer.ts';
 	import Chronicle from './Chronicle.svelte';
+	import Family from './Family.svelte';
 	import Place from './Place.svelte';
 
 	let {
@@ -35,6 +36,8 @@
 	const warmth = $derived(doc.warmth[Math.floor(year / doc.frame)]);
 	/** The realm whose chronicle is open, -1 for the world's, or null. */
 	let chronicle = $state<number | null>(null);
+	/** The realm whose family tree is open, or -1. */
+	let family = $state(-1);
 
 	/** Goes to a cell, or right up to a `spot` there, as loadSpot takes it. */
 	async function go(cell: number, spot?: string) {
@@ -59,11 +62,13 @@
 	});
 </script>
 
-{#if chronicle !== null}
+{#if family >= 0}
+	<Family {history} {now} realm={family} close={() => (family = -1)} />
+{:else if chronicle !== null}
 	<Chronicle
 		{history}
 		{all}
-		{year}
+		{now}
 		realm={chronicle}
 		close={() => (chronicle = null)}
 		visit={(h: Happening) => {
@@ -80,6 +85,7 @@
 		{cell}
 		close={() => (cell = -1)}
 		chronicle={(realm: number) => (chronicle = realm)}
+		family={(realm: number) => (family = realm)}
 		visit={(spot: string) => {
 			void go(cell, spot);
 			cell = -1; // out of the way

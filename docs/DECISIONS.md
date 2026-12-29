@@ -603,3 +603,8 @@ rough dates and its one-sided telling are made in the web app: the history itsel
 Kilns, racks, vines, pits and feasts are buildings of new kinds in a village's, town's or mine's plan, drawn from a random stream of their own, so no house moved. The web app knows from the kind when each comes and what a feast looks like
 in which season; fruit trees are drawn as trees. What a mine really burns is worked out in the history, per tonne of metal, and slows the mine where wood is short. Coastal parishes now look for a spot near the shore first, which did move their
 villages. Coppice is only a look: the history's trees are not split into tall and cut ones. Engine 0.62.0, schema unchanged.
+
+## D-085: Rulers have children, and arms are worked out from the history (2026-12-29)
+Every ruler of a house gets all their children at once, from a table of real lives, with the year each will die. Who follows is then no roll of the dice but whoever is alive, and the family tree is simply the record. Marriages name the child who
+married. Children who never ruled have no names: there are some 70,000 in a world. The history file grew by a third, and packing it harder won back part of that (world 42: 1.02 to 1.24 MB). Coats of arms are not in the history: the web app derives them from what a realm is known for, its
+faith, whom it left and why, and whom it inherited, so the same rule draws the card, the map and the banners. Schema 23, engine 0.63.0.

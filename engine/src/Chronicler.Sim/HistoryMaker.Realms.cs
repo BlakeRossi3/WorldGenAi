@@ -101,12 +101,11 @@ public sealed partial class HistoryMaker
     }
 
     // A new ruler: who it is, is luck. They keep the faith of the seat's people.
-    private void Crown(State s, int year, Kin kin, Reason rose)
+    private void Crown(State s, int year, Kin kin, Reason rose, Child? heir = null, int parent = -1)
     {
         (s.Wisdom, s.Valour, s.Piety, s.Creed) = (_rng.NextDouble(), _rng.NextDouble(), _rng.NextDouble(), _belief[s.Seat]);
         List<Ruler> line = s.Realm.Line;
-        int parent = kin == Kin.Child ? year - line[^1].Born : 0;
-        int age = kin switch { Kin.Child => Math.Clamp(parent - _rng.NextInt(18, 38), 1, 45), Kin.Sibling => _rng.NextInt(18, 50), Kin.Cousin => _rng.NextInt(16, 50), Kin.Chosen => _rng.NextInt(38, 62), _ => _rng.NextInt(24, 45) };
+        int age = heir is not null ? year - heir.Born : kin switch { Kin.Sibling => _rng.NextInt(18, 50), Kin.Cousin => _rng.NextInt(16, 50), Kin.Chosen => _rng.NextInt(38, 62), _ => _rng.NextInt(24, 45) };
         if (age < 16)
         {
             s.Wisdom *= 0.5; // others rule for a child
@@ -126,7 +125,11 @@ public sealed partial class HistoryMaker
         Gift gift = best < 0.5 ? Gift.Weak : best == s.Valour ? Gift.Warrior : best == s.Wisdom ? Gift.Wise : Gift.Pious;
         string name = _rng.Pick(_tongues[s.Realm.Folk].Given);
         int before = line.Count(ruler => ruler.Name == name || ruler.Name.StartsWith(name + " ", StringComparison.Ordinal));
-        line.Add(new Ruler(before == 0 ? name : $"{name} {Roman(before + 1)}", year, year - age, kin, gift, s.Creed, rose));
+        line.Add(new Ruler(before == 0 ? name : $"{name} {Roman(before + 1)}", year, year - age, kin, gift, s.Creed, rose) { Parent = parent });
+        if (kin != Kin.Chosen)
+        {
+            Bear(line[^1]);
+        }
     }
 
     private static string Roman(int n) => string.Concat(new[] { (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I") }.Select(part =>
@@ -134,35 +137,6 @@ public sealed partial class HistoryMaker
         (int times, n) = (n / part.Item1, n % part.Item1);
         return string.Concat(Enumerable.Repeat(part.Item2, times));
     }));
-
-    // A ruler is gone. Who follows: a child, else a brother or sister, else some cousin; the further off, the more dispute it. Where no one is
-    // left, a ruler who married into the house may inherit it all.
-    private void Succeed(State s, int year, Death how)
-    {
-        Ruler last = s.Realm.Line[^1];
-        last.Death = how;
-        if (last.Gift == Gift.Warrior && _craft[s.Seat] < 3.4 && _rng.Chance(0.06))
-        {
-            Build(s, Work.Mound, year);
-        }
-        if (s.Realm.Order != Order.Crown)
-        {
-            Crown(s, year, Kin.Chosen, Reason.None);
-            return;
-        }
-        double luck = _rng.NextDouble();
-        (Kin kin, double dispute) = luck < 0.72 && year - last.Born > 19 ? (Kin.Child, 0.04) : luck < 0.86 ? (Kin.Sibling, 0.15) : luck < 0.95 ? (Kin.Cousin, 0.35) : (Kin.None, 0.7);
-        if (kin == Kin.None && s.Neighbours.Select(n => _realms[n]).FirstOrDefault(n => n.Size > s.Size && n.Realm.Order == Order.Crown && n.Creed == s.Creed && !AtWar(n.Number, s.Number) && Since(_wed, s.Number, n.Number) < 80) is State heir)
-        {
-            Join(s, heir);
-            return;
-        }
-        Crown(s, year, kin, Reason.None);
-        if (_rng.Chance(year - s.Realm.Line[^1].Born < 16 ? 0.25 : dispute))
-        {
-            s.Contested = year + 20;
-        }
-    }
 
     private int Since(Dictionary<(int, int), int> when, int a, int b) => when.TryGetValue((Math.Min(a, b), Math.Max(a, b)), out int year) ? _year - year : 1000;
 
@@ -262,15 +236,7 @@ public sealed partial class HistoryMaker
         {
             Ally(s);
         }
-        // Houses marry their neighbours', and do not fight them for a generation.
-        if (s.Realm.Order == Order.Crown && s.Neighbours.Count > 0 && _rng.Chance(0.15))
-        {
-            State other = _realms[_rng.Pick(s.Neighbours)];
-            if (other.Size > 0 && other.Realm.Order == Order.Crown && other.Creed == s.Creed && !AtWar(s.Number, other.Number))
-            {
-                _wed[(Math.Min(s.Number, other.Number), Math.Max(s.Number, other.Number))] = _year;
-            }
-        }
+        Marry(s);
         // Tribute is paid while the lord is much the stronger; after long enough the two are one realm.
         if (s.Bond is Bond bond)
         {
