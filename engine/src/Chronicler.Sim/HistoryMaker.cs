@@ -1,6 +1,5 @@
 using Chronicler.Core.Random;
 using Chronicler.Geometry;
-using Chronicler.Peoples;
 using Chronicler.Worldgen;
 
 namespace Chronicler.Sim;
@@ -9,7 +8,7 @@ namespace Chronicler.Sim;
 /// Plays out a world's history on its map cells, a decade at a time (D-066, D-067). No outcome is set: land feeds people, who grow,
 /// clear woods, dig for metal and move on; crafts are thought of where many live together; realms rise, go to war for a reason, and lose
 /// what they fail to feed, reach or persuade. Chance is left where it rules in life: weather, plague, ore, battles and who
-/// inherits. Streams "history", "ores", "weather" and "realms" (names).
+/// inherits. Streams "history", "ores", "weather" and, for the names of each people, "tongue:n".
 /// </summary>
 public sealed partial class HistoryMaker
 {
@@ -18,10 +17,11 @@ public sealed partial class HistoryMaker
     private readonly GeneratedWorld _world;
     private readonly Pcg32 _rng;
     private readonly int[][] _near, _beside; // the cells around each; those on land
-    private readonly int[] _land;
+    private readonly int[] _land, _rivers;
     private readonly double[] _people, _craft; // per cell: how many live there; the ages behind them
     private readonly Vec2[] _at;
     private int _year;
+    private double _warmth; // how much warmer than usual, °C
 
     private HistoryMaker(GeneratedWorld world)
     {
@@ -40,14 +40,14 @@ public sealed partial class HistoryMaker
             _beside[c] = [.. _near[c].Where(Dry)];
         }
         _land = [.. Enumerable.Range(0, n).Where(Dry)];
+        _rivers = [.. _land.Where(River)];
         (_people, _craft) = (new double[n], new double[n]);
         (_wild, _soil, _rough, _wood, _cold) = (new double[n], new double[n], new double[n], new double[n], new double[n]);
-        (_trees, _hungry, _bare) = (new double[n], new double[n], new double[n]);
-        (_ruler, _belief) = (new Ledger(n), new Ledger(n));
+        (_trees, _hungry, _bare, _health, _graze, _supply) = (new double[n], new double[n], new double[n], new double[n], new double[n], new double[n]);
+        (_ruler, _belief, _folk) = (new Ledger(n), new Ledger(n), new Ledger(n));
+        (_watered, _walled) = (new bool[n], new bool[n]);
         (_loyal, _unrest) = (new double[n], new double[n]);
         _weather = new SimplexNoise(WorldRng.Derive(world.Seed.Key, "weather"));
-        _tongue = new NamingLanguage(WorldRng.Derive(world.Seed.Key, "realms"));
-        _given = [.. Enumerable.Range(0, 60).Select(_ => _tongue.Name())];
         foreach (int c in _land)
         {
             Survey(c);
@@ -64,27 +64,49 @@ public sealed partial class HistoryMaker
 
     private History Play()
     {
-        var (people, craft, trees) = (new List<byte[]>(), new List<byte[]>(), new List<byte[]>());
+        var (people, craft, trees, warmth) = (new List<byte[]>(), new List<byte[]>(), new List<byte[]>(), new List<double>());
         Begin();
         for (_year = 0; ; _year += Step)
         {
+            // Cold and warm centuries, up to about a degree either way.
+            _warmth = (0.9 * _weather.Sample(_year * 0.0012, 50)) + (0.3 * _weather.Sample(_year * 0.005, 90));
             if (_year % History.Frame == 0)
             {
-                people.Add(Frame(c => _people[c] > 0 ? Math.Max(1, 1.25 * Math.Sqrt(_people[c])) : 0));
+                people.Add(Frame(c => _people[c] > 0 ? Math.Max(1, 0.8 * Math.Sqrt(_people[c])) : 0));
                 craft.Add(Frame(c => 25 * _craft[c]));
                 trees.Add(Frame(c => 0.05 * Math.Sqrt(_trees[c])));
+                warmth.Add(Math.Round(_warmth, 2));
             }
             if (_year == History.Years)
             {
                 _lodes.ForEach(Close);
                 Remember();
-                return new History(people, craft, trees, _ruler.Changes, _belief.Changes, _realms, _wars, _faiths, _mines, _disasters);
+                return new History
+                {
+                    People = people,
+                    Craft = craft,
+                    Trees = trees,
+                    Warmth = warmth,
+                    Rules = _ruler.Changes,
+                    Beliefs = _belief.Changes,
+                    Tongues = _folk.Changes,
+                    Realms = [.. _realms.Select(r => r.Realm)],
+                    Wars = _wars,
+                    Bonds = _bonds,
+                    Faiths = _faiths,
+                    Folks = _folks,
+                    Discoveries = _discoveries,
+                    Monuments = _monuments,
+                    Mines = _mines,
+                    Disasters = _disasters,
+                };
             }
             Live();
             Dig();
             Meet();
             Learn();
             Believe();
+            Drift();
             Govern();
             Fight();
             Suffer();

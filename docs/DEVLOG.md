@@ -1190,3 +1190,22 @@ The 24 worlds were run by a scratch tool, not by `batch` (TIME-007). A history t
 
 ![World 3 in the years 900, 4,440, 6,850, 8,100, 9,210 and 10,000](devlog/2026-12-29-timeline.jpg)
 ![On a phone: a camp, a hill fort no one rules, and a realm in its last year (world 42)](devlog/2026-12-29-timeline-card.jpg)
+
+## 2026-12-29 (session 3) — A past closer to ours (engine 0.52.0, contract 17)
+
+Blake: "More real life accuracy. Keep filling in that list." TIME-008.
+- **Land**: worked soil tires and rests, watered fields in dry lands salt up, centuries run cold or warm, stores carry a wisely ruled realm over bad years, herders live off grass that no one ploughs.
+- **Power**: every ruler has an age, an heir and a way to die. Thrones are disputed, houses marry and inherit, the beaten pay tribute, neighbours band together against the strong, seats are stormed.
+- **People**: peoples grow apart and name things in their own tongue. 22 discoveries spread, great works are built, those who lose a battle flee.
+- **Checked against records**: reigns last 15.3 years (Europe 14.5), 16% of rulers are murdered (about 15%), the largest capital has 45,000 people in the middle world of 24, 96,000 at most.
+- **On the map**: the card tells all this, "Its chronicle" lists what befell one realm, the line of news opens that of the age, and a tap on an entry flies to the year and the place.
+- **Found on the way**: checking the docs against the code showed capitals fed on less than half of what was meant, and the file could not hold a cell of over 41,616 people. Both mended, all numbers measured anew.
+
+**Limits**: the history file grew to 453 to 873 KB in worlds 3, 42 and 99. Temple states hardly ever come up. Much is still *ours*, not measured: how grievances weigh, how far a realm can rule, how fast crafts are learnt.
+Close up the map still shows its last year.
+
+**Goldens**: histories changed, worlds and tiles only in their version.
+
+**Next**: TIME-010, the close-up that follows the year.
+
+![A realm's card, its chronicle, that of the age, and where one entry leads (world 3)](devlog/2026-12-29-chronicle.jpg)

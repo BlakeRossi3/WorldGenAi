@@ -8,90 +8,121 @@ public sealed partial class HistoryMaker
     private const double RealmCraft = 1.8; // craft from which realms rise
     private const double Restless = 0.55, Risen = 0.8; // unrest at which a cell joins a rising, and at which it begins one
 
+    private static readonly Reason[] Grievances = [Reason.Hunger, Reason.Timber, Reason.Distance, Reason.Faith, Reason.Tongue, Reason.Conquest, Reason.Throne, Reason.Misrule];
+
     private readonly Ledger _ruler;
     private readonly double[] _loyal, _unrest; // per cell: how far its people feel part of their realm, how far they want to leave it, 0 to 1
-    private readonly string[] _given; // names people bear
-    private readonly List<Realm> _realms = [];
-    // Per realm: the cell it is ruled from; its ruler's gifts, 0 to 1, faith and last year; its cells; how many it won and ages it was first to reach.
-    private readonly List<int> _seats = [], _creed = [], _dies = [], _sizes = [], _conquests = [], _learned = [];
-    private readonly List<double> _wisdom = [], _valour = [], _piety = [], _might = [];
-    private readonly List<double[]> _wealth = []; // per realm: what it had of each renown when it was largest
-    private readonly List<int> _largest = [];
-    private int[] _mined = [], _metals = []; // per realm: a bit for each metal it digs; and can buy, too
-    private List<int>[] _neighbours = []; // per realm: those it borders on, by number
-    private int _first = 1; // the last age anyone has reached
+    private readonly bool[] _walled; // per cell: whether a ruler had walls built there
+    private readonly List<State> _realms = [];
+    private readonly List<Bond> _bonds = [];
+    private readonly List<Monument> _monuments = [];
+    private readonly Dictionary<(int, int), int> _wed = []; // when two houses last married, the lower number first; only looked up
 
-    private bool Has(int realm, Metal metal) => ((_metals[realm] >> (int)metal) & 1) == 1;
+    // A realm as it stands.
+    private sealed class State(Realm realm, int number)
+    {
+        public readonly Realm Realm = realm;
+        public readonly int Number = number;
+        public readonly double[] Wealth = new double[Enum.GetValues<Renown>().Length]; // what it had of each renown when it was largest
+        public readonly List<int> Neighbours = [];
+        public int Seat = realm.Seat; // the cell it is ruled from
+        public int Creed, Dies; // its ruler's faith and last year
+        public Death How;
+        public double Wisdom, Valour, Piety; // the ruler's gifts, 0 to 1
+        public int Size, Largest, Conquests, Learned; // its cells, now and at most; how many it won; what it found out first
+        public double People, Might, Horse, Starved; // those in it; those loyal to it; the share of it that is grass; who died of hunger lately
+        public int Mined, Metals; // a bit for each metal it digs; and can buy, too
+        public int Contested = -1, Hungry = -1000; // until when its throne is in dispute; when it last starved
+        public int Built = -1, Roads; // the last of its rulers who had something built; its great roads
+        public bool Library;
+        public Bond? Bond; // the tribute it pays
+
+        public bool Has(Metal metal) => ((Metals >> (int)metal) & 1) == 1;
+    }
 
     // Counts realms' cells and people, finds who borders on whom, and what metal they can get: their own, or by trade in peace.
     private void Meet()
     {
-        int count = _realms.Count;
-        int[] own = new int[count];
-        _neighbours = [.. Enumerable.Range(0, count).Select(_ => new List<int>())];
-        for (int realm = 0; realm < count; realm++)
+        foreach (State s in _realms)
         {
-            (_sizes[realm], _might[realm]) = (0, 0);
+            _supply[s.Seat] = 0;
+            (s.Size, s.People, s.Might, s.Horse, s.Mined) = (0, 0, 0, 0, 0);
+            s.Neighbours.Clear();
         }
         foreach (int c in _land)
         {
-            int realm = _ruler[c];
-            if (realm < 0)
+            if (_ruler[c] < 0)
             {
                 continue;
             }
-            _sizes[realm]++;
-            _might[realm] += _people[c] * _loyal[c];
+            State s = _realms[_ruler[c]];
+            s.Size++;
+            s.People += _people[c];
+            s.Might += _people[c] * _loyal[c];
+            s.Horse += _graze[c];
             foreach (int n in _beside[c])
             {
-                if (_ruler[n] is int other and >= 0 && other != realm && !_neighbours[realm].Contains(other))
+                if (_ruler[n] is int other and >= 0 && other != s.Number && !s.Neighbours.Contains(other))
                 {
-                    _neighbours[realm].Add(other);
+                    s.Neighbours.Add(other);
                 }
             }
         }
         foreach (Lode lode in _lodes.Where(l => l.Opened >= 0 && _ruler[l.Cell] >= 0))
         {
-            own[_ruler[lode.Cell]] |= 1 << (int)lode.Metal;
+            _realms[_ruler[lode.Cell]].Mined |= 1 << (int)lode.Metal;
         }
-        _mined = own;
+        foreach (State s in _realms.Where(s => s.Size > 0))
+        {
+            s.Metals = s.Mined;
+            s.Horse /= s.Size;
+            // Taxes feed a court, its craftsmen and markets: 5,000 for a realm of 100,000, 24,000 for one of a million.
+            double root = Math.Sqrt(s.People);
+            _supply[s.Seat] = 1.83 * root * Math.Sqrt(Math.Sqrt(Math.Sqrt(root * root * root))) * Math.Clamp((_craft[s.Seat] - 1.5) / 2.5, 0, 1);
+        }
         // Traders carry it on through three realms that are at peace.
         for (int k = 0; k < 3; k++)
         {
-            own = [.. own.Select((mine, realm) => _neighbours[realm].Where(n => !AtWar(realm, n)).Aggregate(mine, (all, n) => all | own[n]))];
+            int[] all = [.. _realms.Select(s => s.Size == 0 ? 0 : s.Neighbours.Where(n => !AtWar(s.Number, n)).Aggregate(s.Metals, (sum, n) => sum | _realms[n].Metals))];
+            _realms.ForEach(s => s.Metals = all[s.Number]);
         }
-        _metals = own;
     }
 
-    private int Found(int seat, int parent, Reason reason)
+    private State Found(int seat, int parent, Reason reason)
     {
-        _realms.Add(new Realm(_tongue.Name(), seat, SomeYear(), parent, reason));
-        foreach (List<int> list in new[] { _creed, _dies, _sizes, _conquests, _learned, _largest })
-        {
-            list.Add(0);
-        }
-        foreach (List<double> list in new[] { _wisdom, _valour, _piety, _might })
-        {
-            list.Add(0);
-        }
-        _seats.Add(seat);
-        _wealth.Add(new double[Enum.GetValues<Renown>().Length]);
-        Crown(_realms.Count - 1, _realms[^1].Founded, Reason.None);
-        return _realms.Count - 1;
+        var s = new State(new Realm(_tongues[_folk[seat]].Tongue.Name(), seat, _folk[seat], SomeYear(), parent, reason), _realms.Count);
+        _realms.Add(s);
+        Crown(s, s.Realm.Founded, Kin.None, Reason.None);
+        return s;
     }
 
     // A new ruler: who it is, is luck. They keep the faith of the seat's people.
-    private void Crown(int realm, int year, Reason rose)
+    private void Crown(State s, int year, Kin kin, Reason rose)
     {
-        (_wisdom[realm], _valour[realm], _piety[realm]) = (_rng.NextDouble(), _rng.NextDouble(), _rng.NextDouble());
-        _creed[realm] = _belief[_seats[realm]];
-        _dies[realm] = year + _rng.NextInt(3, 26) + _rng.NextInt(0, 26);
-        double best = Math.Max(_wisdom[realm], Math.Max(_valour[realm], _piety[realm]));
-        Gift gift = best < 0.5 ? Gift.Weak : best == _valour[realm] ? Gift.Warrior : best == _wisdom[realm] ? Gift.Wise : Gift.Pious;
-        List<Ruler> line = _realms[realm].Line;
-        string name = _rng.Pick(_given);
+        (s.Wisdom, s.Valour, s.Piety, s.Creed) = (_rng.NextDouble(), _rng.NextDouble(), _rng.NextDouble(), _belief[s.Seat]);
+        List<Ruler> line = s.Realm.Line;
+        int parent = kin == Kin.Child ? year - line[^1].Born : 0;
+        int age = kin switch { Kin.Child => Math.Clamp(parent - _rng.NextInt(18, 38), 1, 45), Kin.Sibling => _rng.NextInt(18, 50), Kin.Cousin => _rng.NextInt(16, 50), Kin.Chosen => _rng.NextInt(38, 62), _ => _rng.NextInt(24, 45) };
+        if (age < 16)
+        {
+            s.Wisdom *= 0.5; // others rule for a child
+            s.Valour *= 0.5;
+        }
+        (s.How, s.Dies) = (Death.Natural, year + Math.Max(1, 24 + _rng.NextInt(31) + _rng.NextInt(31) - age));
+        // Each year one ruler in a hundred is murdered, and more die of a fever or a fall.
+        for (int y = year + 1; y < s.Dies; y++)
+        {
+            double luck = _rng.NextDouble();
+            if (luck < 0.035)
+            {
+                (s.How, s.Dies) = (luck < 0.01 ? Death.Murder : Death.Natural, y);
+            }
+        }
+        double best = Math.Max(s.Wisdom, Math.Max(s.Valour, s.Piety));
+        Gift gift = best < 0.5 ? Gift.Weak : best == s.Valour ? Gift.Warrior : best == s.Wisdom ? Gift.Wise : Gift.Pious;
+        string name = _rng.Pick(_tongues[s.Realm.Folk].Given);
         int before = line.Count(ruler => ruler.Name == name || ruler.Name.StartsWith(name + " ", StringComparison.Ordinal));
-        line.Add(new Ruler(before == 0 ? name : $"{name} {Roman(before + 1)}", year, gift, _creed[realm], rose));
+        line.Add(new Ruler(before == 0 ? name : $"{name} {Roman(before + 1)}", year, year - age, kin, gift, s.Creed, rose));
     }
 
     private static string Roman(int n) => string.Concat(new[] { (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I") }.Select(part =>
@@ -99,6 +130,47 @@ public sealed partial class HistoryMaker
         (int times, n) = (n / part.Item1, n % part.Item1);
         return string.Concat(Enumerable.Repeat(part.Item2, times));
     }));
+
+    // A ruler is gone. Who follows: a child, else a brother or sister, else some cousin; the further off, the more dispute it. Where no one is
+    // left, a ruler who married into the house may inherit it all.
+    private void Succeed(State s, int year, Death how)
+    {
+        Ruler last = s.Realm.Line[^1];
+        last.Death = how;
+        if (last.Gift == Gift.Warrior && _craft[s.Seat] < 3.4 && _rng.Chance(0.06))
+        {
+            Build(s, Work.Mound, year);
+        }
+        if (s.Realm.Order != Order.Crown)
+        {
+            Crown(s, year, Kin.Chosen, Reason.None);
+            return;
+        }
+        double luck = _rng.NextDouble();
+        (Kin kin, double dispute) = luck < 0.72 && year - last.Born > 19 ? (Kin.Child, 0.04) : luck < 0.86 ? (Kin.Sibling, 0.15) : luck < 0.95 ? (Kin.Cousin, 0.35) : (Kin.None, 0.7);
+        if (kin == Kin.None && s.Neighbours.Select(n => _realms[n]).FirstOrDefault(n => n.Size > s.Size && n.Realm.Order == Order.Crown && n.Creed == s.Creed && !AtWar(n.Number, s.Number) && Since(_wed, s.Number, n.Number) < 80) is State heir)
+        {
+            Join(s, heir);
+            return;
+        }
+        Crown(s, year, kin, Reason.None);
+        if (_rng.Chance(year - s.Realm.Line[^1].Born < 16 ? 0.25 : dispute))
+        {
+            s.Contested = year + 20;
+        }
+    }
+
+    private int Since(Dictionary<(int, int), int> when, int a, int b) => when.TryGetValue((Math.Min(a, b), Math.Max(a, b)), out int year) ? _year - year : 1000;
+
+    private void Join(State s, State to)
+    {
+        foreach (int c in _land.Where(c => _ruler[c] == s.Number))
+        {
+            Give(c, to.Number, Math.Min(0.6, _loyal[c]));
+            to.Size++;
+        }
+        End(s, Fate.Joined, to.Number, Reason.Throne);
+    }
 
     private void Give(int c, int realm, double loyal)
     {
@@ -108,147 +180,255 @@ public sealed partial class HistoryMaker
 
     private void Govern()
     {
+        int count = _realms.Count;
         // Where the land is full, someone comes to rule it.
         foreach (int c in _land)
         {
-            if (_ruler[c] < 0 && _craft[c] >= RealmCraft && _people[c] > 400 && _people[c] > 0.8 * Fed(c, _craft[c]) && _rng.Chance(0.003))
+            if (_ruler[c] < 0 && _craft[c] >= RealmCraft && _people[c] > 200 && _people[c] > 0.8 * Fed(c, _craft[c]) && _rng.Chance(0.003))
             {
-                Give(c, Found(c, -1, Reason.None), 0.8);
+                Give(c, Found(c, -1, Reason.None).Number, 0.8);
             }
         }
-        for (int realm = 0; realm < _neighbours.Length; realm++)
+        for (int k = 0; k < count; k++)
         {
-            for (int dies = _dies[realm]; _sizes[realm] > 0 && dies < _year + Step; dies = _dies[realm])
+            State s = _realms[k];
+            while (s.Size > 0 && s.Dies < _year + Step)
             {
-                Crown(realm, dies, Reason.None);
+                Succeed(s, s.Dies, s.How);
+            }
+            if (s.Size > 0)
+            {
+                Reign(s);
             }
         }
         // The most restless cell of each realm, if it has had enough.
-        int[] worst = new int[_neighbours.Length];
+        int[] worst = new int[count];
         Array.Fill(worst, -1);
         foreach (int c in _land)
         {
-            int realm = _ruler[c];
-            if (realm < 0 || realm >= worst.Length)
+            if (_ruler[c] < 0 || _ruler[c] >= count)
             {
                 continue;
             }
+            State s = _realms[_ruler[c]];
             _loyal[c] += 0.04 * (1 - _loyal[c]);
-            _unrest[c] += 0.35 * (Grievances(c, realm).Sum(g => g.Weight) - _unrest[c]);
-            if (_unrest[c] > Risen && (worst[realm] < 0 || _unrest[c] > _unrest[worst[realm]]))
+            _unrest[c] += 0.35 * (Grievances.Sum(g => Grievance(c, s, g)) - _unrest[c]);
+            if (_unrest[c] > Risen && (worst[s.Number] < 0 || _unrest[c] > _unrest[worst[s.Number]]))
             {
-                worst[realm] = c;
+                worst[s.Number] = c;
             }
         }
-        for (int realm = 0; realm < worst.Length; realm++)
+        for (int k = 0; k < count; k++)
         {
-            if (worst[realm] >= 0)
+            if (worst[k] >= 0)
             {
-                Rise(realm, worst[realm]);
+                Rise(_realms[k], worst[k]);
             }
-            Prosper(realm);
+            Prosper(_realms[k]);
         }
     }
 
+    // A decade of a realm's own affairs.
+    private void Reign(State s)
+    {
+        int seat = s.Seat;
+        bool port = _beside[seat].Length < _near[seat].Length, river = River(seat);
+        // Once there are strongholds, small trading towns may throw out their chiefs, and priests may rule where faith made the realm.
+        if (_craft[seat] >= 3 && s.Realm.Order == Order.Crown && s.Size < 40 && _rng.Chance(s.Realm.Reason == Reason.Faith ? 0.1 : (port || river) && s.Neighbours.Count > 1 ? 0.05 : 0))
+        {
+            s.Realm.Order = s.Realm.Reason == Reason.Faith ? Order.Temple : Order.Republic;
+        }
+        if (s.Starved > Math.Max(3000, 0.08 * s.People) && _year - s.Hungry > 50)
+        {
+            s.Hungry = _year;
+            _disasters.Add(new Disaster(SomeYear(), seat, Blow.Famine, (int)s.Starved));
+        }
+        s.Starved = 0;
+        // Houses marry their neighbours', and do not fight them for a generation.
+        if (s.Realm.Order == Order.Crown && s.Neighbours.Count > 0 && _rng.Chance(0.15))
+        {
+            State other = _realms[_rng.Pick(s.Neighbours)];
+            if (other.Size > 0 && other.Realm.Order == Order.Crown && other.Creed == s.Creed && !AtWar(s.Number, other.Number))
+            {
+                _wed[(Math.Min(s.Number, other.Number), Math.Max(s.Number, other.Number))] = _year;
+            }
+        }
+        // Tribute is paid while the lord is much the stronger; after long enough the two are one realm.
+        if (s.Bond is Bond bond)
+        {
+            State lord = _realms[bond.Lord];
+            if (lord.Size == 0 || Power(s) > 0.8 * Power(lord))
+            {
+                Free(s);
+            }
+            else if (_year - bond.From > 60 && s.Creed == lord.Creed && s.Neighbours.Contains(bond.Lord) && _rng.Chance(0.06))
+            {
+                Join(s, lord);
+                return;
+            }
+        }
+        // A gifted ruler of many people leaves something behind.
+        if (s.Built < s.Realm.Line.Count - 1 && s.Realm.Line[^1].Gift != Gift.Weak && _rng.Chance(Math.Min(0.12, s.People / 2_000_000)))
+        {
+            double craft = _craft[seat];
+            Build(s, craft < 2.5 ? Work.Stones : s.Realm.Line[^1].Gift switch
+            {
+                Gift.Pious => Work.Temple,
+                Gift.Warrior => Work.Walls,
+                _ => _watered[seat] ? Work.Canal : port && _rng.Chance(0.4) ? Work.Harbour : craft > 3 && !s.Library && _rng.Chance(0.4) ? Work.Library : Work.Road,
+            }, SomeYear());
+        }
+    }
+
+    private void Build(State s, Work what, int year)
+    {
+        s.Built = s.Realm.Line.Count - 1;
+        _monuments.Add(new Monument(what, year, s.Seat, s.Number, s.Built));
+        switch (what)
+        {
+            case Work.Walls:
+                _walled[s.Seat] = true;
+                break;
+            case Work.Temple:
+                foreach (int c in _beside[s.Seat].Where(c => _ruler[c] == s.Number))
+                {
+                    _loyal[c] = 1;
+                }
+                break;
+            case Work.Canal:
+                foreach (int c in _beside[s.Seat].Where(c => _soil[c] is > 0 and < 0.8))
+                {
+                    _soil[c] = Math.Min(0.8, _soil[c] + 0.15);
+                }
+                break;
+            case Work.Library:
+                s.Library = true;
+                break;
+            case Work.Road:
+                s.Roads++;
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void Free(State s)
+    {
+        s.Bond!.To = Math.Max(s.Bond.From, _year);
+        s.Bond = null;
+    }
+
     // What the people of a cell hold against the realm that rules them.
-    private (Reason Reason, double Weight)[] Grievances(int c, int realm) =>
-    [
-        (Reason.Hunger, 2.5 * _hungry[c]),
-        (Reason.Timber, 0.3 * _bare[c]),
-        (Reason.Distance, 0.5 * Away(c, _seats[realm]) / Reach(realm)),
-        (Reason.Faith, _belief[c] >= 0 && _creed[realm] >= 0 && _belief[c] != _creed[realm] ? 0.2 + (0.3 * _piety[realm]) : 0),
-        (Reason.Conquest, 0.4 * (1 - _loyal[c])),
-        (Reason.Misrule, 0.8 * (0.5 - _wisdom[realm])),
-    ];
+    private double Grievance(int c, State s, Reason reason) => reason switch
+    {
+        Reason.Hunger => 2.5 * _hungry[c],
+        Reason.Timber => 0.3 * _bare[c],
+        Reason.Distance => 0.5 * Away(c, s.Seat) / Reach(s),
+        Reason.Faith => _belief[c] >= 0 && s.Creed >= 0 && _belief[c] != s.Creed ? 0.25 + (0.35 * s.Piety) : 0,
+        Reason.Tongue => _folk[c] != s.Realm.Folk ? 0.2 : 0,
+        Reason.Conquest => 0.4 * (1 - _loyal[c]),
+        Reason.Throne => _year < s.Contested ? 0.3 : 0,
+        Reason.Misrule => (s.Realm.Order == Order.Republic ? 0.4 : 0.8) * (0.5 - s.Wisdom),
+        _ => 0,
+    };
 
     // How far from its seat a realm can rule, map units: a road, a horse and a written order carry further.
-    private double Reach(int realm) => 50 + (45 * _craft[_seats[realm]]);
+    private double Reach(State s) => (50 + (45 * _craft[s.Seat])) * (s.Realm.Order == Order.Republic ? 0.7 : 1) * (1 + (0.3 * s.Horse) + Math.Min(0.3, 0.1 * s.Roads));
 
     // A rising: the restless country around `c` leaves for a realm of its own; or if the seat is part of it, the ruler falls, and over hunger the realm.
-    private void Rise(int realm, int c)
+    private void Rise(State s, int c)
     {
         var rebels = new List<int> { c };
         var seen = new HashSet<int>(rebels);
         for (int k = 0; k < rebels.Count; k++)
         {
-            rebels.AddRange(_beside[rebels[k]].Where(n => _ruler[n] == realm && _unrest[n] > Restless && seen.Add(n)));
+            rebels.AddRange(_beside[rebels[k]].Where(n => _ruler[n] == s.Number && _unrest[n] > Restless && seen.Add(n)));
         }
-        Reason reason = rebels.SelectMany(cell => Grievances(cell, realm)).GroupBy(g => g.Reason).MaxBy(g => g.Sum(x => x.Weight))!.Key;
-        if (seen.Contains(_seats[realm]))
+        Reason reason = Grievances.MaxBy(g => rebels.Sum(cell => Grievance(cell, s, g)));
+        if (seen.Contains(s.Seat))
         {
-            if (reason == Reason.Hunger && rebels.Count * 2 > _sizes[realm])
+            if (reason == Reason.Hunger && rebels.Count * 2 > s.Size)
             {
-                foreach (int cell in _land.Where(cell => _ruler[cell] == realm))
+                foreach (int cell in _land.Where(cell => _ruler[cell] == s.Number))
                 {
                     Give(cell, -1, 0);
                 }
-                End(realm, Fate.Collapsed, -1, reason);
+                End(s, Fate.Collapsed, -1, reason);
                 return;
             }
-            Crown(realm, SomeYear(), reason);
+            s.Realm.Line[^1].Death = Death.Overthrown;
+            Crown(s, Math.Max(s.Realm.Line[^1].From, SomeYear()), s.Realm.Order == Order.Crown ? Kin.None : Kin.Chosen, reason);
+            s.Contested = -1;
             rebels.ForEach(cell => _unrest[cell] *= 0.4);
         }
-        else if (rebels.Count < 4 || Muster(rebels.Sum(cell => _people[cell]), rebels.Count, _craft[c]) < Strength(realm, c))
+        else if (rebels.Count < 4 || Muster(rebels.Sum(cell => _people[cell]), rebels.Count, _craft[c]) < Strength(s, c))
         {
             rebels.ForEach(cell => (_unrest[cell], _people[cell]) = (0.2, 0.95 * _people[cell])); // too weak: put down
         }
         else
         {
-            int born = Found(rebels.MaxBy(cell => _people[cell]), realm, reason);
-            rebels.ForEach(cell => Give(cell, born, 0.9));
-            _sizes[born] = rebels.Count;
-            _sizes[realm] -= rebels.Count;
+            State born = Found(rebels.MaxBy(cell => _people[cell]), s.Number, reason);
+            rebels.ForEach(cell => Give(cell, born.Number, 0.9));
+            born.Size = rebels.Count;
+            s.Size -= rebels.Count;
         }
     }
 
-    private void End(int realm, Fate fate, int by, Reason why)
+    private void End(State s, Fate fate, int by, Reason why)
     {
-        Realm gone = _realms[realm];
-        (gone.Ended, gone.Fate, gone.By, gone.Why) = (Math.Max(gone.Founded, SomeYear()), fate, by, why);
-        _sizes[realm] = 0;
-        foreach (War war in _raging.Where(w => w.Attacker == realm || w.Defender == realm))
+        Realm gone = s.Realm;
+        (gone.Ended, gone.Fate, gone.By, gone.Why) = (Math.Max(gone.Line[^1].From, SomeYear()), fate, by, why);
+        s.Size = 0;
+        _supply[s.Seat] = 0;
+        if (s.Bond is not null)
         {
-            war.To = Math.Max(war.From, gone.Ended);
+            Free(s);
         }
-        _raging.RemoveAll(w => w.Attacker == realm || w.Defender == realm);
+        foreach (War war in _raging)
+        {
+            war.Friends.Remove(s.Number);
+            war.Foes.Remove(s.Number);
+            if (war.Attacker == s.Number || war.Defender == s.Number)
+            {
+                war.To = Math.Max(war.From, gone.Ended);
+            }
+        }
+        _raging.RemoveAll(w => w.To < History.Years);
     }
 
     // Notes what a realm has at its largest.
-    private void Prosper(int realm)
+    private void Prosper(State s)
     {
-        if (_sizes[realm] <= 1.1 * _largest[realm])
+        if (s.Size <= 1.1 * s.Largest)
         {
             return;
         }
-        _largest[realm] = _sizes[realm];
-        double[] wealth = _wealth[realm];
-        Array.Clear(wealth);
-        foreach (int c in _land.Where(c => _ruler[c] == realm))
+        s.Largest = s.Size;
+        Array.Clear(s.Wealth);
+        double share = 1.0 / s.Size;
+        foreach (int c in _land.Where(c => _ruler[c] == s.Number))
         {
-            Worldgen.Biome biome = _world.Biomes[_world.RegionOfCell(c)];
-            double share = 1.0 / _sizes[realm];
-            wealth[(int)Renown.Grain] += share * _soil[c];
-            wealth[(int)Renown.Herds] += share * (biome is Worldgen.Biome.Grassland or Worldgen.Biome.Savanna or Worldgen.Biome.Tundra ? 1.1 : 0);
-            wealth[(int)Renown.Seafaring] += share * (_beside[c].Length < _near[c].Length ? 1.2 : 0);
-            wealth[(int)Renown.Timber] += share * (_trees[c] > 3.5 * TreesPerTimber * Area ? 0.8 : 0);
+            s.Wealth[(int)Renown.Grain] += share * _soil[c];
+            s.Wealth[(int)Renown.Herds] += share * 1.1 * _graze[c];
+            s.Wealth[(int)Renown.Seafaring] += share * (_beside[c].Length < _near[c].Length ? 1.2 : 0);
+            s.Wealth[(int)Renown.Timber] += share * (_trees[c] > 3.5 * TreesPerTimber * Area ? 0.8 : 0);
         }
-        foreach (Lode lode in _lodes.Where(l => l.Opened >= 0 && _ruler[l.Cell] == realm))
+        foreach (Lode lode in _lodes.Where(l => l.Opened >= 0 && _ruler[l.Cell] == s.Number))
         {
-            wealth[(int)(lode.Metal switch { Metal.Copper => Renown.Bronze, Metal.Iron => Renown.Iron, _ => Renown.Treasure })] += (lode.Metal == Metal.Precious ? 100.0 : 50.0) / (10 + _sizes[realm]);
+            s.Wealth[(int)(lode.Metal switch { Metal.Copper => Renown.Bronze, Metal.Iron => Renown.Iron, _ => Renown.Treasure })] += (lode.Metal == Metal.Precious ? 100.0 : 50.0) / (10 + s.Size);
         }
     }
 
     // What each realm is remembered for.
     private void Remember()
     {
-        for (int realm = 0; realm < _realms.Count; realm++)
+        foreach (State s in _realms)
         {
-            double[] wealth = _wealth[realm];
-            wealth[(int)Renown.War] = 2.0 * _conquests[realm] / (20 + _largest[realm]);
-            wealth[(int)Renown.Learning] = 2 * _learned[realm];
-            Realm r = _realms[realm];
-            wealth[(int)Renown.Faith] = _faiths.Any(f => f.Founded >= r.Founded && f.Founded < r.Ended && Away(f.Cell, r.Seat) < 40) ? 1.4 : 0;
-            r.Renown = (Renown)Array.IndexOf(wealth, wealth.Max());
+            Realm r = s.Realm;
+            s.Wealth[(int)Renown.War] = 2.0 * s.Conquests / (20 + s.Largest);
+            s.Wealth[(int)Renown.Learning] = (0.7 * s.Learned) + (s.Library ? 0.5 : 0);
+            s.Wealth[(int)Renown.Faith] = _faiths.Any(f => f.Founded >= r.Founded && f.Founded < r.Ended && Away(f.Cell, r.Seat) < 40) ? 1.4 : 0;
+            r.Renown = (Renown)Array.IndexOf(s.Wealth, s.Wealth.Max());
         }
     }
 }

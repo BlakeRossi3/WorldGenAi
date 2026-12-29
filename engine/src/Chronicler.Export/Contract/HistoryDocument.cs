@@ -3,29 +3,36 @@ using System.ComponentModel;
 namespace Chronicler.Export.Contract;
 
 /// <summary>What happened in a world, but for the fields per cell that follow it in the file (<see cref="HistoryExporter"/>).</summary>
-[Description("What happened in a world (GET /api/worlds/{seed}/history). Reasons: 0 none, 1 land, 2 timber, 3 metal, 4 faith, 5 glory, 6 revenge, 7 hunger, 8 distance, 9 conquest, 10 misrule.")]
+[Description("What happened in a world (GET /api/worlds/{seed}/history). Reasons: 0 none, 1 land, 2 timber, 3 metal, 4 faith, 5 glory, 6 revenge, 7 hunger, 8 distance, 9 conquest, 10 misrule, 11 a disputed throne, 12 another tongue, 13 freedom from tribute.")]
 public sealed record HistoryDocument(
     [property: Description("The last year.")] int Years,
     [property: Description("Years between two frames of the fields per cell.")] int Frame,
     [property: Description("Years between two moments at which land changes hands.")] int Step,
+    [property: Description("How much warmer than usual it was, by frame, °C.")] double[] Warmth,
     [property: Description("Realms, in order of their founding.")] RealmInfo[] Realms,
     [property: Description("Wars, in order.")] WarInfo[] Wars,
+    [property: Description("Who paid tribute to whom, in order.")] BondInfo[] Bonds,
     [property: Description("Faiths, in order.")] FaithInfo[] Faiths,
+    [property: Description("Peoples, in order.")] FolkInfo[] Folks,
+    [property: Description("What was found out, in order.")] DiscoveryInfo[] Discoveries,
+    [property: Description("Great works, in order.")] MonumentInfo[] Monuments,
     [property: Description("Mines, in the order they closed.")] MineInfo[] Mines,
-    [property: Description("Plagues and eruptions, in order.")] DisasterInfo[] Disasters);
+    [property: Description("Disasters, in order.")] DisasterInfo[] Disasters);
 
 /// <summary>A realm.</summary>
 [Description("A realm.")]
 public sealed record RealmInfo(
     [property: Description("Its name.")] string Name,
     [property: Description("The cell it began in.")] int Seat,
+    [property: Description("The people who founded it.")] int Folk,
     [property: Description("The year it began.")] int Founded,
     [property: Description("The realm it broke away from, or -1.")] int Parent,
     [property: Description("Why it broke away.")] int Reason,
     [property: Description("The year it ended, or the last year.")] int Ended,
-    [property: Description("How: 0 it lasts, 1 conquered, 2 fell apart.")] int Fate,
-    [property: Description("The realm that conquered it, or -1.")] int By,
+    [property: Description("How: 0 it lasts, 1 conquered, 2 fell apart, 3 joined another by inheritance.")] int Fate,
+    [property: Description("The realm that conquered or inherited it, or -1.")] int By,
     [property: Description("Why it was conquered or fell apart.")] int Why,
+    [property: Description("Who holds power, once it has strongholds: 0 a ruling house, 1 a city that chooses, 2 priests.")] int Order,
     [property: Description("What it is known for: 0 grain, 1 herds, 2 seafaring, 3 timber, 4 bronze, 5 iron, 6 treasure, 7 war, 8 learning, 9 faith.")] int Renown,
     [property: Description("Its rulers, in order.")] RulerInfo[] Rulers);
 
@@ -34,9 +41,12 @@ public sealed record RealmInfo(
 public sealed record RulerInfo(
     [property: Description("Their name.")] string Name,
     [property: Description("The year they came to rule.")] int From,
+    [property: Description("The year they were born.")] int Born,
+    [property: Description("What they were to the one before: 0 none, 1 child, 2 sibling, 3 cousin, 4 chosen.")] int Kin,
     [property: Description("What they were best at: 0 war, 1 ruling, 2 faith, 3 nothing.")] int Gift,
     [property: Description("Their faith, or -1.")] int Faith,
-    [property: Description("Why the one before was overthrown, if so.")] int Rose);
+    [property: Description("Why the one before was overthrown, if so.")] int Rose,
+    [property: Description("How their time ended: 0 in bed, 1 in battle, 2 by murder, 3 overthrown, 4 with their realm.")] int Death);
 
 /// <summary>A war.</summary>
 [Description("A war.")]
@@ -47,7 +57,17 @@ public sealed record WarInfo(
     [property: Description("Its last year.")] int To,
     [property: Description("Why it was begun.")] int Reason,
     [property: Description("Cells the attacker won, less those it lost.")] int Won,
-    [property: Description("How many died of it.")] int Dead);
+    [property: Description("How many died of it.")] int Dead,
+    [property: Description("Realms beside the attacker.")] int[] With,
+    [property: Description("Realms beside the defender.")] int[] Against);
+
+/// <summary>Tribute.</summary>
+[Description("Tribute one realm paid another.")]
+public sealed record BondInfo(
+    [property: Description("Who paid.")] int Vassal,
+    [property: Description("To whom.")] int Lord,
+    [property: Description("Its first year.")] int From,
+    [property: Description("Its last year.")] int To);
 
 /// <summary>A faith.</summary>
 [Description("A faith.")]
@@ -58,6 +78,31 @@ public sealed record FaithInfo(
     [property: Description("The year it began.")] int Founded,
     [property: Description("The faith it broke away from, or -1.")] int Parent);
 
+/// <summary>A people.</summary>
+[Description("A people with a tongue of its own.")]
+public sealed record FolkInfo(
+    [property: Description("Its name.")] string Name,
+    [property: Description("The cell it began in.")] int Cell,
+    [property: Description("The year it began.")] int Founded,
+    [property: Description("The people it grew apart from, or -1.")] int Parent);
+
+/// <summary>A discovery.</summary>
+[Description("The first time anyone in the world found something out.")]
+public sealed record DiscoveryInfo(
+    [property: Description("What: 0 farming, 1 pottery, 2 weaving, 3 the plough, 4 the wheel, 5 the sail, 6 bronze, 7 writing, 8 riding, 9 the calendar, 10 iron, 11 coins, 12 the arch, 13 the water mill, 14 glass, 15 the heavy plough, 16 paper, 17 the compass, 18 the windmill, 19 the castle, 20 the clock, 21 the blast furnace.")] int What,
+    [property: Description("When.")] int Year,
+    [property: Description("In which cell.")] int Cell,
+    [property: Description("In which realm, or -1.")] int Realm);
+
+/// <summary>A great work.</summary>
+[Description("A great work a ruler had built.")]
+public sealed record MonumentInfo(
+    [property: Description("What: 0 standing stones, 1 a grave mound, 2 a temple, 3 walls, 4 a canal, 5 a road, 6 a harbour, 7 a library.")] int What,
+    [property: Description("When.")] int Year,
+    [property: Description("Its cell.")] int Cell,
+    [property: Description("The realm.")] int Realm,
+    [property: Description("Which of its rulers.")] int Ruler);
+
 /// <summary>A mine.</summary>
 [Description("A mine.")]
 public sealed record MineInfo(
@@ -67,10 +112,10 @@ public sealed record MineInfo(
     [property: Description("Its last year.")] int Closed,
     [property: Description("What it yielded in all, tonnes.")] int Tonnes);
 
-/// <summary>A plague or an eruption.</summary>
-[Description("A plague, or an eruption.")]
+/// <summary>A disaster.</summary>
+[Description("A disaster.")]
 public sealed record DisasterInfo(
     [property: Description("When.")] int Year,
     [property: Description("The cell it began in.")] int Cell,
-    [property: Description("The volcano that erupted, or -1.")] int Volcano,
+    [property: Description("What it was: 0 plague, 1 eruption, 2 famine, 3 earthquake, 4 flood, 5 a seat sacked in war.")] int Blow,
     [property: Description("How many died.")] int Dead);

@@ -25,6 +25,12 @@ public enum Reason : byte
     Conquest,
     /// <summary>A poor ruler.</summary>
     Misrule,
+    /// <summary>More than one claimed the throne.</summary>
+    Throne,
+    /// <summary>They were another people, with a tongue of their own.</summary>
+    Tongue,
+    /// <summary>They paid tribute, and would no longer.</summary>
+    Freedom,
 }
 
 /// <summary>What a realm came to.</summary>
@@ -36,6 +42,49 @@ public enum Fate : byte
     Conquered,
     /// <summary>It fell apart, and no one ruled there for a while.</summary>
     Collapsed,
+    /// <summary>Its last ruler left it to the ruler of another, by marriage or as its lord.</summary>
+    Joined,
+}
+
+/// <summary>Who holds power in a realm, once its people build strongholds; before that all have chiefs.</summary>
+public enum Order : byte
+{
+    /// <summary>A ruler and their house.</summary>
+    Crown,
+    /// <summary>A city that chooses its first citizen.</summary>
+    Republic,
+    /// <summary>Its priests.</summary>
+    Temple,
+}
+
+/// <summary>What a ruler was to the one before.</summary>
+public enum Kin : byte
+{
+    /// <summary>None: the first, or one who took the throne. Their house begins with them.</summary>
+    None,
+    /// <summary>A son or daughter.</summary>
+    Child,
+    /// <summary>A brother or sister.</summary>
+    Sibling,
+    /// <summary>A cousin, nephew or niece.</summary>
+    Cousin,
+    /// <summary>None, but chosen.</summary>
+    Chosen,
+}
+
+/// <summary>How a ruler's time ended.</summary>
+public enum Death : byte
+{
+    /// <summary>In bed.</summary>
+    Natural,
+    /// <summary>In battle.</summary>
+    Battle,
+    /// <summary>By murder.</summary>
+    Murder,
+    /// <summary>Not by death: they were overthrown.</summary>
+    Overthrown,
+    /// <summary>Not at all: their realm ended, or history did.</summary>
+    None,
 }
 
 /// <summary>What a realm is remembered for.</summary>
@@ -111,18 +160,25 @@ public enum Reveres : byte
 /// <summary>One who ruled a realm.</summary>
 /// <param name="Name">Their name, with a number if others there bore it before.</param>
 /// <param name="From">The year they came to rule.</param>
+/// <param name="Born">The year they were born.</param>
+/// <param name="Kin">What they were to the one before.</param>
 /// <param name="Gift">What they were best at.</param>
 /// <param name="Faith">Their faith, or -1.</param>
 /// <param name="Rose">Why the one before was overthrown, if so.</param>
-public sealed record Ruler(string Name, int From, Gift Gift, int Faith, Reason Rose);
+public sealed record Ruler(string Name, int From, int Born, Kin Kin, Gift Gift, int Faith, Reason Rose)
+{
+    /// <summary>How their time ended.</summary>
+    public Death Death { get; internal set; } = Death.None;
+}
 
 /// <summary>A people that has come to rule itself.</summary>
 /// <param name="Name">Its name.</param>
 /// <param name="Seat">The map cell it began in.</param>
+/// <param name="Folk">The people who founded it.</param>
 /// <param name="Founded">The year it began.</param>
 /// <param name="Parent">The realm it broke away from, or -1.</param>
 /// <param name="Reason">Why it broke away.</param>
-public sealed record Realm(string Name, int Seat, int Founded, int Parent, Reason Reason)
+public sealed record Realm(string Name, int Seat, int Folk, int Founded, int Parent, Reason Reason)
 {
     /// <summary>The year it ended, or <see cref="History.Years"/>.</summary>
     public int Ended { get; internal set; } = History.Years;
@@ -130,11 +186,14 @@ public sealed record Realm(string Name, int Seat, int Founded, int Parent, Reaso
     /// <summary>How it ended.</summary>
     public Fate Fate { get; internal set; }
 
-    /// <summary>The realm that conquered it, or -1.</summary>
+    /// <summary>The realm that conquered or inherited it, or -1.</summary>
     public int By { get; internal set; } = -1;
 
     /// <summary>Why it fell apart.</summary>
     public Reason Why { get; internal set; }
+
+    /// <summary>Who holds power in it.</summary>
+    public Order Order { get; internal set; }
 
     /// <summary>What it is known for.</summary>
     public Renown Renown { get; internal set; }
@@ -152,6 +211,15 @@ public sealed record Realm(string Name, int Seat, int Founded, int Parent, Reaso
 /// <param name="Reason">Why.</param>
 public sealed record War(int Attacker, int Defender, int From, Reason Reason)
 {
+    /// <summary>Realms that fought beside the attacker.</summary>
+    public IReadOnlyList<int> With => Friends;
+
+    /// <summary>Realms that fought beside the defender.</summary>
+    public IReadOnlyList<int> Against => Foes;
+
+    internal List<int> Friends { get; } = [];
+    internal List<int> Foes { get; } = [];
+
     /// <summary>Its last year.</summary>
     public int To { get; internal set; } = History.Years;
 
@@ -178,32 +246,137 @@ public sealed record Faith(string Name, Reveres Reveres, int Cell, int Founded, 
 /// <param name="Tonnes">What it yielded in all.</param>
 public sealed record Mine(int Cell, Metal Metal, int Opened, int Closed, int Tonnes);
 
-/// <summary>A plague, or if it began at a <paramref name="Volcano"/>, an eruption.</summary>
+/// <summary>What struck.</summary>
+public enum Blow : byte
+{
+    /// <summary>A plague.</summary>
+    Plague,
+    /// <summary>A volcano erupted.</summary>
+    Eruption,
+    /// <summary>Harvests failed a whole realm.</summary>
+    Famine,
+    /// <summary>The ground shook.</summary>
+    Earthquake,
+    /// <summary>A river rose.</summary>
+    Flood,
+    /// <summary>A realm's seat was stormed and burnt.</summary>
+    Sack,
+}
+
+/// <summary>A disaster that killed many.</summary>
 /// <param name="Year">When.</param>
 /// <param name="Cell">Where it began.</param>
-/// <param name="Volcano">The volcano's place in the world's list, or -1.</param>
+/// <param name="Blow">What it was.</param>
 /// <param name="Dead">How many died.</param>
-public sealed record Disaster(int Year, int Cell, int Volcano, int Dead);
+public sealed record Disaster(int Year, int Cell, Blow Blow, int Dead);
 
-/// <summary>From <paramref name="Year"/> on, map cell <paramref name="Cell"/> belongs to <paramref name="To"/> (-1: to none): a realm, or a faith.</summary>
+/// <summary>A people with a tongue of its own.</summary>
+/// <param name="Name">What it calls itself.</param>
+/// <param name="Cell">Where it began.</param>
+/// <param name="Founded">When.</param>
+/// <param name="Parent">The people it grew apart from, or -1.</param>
+public sealed record Folk(string Name, int Cell, int Founded, int Parent);
+
+/// <summary>Tribute that realm <paramref name="Vassal"/> paid to realm <paramref name="Lord"/> from the year <paramref name="From"/>.</summary>
+public sealed record Bond(int Vassal, int Lord, int From)
+{
+    /// <summary>The year it ended.</summary>
+    public int To { get; internal set; } = History.Years;
+}
+
+/// <summary>What people found out, in the order they mostly do.</summary>
+public enum Invention : byte
+{
+    /// <summary>Sowing and reaping.</summary>
+    Farming,
+    /// <summary>Fired pots.</summary>
+    Pottery,
+    /// <summary>The loom.</summary>
+    Weaving,
+    /// <summary>The ox-drawn plough.</summary>
+    Plough,
+    /// <summary>The wheel.</summary>
+    Wheel,
+    /// <summary>The sail.</summary>
+    Sail,
+    /// <summary>Bronze.</summary>
+    Bronze,
+    /// <summary>Writing.</summary>
+    Writing,
+    /// <summary>Riding horses.</summary>
+    Riding,
+    /// <summary>A calendar.</summary>
+    Calendar,
+    /// <summary>Iron from ore.</summary>
+    Iron,
+    /// <summary>Coins.</summary>
+    Coins,
+    /// <summary>The arch.</summary>
+    Arch,
+    /// <summary>The water mill.</summary>
+    WaterMill,
+    /// <summary>Glass blowing.</summary>
+    Glass,
+    /// <summary>The heavy plough.</summary>
+    HeavyPlough,
+    /// <summary>Paper.</summary>
+    Paper,
+    /// <summary>The compass.</summary>
+    Compass,
+    /// <summary>The windmill.</summary>
+    Windmill,
+    /// <summary>Stone castles.</summary>
+    Castle,
+    /// <summary>The mechanical clock.</summary>
+    Clock,
+    /// <summary>The blast furnace.</summary>
+    BlastFurnace,
+}
+
+/// <summary>The first time anyone in the world found something out.</summary>
+/// <param name="What">What.</param>
+/// <param name="Year">When.</param>
+/// <param name="Cell">Where.</param>
+/// <param name="Realm">In which realm, or -1.</param>
+public sealed record Discovery(Invention What, int Year, int Cell, int Realm);
+
+/// <summary>What a ruler had built.</summary>
+public enum Work : byte
+{
+    /// <summary>A ring of standing stones.</summary>
+    Stones,
+    /// <summary>A mound over a ruler's grave.</summary>
+    Mound,
+    /// <summary>A temple.</summary>
+    Temple,
+    /// <summary>Walls around the seat.</summary>
+    Walls,
+    /// <summary>Canals that water the fields.</summary>
+    Canal,
+    /// <summary>A paved road through the realm.</summary>
+    Road,
+    /// <summary>A harbour with a light.</summary>
+    Harbour,
+    /// <summary>A library.</summary>
+    Library,
+}
+
+/// <summary>A great work.</summary>
+/// <param name="What">What it is.</param>
+/// <param name="Year">When it was finished.</param>
+/// <param name="Cell">Where it stands.</param>
+/// <param name="Realm">Whose ruler had it built.</param>
+/// <param name="Ruler">Which of its rulers.</param>
+public sealed record Monument(Work What, int Year, int Cell, int Realm, int Ruler);
+
+/// <summary>From <paramref name="Year"/> on, map cell <paramref name="Cell"/> belongs to <paramref name="To"/> (-1: to none): a realm, a faith or a people.</summary>
 public readonly record struct Change(int Cell, int Year, int To);
 
 /// <summary>
 /// All that happened in a world (D-066), from the first wanderers to the last year. It is decided once, by decades, and the map
 /// then shows any year of it. Fields per map cell are kept every <see cref="Frame"/> years, the first in year 0.
 /// </summary>
-/// <param name="People">How many live in each cell: 1.25 times the square root of their number.</param>
-/// <param name="Craft">How far each cell's people have come: 25 times the ages behind them (0 wanderers, 1 farmers, 2 villages, 3
-/// strongholds, 4 kingdoms, 5 the high age).</param>
-/// <param name="Trees">Full-grown trees in each cell: 0.05 times the square root of their number.</param>
-/// <param name="Rules">Every change of ruler, by cell and then by year.</param>
-/// <param name="Beliefs">Every change of faith, by cell and then by year.</param>
-/// <param name="Realms">The realms, in order of their founding.</param>
-/// <param name="Wars">The wars, in order.</param>
-/// <param name="Faiths">The faiths, in order.</param>
-/// <param name="Mines">The mines, in the order they closed.</param>
-/// <param name="Disasters">Plagues and eruptions, in order.</param>
-public sealed record History(IReadOnlyList<byte[]> People, IReadOnlyList<byte[]> Craft, IReadOnlyList<byte[]> Trees, IReadOnlyList<Change> Rules, IReadOnlyList<Change> Beliefs, IReadOnlyList<Realm> Realms, IReadOnlyList<War> Wars, IReadOnlyList<Faith> Faiths, IReadOnlyList<Mine> Mines, IReadOnlyList<Disaster> Disasters)
+public sealed class History
 {
     /// <summary>The last year.</summary>
     public const int Years = 10_000;
@@ -216,4 +389,55 @@ public sealed record History(IReadOnlyList<byte[]> People, IReadOnlyList<byte[]>
 
     /// <summary>The last age: the most a people's craft can be.</summary>
     public const int HighAge = 5;
+
+    /// <summary>How many live in each cell, by frame: 0.8 times the square root of their number.</summary>
+    public required IReadOnlyList<byte[]> People { get; init; }
+
+    /// <summary>
+    /// How far each cell's people have come, by frame: 25 times the ages behind them (0 wanderers, 1 farmers, 2 villages, 3
+    /// strongholds, 4 kingdoms, 5 the high age).
+    /// </summary>
+    public required IReadOnlyList<byte[]> Craft { get; init; }
+
+    /// <summary>Full-grown trees in each cell, by frame: 0.05 times the square root of their number.</summary>
+    public required IReadOnlyList<byte[]> Trees { get; init; }
+
+    /// <summary>How much warmer than usual it was, by frame, °C.</summary>
+    public required IReadOnlyList<double> Warmth { get; init; }
+
+    /// <summary>Every change of ruler, by cell and then by year.</summary>
+    public required IReadOnlyList<Change> Rules { get; init; }
+
+    /// <summary>Every change of faith, by cell and then by year.</summary>
+    public required IReadOnlyList<Change> Beliefs { get; init; }
+
+    /// <summary>Every change of tongue, by cell and then by year.</summary>
+    public required IReadOnlyList<Change> Tongues { get; init; }
+
+    /// <summary>The realms, in order of their founding.</summary>
+    public required IReadOnlyList<Realm> Realms { get; init; }
+
+    /// <summary>The wars, in order.</summary>
+    public required IReadOnlyList<War> Wars { get; init; }
+
+    /// <summary>Who paid tribute to whom, in order.</summary>
+    public required IReadOnlyList<Bond> Bonds { get; init; }
+
+    /// <summary>The faiths, in order.</summary>
+    public required IReadOnlyList<Faith> Faiths { get; init; }
+
+    /// <summary>The peoples, in order.</summary>
+    public required IReadOnlyList<Folk> Folks { get; init; }
+
+    /// <summary>What was found out, in order.</summary>
+    public required IReadOnlyList<Discovery> Discoveries { get; init; }
+
+    /// <summary>The great works, in order.</summary>
+    public required IReadOnlyList<Monument> Monuments { get; init; }
+
+    /// <summary>The mines, in the order they closed.</summary>
+    public required IReadOnlyList<Mine> Mines { get; init; }
+
+    /// <summary>The disasters, in order.</summary>
+    public required IReadOnlyList<Disaster> Disasters { get; init; }
 }

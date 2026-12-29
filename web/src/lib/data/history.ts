@@ -3,9 +3,10 @@ import type { CellMesh, HistoryDocument, RealmInfo, WarInfo } from './contract.t
 /** The world in one year: arrays by cell. */
 export interface Moment {
 	year: number;
-	/** Whose land it is and what its people believe, or -1. */
+	/** Whose land it is, what its people believe and which people they are, or -1. */
 	realm: Int16Array;
 	faith: Int16Array;
+	folk: Int16Array;
 	people: Float32Array;
 	/** The ages behind its people: 0 wanderers ... 5 the high age. */
 	craft: Float32Array;
@@ -41,6 +42,7 @@ export class History {
 	private readonly fields: Uint8Array[];
 	private readonly realms: Ledger;
 	private readonly faiths: Ledger;
+	private readonly folks: Ledger;
 
 	constructor(
 		file: ArrayBuffer,
@@ -70,7 +72,7 @@ export class History {
 			const all = from[cells];
 			return { from, year: numbers(all), to: Int16Array.from(numbers(all), (n) => n - 1) };
 		};
-		[this.realms, this.faiths] = [ledger(), ledger()];
+		[this.realms, this.faiths, this.folks] = [ledger(), ledger(), ledger()];
 		for (let frame = 0; frame < this.frames; frame++)
 			for (let c = 0; c < cells; c++)
 				while (this.fields[1][c * this.frames + frame] >= 25 * this.ages.length)
@@ -97,7 +99,8 @@ export class History {
 			year,
 			realm: owner(this.realms),
 			faith: owner(this.faiths),
-			people: field(0, (b) => (b / 1.25) ** 2),
+			folk: owner(this.folks),
+			people: field(0, (b) => (b / 0.8) ** 2),
 			craft: field(1, (b) => b / 25),
 			trees: field(2, (b) => (b * 20) ** 2)
 		};
@@ -109,7 +112,7 @@ export class History {
 			(w) =>
 				w.from <= year &&
 				w.to >= year &&
-				(realm === undefined || w.attacker === realm || w.defender === realm)
+				(realm === undefined || [w.attacker, w.defender, ...w.with, ...w.against].includes(realm))
 		);
 	}
 }
@@ -136,7 +139,10 @@ export const REASONS = [
 	'hunger',
 	'the distance to its seat',
 	'its memory of conquest',
-	'misrule'
+	'misrule',
+	'a disputed throne',
+	'their own tongue',
+	'freedom from tribute'
 ];
 export const RENOWN = [
 	'its grain',
@@ -176,6 +182,34 @@ export const HERDS: Record<number, string> = {
 	12: 'geese and cattle'
 };
 
+/** What rulers build. */
+export const WORKS = [
+	'a ring of standing stones',
+	'a mound over a grave',
+	'a great temple',
+	'walls round its seat',
+	'canals for the fields',
+	'a paved road',
+	'a harbour with a light',
+	'a library'
+];
+
+/** What the fields grow, where a year is `celsius` warm on average and brings `rain` mm. */
+export const crops = (celsius: number, rain: number): string =>
+	celsius < 5
+		? 'barley and rye'
+		: celsius < 10
+			? 'rye, oats and cabbage'
+			: celsius < 15
+				? 'wheat, barley and beans'
+				: celsius < 21
+					? rain < 700
+						? 'wheat, olives and vines'
+						: 'wheat, millet and fruit'
+					: rain < 700
+						? 'millet and dates'
+						: 'rice and yams';
+
 /** Hands out of a hundred not in the fields, once a people has villages: more as each farmer feeds more. */
 const SPARED = [0, 2, 8, 14, 20, 25];
 
@@ -211,56 +245,6 @@ export const woodUse = (celsius: number, craft: number): number =>
 	1 +
 	2 * Math.min(1, Math.max(0, (12 - celsius) / 14)) +
 	[0.02, 0.1, 0.3, 0.45, 0.6, 0.7][Math.min(5, Math.floor(craft))];
-
-/** The most telling thing going on in `year`, in a sentence, or ''. */
-export function news({ doc, ages }: History, year: number): string {
-	const name = (realm: number) => doc.realms[realm].name;
-	const recent = (when: number, years: number) => when <= year && when > year - years;
-	const age = ages.findLastIndex((from) => recent(from, 60));
-	if (age > 0) return `The first ${AGES[age].people.toLowerCase()} appear`;
-	const found: [number, string][] = [
-		...doc.disasters
-			.filter((d) => recent(d.year, 20))
-			.map((d): [number, string] => [
-				d.dead,
-				`${d.volcano < 0 ? 'Plague' : 'A volcano erupts'}: ${count(d.dead)} dead`
-			]),
-		...doc.wars
-			.filter((w) => w.from <= year && w.to >= year)
-			.map((w): [number, string] => [
-				3 * w.dead,
-				`${rulerOf(doc.realms[w.attacker], w.from).name} of ${name(w.attacker)} attacks ${name(w.defender)} for ${REASONS[w.reason]}`
-			]),
-		...doc.realms.flatMap((r): [number, string][] => [
-			...(r.parent >= 0 && recent(r.founded, 30)
-				? [
-						[3000, `${r.name} breaks away from ${name(r.parent)} over ${REASONS[r.reason]}`] as [
-							number,
-							string
-						]
-					]
-				: []),
-			...(r.fate === 2 && recent(r.ended, 30)
-				? [
-						[200 * r.rulers.length, `${r.name} falls apart over ${REASONS[r.why]}`] as [
-							number,
-							string
-						]
-					]
-				: []),
-			...(r.fate === 1 && recent(r.ended, 20)
-				? [[200 * r.rulers.length, `${name(r.by)} conquers ${r.name}`] as [number, string]]
-				: [])
-		]),
-		...doc.faiths
-			.filter((f) => recent(f.founded, 60))
-			.map((f): [number, string] => [
-				2500,
-				`The faith of ${f.name}, of ${REVERES[f.reveres]}, begins`
-			])
-	];
-	return found.reduce((best, one) => (one[0] > best[0] ? one : best), [0, ''])[1];
-}
 
 /** A number as people say it: 3 figures at most. */
 export function count(n: number): string {

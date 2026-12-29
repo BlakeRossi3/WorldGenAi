@@ -166,14 +166,16 @@ Look:
 Phase 1, the slider:
 - [ ] TIME-001 Time it on the phone — AC: Blake's phone says how smooth playing is (`?fps`), and how long one tile's repaint takes; the plan's section 4 confirmed or changed.
 - [x] TIME-002 Deep history — `Chronicler.Sim` plays 10,000 years by decades: people, craft, trees, mines, realms, rulers, wars, faiths, each with its reason.
-- [x] TIME-004 The history file — `/api/worlds/{seed}/history`, 210 to 520 KB.
+- [x] TIME-004 The history file — `/api/worlds/{seed}/history`, 450 to 870 KB since engine 0.52.
 - [x] TIME-005 The slider — ages, year, play, year in the address; realms, borders, camp fires and towns on the whole map; a card for the place you tap.
 - [ ] TIME-007 `batch` reports histories — ages, realms, reasons and pictures by year over 500 worlds, for tuning; no gates (D-067).
 
 Later phases, one item each until their turn comes:
+- [x] TIME-008 A past closer to ours — tired and salted soil, herders, cold centuries, granaries, heirs, marriages, tribute, allies, peoples with tongues, discoveries, great works; and a chronicle that takes you
+  there. [SIMULATION](SIMULATION.md): 77 of 120 items in.
 - [ ] TIME-010 Places live — ranks for houses, fields, roads and trees. AC: PLAN-time phase 2.
 - [ ] TIME-020 Homes through the ages. AC: phase 3.
-- [ ] TIME-030 War and ruin, and a list of events that takes you there. AC: phase 4.
+- [ ] TIME-030 War and ruin. AC: phase 4.
 - [ ] TIME-040 The land changes: eruptions (with SIM-VOLCANO), dammed lakes, deltas. AC: phase 5.
 - [ ] TIME-050 The look of time. TIME-060 Named people in the last ~500 years. Phases 6 and 7.
 

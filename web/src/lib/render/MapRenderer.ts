@@ -278,6 +278,11 @@ export class MapRenderer {
 		if (this.uniforms) this.uniforms.uHistory.value = 1;
 	}
 
+	/** Flies to map point (x, y), close enough to see the country around it. */
+	visit(x: number, y: number): void {
+		this.controls?.flyTo({ x, y, mpp: 500 });
+	}
+
 	/** The cell under screen point (x, y), or -1 off the map. */
 	cellAt(x: number, y: number): number {
 		const at = this.camera?.unproject(x, y);

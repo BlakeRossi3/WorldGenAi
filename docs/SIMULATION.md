@@ -50,8 +50,16 @@ When wood runs short, people cart it from the cell next door, up to a tenth of w
 people, and the realm has a reason to go to war for timber.
 
 ### Food
-Farmers fed by a km² of the best land: 1.5, 5, 12, 25 and 45 in the high age. Soil, slope, warmth, rain and rivers lower that. Wanderers live on game and
+Farmers fed by a km² of the best fresh land: 2, 6, 14, 28 and 50 in the high age. Herders on good grass: 0.3, 1, 1.3, 1.6 and 1.8. Soil, slope, warmth, rain and rivers lower that. Wanderers live on game and
 fish: up to about 0.2 a km², as real foragers do. Weather swings harvests by up to 45% over some 500 km and a few decades. Hunger is what is missing after that.
+
+- **Tired soil**: where all of it is worked, the first farmers' soil falls to half, that of the high age, with fallow and dung, to 90%. It rests when people leave. So early
+  farmers grow fast, then shrink, as Europe's first ones seem to have done (30 to 60% down in many regions, though how many is disputed).
+- **Salt**: fields watered from a river in a dry land lose half their yield in 600 years, and up to 65% in the end. Southern Mesopotamia's fell from about 2,540 to 900 litres a hectare between 2400 and 1700 BC,
+  if the old accounts are read rightly.
+- **Cold centuries**: up to about 1 °C either way. A degree costs 5% of the grain where summers are cool, more where they are cold.
+- **Granaries**: from strongholds on, a wise ruler's stores make up to half of a bad harvest good.
+- **Capitals** live on the rest of the realm: about 5,000 people for one of 100,000, 24,000 for one of a million (*ours*).
 
 ### Who does what
 Of 100 people who farm (shown when you tap a place; *ours*, from the rule that more can leave the fields as each farmer feeds more):
@@ -72,27 +80,45 @@ copper of their own or by trade, people come to strongholds at under half the sp
 What a realm brings to a battle: its loyal people, thinned out the more land it holds, times craft, iron and its ruler's gift for war, less with distance from its seat.
 Hills and mountains help the defender. A battle is won with 1.2 times the other's strength, give or take luck.
 
+On grass every man rides, so herders fight like up to 2.5 times as many (*ours*; the Mongols fielded some 100,000 of perhaps a million people).
+
+### Rulers
+Each year a ruler has a 1% chance of being murdered and 2.5% of dying of a fever or a fall; else they die at 24 to 84, mostly around 54. More die at the head of their army. That
+gives reigns of 15.3 years and 16% murdered. Europe's kings from 600 to 1800 ruled 14.5 years, and about 15% were murdered.
+
+A child follows if there is a grown one, else a brother or sister, else a cousin. The further off, or the younger, the more often others claim the throne. For 20 years then the realm
+fights with 70% of its strength, its regions are readier to leave, and neighbours may come for the crown. Where no one is left, a ruler who married into the house can inherit the realm.
+
+### Alliances and tribute
+When one realm attacks another, the other's lord and those who pay it tribute must help. So may neighbours of the attacker who are weaker than it, above all if it has conquered much.
+Those the victim once robbed may join the attack. Houses joined by marriage go to war half as often. After a war there is peace for 20 years. A realm beaten by one much stronger may
+pay tribute instead of being swallowed. It stops when it is strong enough, fights for that, or in time becomes part of its lord's realm.
+
 ### Why a region leaves
-Each region adds up what it holds against its ruler: hunger, no wood, distance from the seat, another faith (worse under a pious ruler), the memory of
-conquest, and misrule. It rises when that stays high for decades, and wins only if it is stronger than what the seat can send. Otherwise it is
+Each region adds up what it holds against its ruler: hunger, no wood, distance from the seat, another faith (worse under a pious ruler), another tongue, the memory of
+conquest, a disputed throne, and misrule. It rises when that stays high for decades, and wins only if it is stronger than what the seat can send. Otherwise it is
 put down. If the seat rises too, the ruler falls, or over hunger the whole realm.
 
 ## 2. What comes out
-24 worlds, engine 0.51.0, nothing re-rolled. Median, with lowest and highest:
+24 worlds, engine 0.52.0, nothing re-rolled. Median, with lowest and highest:
 
 | | |
 |---|---|
-| First farmers; villages | year 3,100; 5,000 |
-| First strongholds; kingdoms; high age | year 7,000; 7,900; 8,900 (some worlds never) |
-| Realms that ever were; still there in the end | 531 (219 to 795); 55 (18 to 95) |
-| **Realms that reach the high age and last** | **4 (0 to 13), under 1% of all; none in 8 of the 24 worlds** |
-| Conquered; fell apart | 405; 60 |
-| The largest realm ever, share of the land | 19% (6 to 47%) |
-| Life of a realm | 287 years |
-| People in the last year | 8.9 million (1.4 to 24.9) |
-| Trees left | 79% (59 to 94%) |
-| Why regions left | hunger 41%, distance 28%, misrule 26%, faith 5% |
-| Why wars began | land 72%, faith 10%, glory 7%, timber 4%, metal 4%, revenge 3% |
+| First strongholds; kingdoms; high age | year 7,400; 8,300; 8,400 (some worlds never) |
+| Realms that ever were; still there in the end | 826 (280 to 1,717); 31 (7 to 85) |
+| **Realms that reach the high age and last** | **2 (0 to 24), under 1% of all; none in 7 of the 24 worlds** |
+| Conquered; inherited or merged; fell apart | 506; 110; 218 |
+| The largest realm ever, share of the land | 32% (6 to 52%) |
+| Life of a realm | 180 years |
+| Reigns; rulers murdered | 15.3 years; 16% |
+| Wars; with allies | 1,301; 32% |
+| Peoples with a tongue of their own, ever; in the end | 54; 16 |
+| Famines; cities sacked; plagues | 65; 140; 18 |
+| The largest capital and its country | 45,000 people (2,800 to 96,000) |
+| People in the last year | 8.2 million (0.8 to 27.8) |
+| Trees left | 77% (51 to 96%) |
+| Why regions left | hunger 26%, misrule 26%, a disputed throne 25%, distance 17%, faith 6% |
+| Why wars began | land 51%, a disputed throne 24%, timber 11%, faith 7%, glory 3%, revenge 2%, metal 2%, freedom 1% |
 
 ## 3. The list
 Blake's list had about 14 things. **In** means simulated and shown today, on the whole map. The rest name the phase of PLAN-time they belong to.
@@ -107,9 +133,9 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 7. People you can see walking: to the fields at dawn, home at dusk. Phase 6
 8. Carts and pack animals on the roads. Phase 6
 9. Children, elders, how long people live. Phase 7
-10. Refugees who leave a war or a famine, and where they go. Phase 4
-11. Towns drawing people in from the villages. Phase 2
-12. Languages that drift apart as peoples do. Phase 7
+10. Refugees who flee a lost battle to their own side. **In**
+11. Capitals that draw people in from the villages, and shrink when the realm does. **In**
+12. Languages that drift apart as peoples do, with names of their own. **In**
 
 **Trees and wood**
 
@@ -122,7 +148,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 19. Woodcutters, log piles, charcoal burners' smoke. Phase 6
 20. Coppiced woods near villages, tall timber kept for ships and halls. Phase 2
 21. Woods kept by a lord or a faith, which no one may fell. Phase 7
-22. Forest fires in dry summers. Phase 5
+22. Forest fires in dry summers. **In**
 23. Bare slopes that wash away, and silt that fills the river mouth. Phase 5
 
 **Food**
@@ -132,13 +158,13 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 26. Herds that fit the land: reindeer, goats, horses, pigs, camels. **In** (as words)
 27. Wild animals you can see, fewer where they are hunted. Phase 6
 28. Flocks and herds on the pastures. Phase 6
-29. Crops by climate: wheat, barley, rye, millet, rice. Phase 3
+29. Crops by climate: wheat, barley, rye, millet, rice. **In** as words; drawn in phase 3
 30. Vines, olives, orchards. Phase 3
 31. Ploughs, then heavy ploughs, watermills and windmills. Phase 3
 32. Fishing boats and drying racks. Phase 6
-33. Granaries that carry a realm over a bad year. Phase 4
-34. Ditches that water dry land, and salt that ruins it. Phase 5
-35. Tired soil, fallow years, manure. Phase 4
+33. Granaries that carry a realm over bad years. **In**
+34. Rivers that water dry land, and salt that ruins it. **In**
+35. Tired soil, fallow years, manure. **In**
 
 **Metal, stone and salt**
 
@@ -161,10 +187,10 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 49. Homes of each age: caves, huts, longhouses, halls, houses, castles. **In** as words; drawn in phase 3
 50. A house that takes its trees from the wood beside it. Phase 2
 51. Towns that grow outwards, and shrink. Phase 2
-52. Great works a realm is known for: walls, temples, bridges, canals. Phase 3
+52. Great works a realm is known for: walls, temples, roads, canals, harbours, libraries. **In**; drawn in phase 3
 53. Clothes, pots and patterns of each people. Phase 7
 54. Writing, and what is only known once someone writes it down. Phase 7
-55. Discoveries with a name and a place. Phase 7
+55. Discoveries with a year and a place, from the plough to the blast furnace. **In**
 
 **Realms and rulers**
 
@@ -177,10 +203,10 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 62. Realms that starve and fall apart. **In**
 63. Unrest from distance, hunger, faith, conquest and misrule. **In**
 64. What each realm is known for. **In**
-65. Heirs, disputed successions, marriages. Phase 7
+65. Heirs, houses, disputed thrones, marriages that join realms. **In**
 66. Laws and taxes: how much a ruler takes, and what it costs them. Phase 7
-67. Councils, tribes, kings, city republics: ways to rule. Phase 7
-68. Vassals who rule for another. Phase 7
+67. Chiefs, kings, city republics, temple states. **In**
+68. Realms that pay tribute to another. **In**
 69. Capitals that move. **In** only when the seat falls
 70. Banners and coats of arms. Phase 7
 
@@ -190,11 +216,11 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 72. Land, timber, metal, faith, glory, revenge. **In**
 73. Land won and lost, and how many died. **In**
 74. Mountains that protect. **In**
-75. Alliances, and rivals who gang up on the strongest. Phase 4
+75. Alliances, and neighbours who gang up on the strongest. **In**
 76. Armies you can see marching. Phase 6
-77. Sieges, burnt towns, ruins. Phase 4
-78. Forts and walls where danger comes from. Phase 4
-79. Truces, tribute, borders drawn by treaty. Phase 4
+77. Capitals stormed and burnt. **In**; ruins in phase 4
+78. Walls round a capital. **In**; forts in phase 4
+79. Truces and tribute. **In**
 80. Pirates and raiders from beyond the border. Phase 4
 81. Battlefields that keep their name. Phase 4
 
@@ -206,7 +232,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 85. Faith as a reason for war and for leaving. **In**
 86. Shrines, temples, places of pilgrimage. Phase 3
 87. Feasts by season. Phase 6
-88. Burial mounds and graveyards. Phase 3
+88. Burial mounds. **In** as words; drawn in phase 3
 89. Legends that grow out of real events. Phase 7
 90. Chronicles that tell it from their own side. Phase 7
 
@@ -224,10 +250,10 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 97. Eruptions that kill near a volcano. **In** as numbers; lava and ash in phase 5
 98. Lava that cools, and turns to the best soil. Phase 5
 99. Rivers dammed into lakes. Phase 5
-100. Floods, and towns that move uphill. Phase 5
+100. Floods that kill, and leave good silt. **In**
 101. Droughts that last a lifetime. **In** through harvests
-102. Colder and warmer centuries. Phase 5
-103. Earthquakes. Phase 5
+102. Colder and warmer centuries. **In**
+103. Earthquakes. **In**
 104. Harbours that silt up. Phase 5
 
 **Watching it**
@@ -235,11 +261,29 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 105. A slider over all 10,000 years, and a play button. **In**
 106. Tap a place: who rules, since when, at war with whom and why. **In**
 107. One line on what matters most right now. **In**
-108. A list of events that takes you to the place and the year. Phase 4
-109. Following one people, or one town, through all its years. Phase 4
+108. A list of events that takes you to the place and the year. **In**
+109. The chronicle of one realm through all its years. **In**
 110. Family trees. Phase 7
 
+**Added 2026-12-29**
+
+111. Herders on the grass who never plough, and ride to war. **In**
+112. Steppe peoples who conquer the farmers next door. **In**
+113. Famines that empty a realm. **In**
+114. How each ruler died: in bed, in battle, by murder. **In**
+115. Children on the throne, and others who rule for them. **In**
+116. Wars for a disputed crown. **In**
+117. Regions of another tongue that never quite belong. **In**
+118. Plagues that take ship. **In**
+119. Slaves, serfs and free farmers. Phase 7
+120. Mercenaries, and what they do when no one pays. Phase 7
+
 ## 4. Sources
+- Rulers: [Eisner, "Killing kings"](https://www.cam.ac.uk/research/news/killing-kings), 1,513 monarchs in 45 European monarchies, AD 600 to 1800; [reigns](https://sites.exeter.ac.uk/exhistoria/wp-content/uploads/sites/123/2025/04/Morris_1-19.pdf).
+- First farmers' boom and bust: [Shennan and others](https://pmc.ncbi.nlm.nih.gov/articles/PMC3806351), with [the press figure](https://sciencenews.org/?p=14838) for its size.
+- Salt: [a review](https://core.ac.uk/download/18456728.pdf) of Jacobsen and Adams's figures, which others dispute. Soil without dung: [Broadbalk](https://repository.rothamsted.ac.uk/id/eprint/24705).
+- Cold: [Kelly and Ó Gráda](https://cepr.org/publications/dp7816), wheat in England. Kinship and war: [a study of Europe's royal houses](https://www.aeaweb.org/doi/10.1257/app.20180521).
+- Horse peoples: [The Mongol military](https://www.cambridge.org/core/books/abs/mongols/mongol-military/489D4E337DB4CE09D8831DF401D78A6D).
 Read as search summaries, not in full.
 
 - Firewood: [Warde's survey](https://www.repository.cam.ac.uk/handle/1810/292463) (Sweden in the 19th century, about 3 m³ solid a head a year).

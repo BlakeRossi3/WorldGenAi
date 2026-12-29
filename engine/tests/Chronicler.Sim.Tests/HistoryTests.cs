@@ -32,7 +32,7 @@ public class HistoryTests
             {
                 Assert.Equal(realm.Parent >= 0, realm.Reason != Reason.None);
                 Assert.Equal(realm.Fate != Fate.Lasts, realm.Why != Reason.None);
-                Assert.Equal(realm.Fate == Fate.Conquered, realm.By >= 0);
+                Assert.Equal(realm.Fate is Fate.Conquered or Fate.Joined, realm.By >= 0);
                 Assert.True(realm.Parent < i && realm.Founded <= realm.Ended, $"{realm}");
                 Assert.Equal(realm.Founded, realm.Rulers[0].From);
             });
@@ -44,7 +44,7 @@ public class HistoryTests
     {
         foreach (History history in Histories)
         {
-            Assert.True(history.Realms.Count(r => r.Fate == Fate.Conquered) > history.Realms.Count / 2);
+            Assert.True(history.Realms.Count(r => r.Fate is Fate.Conquered or Fate.Joined) > history.Realms.Count / 2);
             int[] lands = [.. Rulers(history).Where(r => r >= 0).GroupBy(r => r).Select(g => g.Count()).OrderDescending()];
             Assert.True(lands[0] > 100, $"the greatest realm has {lands[0]} cells");
         }
@@ -69,8 +69,35 @@ public class HistoryTests
         {
             Assert.All(history.Rules, change => Assert.InRange(change.To, -1, history.Realms.Count - 1));
             Assert.All(history.Beliefs, change => Assert.InRange(change.To, 0, history.Faiths.Count - 1));
+            Assert.All(history.Tongues, change => Assert.InRange(change.To, 0, history.Folks.Count - 1));
             int[] rulers = Rulers(history);
             Assert.All(rulers.Where(r => r >= 0), r => Assert.Equal(Fate.Lasts, history.Realms[r].Fate));
+        }
+    }
+
+    [Fact]
+    public void Rulers_live_and_die_as_real_ones_did()
+    {
+        // Europe's monarchs from 600 to 1800 ruled 14.5 years on average, and 15% were murdered (Eisner; docs/SIMULATION.md).
+        Ruler[] all = [.. Histories.SelectMany(h => h.Realms).SelectMany(r => r.Rulers)];
+        double years = Histories.SelectMany(h => h.Realms).Sum(r => r.Ended - r.Founded);
+        Assert.InRange(years / all.Length, 12, 18);
+        Assert.InRange(all.Count(r => r.Death == Death.Murder) / (double)all.Count(r => r.Death != Death.None), 0.12, 0.2);
+        Assert.All(Histories.SelectMany(h => h.Realms), realm => Assert.All(realm.Rulers.Zip(realm.Rulers.Skip(1)), pair =>
+        {
+            Assert.True(pair.First.From <= pair.Second.From && pair.Second.Born < pair.Second.From, $"{pair}");
+            Assert.True(pair.Second.Kin != Kin.Child || pair.Second.Born > pair.First.Born + 14, $"{pair}");
+        }));
+    }
+
+    [Fact]
+    public void Those_who_pay_tribute_are_the_weaker_and_do_not_pay_themselves()
+    {
+        foreach (History history in Histories)
+        {
+            Assert.All(history.Bonds, bond => Assert.True(bond.Vassal != bond.Lord && bond.From <= bond.To && bond.To <= history.Realms[bond.Vassal].Ended + History.Step, $"{bond}"));
+            Assert.All(history.Wars, war => Assert.Empty(war.With.Intersect(war.Against)));
+            Assert.Equal(history.Discoveries.Count, history.Discoveries.Select(d => d.What).Distinct().Count());
         }
     }
 

@@ -1,0 +1,221 @@
+<script lang="ts">
+	import type { WorldDocument } from '#lib/data/contract.ts';
+	import {
+		AGES,
+		count,
+		crops,
+		GIFTS,
+		HERDS,
+		HOMES,
+		METALS,
+		REASONS,
+		RENOWN,
+		REVERES,
+		rulerOf,
+		trades,
+		woodUse,
+		WORKS,
+		type History,
+		type Moment
+	} from '#lib/data/history.ts';
+	import Card from './Card.svelte';
+
+	/** Who lives in one cell at one moment, and how. */
+	let {
+		world,
+		history,
+		now,
+		cell,
+		close,
+		chronicle
+	}: {
+		world: WorldDocument;
+		history: History;
+		now: Moment;
+		cell: number;
+		close: () => void;
+		/** Shows what happened to a realm. */
+		chronicle: (realm: number) => void;
+	} = $props();
+
+	const { doc } = $derived(history);
+	const { year } = $derived(now);
+	const { mesh } = $derived(world);
+	const name = (realm: number) => doc.realms[realm].name;
+	const people = $derived(now.people[cell]);
+	const craft = $derived(now.craft[cell]);
+	const age = $derived(Math.min(5, Math.floor(craft)));
+	const id = $derived(now.realm[cell]);
+	const realm = $derived(doc.realms[id]);
+	const ruler = $derived(realm && rulerOf(realm, year));
+	const folk = $derived(doc.folks[now.folk[cell]]);
+	const faith = $derived(doc.faiths[now.faith[cell]]);
+	const [cells, subjects] = $derived.by(() => {
+		let [cells, subjects] = [0, 0];
+		if (realm)
+			now.realm.forEach((r, c) => {
+				if (r === id) [cells, subjects] = [cells + 1, subjects + now.people[c]];
+			});
+		return [cells, subjects];
+	});
+	const wars = $derived(realm ? history.wars(year, id) : []);
+	const bonds = $derived(
+		doc.bonds.filter((b) => (b.lord === id || b.vassal === id) && b.from <= year && b.to >= year)
+	);
+	const lord = $derived(bonds.find((b) => b.vassal === id));
+	const works = $derived(doc.monuments.filter((m) => m.cell === cell && m.year <= year));
+	const mines = $derived(
+		doc.mines.filter((m) => m.cell === cell && m.opened <= year && m.closed >= year)
+	);
+	const biome = $derived(mesh.biome[cell]);
+	const wood = $derived(woodUse(mesh.temperature[cell], craft));
+	const work = $derived(trades(craft, [2, 7, 8, 9].includes(biome), wood));
+
+	// What a ruler was to the one before, and the founder of their house.
+	const line = $derived.by(() => {
+		if (!ruler) return '';
+		const at = realm.rulers.indexOf(ruler);
+		if (ruler.kin === 4) return 'chosen';
+		if (!ruler.kin) return at ? 'first of a new house' : 'its first ruler';
+		const kin = ['', 'child', 'sibling', 'cousin'][ruler.kin];
+		return `${kin} of ${realm.rulers[at - 1].name}, of the house of ${realm.rulers.findLast((r, i) => i <= at && !r.kin)!.name}`;
+	});
+	const kind = $derived(
+		realm && now.craft[realm.seat] < 3
+			? 'A chiefdom'
+			: ['A kingdom', 'A city republic', 'A temple state'][realm?.order ?? 0]
+	);
+</script>
+
+<Card
+	title={realm?.name ?? (people > 0 ? AGES[age].people : 'Empty land')}
+	label="This place in {year}"
+	{close}
+>
+	{#if realm}
+		<p>
+			{kind}, founded in {realm.founded} by {realm.rulers[0].name}{#if realm.parent >= 0}, when it
+				broke away from {name(realm.parent)} over {REASONS[realm.reason]}{/if}. Known for
+			{RENOWN[realm.renown]}.
+		</p>
+		<p>
+			Ruled by <strong>{ruler.name}</strong>, {line}, {GIFTS[ruler.gift]}, aged {year - ruler.born >
+			0
+				? year - ruler.born
+				: 'under one'}, since {ruler.from}{#if ruler.rose}, who rose against {REASONS[
+					ruler.rose
+				]}{/if}.
+		</p>
+		{#if lord}<p>Pays tribute to {name(lord.lord)}.</p>{/if}
+		{#if bonds.length > (lord ? 1 : 0)}
+			<p>
+				Takes tribute from {bonds
+					.filter((b) => b.lord === id)
+					.map((b) => name(b.vassal))
+					.join(', ')}.
+			</p>
+		{/if}
+		{#each wars.slice(0, 3) as war (war)}
+			<p class="war">
+				{#if war.attacker === id}
+					At war with {name(war.defender)} since {war.from}, begun by {rulerOf(realm, war.from)
+						.name} for {REASONS[war.reason]}.
+				{:else if war.defender === id}
+					Attacked by {name(war.attacker)} since {war.from}: {rulerOf(
+						doc.realms[war.attacker],
+						war.from
+					).name} wants {war.reason === 11 ? 'its throne' : REASONS[war.reason]}.
+				{:else}
+					Fights beside {name(war.with.includes(id) ? war.attacker : war.defender)} against {name(
+						war.with.includes(id) ? war.defender : war.attacker
+					)}.
+				{/if}
+			</p>
+		{/each}
+		<button type="button" onclick={() => chronicle(id)}>Its chronicle</button>
+	{:else}
+		<p>{people > 0 ? 'No one rules here.' : 'No one lives here.'}</p>
+	{/if}
+	<dl>
+		{#if realm}
+			<dt>Realm</dt>
+			<dd>{count(subjects)} people, {count(cells * 228)} km²</dd>
+		{/if}
+		{#if people > 0}
+			<dt>Here</dt>
+			<dd>
+				{count(people)}
+				{folk?.name}
+				{realm?.seat === cell ? 'in and around its first seat' : 'in 228 km²'}
+			</dd>
+			<dt>Of 100</dt>
+			<dd>{work.map(([what, n]) => `${n} ${what}`).join(', ')}</dd>
+			{#if age}
+				<dt>Food</dt>
+				<dd>
+					{mesh.temperature[cell] > 0
+						? crops(mesh.temperature[cell], mesh.rainfall[cell])
+						: 'milk and meat'}{#if HERDS[biome]}; {HERDS[biome]}{/if}
+				</dd>
+			{/if}
+			<dt>Homes</dt>
+			<dd>
+				{HOMES[age][0]}{#if age}, about {HOMES[age][1]} trees each{/if}
+			</dd>
+			<dt>Wood</dt>
+			<dd>{count(wood * people)} trees’ worth a year</dd>
+		{/if}
+		<dt>Trees</dt>
+		<dd>
+			{#if history.first.trees[cell]}{count(now.trees[cell])} standing, {Math.round(
+					(100 * now.trees[cell]) / history.first.trees[cell]
+				)}% of the old forest{:else}hardly any grow here{/if}
+		</dd>
+		{#each mines as mine (mine)}
+			<dt>Mine</dt>
+			<dd>{METALS[mine.metal]}, since {mine.opened}</dd>
+		{/each}
+		{#each works as { what, year: built, realm, ruler } (built)}
+			<dt>Work</dt>
+			<dd>{WORKS[what]}, by {doc.realms[realm].rulers[ruler].name} in {built}</dd>
+		{/each}
+		{#if people > 0 && faith}
+			<dt>Faith</dt>
+			<dd>{faith.name}, of {REVERES[faith.reveres]}</dd>
+		{/if}
+	</dl>
+</Card>
+
+<style>
+	p {
+		margin: 0;
+	}
+	p + p {
+		margin-top: 0.35rem;
+	}
+	.war {
+		color: var(--accent);
+	}
+	button {
+		margin-top: 0.4rem;
+		padding: 0.25rem 0.6rem;
+		min-height: 2rem;
+		font: inherit;
+		color: var(--ink);
+		background: none;
+		border: 1px solid var(--ink-faded);
+		cursor: pointer;
+	}
+	dl {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 0.15rem 0.75rem;
+		margin: 0.5rem 0 0;
+	}
+	dt {
+		color: var(--ink-faded);
+	}
+	dd {
+		margin: 0;
+	}
+</style>

@@ -8,7 +8,7 @@ namespace Chronicler.Export;
 /// <summary>
 /// Writes a history as one file: the length of its <see cref="HistoryDocument"/> (32 bits, little-endian) and that document
 /// as JSON; people, craft and trees (<see cref="History"/>), each cell by cell, a byte a frame, less the frame before; then
-/// who ruled and who believed what, each as how often it changed in every cell, and the moments (in <see cref="History.Step"/>s)
+/// who ruled, who believed what and who spoke what, each as how often it changed in every cell, and the moments (in <see cref="History.Step"/>s)
 /// and new owners (plus one, 0 for none) of all changes. Of these the low bytes come first, then the high ones: that compresses best.
 /// </summary>
 public static class HistoryExporter
@@ -17,13 +17,17 @@ public static class HistoryExporter
     public static byte[] ToBytes(History history)
     {
         ArgumentNullException.ThrowIfNull(history);
-        var document = new HistoryDocument(History.Years, History.Frame, History.Step,
-            [.. history.Realms.Select(r => new RealmInfo(r.Name, r.Seat, r.Founded, r.Parent, (int)r.Reason, r.Ended, (int)r.Fate, r.By, (int)r.Why, (int)r.Renown,
-                [.. r.Rulers.Select(q => new RulerInfo(q.Name, q.From, (int)q.Gift, q.Faith, (int)q.Rose))]))],
-            [.. history.Wars.Select(w => new WarInfo(w.Attacker, w.Defender, w.From, w.To, (int)w.Reason, w.Won, w.Dead))],
+        var document = new HistoryDocument(History.Years, History.Frame, History.Step, [.. history.Warmth],
+            [.. history.Realms.Select(r => new RealmInfo(r.Name, r.Seat, r.Folk, r.Founded, r.Parent, (int)r.Reason, r.Ended, (int)r.Fate, r.By, (int)r.Why, (int)r.Order, (int)r.Renown,
+                [.. r.Rulers.Select(q => new RulerInfo(q.Name, q.From, q.Born, (int)q.Kin, (int)q.Gift, q.Faith, (int)q.Rose, (int)q.Death))]))],
+            [.. history.Wars.Select(w => new WarInfo(w.Attacker, w.Defender, w.From, w.To, (int)w.Reason, w.Won, w.Dead, [.. w.With], [.. w.Against]))],
+            [.. history.Bonds.Select(b => new BondInfo(b.Vassal, b.Lord, b.From, b.To))],
             [.. history.Faiths.Select(f => new FaithInfo(f.Name, (int)f.Reveres, f.Cell, f.Founded, f.Parent))],
+            [.. history.Folks.Select(f => new FolkInfo(f.Name, f.Cell, f.Founded, f.Parent))],
+            [.. history.Discoveries.Select(d => new DiscoveryInfo((int)d.What, d.Year, d.Cell, d.Realm))],
+            [.. history.Monuments.Select(m => new MonumentInfo((int)m.What, m.Year, m.Cell, m.Realm, m.Ruler))],
             [.. history.Mines.Select(m => new MineInfo(m.Cell, (int)m.Metal, m.Opened, m.Closed, m.Tonnes))],
-            [.. history.Disasters.Select(d => new DisasterInfo(d.Year, d.Cell, d.Volcano, d.Dead))]);
+            [.. history.Disasters.Select(d => new DisasterInfo(d.Year, d.Cell, (int)d.Blow, d.Dead))]);
         byte[] json = JsonSerializer.SerializeToUtf8Bytes(document, ContractJsonContext.Default.HistoryDocument);
 
         using var file = new MemoryStream();
@@ -44,7 +48,7 @@ public static class HistoryExporter
                 }
             }
         }
-        foreach (IReadOnlyList<Change> changes in new[] { history.Rules, history.Beliefs })
+        foreach (IReadOnlyList<Change> changes in new[] { history.Rules, history.Beliefs, history.Tongues })
         {
             int[] often = new int[cells];
             foreach (Change change in changes)

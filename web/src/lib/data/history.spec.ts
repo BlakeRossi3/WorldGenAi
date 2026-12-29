@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CellMesh, HistoryDocument } from './contract.ts';
-import { count, History, news, placeOf, trades, yearAt } from './history.ts';
+import { happenings, news, told } from './chronicle.ts';
+import { count, History, placeOf, trades, yearAt } from './history.ts';
 
 /** A world of two cells over 200 years: the second is settled, comes to farm, and is ruled from year 150. */
 const history = () => {
@@ -9,18 +10,32 @@ const history = () => {
 		years: 200,
 		frame: 100,
 		step: 10,
-		realms: [{ name: 'Ora', founded: 150, ended: 200, parent: -1, fate: 0, rulers: [ruler] }],
-		wars: [{ attacker: 0, defender: 0, from: 160, to: 170, reason: 2, won: 0, dead: 9 }],
+		realms: [
+			{ name: 'Ora', seat: 1, founded: 150, ended: 200, parent: -1, fate: 0, rulers: [ruler] }
+		],
+		wars: [
+			{
+				...{ attacker: 0, defender: 0, from: 160, to: 170, reason: 2, won: 0, dead: 900 },
+				...{ with: [], against: [] }
+			}
+		],
+		bonds: [],
 		faiths: [],
+		folks: [],
+		discoveries: [],
+		monuments: [],
 		mines: [],
 		disasters: []
 	} as unknown as HistoryDocument;
 	const json = new TextEncoder().encode(JSON.stringify(doc));
-	const people = [0, 0, 0, 10, 10, 236]; // 0 0 0, 10 20 0
+	const people = [0, 0, 0, 8, 8, 240]; // 0 0 0, 8 16 0
 	const craft = [0, 0, 0, 0, 25, 0];
 	const trees = [100, 0, 0, 100, 206, 0]; // the second: 100 50 50
 	const rules = [0, 1, 0, 0, 15, 0, 1, 0];
-	const beliefs = [0, 0, 0, 0];
+	const [beliefs, tongues] = [
+		[0, 0, 0, 0],
+		[0, 0, 0, 0]
+	];
 	const length = [...new Uint8Array(new Uint32Array([json.length]).buffer)];
 	const file = Uint8Array.from([
 		...length,
@@ -29,7 +44,8 @@ const history = () => {
 		...craft,
 		...trees,
 		...rules,
-		...beliefs
+		...beliefs,
+		...tongues
 	]);
 	return new History(file.buffer, { cellCount: 2 } as CellMesh);
 };
@@ -37,8 +53,8 @@ const history = () => {
 describe('History', () => {
 	it('tells who lived where, between frames too, and whose the land was', () => {
 		const h = history();
-		expect([...h.at(0).people]).toEqual([0, 64]);
-		expect([...h.at(100).people]).toEqual([0, 256]);
+		expect([...h.at(0).people]).toEqual([0, 100]);
+		expect([...h.at(100).people]).toEqual([0, 400]);
 		expect([...h.at(50).craft]).toEqual([0, 0.5]);
 		expect([...h.at(200).trees]).toEqual([4e6, 1e6]);
 		expect([...h.at(140).realm]).toEqual([-1, -1]);
@@ -47,7 +63,11 @@ describe('History', () => {
 	});
 
 	it('names who began a war, and why', () => {
-		expect(news(history(), 165)).toBe('Ana of Ora attacks Ora for timber');
+		const h = history();
+		const all = happenings(h, h.first);
+		expect(news(all, h.ages, 165)).toBe('Ana of Ora attacks Ora for timber');
+		expect(told(all, 0, 200, 9, 0).map((e) => e.year)).toEqual([150, 160]);
+		expect(told(all, 0, 200, 1)).toHaveLength(1);
 	});
 });
 

@@ -1,44 +1,63 @@
+using Chronicler.Core.Random;
+using Chronicler.Worldgen;
+
 namespace Chronicler.Sim;
 
-// Wars, and what no one chose: plagues and eruptions.
+// Wars, and what no one chose: plagues, eruptions, earthquakes, floods and fires.
 public sealed partial class HistoryMaker
 {
     private const int Memory = 80; // years a people remembers land it lost
+    private const int Truce = 20; // years of peace after a war
 
     private readonly List<War> _wars = [], _raging = []; // all of them; those not over yet
     private readonly List<Disaster> _disasters = [];
     private readonly Dictionary<(int Loser, int Winner), int> _losses = []; // when one last took land from the other; only looked up
+    private readonly Dictionary<(int, int), int> _peace = []; // when two last made peace, the lower number first; only looked up
 
-    private bool AtWar(int a, int b) => _raging.Exists(w => (w.Attacker == a && w.Defender == b) || (w.Attacker == b && w.Defender == a));
+    // 1 for those who fight beside the attacker, -1 beside the defender, 0 for all others.
+    private static int Side(War w, int realm) => w.Attacker == realm || w.Friends.Contains(realm) ? 1 : w.Defender == realm || w.Foes.Contains(realm) ? -1 : 0;
+
+    private bool AtWar(int a, int b) => _raging.Exists(w => Side(w, a) * Side(w, b) < 0);
 
     // What a realm can bring to bear in cell `c`: its loyal people, their arms and ruler, spread over its borders, less far from its seat.
-    private double Strength(int realm, int c)
+    private double Strength(State s, int c)
     {
-        double x = Away(c, _seats[realm]) / Reach(realm);
-        return Power(realm) / (1 + x + (0.5 * x * x));
+        double x = Away(c, s.Seat) / Reach(s);
+        return Power(s) / (1 + x + (0.5 * x * x));
     }
 
     // The larger a realm, the smaller the share of its people that can gather in one place.
     private static double Muster(double people, int cells, double craft) => people / Math.Sqrt(Math.Sqrt(Math.Max(1, cells))) * (1 + (0.4 * craft));
 
-    private double Power(int realm) => Muster(_might[realm], _sizes[realm], _craft[_seats[realm]]) * (Has(realm, Metal.Iron) ? 1.3 : 1) * (0.7 + (0.6 * _valour[realm]));
+    // On grass every man rides: herders are few but all of them fight.
+    private double Power(State s) => Muster(s.Might, s.Size, _craft[s.Seat]) * (s.Has(Metal.Iron) ? 1.3 : 1) * (0.7 + (0.6 * s.Valour)) * (_craft[s.Seat] >= 2.5 ? 1 + (1.5 * s.Horse) : 1) * (_year < s.Contested ? 0.7 : 1);
 
     private void Fight()
     {
-        int count = _neighbours.Length; // those founded this decade wait for the next
-        bool[] fighting = new bool[_realms.Count];
-        for (int realm = 0; realm < count; realm++)
+        int count = _realms.Count;
+        for (int k = 0; k < count; k++)
         {
-            if (_sizes[realm] >= 3)
+            if (_realms[k].Size >= 3 && _realms[k].Neighbours.Count > 0)
             {
-                Declare(realm);
+                Declare(_realms[k]);
             }
         }
-        _raging.ForEach(w => fighting[w.Attacker] = fighting[w.Defender] = true);
+        bool[] fighting = new bool[count];
+        foreach (War w in _raging)
+        {
+            foreach (int realm in Everyone(w))
+            {
+                fighting[realm] = true;
+                if (_realms[realm].Dies >= _year + Step && _rng.Chance(0.12 * _realms[realm].Valour))
+                {
+                    (_realms[realm].How, _realms[realm].Dies) = (Death.Battle, _year + Step); // at the head of their men
+                }
+            }
+        }
         foreach (int c in _land)
         {
             int realm = _ruler[c];
-            if (realm < 0 || realm >= count)
+            if (realm < 0)
             {
                 continue;
             }
@@ -58,96 +77,142 @@ public sealed partial class HistoryMaker
                 if (_people[to] < 2 * _people[c] && _rng.Chance(0.2 / (1 + _rough[to])))
                 {
                     Give(to, realm, _belief[to] == _belief[c] ? 0.7 : 0.5);
-                    _sizes[realm]++;
+                    _realms[realm].Size++;
                 }
             }
-            else if (foe < count && fighting[realm] && fighting[foe] && _raging.Find(w => (w.Attacker == realm && w.Defender == foe) || (w.Attacker == foe && w.Defender == realm)) is War war)
+            else if (fighting[realm] && fighting[foe] && _raging.Find(w => Side(w, realm) * Side(w, foe) < 0) is War war)
             {
-                Battle(war, realm, foe, c, to);
+                Battle(war, _realms[realm], _realms[foe], c, to);
             }
         }
         foreach (War war in _raging.Where(w => _year > w.From))
         {
             // It ends when those who began it can no longer win it, or everyone is tired of it.
-            if (Power(war.Attacker) < 0.9 * Power(war.Defender) || _rng.Chance(0.3))
+            (State a, State d) = (_realms[war.Attacker], _realms[war.Defender]);
+            double attack = Power(a) + (0.5 * war.Friends.Sum(r => Power(_realms[r]))), defence = Power(d) + (0.5 * war.Foes.Sum(r => Power(_realms[r])));
+            if (attack < 0.9 * defence || _rng.Chance(0.3))
             {
                 war.To = SomeYear();
+                _peace[(Math.Min(a.Number, d.Number), Math.Max(a.Number, d.Number))] = _year;
+                // Beaten by one far stronger, it buys what is left of its land with tribute.
+                if (war.Won > 0 && d.Bond is null && a.Bond?.Lord != d.Number && Power(a) > 1.8 * Power(d) && _rng.Chance(0.6))
+                {
+                    d.Bond = new Bond(d.Number, a.Number, war.To);
+                    _bonds.Add(d.Bond);
+                }
             }
         }
         _raging.RemoveAll(w => w.To < History.Years);
     }
 
+    private static IEnumerable<int> Everyone(War w) => [w.Attacker, w.Defender, .. w.Friends, .. w.Foes];
+
     // Goes to war if there is enough to win, and a fair chance of winning it.
-    private void Declare(int realm)
+    private void Declare(State s)
     {
-        if (_raging.Exists(w => w.Attacker == realm))
+        if (_raging.Exists(w => w.Attacker == s.Number))
         {
             return;
         }
-        int seat = _seats[realm];
-        int[] rivals = [.. _neighbours[realm].Where(foe => _sizes[foe] > 0 && !AtWar(realm, foe))];
-        if (rivals.Length == 0)
+        State foe = _realms[_rng.Pick(s.Neighbours)];
+        bool lord = s.Bond?.Lord == foe.Number;
+        if (foe.Size == 0 || AtWar(s.Number, foe.Number) || foe.Bond?.Lord == s.Number || Since(_peace, s.Number, foe.Number) < Truce)
         {
             return;
         }
-        int foe = _rng.Pick(rivals);
-        Metal needed = _craft[seat] < 3 ? Metal.Copper : Metal.Iron;
-        (Reason Reason, double Weight)[] motives =
+        int wed = Since(_wed, s.Number, foe.Number);
+        Metal needed = _craft[s.Seat] < 3 ? Metal.Copper : Metal.Iron;
+        (Reason Reason, double Weight)[] motives = lord ? [(Reason.Freedom, 0.9 + s.Valour)] :
         [
-            (Reason.Land, 2 * Math.Max(0, (_people[seat] / Fed(seat, _craft[seat])) - 0.8)),
-            (Reason.Timber, _bare[seat]),
-            (Reason.Metal, (((_mined[foe] & ~_mined[realm]) >> (int)needed) & 1) == 1 ? 0.4 : 0), // what it buys could be its own
-            (Reason.Faith, _creed[realm] >= 0 && _creed[foe] >= 0 && _creed[realm] != _creed[foe] ? 0.5 * _piety[realm] : 0),
-            (Reason.Glory, 0.6 * Math.Max(0, _valour[realm] - 0.5)),
-            (Reason.Revenge, _losses.TryGetValue((realm, foe), out int when) && _year - when < Memory ? 0.4 : 0),
+            (Reason.Land, 2 * Math.Max(0, (_people[s.Seat] / (Fed(s.Seat, _craft[s.Seat]) + _supply[s.Seat])) - 0.8)),
+            (Reason.Timber, _bare[s.Seat]),
+            (Reason.Metal, (((foe.Mined & ~s.Mined) >> (int)needed) & 1) == 1 ? 0.4 : 0), // what it buys could be its own
+            (Reason.Faith, s.Creed >= 0 && foe.Creed >= 0 && s.Creed != foe.Creed ? 0.5 * s.Piety : 0),
+            (Reason.Glory, 0.6 * Math.Max(0, s.Valour - 0.5)),
+            (Reason.Revenge, _losses.TryGetValue((s.Number, foe.Number), out int when) && _year - when < Memory ? 0.4 : 0),
+            (Reason.Throne, _year < foe.Contested ? wed < 80 ? 0.7 : 0.2 : 0),
         ];
-        double odds = Math.Min(2, Power(realm) / Math.Max(1, Power(foe)));
-        if (motives.Sum(m => m.Weight) * odds * _rng.NextDouble(0.6, 1.4) > 0.85)
+        double odds = Math.Min(2, Power(s) / Math.Max(1, Power(foe)));
+        Reason reason = motives.MaxBy(m => m.Weight).Reason;
+        if (motives.Sum(m => m.Weight) * odds * _rng.NextDouble(0.6, 1.4) * (wed < 25 && reason != Reason.Throne ? 0.5 : 1) <= 0.85)
         {
-            _wars.Add(new War(realm, foe, SomeYear(), motives.MaxBy(m => m.Weight).Reason));
-            _raging.Add(_wars[^1]);
+            return;
         }
+        var war = new War(s.Number, foe.Number, SomeYear(), reason);
+        if (lord)
+        {
+            Free(s);
+        }
+        // Those who owe tribute must follow and lords protect; those with a score to settle join in; those who fear to be next stand together.
+        foreach (State other in _realms.Where(o => o.Size > 0 && o != s && o != foe && !AtWar(o.Number, s.Number) && !AtWar(o.Number, foe.Number)))
+        {
+            bool nearS = s.Neighbours.Contains(other.Number), nearFoe = foe.Neighbours.Contains(other.Number);
+            if (other.Bond?.Lord == foe.Number || foe.Bond?.Lord == other.Number || (nearS && Power(other) < Power(s) && Since(_wed, s.Number, other.Number) > 40 && _rng.Chance(s.Conquests > 10 ? 0.35 : 0.1)))
+            {
+                war.Foes.Add(other.Number);
+            }
+            else if (other.Bond?.Lord == s.Number || (nearFoe && _losses.TryGetValue((other.Number, foe.Number), out int lost) && _year - lost < Memory && _rng.Chance(0.4)))
+            {
+                war.Friends.Add(other.Number);
+            }
+        }
+        _wars.Add(war);
+        _raging.Add(war);
     }
 
     // An attack from cell `c` on cell `to`.
-    private void Battle(War war, int realm, int foe, int c, int to)
+    private void Battle(War war, State s, State foe, int c, int to)
     {
         double dead = 0.02 * (_people[c] + _people[to]);
         (_people[c], _people[to]) = (0.98 * _people[c], 0.98 * _people[to]);
-        if (Strength(realm, c) * _rng.NextDouble(0.7, 1.4) >= 1.2 * Strength(foe, to) * (1 + (0.5 * _rough[to])))
+        if (Strength(s, c) * _rng.NextDouble(0.7, 1.4) >= 1.2 * Strength(foe, to) * (1 + (0.5 * _rough[to]) + (_walled[to] ? 0.6 : 0)))
         {
-            dead += 0.08 * _people[to];
-            _people[to] *= 0.92;
-            Give(to, realm, _belief[to] == _creed[realm] ? 0.4 : 0.2);
-            _sizes[realm]++;
-            _sizes[foe]--;
-            _conquests[realm]++;
-            war.Won += war.Attacker == realm ? 1 : -1;
-            _losses[(foe, realm)] = _year;
-            if (_seats[foe] == to)
+            dead += 0.04 * _people[to];
+            _people[to] *= 0.96;
+            // One in ten flees to their own.
+            if (_beside[to].Where(n => _ruler[n] == foe.Number).DefaultIfEmpty(-1).MaxBy(n => n < 0 ? 0 : Fed(n, _craft[n]) - _people[n]) is int refuge and >= 0)
             {
-                int[] rest = [.. _land.Where(other => _ruler[other] == foe)];
-                // Without its seat a realm goes on from its next greatest town, unless the victor is far stronger.
-                if (rest.Length > 0 && Power(realm) < 2 * Power(foe))
+                _people[refuge] += 0.1 * _people[to];
+                _people[to] *= 0.9;
+            }
+            Give(to, s.Number, _belief[to] == s.Creed ? 0.4 : 0.2);
+            s.Size++;
+            foe.Size--;
+            s.Conquests++;
+            war.Won += Side(war, s.Number);
+            _losses[(foe.Number, s.Number)] = _year;
+            if (foe.Seat == to)
+            {
+                double lost = _craft[to] >= 2 ? 0.3 * _people[to] : 0;
+                if (lost > 500)
                 {
-                    _seats[foe] = rest.MaxBy(other => _people[other]);
+                    _disasters.Add(new Disaster(Math.Max(war.From, SomeYear()), to, Blow.Sack, (int)lost));
+                }
+                _people[to] -= lost;
+                dead += lost;
+                (_walled[to], _supply[to]) = (false, 0);
+                int[] rest = [.. _land.Where(other => _ruler[other] == foe.Number)];
+                // Without its seat a realm goes on from its next greatest town, unless the victor is far stronger.
+                if (rest.Length > 0 && Power(s) < 2 * Power(foe))
+                {
+                    foe.Seat = rest.MaxBy(other => _people[other]);
                 }
                 else
                 {
                     foreach (int other in rest)
                     {
-                        Give(other, realm, 0.2);
+                        Give(other, s.Number, 0.2);
                     }
-                    (_sizes[realm], _conquests[realm]) = (_sizes[realm] + rest.Length, _conquests[realm] + rest.Length);
-                    war.Won += war.Attacker == realm ? rest.Length : -rest.Length;
-                    End(foe, Fate.Conquered, realm, war.Reason);
+                    (s.Size, s.Conquests) = (s.Size + rest.Length, s.Conquests + rest.Length);
+                    war.Won += Side(war, s.Number) * rest.Length;
+                    End(foe, Fate.Conquered, s.Number, war.Reason);
                 }
             }
         }
         war.Dead += (int)dead;
     }
 
-    // Plagues begin where people crowd and run through crowded land; volcanoes bury what is near.
+    // Plagues begin where people crowd, run through crowded land and take ship; volcanoes bury what is near.
     private void Suffer()
     {
         int first = _rng.Pick(_land);
@@ -158,24 +223,50 @@ public sealed partial class HistoryMaker
             double left = _rng.NextDouble(0.5, 0.85);
             for (int k = 0; k < reached.Count; k++)
             {
-                reached.AddRange(_beside[reached[k]].Where(n => _rng.Chance(Math.Min(0.6, _people[n] / 3000)) && seen.Add(n)));
+                int c = reached[k];
+                reached.AddRange(_beside[c].Where(n => _rng.Chance(Math.Min(0.6, _people[n] / 3000)) && seen.Add(n)));
+                if (_craft[c] >= 3 && _beside[c].Length < _near[c].Length && _rng.Chance(0.1) && Sail(c) is int port and >= 0 && _people[port] > 500 && seen.Add(port))
+                {
+                    reached.Add(port);
+                }
             }
-            Strike(first, -1, reached, left);
+            Strike(first, Blow.Plague, reached, left);
         }
-        for (int v = 0; v < _world.Volcanoes.Count; v++)
+        foreach (Volcano volcano in _world.Volcanoes)
         {
             if (_rng.Chance(0.02))
             {
-                int c = _world.Volcanoes[v].Region - _world.Mesh.BoundaryRegionCount;
-                Strike(c, v, [c, .. _beside[c]], 0.3);
+                int c = volcano.Region - _world.Mesh.BoundaryRegionCount;
+                Strike(c, Blow.Eruption, [c, .. _beside[c]], 0.3);
+            }
+        }
+        // Mud and stone kill where a tent would not.
+        int shaken = _rng.Pick(_land), flooded = _rng.Pick(_rivers), burnt = _rng.Pick(_land);
+        if (_rough[shaken] >= 0.4 && _craft[shaken] >= 2)
+        {
+            Strike(shaken, Blow.Earthquake, [shaken, .. _beside[shaken]], _rng.NextDouble(0.85, 0.99));
+        }
+        if (_craft[flooded] >= 1)
+        {
+            Strike(flooded, Blow.Flood, [flooded], _rng.NextDouble(0.9, 0.99));
+            _health[flooded] = Math.Min(1, _health[flooded] + 0.15); // silt
+        }
+        if (_world.Climate.Rainfall[_world.RegionOfCell(burnt)] < 1200)
+        {
+            foreach (int c in _beside[burnt].Append(burnt))
+            {
+                _trees[c] *= _rng.NextDouble(0.3, 1);
             }
         }
     }
 
-    private void Strike(int cell, int volcano, List<int> reached, double left)
+    private void Strike(int cell, Blow blow, List<int> reached, double left)
     {
         double before = reached.Sum(c => _people[c]);
         reached.ForEach(c => _people[c] *= left);
-        _disasters.Add(new Disaster(SomeYear(), cell, volcano, (int)(before * (1 - left))));
+        if (blow is Blow.Eruption or Blow.Plague || before * (1 - left) > 300)
+        {
+            _disasters.Add(new Disaster(SomeYear(), cell, blow, (int)(before * (1 - left))));
+        }
     }
 }

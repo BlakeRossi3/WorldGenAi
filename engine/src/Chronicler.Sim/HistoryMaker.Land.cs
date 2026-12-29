@@ -13,13 +13,19 @@ public sealed partial class HistoryMaker
     private const double Deadfall = 0.005; // share of the trees that falls by itself each year
 
     // By age: farmers a km² of the best land feeds; hectares of field and pasture each needs; wood each builds and smelts with, m³ a year.
-    private static readonly double[] Farmers = [0, 1.5, 5, 12, 25, 45];
+    private static readonly double[] Farmers = [0, 2, 6, 14, 28, 50];
     private static readonly double[] Hectares = [0, 3, 2.2, 1.8, 1.5, 1.4];
     private static readonly double[] Timber = [0.02, 0.1, 0.3, 0.45, 0.6, 0.7];
+    // By age: what is left of the soil where all of it is worked, by burning a new patch, fallow every other year, every third, and dung.
+    private static readonly double[] Worked = [1, 0.5, 0.65, 0.78, 0.86, 0.9];
+    // By age: herders a km² of good grass feeds.
+    private static readonly double[] Herders = [0, 0.3, 1, 1.3, 1.6, 1.8];
 
     private readonly double[] _wild, _soil, _rough, _wood, _cold; // per cell: foragers it feeds; how good its soil is, 0 to 1; how hard to cross, 0 to about 2; trees by nature; m³ of firewood a head a year
     private readonly double[] _trees; // per cell: how many stand
     private readonly double[] _hungry, _bare; // per cell: the share of food, and of wood, that its people lack
+    private readonly double[] _health, _graze, _supply; // per cell: what is left of its soil, 0 to 1; how good its grass is, 0 to 1; how many the rest of a realm feeds there
+    private readonly bool[] _watered; // per cell: fields that live on a river's water in a dry land, and salt up
     private readonly SimplexNoise _weather;
     private readonly List<Lode> _lodes = [];
     private readonly List<Mine> _mines = [];
@@ -34,18 +40,23 @@ public sealed partial class HistoryMaker
         public int Opened { get; set; } = -1;
     }
 
+    private bool River(int c) => _world.Water.Flux[_world.RegionOfCell(c)] >= Hydrology.RiverFlux;
+
     // What a cell offers.
     private void Survey(int c)
     {
         int r = _world.RegionOfCell(c);
         BiomeTraits traits = Biomes.Traits[(int)_world.Biomes[r]];
         double celsius = _world.Climate.Temperature[r];
-        bool river = _world.Water.Flux[r] >= Hydrology.RiverFlux, shore = river || _beside[c].Length < _near[c].Length;
+        bool river = River(c), shore = river || _beside[c].Length < _near[c].Length;
         (double level, _rough[c]) = _world.Land.Landforms[r] switch { Landform.Plains => (1.0, 0.0), Landform.Hills => (0.6, 0.4), Landform.Plateau => (0.5, 0.3), _ => (0.08, 2.0) };
         _rough[c] += 0.4 * (traits.Movement - 1);
         _wild[c] = Area * ((0.02 * traits.Game) + (shore ? 0.12 : 0)) * Math.Clamp((celsius + 12) / 12, 0.1, 1);
         double rain = Math.Max(Math.Clamp((_world.Climate.Rainfall[r] - 250) / 400, 0, 1), river ? 0.8 : 0);
         _soil[c] = Math.Min(1, level * Math.Clamp(celsius / 7, 0, 1) * rain * (0.5 + (0.13 * traits.Food) + (river ? 0.35 : 0)));
+        _health[c] = 1;
+        _watered[c] = river && _world.Climate.Rainfall[r] < 400;
+        _graze[c] = (1 - Math.Min(0.8, 0.3 * _rough[c])) * _world.Biomes[r] switch { Biome.Grassland or Biome.Savanna => 1, Biome.Alpine or Biome.Tundra => 0.25, Biome.Desert => 0.1, _ => 0 };
         _trees[c] = _wood[c] = TreesPerTimber * traits.Timber * Area;
         _cold[c] = 1 + (2 * Math.Clamp((12 - celsius) / 14, 0, 1));
     }
@@ -72,9 +83,11 @@ public sealed partial class HistoryMaker
     private void Begin()
     {
         int first = _land.MaxBy(c => _wild[c] * (_world.Climate.Temperature[_world.RegionOfCell(c)] > 10 ? 1 : 0.2) * _rng.NextDouble(0.5, 1.5));
+        NewFolk(first, -1);
         foreach (int c in _land.OrderBy(c => Away(c, first)).Take(40))
         {
             _people[c] = 0.5 * _wild[c];
+            _folk.Set(c, 0, 0);
         }
     }
 
@@ -84,8 +97,8 @@ public sealed partial class HistoryMaker
         return table[age] + ((table[age + 1] - table[age]) * (craft - age));
     }
 
-    // How many a cell feeds at a craft in a middling year.
-    private double Fed(int c, double craft) => Math.Max(_wild[c], ByAge(Farmers, craft) * Area * _soil[c]);
+    // How many a cell feeds at a craft in a middling year: by hunting, by herds or by its fields.
+    private double Fed(int c, double craft) => Math.Max(_wild[c], Area * Math.Max(ByAge(Farmers, craft) * _soil[c] * _health[c], ByAge(Herders, craft) * _graze[c]));
 
     // People grow to what the land and the weather feed, some move on, and all of them need fields, fire and houses.
     private void Live()
@@ -94,11 +107,22 @@ public sealed partial class HistoryMaker
         {
             if (_people[c] > 0)
             {
-                // Weather changes over some 500 km and a few decades; bad runs are what kills.
-                double harvest = 1 + (0.45 * _weather.Sample((_at[c].X / 400) + (_year * 0.011), (_at[c].Y / 400) - (_year * 0.007)));
-                double fed = Fed(c, _craft[c]) * harvest * (1 - (0.2 * _bare[c]));
+                // Weather changes over some 500 km and a few decades; bad runs are what kills. A wise ruler keeps grain for them.
+                double swing = 0.45 * _weather.Sample((_at[c].X / 400) + (_year * 0.011), (_at[c].Y / 400) - (_year * 0.007));
+                double stores = _ruler[c] < 0 ? 0 : 0.5 * _realms[_ruler[c]].Wisdom * Math.Clamp((_craft[c] - 2) / 2, 0, 1);
+                // A degree is worth 5% of the grain where summers are short.
+                double cold = 0.05 * _warmth * Math.Clamp((16 - _world.Climate.Temperature[_world.RegionOfCell(c)]) / 8, 0, 1.6);
+                double full = Fed(c, _craft[c]), fed = (full + _supply[c]) * (1 + (swing < 0 ? swing * (1 - stores) : swing) + cold) * (1 - (0.2 * _bare[c]));
                 _hungry[c] += 0.5 * (Math.Clamp(1 - (fed / _people[c]), 0, 1) - _hungry[c]);
+                double before = _people[c];
                 _people[c] *= 1 + ((_craft[c] >= 1 ? 0.25 : 0.12) * Math.Max(-2, 1 - (_people[c] / fed)));
+                if (_ruler[c] >= 0 && _people[c] < before)
+                {
+                    _realms[_ruler[c]].Starved += before - _people[c];
+                }
+                // Soil tires the more of it is worked, and rests when they are gone; watered fields in dry lands salt up for good.
+                double tired = _craft[c] < 1 ? 1 : 1 - (Math.Min(1, before / Math.Max(1, full)) * (1 - (_watered[c] ? 0.35 : ByAge(Worked, _craft[c]))));
+                _health[c] += (_watered[c] ? 0.025 : tired < _health[c] ? 0.08 : 0.05) * (tired - _health[c]);
                 if (_people[c] < 2)
                 {
                     _people[c] = 0; // the last of them left
@@ -145,7 +169,7 @@ public sealed partial class HistoryMaker
         (int to, double most) = (-1, 0);
         foreach (int n in _beside[c])
         {
-            double room = (Fed(n, Math.Max(_craft[n], Math.Min(_craft[c], 1))) - _people[n]) / (1 + _rough[n]);
+            double room = (Fed(n, Math.Max(_craft[n], Math.Min(_craft[c], 1))) + _supply[n] - _people[n]) / (1 + _rough[n]);
             (to, most) = room > most ? (n, room) : (to, most);
         }
         if (_rng.Chance(0.02 + (0.02 * _craft[c])) && Sail(c) is int far and >= 0 && _people[far] < 0.2 * _wild[far])
@@ -159,6 +183,10 @@ public sealed partial class HistoryMaker
             return;
         }
         going = Math.Max(going, band);
+        if (_people[to] <= 0)
+        {
+            _folk.Set(to, _year, _folk[c]);
+        }
         _craft[to] = Math.Max(_craft[to], ((_craft[to] * _people[to]) + (_craft[c] * going)) / (_people[to] + going));
         _people[c] -= going;
         _people[to] += going;
