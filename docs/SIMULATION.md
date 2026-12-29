@@ -233,7 +233,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 75. Alliances, and neighbours who gang up on the strongest. **In**
 76. Armies you can see marching. Arrows on the whole map show who attacks whom; soldiers close up in phase 6
 77. Capitals stormed and burnt. **In**, with the ruins close up
-78. Walls round a capital, and forts where trouble keeps coming. **In**; the forts only as signs on the map
+78. Walls round a capital, and forts where trouble keeps coming. **In**; forts stand on high ground you can visit (D-075)
 79. Truces and tribute. **In**
 80. Pirates and raiders from beyond the border. **In**
 81. Battlefields that keep their name. **In**
@@ -244,9 +244,9 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 83. Faiths that spread, sooner with a ruler's help. **In**
 84. Faiths that split far from home. **In**
 85. Faith as a reason for war and for leaving. **In**
-86. Shrines, temples, places of pilgrimage. Phase 3
+86. Shrines, temples, places of pilgrimage. Temples **in**, built by what the faith reveres; the rest phase 3
 87. Feasts by season. Phase 6
-88. Burial mounds. **In** as words; drawn in phase 3
+88. Burial mounds. **In**, with stones round the foot
 89. Legends that grow out of real events. Phase 7
 90. Chronicles that tell it from their own side. Phase 7
 

@@ -16,6 +16,8 @@ export type Shared = Record<
 		uFire: IUniform<number[]>;
 		/** How hot its lava is, 0 to 1, and how much of what it burnt is still bare. */
 		uFlame: IUniform<number[]>;
+		/** The great works near the point looked at: metres east and south of it, and how far around them no tree grows. */
+		uWorks: IUniform<number[]>;
 		/** The season: see SEASONS. */
 		uSeason: IUniform<readonly number[]>;
 		/** Realms and cleared land (realms.ts), its strength, and the map's width and height. */

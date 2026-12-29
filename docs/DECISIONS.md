@@ -548,3 +548,8 @@ Turned down: new flows for each eruption, which would need the engine to send th
 ## D-074: Raids are small and many, so only their marks are kept (2026-12-29)
 A history has thousands of raids. Each moves people and trust and adds to how dangerous a place is; only those that killed over 150 are listed. Danger fades by a tenth a decade, and forts follow it. So no rule says where forts
 belong. Of each war only the deadliest battle is kept: one more record a war, and enough to name a field after. Turned down: a map of danger in the file, which would make it larger for something no one sees.
+
+## D-075: Great works get their spot when someone comes near (2026-12-29)
+The history says which cell a work stands in, not where in it. The engine tries 24 spots there (forts: the highest that isn't steep; the rest: level ground) and checks them close up, some 0.15 s a work. World 42 has 637 such works,
+over a minute for all, so the map asks for one at a time, nearest first, once the view is closer than 120 m a pixel. They are drawn as buildings but not put in the tiles: a tile is the same in every year. Turned down: spots in
+the history file, which would need the close-up ground before the first map shows.

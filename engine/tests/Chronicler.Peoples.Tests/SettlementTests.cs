@@ -115,6 +115,31 @@ public class SettlementTests
     }
 
     [Fact]
+    public void Great_works_stand_on_dry_ground_clear_of_towns_and_forts_on_heights()
+    {
+        (double heights, double levels) = (0, 0);
+        int found = 0;
+        for (int number = 0; number < 16; number++)
+        {
+            Vec2 cell = People.Towns[number % People.Towns.Count].At;
+            if (People.SiteFor(number, cell, height: true) is not WorkSite fort || People.SiteFor(number, cell, height: false) is not WorkSite temple)
+            {
+                continue;
+            }
+            Assert.Equal(fort, People.SiteFor(number, cell, height: true));
+            foreach (WorkSite work in new[] { fort, temple })
+            {
+                Assert.True(Detail.SiteAt(work.At.X, work.At.Y, close: true) is { Dry: true, Slope: < 0.25 });
+                Assert.All(People.Towns, town => Assert.True(Math.Sqrt(town.At.DistanceSquaredTo(work.At)) * Unit > town.Radius + 100));
+            }
+            found++;
+            heights += Detail.SiteAt(fort.At.X, fort.At.Y).Metres;
+            levels += Detail.SiteAt(temple.At.X, temple.At.Y).Metres;
+        }
+        Assert.True(found > 8 && heights > levels + (20 * found), $"{found}: {heights} {levels}");
+    }
+
+    [Fact]
     public void Neighbouring_tiles_agree_on_fields_and_roads()
     {
         Vec2 at = People.Towns[0].At;

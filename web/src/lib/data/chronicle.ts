@@ -21,6 +21,8 @@ export interface Happening {
 	cell: number;
 	/** The realms it happened to. */
 	realms: number[];
+	/** The great work it was, by its place in the history's list. */
+	work?: number;
 }
 
 /** What was found out, by the contract's numbers. */
@@ -109,7 +111,8 @@ export function happenings({ doc }: History, first: Moment): Happening[] {
 			text: `${name(vassal)} pays tribute to ${name(lord)}`,
 			realms: [vassal, lord]
 		})),
-		...doc.monuments.map(({ what, year, cell, realm, ruler }) => ({
+		...doc.monuments.map(({ what, year, cell, realm, ruler }, work) => ({
+			work,
 			year,
 			cell,
 			weight: [500, 300, 2000, 1000, 1500, 1500, 1500, 2500, 200][what],

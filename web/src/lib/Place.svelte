@@ -27,7 +27,8 @@
 		now,
 		cell,
 		close,
-		chronicle
+		chronicle,
+		visit
 	}: {
 		world: WorldDocument;
 		history: History;
@@ -36,6 +37,8 @@
 		close: () => void;
 		/** Shows what happened to a realm. */
 		chronicle: (realm: number) => void;
+		/** Goes to a great work, by its place in the history's list. */
+		visit: (work: number) => void;
 	} = $props();
 
 	const { doc } = $derived(history);
@@ -63,7 +66,11 @@
 		doc.bonds.filter((b) => (b.lord === id || b.vassal === id) && b.from <= year && b.to >= year)
 	);
 	const lord = $derived(bonds.find((b) => b.vassal === id));
-	const works = $derived(doc.monuments.filter((m) => m.cell === cell && m.year <= year));
+	const works = $derived(
+		doc.monuments
+			.map((m, number) => ({ ...m, number }))
+			.filter((m) => m.cell === cell && m.year <= year)
+	);
 	const battles = $derived(
 		doc.wars.filter(({ battle }) => battle[1] === cell && battle[2] > 100 && battle[0] <= year)
 	);
@@ -178,9 +185,12 @@
 			<dt>Mine</dt>
 			<dd>{METALS[mine.metal]}, since {mine.opened}</dd>
 		{/each}
-		{#each works as { what, year: built, realm, ruler } (built)}
+		{#each works as { what, year: built, realm, ruler, number } (number)}
 			<dt>Work</dt>
-			<dd>{WORKS[what]}, by {doc.realms[realm].rulers[ruler].name} in {built}</dd>
+			<dd>
+				<button type="button" class="there" onclick={() => visit(number)}>{WORKS[what]}</button>, by
+				{doc.realms[realm].rulers[ruler].name} in {built}
+			</dd>
 		{/each}
 		{#each battles.slice(-2) as { attacker, defender, battle } (battle)}
 			<dt>Battle</dt>
@@ -214,6 +224,13 @@
 		background: none;
 		border: 1px solid var(--ink-faded);
 		cursor: pointer;
+	}
+	.there {
+		margin: 0;
+		padding: 0;
+		min-height: 0;
+		border: 0;
+		text-decoration: underline;
 	}
 	dl {
 		display: grid;

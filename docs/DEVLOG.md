@@ -1296,3 +1296,19 @@ TIME-030 and TIME-040, the history's side.
 **Next**: forts you can see, then rivers dammed into lakes.
 
 ![World 42 in 9,200 and 9,600](devlog/2026-12-29-forts.jpg)
+
+## 2026-12-29 (session 7, continued) — Great works you can walk up to
+
+TIME-020. What the history says was built now stands in the country.
+- **Forts**: a palisade, a tower on a hill of earth and two halls; where people cut stone, walls with towers and a keep. After 300 years no one guards them. Timber is gone a century later, stone stays as a ruin in the woods.
+- **Temples** follow the faith: a hall with two towers for the sea or a river, a stepped hill for the mountain, the sun or the sky, an open fire between pillars, a ring of posts for the forest, a ring of stones for the dead.
+- **Burial mounds** and **stone rings** from the older ages, still there at the end.
+- **Going there**: tap a place and then its work, or a work in the chronicle, and the view flies up to it. The small towers on the map now stand where the forts do.
+
+**Limits**: a palisade that has been left looks like any ruin until it is gone. No path leads to a work, and no one is at it. Walls, harbours, libraries and roads are still only words. Not tried on a phone.
+
+**Goldens**: unchanged; one more endpoint (`/works/{number}`).
+
+**Next**: rivers dammed into lakes; then goods that travel, with fairs and ports.
+
+![Fort of timber, castle, its ruin, a temple of the sea, mound and stone ring in world 42](devlog/2026-12-29-works.jpg)

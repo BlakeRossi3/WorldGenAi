@@ -3,6 +3,7 @@ import type { History, Moment } from '#lib/data/history.ts';
 import type { Town } from '#lib/data/world.ts';
 import type { Camera } from './camera.ts';
 import { atlas, REALMS } from './palette.ts';
+import { FORT, MANNED } from './works.ts';
 
 /**
  * The line a feature's name follows: a parabola u = k·(t² − t2) across the feature's principal axis (dx, dy), through
@@ -37,8 +38,8 @@ const TOWNS = [
 const [REALM_CELLS, REALM_NAMES] = [40, 8];
 /** How far behind the border a march begins at most, map units; how many wars are drawn, and years a burnt city glows. */
 const [MARCH, MARCHES, EMBERS] = [70, 8, 8];
-/** Years a battlefield keeps its name and a fort its garrison, and the dead a battle takes to be remembered. */
-const [TOLD, MANNED, GREAT] = [250, 300, 1000];
+/** Years a battlefield keeps its name, and the dead a battle takes to be remembered. */
+const [TOLD, GREAT] = [250, 1000];
 /** People at `VILLAGERS` ages or beyond live in houses, not round campfires. */
 const VILLAGERS = 2;
 
@@ -256,7 +257,7 @@ export class MapLabels {
 	private marches: March[] = [];
 	private burning: { x: number; y: number; up: number }[] = [];
 	private fields: { x: number; y: number; up: number; year: number }[] = [];
-	private forts: { x: number; y: number; up: number }[] = [];
+	private forts: { x: number; y: number; up: number; number: number }[] = [];
 	private now?: Moment;
 	private last = true;
 	/** What the last drawing showed; the same view needs no new one. */
@@ -265,12 +266,13 @@ export class MapLabels {
 	private readonly lamp = lampPicture();
 	private night = 0;
 
-	/** `summits` and `towns` as loadSummits and loadTowns give them; `cells`: which cell each map unit lies in. */
+	/** `summits` and `towns` as loadSummits and loadTowns give them; `cells`: which cell each map unit lies in; `sites`: where great works stand (Works). */
 	constructor(
 		private readonly world: WorldDocument,
 		summits: Promise<number[][]>,
 		towns: Promise<Town[]>,
-		private readonly cells: Uint16Array
+		private readonly cells: Uint16Array,
+		private readonly sites: Map<number, number[]>
 	) {
 		const { mesh } = world;
 		this.metresPerUnit = world.map.kilometresPerUnit * 1000;
@@ -369,11 +371,12 @@ export class MapLabels {
 			.sort((a, b) => b.battle[2] - a.battle[2])
 			.map(({ battle: [year, cell] }) => ({ ...spot(cell), year }));
 		this.forts = doc.monuments
+			.map((work, number) => ({ ...work, number }))
 			.filter(
 				({ what, year, cell }) =>
-					what === 8 && year <= now.year && year > now.year - MANNED && now.realm[cell] >= 0
+					what === FORT && year <= now.year && year > now.year - MANNED && now.realm[cell] >= 0
 			)
-			.map(({ cell }) => spot(cell));
+			.map(({ cell, number }) => ({ ...spot(cell), number }));
 		this.realms = [...lands]
 			.filter(([, at]) => at.length >= 2 * REALM_CELLS)
 			.sort((a, b) => b[1].length - a[1].length)
@@ -413,7 +416,8 @@ export class MapLabels {
 			pitch * 1000,
 			bearing * 1000,
 			ground / mpp,
-			night * 40
+			night * 40,
+			this.sites.size
 		];
 		const key = view.map(Math.round).join();
 		if (key === this.drawn) return;
@@ -573,8 +577,9 @@ export class MapLabels {
 				this.swords(at[0], at[1]);
 				this.write(name, at[0], at[1] + 15, 12, summit);
 			}
-			for (const { x, y, up } of this.forts) {
-				const at = project(x, y, up);
+			for (const { x, y, up, number } of this.forts) {
+				const [east, south] = this.sites.get(number) ?? [];
+				const at = project(east ?? x, south ?? y, up);
 				if (!at || at[2] > 5) continue;
 				const box = { left: at[0] - 5, top: at[1] - 6, right: at[0] + 5, bottom: at[1] + 6 };
 				if (free(4, box)) this.tower(at[0], at[1]);

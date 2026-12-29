@@ -54,6 +54,10 @@ export async function loadWorld(
 	return doc;
 }
 
+/** Fetches where a great work stands, by its place in the history's list: x, y (map units), what it is built of, warmth (C) and rain (mm); empty if it stands in town. */
+export const loadWork = (seed: number, number: number) =>
+	loadPlaces<number>(seed, `works/${number}`);
+
 const loadPlaces = async <T>(seed: number, what: string): Promise<T[]> => {
 	const response = await fetch(`/api/worlds/${seed}/${what}`).catch(() => null);
 	return response?.ok ? ((await response.json()) as T[]) : [];

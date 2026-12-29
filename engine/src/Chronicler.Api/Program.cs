@@ -17,8 +17,8 @@ var app = builder.Build();
 app.UseResponseCompression();
 app.UseCors(DevCors);
 
-var recent = new List<(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail, Lazy<Settlements> People, Lazy<byte[]> History)>(); // the worlds last asked for, newest at the end
-(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail, Lazy<Settlements> People, Lazy<byte[]> History) Recall(WorldSeed seed)
+var recent = new List<(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail, Lazy<Settlements> People, Lazy<History> History)>(); // the worlds last asked for, newest at the end
+(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail, Lazy<Settlements> People, Lazy<History> History) Recall(WorldSeed seed)
 {
     lock (recent)
     {
@@ -26,7 +26,7 @@ var recent = new List<(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail
         // Lazy: requests that arrive together wait for one world instead of each making it.
         var world = new Lazy<GeneratedWorld>(() => WorldGenerator.Generate(seed));
         var detail = new Lazy<TerrainDetail>(() => new TerrainDetail(world.Value));
-        var entry = at >= 0 ? recent[at] : (seed.Value, world, detail, new(() => new Settlements(detail.Value)), new(() => HistoryExporter.ToBytes(HistoryMaker.Make(world.Value))));
+        var entry = at >= 0 ? recent[at] : (seed.Value, world, detail, new(() => new Settlements(detail.Value)), new(() => HistoryMaker.Make(world.Value)));
         if (at >= 0 || recent.Count == 4)
         {
             recent.RemoveAt(Math.Max(at, 0));
@@ -46,7 +46,7 @@ app.MapGet("/api/worlds/{seed}", (string seed, HttpContext http) =>
         return BadSeed();
     }
     Cacheable(http, $"{worldSeed}");
-    (_, Lazy<GeneratedWorld> world, _, Lazy<Settlements> people, Lazy<byte[]> history) = Recall(worldSeed);
+    (_, Lazy<GeneratedWorld> world, _, Lazy<Settlements> people, Lazy<History> history) = Recall(worldSeed);
     // These take seconds: under way by the time the map asks for them.
     _ = Task.Run(() => people.Value.Roads);
     _ = Task.Run(() => history.Value);
@@ -131,7 +131,28 @@ app.MapGet("/api/worlds/{seed}/history", (string seed, HttpContext http) =>
         return BadSeed();
     }
     Cacheable(http, $"{worldSeed}-history");
-    return Results.Bytes(Recall(worldSeed).History.Value, "application/octet-stream");
+    return Results.Bytes(HistoryExporter.ToBytes(Recall(worldSeed).History.Value), "application/octet-stream");
+});
+
+// Where one of the great works of its history stands, by its place in the history's list: x, y (map units), what it is built of, the year's mean
+// temperature, rainfall in mm. Empty if it is in a town, or no place would do.
+app.MapGet("/api/worlds/{seed}/works/{number:int}", (string seed, int number, HttpContext http) =>
+{
+    if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed))
+    {
+        return BadSeed();
+    }
+    (_, Lazy<GeneratedWorld> world, _, Lazy<Settlements> people, Lazy<History> history) = Recall(worldSeed);
+    if (number < 0 || number >= history.Value.Monuments.Count)
+    {
+        return Results.NotFound();
+    }
+    Cacheable(http, $"{worldSeed}-work-{number}");
+    Monument work = history.Value.Monuments[number];
+    return Results.Ok(work.What is Work.Fort or Work.Temple or Work.Mound or Work.Stones
+        && people.Value.SiteFor(number, world.Value.Mesh.RegionPosition(world.Value.RegionOfCell(work.Cell)), work.What == Work.Fort) is WorkSite site
+            ? [site.At.X, site.At.Y, (int)site.Walls, site.Celsius, site.Rain]
+            : Array.Empty<double>());
 });
 
 app.Run();

@@ -108,6 +108,11 @@ uniform sampler2D uOnce; // uPast 120 years ago; the share of the houses burnt i
 // Works them out from the state of the land in 'past', and returns how much of it stands, 0 to 1.
 float raised(vec4 past) {
 	(size = aSize, made = aMade, old = false);
+	if (aSince.x > 255.5) { // of a great work (works.ts), which knows its own years
+		ruin = int(aSince.y);
+		if (ruin > 0) size.z *= 0.35 + 0.4 * fract(aGround.x * 41.9);
+		return 1.0;
+	}
 	int kind = int(size.w + 0.5), walls = int(made.x + 0.5), covered = int(made.y + 0.5);
 	float own = fract(aGround.x * 13.7), craft = 5.0 * past.g;
 	if (kind < 2 && aSince.y < 0.32 && camped(aSince.x, past)) {
@@ -147,7 +152,7 @@ float raised() {
 	vec2 at = uOrigin + aPlace.xy / uBounds;
 	vec4 once = texture(uOnce, at);
 	float stands = raised(texture(uPast, at)), luck = fract(aGround.x * 41.9);
-	if (aSize.w > 6.5 || size.w > 20.5 && size.w < 21.5 || size.w > 22.5) return stands;
+	if (aSince.x > 255.5 || aSize.w > 6.5 || size.w > 20.5 && size.w < 21.5 || size.w > 22.5) return stands;
 	if (stands > 0.0) {
 		// Raiders burn some villages and leave others; a city burns house by house.
 		if (aSince.x < 1.5 ? luck < min(once.b, 0.8) : luck < 0.85 && fract(aSince.x * 0.618) < once.b) ruin = 2;
@@ -204,8 +209,15 @@ void main() {
 	}
 	else if (vRoof > 0.5 && kind != 12) at += vec3(0.35 * aPosition.xy, -0.35 * top.x / half_.y) * step(0.01, top.x); // the eaves stand out
 	if (vRoof > 0.5 && !chimney) n = normalize(vec3(n.xy * max(top.x, 1e-3), n.x != 0.0 ? half_.x * (1.0 - top.y) + 1e-4 : half_.y));
+	if (kind == 14) {
+		// A sixteenth of a round hill.
+		float t = 0.5 + 0.5 * aPosition.y, turn = aPosition.x * 0.19635;
+		n = vec3(cos(turn), sin(turn), 0.0);
+		at = n * t * half_.x + vec3(0.0, 0.0, aPosition.z < 0.5 ? -3.5 : size.z * (1.0 - t * t) - 0.2);
+		n = normalize(vec3(n.xy * 2.0 * t * size.z, half_.x));
+	}
 	vSize = vec4(aNormal.x != 0.0 ? size.y : size.x, size.z, size.w, aGround.x);
-	vFace = vec2(aNormal.x != 0.0 ? at.y : at.x, at.z);
+	vFace = kind == 14 ? at.xy : vec2(aNormal.x != 0.0 ? at.y : at.x, at.z);
 	if (vRoof > 0.5) {
 		if (top.x == 0.0) { vSize.xy = size.xy; vFace = at.xy; }
 		else vSize.x = size.z + top.x; // height of the ridge
@@ -285,6 +297,10 @@ void main() {
 			vec2 q = at / wide + 0.5 * hash(floor(at.y / wide)), i = floor(q), in_ = fract(q) - 0.5;
 			c *= 1.0 + smoothstep(0.8 * wide, 0.4 * wide, pixel) * (0.3 * (hash(i.x + 13.0 * i.y) - 0.5) - 0.5 * max(0.0, dot(in_, in_) - 0.15));
 		}
+	} else if (kind == 14) {
+		// Turf over earth.
+		float tuft = hash(floor(vFace.x / 0.4) + 7.0 * floor(vFace.y / 0.4));
+		c = mix(vec3(0.35, 0.39, 0.19), vec3(0.62, 0.56, 0.36), vMade.w) * (0.8 + 0.4 * mix(0.5, tuft, smoothstep(0.5, 0.15, pixel)));
 	} else if (kind == 13 && vRoof < 0.5) {
 		// Posts around a dark hole.
 		if (vFace.y > 0.9 && abs(vFace.x) < 0.5 * vSize.x - 0.3) discard;
@@ -411,7 +427,7 @@ void main() {
 	float stands = raised();
 	int kind = int(size.w + 0.5);
 	gl_Position = vec4(0.0);
-	if (stands == 0.0) return;
+	if (stands == 0.0 || kind == 14) return;
 	vCast = vec2(0.495) * (size.z + 0.6 * roof(kind).x);
 	if (kind == 7) vCast *= 0.4;
 	vDark = ruin == 2 ? clamp(texture(uOnce, uOrigin + aPlace.xy / uBounds).b, 0.3, 0.65) : ruin == 1 ? 0.25 : 0.45; // ashes that wash away, or grass growing in

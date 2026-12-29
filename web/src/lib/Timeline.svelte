@@ -61,7 +61,7 @@
 		visit={(h: Happening) => {
 			playing = false;
 			year = Math.min(doc.years, Math.ceil(h.year / doc.step) * doc.step);
-			renderer.visit(sites[2 * h.cell], sites[2 * h.cell + 1]);
+			void renderer.visit(sites[2 * h.cell], sites[2 * h.cell + 1], h.work);
 		}}
 	/>
 {:else if cell >= 0 && !world.mesh.water[cell]}
@@ -72,6 +72,10 @@
 		{cell}
 		close={() => (cell = -1)}
 		chronicle={(realm: number) => (chronicle = realm)}
+		visit={(work: number) => {
+			void renderer.visit(sites[2 * cell], sites[2 * cell + 1], work);
+			cell = -1; // out of the way
+		}}
 	/>
 {/if}
 <div class="time" role="group" aria-label="Time">
