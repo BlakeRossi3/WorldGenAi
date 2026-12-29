@@ -12,8 +12,10 @@ export type Shared = Record<
 		'uRock' | 'uFoliage' | 'uWeather' | 'uSwell' | 'uChop' | 'uLava',
 		IUniform<Texture | null>
 	> & {
-		/** The nearest active crater: metres east and south of the point looked at, and its rim's height, or 0 if there is none. */
+		/** The nearest crater that has erupted within memory: metres east and south of the point looked at, and its rim's height, or 0 if there is none. */
 		uFire: IUniform<number[]>;
+		/** How hot its lava is, 0 to 1, and how much of what it burnt is still bare. */
+		uFlame: IUniform<number[]>;
 		/** The season: see SEASONS. */
 		uSeason: IUniform<readonly number[]>;
 		/** Realms and cleared land (realms.ts), its strength, and the map's width and height. */

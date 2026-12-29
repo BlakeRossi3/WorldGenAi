@@ -77,6 +77,7 @@ export function lavaMap(
 export const lavaMapLibrary = /* glsl */ `
 uniform vec3 uFire; // the crater: metres east and south of the point looked at; its rim's height, 0 if there is none
 uniform highp sampler2D uLava;
+uniform vec2 uFlame; // how hot its lava is, 0 cold rock to 1; how much of what it burnt nothing has grown over
 bool nearFire(vec2 p) { return uFire.z > 0.0 && max(abs(p.x), abs(p.y)) < ${REACH - 40}.0; }
 vec4 lavaAt(vec2 p) {
 	vec2 at = (p / ${2 * REACH}.0 + 0.5) * ${SIDE}.0 - 0.5; // floats don't blend on every phone
@@ -124,6 +125,7 @@ vec3 skin(vec2 at, float open, float sun) {
 		tilt += 1.5 * vec2(seenNoise(rope * vec2(1.0, 0.4), 4.0), seenNoise(rope * vec2(0.4, 1.0) + 20.0, 4.0)) + 0.8 * vec2(seenNoise(rope, 16.0), seenNoise(rope + 20.0, 16.0));
 		tilt += 0.9 * vec2(seenNoise(rope, 1.0), seenNoise(rope + 20.0, 1.0)) * seen;
 	}
+	heat *= uFlame.x;
 	vec3 n = normalize(vec3(tilt, 1.0)), eye = normalize(vView);
 	vec3 crust = vec3(0.045, 0.041, 0.04) * daylight(dot(n, SUN), n.z, sun, 0.8) + 0.4 * skyGlint(n, eye, 0.42, 0.06);
 	return crust * smoothstep(0.55, 0.2, heat) + melt(heat);
@@ -163,13 +165,13 @@ vec3 flows(vec3 c, vec2 p, vec2 rise, float ragged) {
 	if (off < 6.0 * wide) {
 		float open = 0.95 - 0.95 * flow.z - 0.35 * smoothstep(0.5, 1.0, off / max(wide, 1.0));
 		vec3 stream = skin(vec2(1.5 * flow.y, 2700.0 * flow.z - 2.2 * uTime), open, 1.0);
-		lum += lum * 7.0 * melt(0.55 * (1.0 - 0.7 * flow.z)) * exp(-max(off - wide, 0.0) / (0.6 * wide + 4.0)); // on its banks
+		lum += uFlame.x * lum * 7.0 * melt(0.55 * (1.0 - 0.7 * flow.z)) * exp(-max(off - wide, 0.0) / (0.6 * wide + 4.0)); // on its banks
 		lum = mix(lum, stream, smoothstep(0.7 * mpp + 1.0, -0.7 * mpp - 1.0, off - wide));
 	}
 	return sqrt(lum);
 }
 
-vec3 burnt(vec3 c, vec2 p, vec2 rise) {
+vec3 scorched(vec3 c, vec2 p, vec2 rise) {
 	float r = length(p);
 	float shore = ${LAKE}.0 + 60.0 * noiseAt(p, 128.0) + 14.0 * noiseAt(p, 32.0) + 4.0 * seenNoise(p, 8.0) - r;
 	if (shore > mpp) return sqrt(lake(p, shore));
@@ -187,7 +189,7 @@ vec3 burnt(vec3 c, vec2 p, vec2 rise) {
 		vec3 way = vec3(-p, -high);
 		float facing = max(dot(normalize(vec3(-rise, 1.0)), normalize(way)) + 0.12, 0.0);
 		float flicker = 0.9 + 0.35 * noiseAt(vec2(9.0 * uTime, 0.0), 16.0);
-		lum += inside * (0.05 + lum) * vec3(1.0, 0.2, 0.025) * 6.0 * flicker * facing * 22500.0 / (dot(way, way) + 9000.0) * (1.0 + 0.8 * beds);
+		lum += uFlame.x * inside * (0.05 + lum) * vec3(1.0, 0.2, 0.025) * 6.0 * flicker * facing * 22500.0 / (dot(way, way) + 9000.0) * (1.0 + 0.8 * beds);
 	}
 
 	if (shore > -52.0) {
@@ -196,5 +198,11 @@ vec3 burnt(vec3 c, vec2 p, vec2 rise) {
 		if (shore > -mpp) lum = mix(lum, lake(p, shore), smoothstep(-mpp, mpp, shore));
 	}
 	return sqrt(lum);
+}
+
+// The same once plants have come back over part of it, in patches.
+vec3 burnt(vec3 c, vec2 p, vec2 rise) {
+	float bare = smoothstep(-0.12, 0.12, 1.24 * uFlame.y - 0.62 + 0.35 * noiseAt(p, 512.0) + 0.25 * noiseAt(p, 128.0) + 0.15 * seenNoise(p, 16.0));
+	return bare > 0.0 ? mix(c, scorched(c, p, rise), bare) : c;
 }
 `;

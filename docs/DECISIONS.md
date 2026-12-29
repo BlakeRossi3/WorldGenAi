@@ -539,3 +539,8 @@ The browser keeps a third small picture of the map, the year 120 years ago, besi
 spare number says how many houses war has burnt: most of a stormed city (the engine sends those), and 15% where land changed hands in a war of the last 40 years. That 15% and the 40 years are *ours*. Turned down: years of
 ruin per house, which the tiles would have to carry for every history. The price: a place that rose and fell within 120 years may leave no ruin.
 Realms used to take their colours in turn, so neighbours could share one. Now each takes the one least used near its seat in its time.
+
+## D-073: An eruption lights the lava that lies there, and time puts it out (2026-12-29)
+Every volcano already had its flows worked out; only the "active" ones showed them. Now each shows them after an eruption in its history: melt that cools over 45 years, then black rock that plants cover between 200 and 700
+years on. Three numbers tell the shader, so no tile loads again. Volcanoes marked active never go out. The times are *ours*: in life they run from decades in the wet tropics to thousands of years in the dry.
+Turned down: new flows for each eruption, which would need the engine to send them all. The price: every eruption of a volcano takes the same way down.

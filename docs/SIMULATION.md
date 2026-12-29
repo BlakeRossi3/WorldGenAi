@@ -247,8 +247,8 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 **Fate and the land**
 
 96. Plagues that run through crowded land. **In**
-97. Eruptions that kill near a volcano. **In** as numbers; lava and ash in phase 5
-98. Lava that cools, and turns to the best soil. Phase 5
+97. Eruptions that kill near a volcano. **In**, with lava, ash and burnt villages close up
+98. Lava that cools and greens over. **In**, close up; that it turns to the best soil comes later in phase 5
 99. Rivers dammed into lakes. Phase 5
 100. Floods that kill, and leave good silt. **In**
 101. Droughts that last a lifetime. **In** through harvests

@@ -348,7 +348,10 @@ export class MapLabels {
 			})
 			.slice(0, MARCHES);
 		this.burning = doc.disasters
-			.filter((d) => d.blow === 5 && d.year <= now.year && d.year > now.year - EMBERS)
+			.filter(
+				({ blow, year }) =>
+					(blow === 5 || blow === 1) && year <= now.year && year > now.year - EMBERS
+			)
 			.map(({ cell }) => ({
 				x: mesh.sites[2 * cell],
 				y: mesh.sites[2 * cell + 1],
@@ -456,7 +459,7 @@ export class MapLabels {
 				}
 			}
 
-		// Wars, and cities they have just burnt.
+		// Wars, cities they have just burnt, and eruptions.
 		if (mpp > 250) {
 			for (const { from, to, colour } of this.marches) {
 				const [a, b] = [project(...from), project(...to)];

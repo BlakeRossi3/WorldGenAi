@@ -173,7 +173,7 @@ float standing() {
 float grownHere() {
 	float grown = uGrown * treesHere(vMpp);
 	vec2 fire = uCorner + aTree.xy - uFire.xy;
-	if (grown == 0.0 || !nearFire(fire)) return grown;
+	if (grown == 0.0 || !nearFire(fire) || fract(aLook.y * 7.7) > uFlame.y) return grown;
 	vec4 lava = lavaAt(fire);
 	return length(fire) > 1200.0 && lava.w > 15.0 && lava.x > 3.0 * flowWidth(lava.z) + 15.0 ? grown : 0.0;
 }

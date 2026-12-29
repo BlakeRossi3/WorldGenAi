@@ -185,7 +185,7 @@ void main() {
 		damp = matter.g * smoothstep(0.9, 0.3, vHigh); // sand the waves have just left
 	}
 	vec2 fire = uPatch.xy + (vUV - uRect.xy) * 256.0 * uPatch.w - uFire.xy;
-	bool hidden = nearFire(fire) && dot(fire, fire) < 20000.0; // under the lake of lava
+	bool hidden = nearFire(fire) && uFlame.y > 0.9 && dot(fire, fire) < 20000.0; // under the lake of lava
 	if (hidden) bare = snow = damp = 0.0;
 	else c = rock(c, paint.a, bare, w, tilt);
 	float close = hidden ? 0.0 : uClose * (1.0 - smoothstep(0.7, 1.3, mpp));
@@ -207,7 +207,7 @@ void main() {
 	}
 	if (nearFire(fire)) c = burnt(c, fire, vRise);
 	if (uNight > 0.0) {
-		if (nearFire(fire)) lamps = c * (1.3 * smoothstep(0.25, 0.65, c.r - c.b) + 0.7 * vec3(1.0, 0.3, 0.06) * exp(-length(fire) / 700.0));
+		if (nearFire(fire)) lamps = c * (1.3 * smoothstep(0.25, 0.65, c.r - c.b) + 0.7 * uFlame.x * vec3(1.0, 0.3, 0.06) * exp(-length(fire) / 700.0));
 		// Light from the houses of towns: windows where they are too small to be drawn, and what falls on the ground.
 		vec4 past = texture(uPast, (uTile.xy + vUV * uTile.z) / uWorld);
 		float rank = 255.0 * texelFetch(uUsed, ivec2(min(vUV, 0.999) * 256.0), 0).a;

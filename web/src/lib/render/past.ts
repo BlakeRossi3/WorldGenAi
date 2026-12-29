@@ -37,7 +37,7 @@ export function traces(now: Moment, first: Moment): Float32Array<ArrayBuffer> {
 /** How long a burnt house lies in ruins, years. */
 export const SCARS = 40;
 
-/** The share of each cell's houses that war has burnt and no one has rebuilt: most of a stormed city, less as years pass, and some where land was won; over 1 while it still smokes. `before` is SCARS years before `now`. */
+/** The share of each cell's houses that burnt and no one has rebuilt: most of a stormed city or of a place under an erupting volcano, less as years pass, and some where land was won; over 1 while it still smokes. `before` is SCARS years before `now`. */
 export function burnt({ doc }: History, now: Moment, before: Moment): Float32Array {
 	const wars = doc.wars.filter((w) => w.from <= now.year && w.to >= before.year);
 	const out = Float32Array.from(now.realm, (realm, c) => {
@@ -56,7 +56,7 @@ export function burnt({ doc }: History, now: Moment, before: Moment): Float32Arr
 		return taken ? 0.15 : 0;
 	});
 	for (const { blow, cell, year } of doc.disasters)
-		if (blow === 5 && year <= now.year && year > now.year - SCARS)
+		if ((blow === 5 || blow === 1) && year <= now.year && year > now.year - SCARS)
 			out[cell] = now.year - year < 3 ? 1.5 : 0.75 * (1 - (now.year - year) / SCARS) + 0.1;
 	return out;
 }

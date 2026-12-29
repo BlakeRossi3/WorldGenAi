@@ -62,6 +62,7 @@ export class MapRenderer {
 	private lines?: LineSegments;
 	private realms?: Realms;
 	private labels?: MapLabels;
+	private volcanoes?: Volcanoes;
 	private uniforms?: Shared;
 	private stop = () => {};
 	private destroyed = false;
@@ -103,6 +104,7 @@ export class MapRenderer {
 			uChop: { value: null },
 			uLava: { value: null },
 			uFire: { value: [0, 0, 0] },
+			uFlame: { value: [0, 0] },
 			uSeason: { value: SEASONS.summer },
 			uRealms: { value: null },
 			uHistory: uniform(0),
@@ -131,7 +133,12 @@ export class MapRenderer {
 		const lines = (this.lines = meshLines(world, metres));
 		lines.visible = showMesh;
 		const summits = loadSummits(world.seed);
-		const volcanoes = new Volcanoes(world, summits, loadLava(world.seed), shared);
+		const volcanoes = (this.volcanoes = new Volcanoes(
+			world,
+			summits,
+			loadLava(world.seed),
+			shared
+		));
 		const snowfall = new Snowfall(shared);
 		const glow = new Glow(easel, renderer);
 		let glowing = 1;
@@ -284,6 +291,7 @@ export class MapRenderer {
 	/** Shows whose land it was, who lived there and what woods stood, at one moment of `history`. */
 	tell(history: History, now: Moment): void {
 		this.labels?.tell(history, now);
+		this.volcanoes?.tell(history, now.year);
 		if (!this.realms || !this.uniforms) return;
 		this.realms.show(history, now);
 		const { uPast, uBefore, uOnce } = this.uniforms;

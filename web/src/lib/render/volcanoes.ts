@@ -7,6 +7,7 @@ import {
 	type RawShaderMaterial
 } from 'three';
 import type { WorldDocument } from '#lib/data/contract.ts';
+import type { History } from '#lib/data/history.ts';
 import type { Camera } from './camera.ts';
 import { material } from './easel.ts';
 import { lavaMap, meltLibrary, SPRING } from './lava.ts';
@@ -23,6 +24,7 @@ precision highp float;
 precision highp int;
 in vec2 aCorner;
 uniform vec3 uCrater; // east and south of the point looked at, and up, metres
+uniform vec2 uPlume;  // how thick its smoke is; 1 while it erupts
 uniform float uTime;
 const vec2 WIND = vec2(0.92, 0.39);
 out vec2 vCorner;
@@ -35,9 +37,9 @@ ${placeLibrary}
 void main() {
 	float seed = fract(float(gl_InstanceID) * 0.618034);
 	float age = fract((float(gl_InstanceID) + 0.7 * seed) / ${PUFFS}.0 + uTime / 200.0);
-	float side = 6.2831853 * fract(seed * 7.3), radius = 90.0 + 850.0 * age;
+	float side = 6.2831853 * fract(seed * 7.3), radius = (90.0 + 850.0 * age) * (1.0 + 1.3 * uPlume.y);
 	vec2 at = uCrater.xy + WIND * 5200.0 * pow(age, 1.5) + vec2(cos(side), sin(side)) * (70.0 + 300.0 * age);
-	float high = uCrater.z + 60.0 + 1700.0 * (1.0 - (1.0 - age) * (1.0 - age));
+	float high = uCrater.z + 60.0 + (1700.0 + 4500.0 * uPlume.y) * (1.0 - (1.0 - age) * (1.0 - age));
 	vCorner = aCorner;
 	vAge = age;
 	vSeed = seed;
@@ -58,6 +60,7 @@ in vec3 vUp;
 flat in float vAge;
 flat in float vSeed;
 flat in float vRadius;
+uniform vec2 uPlume;
 uniform float uMpp;
 out vec4 outColour;
 ${library}
@@ -69,11 +72,12 @@ void main() {
 	vec2 at = vCorner * 1.6 + vSeed * vec2(71.0, 113.0);
 	float n = pnoise(at + 0.03 * uTime, 256.0) + 0.5 * pnoise(at * 2.3 - 0.05 * uTime, 256.0) + 0.25 * pnoise(at * 5.1, 256.0);
 	float alpha = smoothstep(0.0, 0.75, 1.0 - r + 0.7 * n) * smoothstep(0.0, 0.2, vAge) * (1.0 - vAge);
-	alpha *= 0.8 * smoothstep(0.7, 2.5, vAway * uDist / vRadius); // never a wall in front of the eye
+	alpha *= uPlume.x * smoothstep(0.7, 2.5, vAway * uDist / vRadius); // never a wall in front of the eye
 	if (alpha < 0.004) discard;
 	vec3 out3 = normalize(vCorner.x * vAcross + vCorner.y * vUp + sqrt(1.0 - r * r) * normalize(vView) + 0.8 * n);
-	vec3 c = lit(vec3(mix(0.5, 0.78, sqrt(vAge))), daylight(0.5 + 0.5 * dot(out3, SUN), out3.z, 0.9, 1.0), vec3(0.0));
-	lamps = sqrt(melt(0.3) * smoothstep(0.14, 0.0, vAge) * (0.7 - 0.5 * out3.z)); // lit from below
+	vec3 c = lit(vec3(mix(0.5, 0.78, sqrt(vAge)) * (1.0 - 0.5 * uPlume.y)), // ash is darker than steam
+		 daylight(0.5 + 0.5 * dot(out3, SUN), out3.z, 0.9, 1.0), vec3(0.0));
+	lamps = sqrt(uPlume.x * melt(0.3) * smoothstep(0.14, 0.0, vAge) * (0.7 - 0.5 * out3.z)); // lit from below
 	c = sqrt(c * c + lamps * lamps);
 	outColour = vec4(air(shown(c), uMpp), 1.0) * alpha;
 }
@@ -124,14 +128,27 @@ void main() {
 }
 `;
 
-/** The active volcanoes of a world: their smoke and sparks, and where lava lies around the nearest, for the ground (uFire, uLava). */
+/** What an eruption `years` ago has left: how hot the lava is, and how much of what it burnt is still bare; an `active` volcano never quite goes out. */
+export function flame(years: number, active: boolean): [heat: number, bare: number] {
+	return [
+		Math.max(active ? 1 : 0, Math.min(1, (45 - years) / 35)),
+		Math.max(active ? 1 : 0, Math.min(1, (700 - years) / 500))
+	];
+}
+
+/** The volcanoes of a world: their smoke and sparks, and where lava lies around the nearest, for the ground (uFire, uLava). */
 export class Volcanoes {
 	readonly group = new Group();
+	private told?: () => void;
 	private craters: {
 		x: number;
 		y: number;
 		metres: number;
-		uniforms: { uCrater: { value: number[] } };
+		cell: number;
+		active: boolean;
+		/** How hot its lava is, and how much of what it burnt is bare. */
+		flame: number[];
+		uniforms: { uCrater: { value: number[] }; uPlume: { value: number[] } };
 		lava: DataTexture;
 		plume: Mesh<InstancedBufferGeometry, RawShaderMaterial>[];
 	}[] = [];
@@ -156,8 +173,11 @@ export class Volcanoes {
 		];
 		void Promise.all([summits, lava]).then(([all, flows]) => {
 			this.craters = all.slice(ranges.length).flatMap(([x, y, metres], i) => {
-				if (!volcanoes[i].active) return [];
-				const uniforms = { ...shared, uCrater: { value: [0, 0, metres - 240] } };
+				const uniforms = {
+					...shared,
+					uCrater: { value: [0, 0, metres - 240] },
+					uPlume: { value: [0.8, 0] }
+				};
 				const plume = kinds.map(({ geometry, vertex, fragment }, k) => {
 					const mesh = new Mesh(
 						geometry,
@@ -173,22 +193,57 @@ export class Volcanoes {
 					return mesh;
 				});
 				const perUnit = 1000 * map.kilometresPerUnit;
-				return [{ x, y, metres, uniforms, plume, lava: lavaMap(flows[i] ?? [], x, y, perUnit) }];
+				const { cell, active } = volcanoes[i];
+				const heat = flame(Infinity, active);
+				return [
+					{
+						x,
+						y,
+						metres,
+						cell,
+						active,
+						flame: heat,
+						uniforms,
+						plume,
+						lava: lavaMap(flows[i] ?? [], x, y, perUnit)
+					}
+				];
 			});
+			this.told?.();
 		});
+	}
+
+	/** Shows them as `history` has left them by `year`. */
+	tell({ doc }: History, year: number): void {
+		this.told = () => {
+			for (const crater of this.craters) {
+				const last = doc.disasters.findLast(
+					(d) => d.blow === 1 && d.cell === crater.cell && d.year <= year
+				);
+				const ago = last ? year - last.year : Infinity;
+				crater.flame = flame(ago, crater.active);
+				const erupts = Math.max(0, 1 - ago / 4);
+				crater.uniforms.uPlume.value = [0.8 * crater.flame[0] + 0.15 * erupts, erupts];
+			}
+		};
+		this.told();
 	}
 
 	/** Places them for a frame; from too far off to see, they are left out. */
 	update(camera: Camera): void {
-		const { uFire, uLava } = this.shared;
+		const { uFire, uLava, uFlame } = this.shared;
 		let nearest = 60 * camera.distance;
 		uFire.value = [0, 0, 0];
-		for (const { x, y, metres, uniforms, lava, plume } of this.craters) {
+		for (const { x, y, metres, flame, uniforms, lava, plume } of this.craters) {
 			const [east, south] = [x - camera.x, y - camera.y].map((d) => d * camera.metresPerUnit);
 			const away = Math.hypot(east, south);
 			uniforms.uCrater.value = [east, south, metres - 240];
-			for (const mesh of plume) mesh.visible = camera.mpp < 500 && away < 40 * camera.distance;
-			if (away < nearest) [nearest, uFire.value, uLava.value] = [away, [east, south, metres], lava];
+			for (const mesh of plume)
+				mesh.visible = flame[0] > 0 && camera.mpp < 500 && away < 40 * camera.distance;
+			if (flame[1] > 0 && away < nearest) {
+				nearest = away;
+				[uFire.value, uLava.value, uFlame.value] = [[east, south, metres], lava, flame];
+			}
 		}
 	}
 

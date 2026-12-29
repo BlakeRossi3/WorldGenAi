@@ -1264,3 +1264,17 @@ TIME-030, most of it. The web only; the engine and its histories are as they wer
 **Next**: TIME-040, lava that flows and greens over, and rivers dammed into lakes; or TIME-020's quarries, mills and burial mounds.
 
 ![World 42 in 9,500 and 9,597; a village in 9,595, 9,597 and 9,625; one left to the woods](devlog/2026-12-29-war.jpg)
+
+## 2026-12-29 (session 7) — Eruptions
+
+TIME-040, first part. The web only.
+- **An eruption shows** in the years the history has one: a tall dark plume for four years, lava down the flanks, a glow on the whole map, and villages around it burnt.
+- **Then it cools**: red after a generation, black rock by the time a lifetime has passed, and green in patches from 200 years on (D-073).
+
+**Limits**: every eruption of a volcano runs down the same way, and trees in the wider country around it do not burn. Not tried on a phone.
+
+**Goldens**: unchanged.
+
+**Next**: the history's side of it (volcanic soil), raiders and battlefields; then rivers dammed into lakes.
+
+![Mount Nirdilun, world 42, in 9,630, 9,640, 9,665 and 9,850](devlog/2026-12-29-eruption.jpg)
