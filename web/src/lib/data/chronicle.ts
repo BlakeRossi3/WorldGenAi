@@ -97,6 +97,15 @@ export function happenings(history: History, first: Moment): Happening[] {
 					: `A landslide dams a valley, and a lake fills it for ${to === doc.years ? 'good' : `${count(to - from)} years`}`,
 			realms: []
 		})),
+		...doc.markets
+			.filter(({ silted }) => silted)
+			.map(({ cell, from, to, silted }) => ({
+				year: silted,
+				cell,
+				weight: 600 + to - from,
+				text: 'Silt from the fields up the river closes a harbour, and its ships go elsewhere',
+				realms: []
+			})),
 		...doc.markets.map(({ cell, from, to, good, port }) => ({
 			year: from,
 			cell,

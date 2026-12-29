@@ -165,6 +165,15 @@ last two to four times as long, and again, up to thousands of years. In reality 
 in its own cell and fewer in each of the next four down the river. Older ones have silted up and hurt no one.
 The dams are 35 to 80 m high and less than 800 m long, and hold up to about 7 km² of water. The engine looks for the valley near by that gives the most lake for the least rubble, and never one with a village in it.
 
+### Bare slopes, deltas and harbours
+Ploughed fields lose about 1 mm of soil a year, 10 to 100 times what land under its own plants does. Here steep fields lose that, level ones a tenth. A slope has 0.8 m of soil (*ours*), so one ploughed all over loses half its worth in some
+550 years, for good. Over 24 worlds the last year has 11% fewer people for it (the middle world), and the hills empty first.
+
+A tenth of the fields' silt reaches the sea (*ours*), if no lake lies on the way, on top of the little that wild land always sends. It does two things:
+- **Deltas grow.** At the first campfire each has a tenth of its silt and reaches 30% as far as at the end; its reach goes with the root of the silt. Nature brings most of it, ploughs hurry it on.
+- **Harbours silt up.** Once 150 million m³ of the fields' silt has come down a river, enough to move the coast some 3 km, ships must unload far out, and loading costs four times as much. So trade goes elsewhere, if there is an elsewhere.
+  That closed 21 harbours in 24 worlds, none of them in world 42; trade left most of them within 250 years. Ephesus and Miletus went the same way, and now lie kilometres inland.
+
 ## 2. What comes out
 24 worlds, engine 0.57.0, nothing re-rolled. Median, with lowest and highest:
 
@@ -220,7 +229,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 20. Coppiced woods near villages, tall timber kept for ships and halls. Phase 2
 21. Woods kept by a lord or a faith, which no one may fell. Phase 7
 22. Forest fires in dry summers. **In**
-23. Bare slopes that wash away, and silt that fills the river mouth. Phase 5
+23. Bare slopes that wash away, and silt that fills the river mouth. **In**
 
 **Food**
 
@@ -325,7 +334,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 101. Droughts that last a lifetime. **In** through harvests
 102. Colder and warmer centuries. **In**
 103. Earthquakes. **In**
-104. Harbours that silt up. Phase 5
+104. Harbours that silt up. **In**, in the history; a small river's coast stays as it is drawn
 
 **Watching it**
 
@@ -390,3 +399,5 @@ Read as search summaries, not in full.
 - Fields: about 10.7 million acres ploughed for some 6 million people in England around 1300; pasture is added on top.
 - Cleared land falls per head as craft improves: [Kaplan and others](https://infoscience.epfl.ch/handle/20.500.14299/38057). Realms from warring cells: [Turchin and others](https://pmc.ncbi.nlm.nih.gov/articles/PMC3799307).
 - Battles: [a review of a book on Greek battles](https://bmcr.brynmawr.edu/?p=38855) for the dead on both sides. Stone throwers: [HistoryNet](https://historynet.com/weaponry-the-trebuchet/), four shots a minute in a test in Toronto. We read only summaries of both.
+- Soil and silt: [Montgomery](https://pmc.ncbi.nlm.nih.gov/articles/PMC1948917) on ploughed fields. [Man made deltas](https://www.nature.com/articles/srep01926): Europe's southern ones grew fastest when Romans, and later others, cleared the
+  land. [Brückner](https://ancientportsantiques.com/wp-content/uploads/Documents/PLACES/Turkey/Miletos&Ephesos-Brueckner2017.pdf) on Ephesus and Miletus. We read only summaries of all three.

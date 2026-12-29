@@ -65,6 +65,7 @@ export class MapRenderer {
 	private camera?: Camera;
 	private controls?: Controls;
 	private lines?: LineSegments;
+	private tiles?: TileLayer;
 	private realms?: Realms;
 	private labels?: MapLabels;
 	private volcanoes?: Volcanoes;
@@ -143,7 +144,7 @@ export class MapRenderer {
 		const waves = new Waves(easel, shared);
 		const realms = (this.realms = new Realms(world, easel));
 		shared.uRealms.value = realms.texture.texture;
-		const tiles = new TileLayer(world, shared, easel, realms, dpr);
+		const tiles = (this.tiles = new TileLayer(world, shared, easel, realms, dpr));
 		const table = frame(shared);
 		const heaven = sky(shared);
 		const lines = (this.lines = meshLines(world, metres));
@@ -346,6 +347,7 @@ export class MapRenderer {
 		this.trade?.tell(history, now.year);
 		if (!this.realms || !this.uniforms) return;
 		this.realms.show(history, now);
+		if (this.tiles) this.tiles.reach = now.deltas;
 		const { uPast, uBefore, uOnce } = this.uniforms;
 		[uPast.value, uBefore.value, uOnce.value] = this.realms.past.textures;
 		this.uniforms.uYear.value = now.year;

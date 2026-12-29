@@ -200,7 +200,12 @@
 		{/each}
 		{#if market}
 			<dt>{market.port ? 'Port' : 'Market'}</dt>
-			<dd>lives off the trade in {GOODS[market.good]}, since {market.from}</dd>
+			<dd>
+				lives off the trade in {GOODS[market.good]}, since {market.from}{market.silted &&
+				market.silted <= now.year
+					? `; its harbour silted up in ${market.silted}`
+					: ''}
+			</dd>
 		{/if}
 		{#if lake >= 0}
 			<dt>Lake</dt>

@@ -123,14 +123,14 @@ public sealed partial class TerrainDetail
     }
 
     // The ground a brook finds, and the water on it.
-    private (float Elevation, float Depth, Water Cover, double Drain, double Bank) BrookGround(double x, double y)
+    private (float Elevation, float Depth, Water Cover, double Drain, double Bank, float Silt) BrookGround(double x, double y)
     {
         Relief ground = Base(x, y, true);
         double detail = Detail(x, y, ground, CountryAt(x, y), default, 0, Octaves(0.05)).H;
         return Sample(x, y, ground.H + detail + Desert(x, y, ground, Smooth(_rain, x, y).H, 0.05).Rise);
     }
 
-    private double BrookLevel(Vec2 at) => BrookGround(at.X, at.Y) is (float ground, float depth, _, _, _) ? ground + depth : 0;
+    private double BrookLevel(Vec2 at) => BrookGround(at.X, at.Y) is (float ground, float depth, _, _, _, _) ? ground + depth : 0;
 
     // The lowest spot near node k of a stream, where its water runs.
     private Vec2 Lowest(Stream stream, int k)
@@ -181,7 +181,7 @@ public sealed partial class TerrainDetail
             double grown = (double)n / course.Length, half = stream.Half[0] + (grown * (stream.Half[^1] - stream.Half[0]));
             double swing = 0.22 * size * Math.Min(1, 0.05 * Math.Min(n, course.Length - 1 - n));
             (x, y) = (x + (swing * _noise.Sample((x / size) + 13.7, (y / size) - 88.1)), y + (swing * _noise.Sample((x / size) - 51.9, (y / size) + 37.3)));
-            (float ground, float depth, Water cover, _, double bank) = BrookGround(x, y);
+            (float ground, float depth, Water cover, _, double bank, _) = BrookGround(x, y);
             level = Math.Min(n > 0 && course[n - 1].Half == 0 ? double.MaxValue : level, heights[n] = ground + depth); // out of a lake it starts anew
             along += n > 0 ? Math.Sqrt(Square(x - course[n - 1].X) + Square(y - course[n - 1].Y)) * MetresPerUnit : 0;
             course[n] = new BrookPoint(x, y, cover == Water.Land && IceLevel(x, y) < ground ? half : 0, level, along);

@@ -473,6 +473,25 @@ public class TerrainDetailTests
             var spots = Enumerable.Range(0, 36).Select(k => new Vec2(sea.X + (k % 6) - 2.5, sea.Y + (k / 6) - 2.5));
             Assert.InRange(spots.Count(p => CoverAt(p.X, p.Y) == Water.Land), 18, 36);
             Assert.All(delta.Arms.Skip(2).Where((_, i) => i % 2 == 0), tip => Assert.Contains(world.Rivers, r => Math.Abs(r.Points[^4] - tip.To.X) < 0.01 && Math.Abs(r.Points[^3] - tip.To.Y) < 0.01));
+            // The land it built, and no other, tells how far the delta had come by then: the farther out, the later.
+            const int Coarse = 4, Side = TerrainDetail.TileSize;
+            double size = world.Settings.Width / (1 << Coarse);
+            (int left, int top) = ((int)((delta.Apex.X / size) - 0.5), (int)((delta.Apex.Y / size) - 0.5));
+            var built = new List<(float Silt, double Away)>();
+            foreach ((int column, int row) in new[] { (left, top), (left + 1, top), (left, top + 1), (left + 1, top + 1) })
+            {
+                TerrainTile tile = detail.Tile(Coarse, column, row);
+                for (int p = 0; p < Side * Side; p++)
+                {
+                    var at = new Vec2((column + ((p % Side) / (double)Side)) * size, (row + (p / Side / (double)Side)) * size);
+                    if (tile.Silt[p] > 0 && tile.Cover[p] == Water.Land && at.DistanceSquaredTo(delta.Apex) < 2.8 * delta.Radius * delta.Radius)
+                    {
+                        built.Add((tile.Silt[p], Math.Sqrt(at.DistanceSquaredTo(delta.Apex)) / delta.Radius));
+                    }
+                }
+            }
+            Assert.All(built, b => Assert.InRange(b.Silt, 0, 1));
+            Assert.True(built.Where(b => b.Away > 0.7).Average(b => b.Silt) > built.Where(b => b.Away < 0.5).Average(b => b.Silt) + 0.2);
         }
     }
 

@@ -29,7 +29,7 @@ public sealed partial class TerrainDetail
         const int N = TileSize + (2 * TerrainTile.Border), End = TileSize + TerrainTile.Border;
         float[] elevation = new float[N * N], depth = new float[N * N];
         var cover = new Water[TileSize * TileSize];
-        float[] rain = new float[TileSize * TileSize], hand = new float[TileSize * TileSize], bank = new float[TileSize * TileSize], sand = new float[TileSize * TileSize], ice = new float[TileSize * TileSize];
+        float[] rain = new float[TileSize * TileSize], hand = new float[TileSize * TileSize], bank = new float[TileSize * TileSize], sand = new float[TileSize * TileSize], silt = new float[TileSize * TileSize], ice = new float[TileSize * TileSize];
 
         // Octaves wider than 64 pixels vary slowly, as do the country's traits: they are worked out on a lattice every Lattice
         // pixels and read back bicubically, so only the finest few octaves are summed per pixel. Lattice nodes sit at whole
@@ -68,7 +68,7 @@ public sealed partial class TerrainDetail
                 double px = (x * size) + ((i + 0.5) * pixel), py = (y * size) + ((j + 0.5) * pixel);
                 Relief ground = near ? new Relief(v[6], v[7], v[8], v[9], v[10]) : Base(px, py, spurs);
                 (double desert, double sandy) = Desert(px, py, ground, r, 2 * pixel);
-                (float e, float d, Water w, double drain, double edge) = Sample(px, py, ground.H + Detail(px, py, ground, country, detail, smooth, octaves).H + desert);
+                (float e, float d, Water w, double drain, double edge, float born) = Sample(px, py, ground.H + Detail(px, py, ground, country, detail, smooth, octaves).H + desert);
                 (w, drain) = IsPool(px, py, w, drain, pixel) ? (Water.Lake, Heightmap.SeaLevel) : (w, drain);
                 double level = iced ? near ? v[11] : IceLevel(px, py) : -1, above = level - Math.Max(e + d, ground.H);
                 if (above > 0)
@@ -87,7 +87,7 @@ public sealed partial class TerrainDetail
                 if (i >= 0 && j >= 0 && i < TileSize && j < TileSize)
                 {
                     int p = (j * TileSize) + i;
-                    (cover[p], rain[p], ice[p]) = (w, (float)Math.Max(0, r), (float)(above * MetresPerElevation));
+                    (cover[p], rain[p], ice[p], silt[p]) = (w, (float)Math.Max(0, r), (float)(above * MetresPerElevation), born);
                     // Brooks keep the ground beside them wet, the less of it the drier the country; not
                     // the sand they run out over at the shore. So does the sea the low plains behind the shore.
                     double metres = (e - Heightmap.SeaLevel) * MetresPerElevation, wet = double.PositiveInfinity;
@@ -111,7 +111,7 @@ public sealed partial class TerrainDetail
             (float)((at.X / size) - x), (float)((at.Y / size) - y), (float)(2 * at.Half * MetresPerUnit),
             (float)((at.Level - Heightmap.SeaLevel) * MetresPerElevation), (float)at.Along
         }).ToArray())];
-        return new TerrainTile(elevation, depth, cover, rain, hand, bank, shadow, sky, sand, ice, courses);
+        return new TerrainTile(elevation, depth, cover, rain, hand, bank, shadow, sky, sand, ice, silt, courses);
     }
 
     // Whether nodes so far apart show the spurs of the hills.
@@ -129,7 +129,7 @@ public sealed partial class TerrainDetail
             double px = (((first + (n % side)) * spacing) + 0.5) * pixel, py = (((firstRow + (n / side)) * spacing) + 0.5) * pixel;
             Country country = CountryAt(px, py);
             Relief ground = Base(px, py);
-            (_, _, Water cover, double drain, _) = Sample(px, py, ground.H + Detail(px, py, ground, country, default, 0, octaves).H);
+            (_, _, Water cover, double drain, _, _) = Sample(px, py, ground.H + Detail(px, py, ground, country, default, 0, octaves).H);
             sea[n] = cover == Water.Ocean && !IsPool(px, py, cover, drain, pixel);
         }
         double Near(int column, int row)
@@ -203,7 +203,7 @@ public sealed partial class TerrainDetail
                 double py = (((firstRow - ShadowSteps + (n / columns)) * spacing) + 0.5) * pixel;
                 Country country = CountryAt(px, py);
                 Relief ground = Base(px, py, spurs);
-                (float e, float d, _, _, _) = Sample(px, py, ground.H + Detail(px, py, ground, country, default, 0, octaves).H);
+                (float e, float d, _, _, _, _) = Sample(px, py, ground.H + Detail(px, py, ground, country, default, 0, octaves).H);
                 hills[n] = e + d;
             }
             for (int n = 0; n < lines.Length; n++)
@@ -253,8 +253,8 @@ public sealed partial class TerrainDetail
 
     // Elevation, depth and cover at (x, y) given the ground there before any water, with the surface of the
     // drainage there (a lake nearby, else the lowest river whose valley reaches the point; -1 if none) and the distance from
-    // a river's water (map units).
-    private (float Elevation, float Depth, Water Cover, double Drain, double Bank) Sample(double x, double y, double ground)
+    // a river's water (map units), and where a delta has filled the sea, how far it had to grow for that.
+    private (float Elevation, float Depth, Water Cover, double Drain, double Bank, float Silt) Sample(double x, double y, double ground)
     {
         // Under a lake's surface near its cells is lake; at or below sea level near the ocean is sea. Shores are therefore
         // smooth contour lines, not cell edges.
@@ -262,15 +262,16 @@ public sealed partial class TerrainDetail
         double inLake = lake < 0 ? 0 : Basin(_inLake, x, y), inSea = Basin(_inSea, x, y);
         ground = lake < 0 ? ground : Contain(ground, lake, inLake);
         ground = Contain(ground, Heightmap.SeaLevel, inSea);
-        (double silt, bool marsh) = Fan(x, y, inSea > 0.5);
+        (double silt, bool marsh, float born) = Fan(x, y, inSea > 0.5);
+        born = inSea > 0.5 && ground <= Heightmap.SeaLevel && silt > ground ? born : 0;
         (marsh, ground) = (marsh && silt > ground, Math.Max(ground, silt));
         (double e, double drain, double bank) = Carve(x, y, ground, inLake > 0.5 || inSea > 0.5, lake, inLake);
         // The tide keeps a delta's marsh wet; no river drains the open sea, though its valley runs on into it.
         drain = marsh ? Math.Max(drain, Math.Max(Heightmap.SeaLevel, e - (2.4 / MetresPerElevation))) : !marsh && inSea > 0.5 && ground <= Heightmap.SeaLevel ? -1 : drain;
         drain = inLake > 0.5 || e >= lake ? Math.Max(drain, lake) : drain; // land below a lake, past its dam, does not drain to it
-        return e < lake && inLake > 0.5 ? ((float)e, (float)(lake - e), Water.Lake, drain, bank)
-            : inSea > 0.5 && (e < Heightmap.SeaLevel || ground <= Heightmap.SeaLevel) ? ((float)e, (float)(Heightmap.SeaLevel - e), Water.Ocean, drain, bank)
-            : ((float)e, 0, Water.Land, drain, bank);
+        return e < lake && inLake > 0.5 ? ((float)e, (float)(lake - e), Water.Lake, drain, bank, 0)
+            : inSea > 0.5 && (e < Heightmap.SeaLevel || ground <= Heightmap.SeaLevel) ? ((float)e, (float)(Heightmap.SeaLevel - e), Water.Ocean, drain, bank, born)
+            : ((float)e, 0, Water.Land, drain, bank, born);
     }
 
     // How far (x, y) lies inside a body of water's basin, 0.5 on its edge, the edge ragged.
@@ -291,7 +292,7 @@ public sealed partial class TerrainDetail
     // The land and shoals of a river's delta at (x, y), or nothing: low ground along each arm, wide enough near the apex to
     // meet its neighbours', in separate lobes towards the tips, falling off under the sea beyond. Behind its beaches it is
     // marsh, with lagoons where the sea still is.
-    private (double Height, bool Marsh) Fan(double x, double y, bool inSea)
+    private (double Height, bool Marsh, float Born) Fan(double x, double y, bool inSea)
     {
         foreach (Delta delta in World.Deltas)
         {
@@ -299,7 +300,7 @@ public sealed partial class TerrainDetail
             {
                 continue;
             }
-            double within = double.MinValue; // 1 on an arm, 0 at the edge of its land
+            (double within, double born) = (double.MinValue, 1); // 1 on an arm, 0 at the edge of its land; the share of its reach the delta had when it came here, first along the arms
             foreach ((Vec2 from, Vec2 to) in delta.Arms)
             {
                 double dx = to.X - from.X, dy = to.Y - from.Y;
@@ -307,17 +308,19 @@ public sealed partial class TerrainDetail
                 var on = new Vec2(from.X + (t * dx), from.Y + (t * dy));
                 double along = Math.Sqrt(on.DistanceSquaredTo(delta.Apex)) / delta.Radius;
                 double width = delta.Radius * Math.Min(0.05 + (0.3 * along), 0.33 - (0.2 * along));
-                within = Math.Max(within, 1 - (Math.Sqrt(on.DistanceSquaredTo(new Vec2(x, y))) / width));
+                double here = 1 - (Math.Sqrt(on.DistanceSquaredTo(new Vec2(x, y))) / width);
+                (within, born) = (Math.Max(within, here), Math.Min(born, (along + (0.3 * Square(1 - here))) / 1.2));
             }
             if (within > -2)
             {
-                within += 0.5 * _noise.Fractal((x / 6) + 13.9, (y / 6) - 44.3, 4);
+                double ragged = _noise.Fractal((x / 6) + 13.9, (y / 6) - 44.3, 4);
+                (within, born) = (within + (0.5 * ragged), Math.Clamp(born - (0.12 * ragged), 0.01, 1));
                 double hollow = inSea ? 12 * Math.Max(0, _noise.Fractal((x / 4) - 27.5, (y / 4) + 8.1, 4) - 0.2) : 0, past = -within;
                 double metres = within > 0 ? (DeltaHeight * Math.Min(1, 6 * within)) - (hollow * Math.Clamp(6 * (within - 0.1), 0, 1))
                     : -past * (12 + (40 * past) + (100 * past * past * past)); // shoals, ever steeper
-                return (Heightmap.SeaLevel + (metres / MetresPerElevation), within > 0.12);
+                return (Heightmap.SeaLevel + (metres / MetresPerElevation), within > 0.12, (float)born);
             }
         }
-        return (double.MinValue, false);
+        return (double.MinValue, false, 0);
     }
 }

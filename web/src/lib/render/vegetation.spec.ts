@@ -20,6 +20,7 @@ function flat(t: number, rain: number, metres = 100, hand = 255, size = map.tile
 		road: new Uint8Array(size * size).fill(255),
 		ice: new Uint8Array(size * size),
 		rank: new Uint8Array(size * size).fill(255),
+		silt: new Uint8Array(size * size),
 		brooks: [],
 		buildings: [] as Building[]
 	};

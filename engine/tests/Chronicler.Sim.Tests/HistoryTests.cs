@@ -156,6 +156,24 @@ public class HistoryTests
         }
     }
 
+    [Fact]
+    public void Silt_builds_deltas_out_and_closes_harbours_for_good()
+    {
+        for (int k = 0; k < Histories.Length; k++)
+        {
+            History history = Histories[k];
+            for (int d = 0; d < Worlds[k].Deltas.Count; d++)
+            {
+                double[] reach = [.. history.Deltas.Select(now => now[d])];
+                Assert.Equal(reach.Order(), reach);
+                Assert.InRange(reach[0], 0.2, 0.4);
+                Assert.Equal(1, reach[^1]);
+            }
+            Assert.All(history.Markets.Where(m => m.Silted > 0), m => Assert.True(m.Port && m.Silted >= m.From && m.Silted <= m.To + History.Step, m.ToString()));
+        }
+        Assert.Contains(Histories.SelectMany(h => h.Markets), m => m.Silted > 0);
+    }
+
     private static int[] Rulers(History history)
     {
         int[] rulers = new int[history.People[0].Length];

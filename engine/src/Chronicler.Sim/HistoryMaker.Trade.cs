@@ -84,7 +84,7 @@ public sealed partial class HistoryMaker
             : (sails ? 1 : 5) * (_beside[c].Length > 0 || compass ? 1 : sails ? 3 : 100))];
         // What each step costs, to each cell of _near.
         double[][] step = [.. _near.Select((near, c) => near.Select((to, k) => (_apart[c][k] * (_stream[c] && _stream[to] ? ByRiver : 0.5 * (pace[c] + pace[to])))
-            + (Dry(c) != Dry(to) ? Loading : 0) + (_ruler[c] != _ruler[to] && _ruler[c] >= 0 && _ruler[to] >= 0 ? Toll : 0)).ToArray())];
+            + (Dry(c) != Dry(to) ? _worn[Dry(c) ? c : to] >= Choked ? 4 * Loading : Loading : 0) + (_ruler[c] != _ruler[to] && _ruler[c] >= 0 && _ruler[to] >= 0 ? Toll : 0)).ToArray())];
         foreach (Good good in Enum.GetValues<Good>().Where(good => _land.Any(c => Wants(good, c) > 0)))
         {
             int[] sources = good switch

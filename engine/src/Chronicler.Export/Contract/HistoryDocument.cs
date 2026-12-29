@@ -20,7 +20,8 @@ public sealed record HistoryDocument(
     [property: Description("Disasters, in order.")] DisasterInfo[] Disasters,
     [property: Description("Lakes that landslides dammed, in order.")] LakeInfo[] Lakes,
     [property: Description("Towns that lived off trade, in order.")] MarketInfo[] Markets,
-    [property: Description("Stretches of busy trade routes, five numbers each: the two cells it joins, its first and its last year, and what was carried there most.")] int[] Routes);
+    [property: Description("Stretches of busy trade routes, five numbers each: the two cells it joins, its first and its last year, and what was carried there most.")] int[] Routes,
+    [property: Description("By frame: how far each of the world's deltas reached, as a share of what it does at the end.")] double[][] Deltas);
 
 /// <summary>A realm.</summary>
 [Description("A realm.")]
@@ -139,4 +140,5 @@ public sealed record MarketInfo(
     [property: Description("The year it became one.")] int From,
     [property: Description("The year trade left it; the last year if it never did.")] int To,
     [property: Description("What was traded there most: 0 obsidian, 1 grain, 2 timber, 3 salt, 4 copper, 5 iron, 6 silver and gold, 7 furs, 8 spices and dyes, 9 wine.")] int Good,
-    [property: Description("Whether it lives off ships.")] bool Port);
+    [property: Description("Whether it lives off ships.")] bool Port,
+    [property: Description("The year silt from the fields up the river closed its harbour, or 0.")] int Silted);

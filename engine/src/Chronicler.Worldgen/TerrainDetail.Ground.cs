@@ -84,7 +84,7 @@ public sealed partial class TerrainDetail
     {
         Country country = CountryAt(x, y);
         Relief ground = Base(x, y, close), detail = Detail(x, y, ground, country, default, 0, Octaves(close ? 0.02 : 0.2));
-        (float e, float depth, Water cover, double drain, double bank) = Sample(x, y, ground.H + detail.H);
+        (float e, float depth, Water cover, double drain, double bank, _) = Sample(x, y, ground.H + detail.H);
         const double Fall = MetresPerElevation / MetresPerUnit;
         bool dry = cover == Water.Land && bank > 0 && IceLevel(x, y) < Math.Max(e, ground.H);
         if (close && cover == Water.Land && Beside(x, y, e) is ( >= 0 and double bed, >= 0 and double level, double beyond))

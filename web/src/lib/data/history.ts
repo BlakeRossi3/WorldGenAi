@@ -13,6 +13,8 @@ export interface Moment {
 	craft: Float32Array;
 	/** Full-grown trees. */
 	trees: Float32Array;
+	/** How far each delta reaches, as a share of what it does at the end. */
+	deltas: number[];
 }
 
 /** What people are called by how far they have come, and the age that begins when the first of them get there. */
@@ -124,7 +126,10 @@ export class History {
 			folk: owner(this.folks),
 			people: field(0, (b) => (b / 0.8) ** 2),
 			craft: field(1, (b) => b / 25),
-			trees: field(2, (b) => (b * 20) ** 2)
+			trees: field(2, (b) => (b * 20) ** 2),
+			deltas: this.doc.deltas[frame].map(
+				(reach, k) => reach + (this.doc.deltas[frame + 1][k] - reach) * part
+			)
 		};
 	}
 

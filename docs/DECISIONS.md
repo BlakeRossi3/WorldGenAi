@@ -587,3 +587,9 @@ The history knows where, when, how many died and, by who holds the land afterwar
 that. It begins when you come near and ends with the winners among the dead; it doesn't start over. Fields and camps are great works to the map (D-075), so they get their spots, their clearing in the woods and their buildings the
 same way. Turned down: men who each decide what to do, as the end must be the one that history tells; and besiegers for cities stormed in a war's first year. The price: every battle runs the same way, on level ground, and
 nobody stands on the walls of a besieged city.
+
+## D-082: A tile knows how far a delta had to grow for each spot (2026-12-29)
+The ground of a tile is that of the last year. One more byte a pixel (almost always 0, so it packs to nothing) says what share of its reach a delta had when it filled the sea there, first along its arms, with a ragged edge. For
+an earlier year the web app puts the sea back beyond the delta's reach before it plants trees and houses, so shores, surf and shallows come out right by themselves. The history gives the reach, by the silt that came down.
+Only tiles with a delta are made anew, in 64 steps over all of history, from the browser's cache and off the main thread. Turned down: a sheet of water over the delta, as for dammed lakes (D-076), which has no shore or shallows; and
+asking the engine for the ground of each year. Schema 21 adds `deltas` and `silted`; the engine is 0.60.0.

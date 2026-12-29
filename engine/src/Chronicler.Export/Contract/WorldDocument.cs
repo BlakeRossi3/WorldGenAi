@@ -18,7 +18,8 @@ public sealed record WorldDocument(
     [property: Description("Volcanoes, by cell.")] VolcanoInfo[] Volcanoes,
     [property: Description("Cells holding coral reefs (warm, shallow sea near land), ascending.")] int[] Reefs,
     [property: Description("Named bodies of water: lakes, then parts of the sea, largest first of each.")] WaterInfo[] Waters,
-    [property: Description("River courses, source first.")] RiverInfo[] Rivers);
+    [property: Description("River courses, source first.")] RiverInfo[] Rivers,
+    [property: Description("Deltas, flat [x, y, radius] triples: where the river first splits, and how far its arms reach.")] double[] Deltas);
 
 /// <summary>A named body of water.</summary>
 [Description("A named body of water: a lake, or a part of the sea.")]
@@ -87,5 +88,5 @@ public sealed record CellMesh(
 public static class ContractInfo
 {
     /// <summary>Current version of the JSON shape. Bump on any breaking or additive change to the records.</summary>
-    public const int SchemaVersion = 20;
+    public const int SchemaVersion = 21;
 }

@@ -324,6 +324,9 @@ public sealed record Market(int Cell, int From, Good Good, bool Port)
 {
     /// <summary>The year trade left it, or <see cref="History.Years"/>.</summary>
     public int To { get; internal set; } = History.Years;
+
+    /// <summary>The year silt from the fields up the river closed its harbour, or 0.</summary>
+    public int Silted { get; internal set; }
 }
 
 /// <summary>A stretch of a busy trade route, between two cells side by side.</summary>
@@ -518,4 +521,7 @@ public sealed class History
 
     /// <summary>The trade routes, a stretch at a time, in order.</summary>
     public required IReadOnlyList<Route> Routes { get; init; }
+
+    /// <summary>By frame: how far each of the world's deltas reached, as a share of what it does at the end.</summary>
+    public required IReadOnlyList<double[]> Deltas { get; init; }
 }

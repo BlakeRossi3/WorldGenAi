@@ -52,6 +52,8 @@ export interface TerrainTile {
 	ice: Uint8Array;
 	/** size² ranks of the place whose land it is: 0 a town, 1 its main streets, 2 to 251 villages, the later settled the higher, 252 to 254 mines of copper, iron, silver and gold, 255 none. */
 	rank: Uint8Array;
+	/** size² shares of a delta's reach, 1 + 254 × share, that it had when it filled the sea there; 0 where none did. */
+	silt: Uint8Array;
 	/** Its stretches of brook, BROOK values a point down the stream: across and down the tile (0 to 1), width, height of the water and distance from the spring, metres. */
 	brooks: Float32Array<ArrayBuffer>[];
 	/** On the finest tiles, the buildings that stand on it. */
@@ -62,7 +64,7 @@ export interface TerrainTile {
  * Decodes the engine's binary tile format (TileExporter): float32 lowest and highest elevation, then (size + 2 BORDER)²
  * 14-bit elevation levels stored as int16 differences from the prediction left + up − up-left (a plane of low bytes,
  * then one of high bytes), then size² bytes each of cover, depth, rain, hand, bank, shadow, sky, use,
- * road, ice and rank, then its brooks (how many, uint16, and for each its points, uint16, and their float32s), then 14 bytes a building.
+ * road, ice, rank and silt, then its brooks (how many, uint16, and for each its points, uint16, and their float32s), then 14 bytes a building.
  */
 export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 	const size = map.tileSize;
@@ -87,7 +89,7 @@ export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 		level[i] = predicted + (((bytes[8 + i] | (bytes[8 + n + i] << 8)) << 16) >> 16);
 		elevation[i] = (low + level[i] * step - map.seaLevel) * map.metresPerElevation;
 	}
-	let next = 8 + n * 2 + 11 * size * size;
+	let next = 8 + n * 2 + 12 * size * size;
 	const count = () => view.getUint16((next += 2) - 2, true);
 	const brooks = Array.from({ length: count() }, () =>
 		new Float32Array(count() * BROOK).map(() => view.getFloat32((next += 4) - 4, true))
@@ -120,6 +122,7 @@ export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 		road: plane(8),
 		ice: plane(9),
 		rank: plane(10),
+		silt: plane(11),
 		brooks,
 		buildings
 	};

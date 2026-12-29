@@ -69,6 +69,10 @@ public sealed partial class HistoryMaker
                 _soil[c] = Math.Min(1, 1.3 * _soil[c]);
             }
         }
+        _mouth = [.. Enumerable.Range(0, n).Select(c => Dry(c) ? Mouth(c) : -1)];
+        (_silt, _worn) = (new double[n], new double[n]);
+        _fans = [.. world.Deltas.Select(d => _land.Where(c => _mouth[c] == c && _world.Mesh.RegionPosition(_world.Water.Downstream[_world.RegionOfCell(c)]).Equals(d.Arms[0].To))
+            .MaxBy(c => _world.Water.Flux[_world.RegionOfCell(c)]))];
         _lodes = [.. Ore.In(world).Select(ore => new Lode(ore.Cell, ore.Metal, ore.Tonnes))];
     }
 
@@ -93,6 +97,7 @@ public sealed partial class HistoryMaker
                 people.Add(Frame(c => _people[c] > 0 ? Math.Max(1, 0.8 * Math.Sqrt(_people[c])) : 0));
                 craft.Add(Frame(c => 25 * _craft[c]));
                 trees.Add(Frame(c => 0.05 * Math.Sqrt(_trees[c])));
+                _fanned.Add([.. _fans.Select(c => _silt[c])]);
                 warmth.Add(Math.Round(_warmth, 2));
             }
             if (_year == History.Years)
@@ -120,6 +125,7 @@ public sealed partial class HistoryMaker
                     Lakes = _lakes,
                     Markets = _markets,
                     Routes = _routes,
+                    Deltas = [.. _fanned.Select(now => now.Select((silt, k) => Math.Round(Math.Sqrt((Early + (silt / _fanned[^1][k])) / (Early + 1)), 3)).ToArray())],
                 };
             }
             Live();
@@ -137,6 +143,7 @@ public sealed partial class HistoryMaker
             Raid();
             Suffer();
             Slide();
+            Wash();
         }
     }
 

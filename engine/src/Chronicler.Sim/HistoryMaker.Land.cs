@@ -18,7 +18,7 @@ public sealed partial class HistoryMaker
     private static readonly double[] Hectares = [0, 3, 2.2, 1.8, 1.5, 1.4];
     private static readonly double[] Timber = [0.02, 0.1, 0.3, 0.45, 0.6, 0.7];
     // By age: what is left of the soil where all of it is worked, by burning a new patch, fallow every other year, every third, and dung.
-    private static readonly double[] Worked = [1, 0.5, 0.65, 0.78, 0.86, 0.9];
+    private static readonly double[] Tired = [1, 0.5, 0.65, 0.78, 0.86, 0.9];
     // By age: herders a km² of good grass feeds.
     private static readonly double[] Herders = [0, 0.3, 1, 1.3, 1.6, 1.8];
 
@@ -104,7 +104,7 @@ public sealed partial class HistoryMaker
                     _realms[_ruler[c]].Starved += before - _people[c];
                 }
                 // Soil tires the more of it is worked, and rests when they are gone; watered fields in dry lands salt up for good.
-                double tired = _craft[c] < 1 ? 1 : 1 - (Math.Min(1, before / Math.Max(1, full)) * (1 - (_watered[c] ? 0.35 : ByAge(Worked, _craft[c]))));
+                double tired = _craft[c] < 1 ? 1 : 1 - (Math.Min(1, before / Math.Max(1, full)) * (1 - (_watered[c] ? 0.35 : ByAge(Tired, _craft[c]))));
                 _health[c] += (_watered[c] ? 0.025 : tired < _health[c] ? 0.08 : 0.05) * (tired - _health[c]);
                 if (_people[c] < 2)
                 {
@@ -119,10 +119,13 @@ public sealed partial class HistoryMaker
         }
     }
 
+    // The share of a cell that is field and pasture.
+    private double Worked(int c) => Math.Min(0.95, _people[c] * ByAge(Hectares, _craft[c]) / 100 / Area);
+
     // Woods: cleared for fields, felled for what fire, houses and smelting need beyond the wood that falls by itself, and grown back.
     private void Fell(int c)
     {
-        double fields = Math.Min(0.95, _people[c] * ByAge(Hectares, _craft[c]) / 100 / Area), room = _wood[c] * (1 - fields);
+        double fields = Worked(c), room = _wood[c] * (1 - fields);
         if (_trees[c] < room)
         {
             _trees[c] += Step * Regrowth * Math.Max(_trees[c], 0.01 * room) * (1 - (_trees[c] / room));

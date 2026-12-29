@@ -14,6 +14,7 @@ import { loadRiverLevels } from '#lib/data/world.ts';
 import { BORDER } from '#lib/data/tiles.ts';
 import { houseMeshes, STRIDE, type Houses } from './buildings.ts';
 import type { Camera } from './camera.ts';
+import { reaches } from './deltas.ts';
 import type { Easel } from './easel.ts';
 import { lifeMeshes, type Life } from './life.ts';
 import type { Realms } from './realms.ts';
@@ -39,6 +40,8 @@ interface Tile {
 	/** Its quarries, as raise has them, but for where they are: map units. */
 	pits: Float32Array[];
 	life: Life | null;
+	/** How far its deltas reach on it (deltas.ts). */
+	reach: number[];
 	/** Milliseconds (performance.now) it was painted (0: not yet), for the fade-in, and last shown, for eviction. */
 	born: number;
 	/** What it is painted as: its season, and what the year has made of it. */
@@ -209,6 +212,8 @@ export class TileLayer {
 	water = false;
 	private mpp = 0;
 	private zoomedAt = 0;
+	/** How far each delta reaches in the year shown, as a share. */
+	reach: number[] = [];
 	/** Counts the seasons and years shown; the last of each. */
 	private moment = 0;
 	private season?: readonly number[];
@@ -299,7 +304,7 @@ export class TileLayer {
 		return (
 			!late.length &&
 			wanted.length > 0 &&
-			wanted.every((s) => now - (this.ready(s)?.born ?? now) > FADE)
+			wanted.every((s) => this.fresh(s) && now - (this.ready(s)?.born ?? now) > FADE)
 		);
 	}
 
@@ -359,6 +364,16 @@ export class TileLayer {
 	private ready(s: Square): Tile | undefined {
 		const tile = this.tiles.get(key(s));
 		return tile?.born ? tile : undefined;
+	}
+
+	/** How far its deltas reach on a square in the year shown. */
+	private reaches(s: Square): number[] {
+		return reaches(this.world.deltas, this.reach, this.map, s);
+	}
+
+	/** Whether the tile of a square is there as it is in the year shown. */
+	private fresh(s: Square): boolean {
+		return this.tiles.get(key(s))?.reach.join() === this.reaches(s).join();
 	}
 
 	/** The finest ready tile holding square `s`, from `s` itself up. */
@@ -495,7 +510,7 @@ export class TileLayer {
 			}
 		for (const s of needed) {
 			if (this.pending.size >= (settled ? IN_FLIGHT : 2)) break;
-			if (!this.tiles.has(key(s)) && !this.pending.has(key(s))) void this.load(s);
+			if (!this.fresh(s) && !this.pending.has(key(s))) void this.load(s);
 		}
 	}
 
@@ -506,8 +521,12 @@ export class TileLayer {
 		const request = new AbortController();
 		this.pending.set(k, request);
 		const done = () => this.pending.get(k) === request && this.pending.delete(k);
-		const { seed, engineVersion } = world;
-		const tile = await loadTile({ seed, engineVersion, map, square }, request.signal);
+		const { seed, engineVersion, deltas } = world;
+		const reach = this.reaches(square);
+		const tile = await loadTile(
+			{ seed, engineVersion, map, square, deltas, reach },
+			request.signal
+		);
 		// Aborted, or the engine is away: update() asks again in a second if it is still wanted.
 		if (!tile) return void setTimeout(done, 1000);
 		if (!done()) return;
@@ -525,21 +544,27 @@ export class TileLayer {
 		const life = tile.life?.length ? lifeMeshes(this.shared, tile.life) : null;
 		for (const things of [trees, houses, life]) if (things) this.group.add(things.group);
 		// Rivers are drawn at least a few pixels wide, so they reach further into coarse tiles.
-		const reach = (RIVER_REACH + 3 * pixel) / metres;
+		const beside = (RIVER_REACH + 3 * pixel) / metres;
+		// One whose deltas have grown takes the place of the old one at once.
+		const old = this.tiles.get(k);
+		if (old) this.remove(k, old);
+		const textures = tileTextures(tile, map.tileSize);
+		if (old?.born) this.painter.paint(textures, square);
 		this.tiles.set(k, {
 			square,
 			heights: tile.elevation,
 			ranges: tile.ranges,
 			water: tile.water,
 			land: tile.land,
-			textures: tileTextures(tile, map.tileSize),
-			rivers: this.rivers[z <= FAR ? 0 : 1].within(x * size, y * size, size, reach),
+			textures,
+			rivers: this.rivers[z <= FAR ? 0 : 1].within(x * size, y * size, size, beside),
 			brooks: brookGeometry(tile.brooks, x * size, y * size, size, metres),
 			trees,
 			houses,
 			pits,
 			life,
-			born: 0,
+			reach,
+			born: old?.born ?? 0,
 			moment: -1,
 			shown: performance.now()
 		});

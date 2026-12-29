@@ -1397,3 +1397,21 @@ TIME-030 is done, D-081, from the list in [SIMULATION](SIMULATION.md) (112 of 13
 **Next**: deltas that grow, harbours that silt up; feasts and drying racks; clay pits.
 
 ![A battle, its end, and a siege in world 42](devlog/2026-12-29-battle.jpg)
+
+## 2026-12-29 (session 7, continued) — Deltas that grow, slopes that wash away, harbours that silt up
+
+TIME-040 is done, engine 0.60.0, D-082, from the list in [SIMULATION](SIMULATION.md) (114 of 139 items are in).
+
+- **Deltas grow** through all of history. Where a river now has 25 km of marsh and lagoons, the first campfire looked out on a bay. The coast moves as you drag the slider, close up too.
+- **Bare slopes wash away.** Ploughed hills lose their soil for good, so they feed fewer people the longer they are farmed.
+- **Harbours silt up** with what comes down the river, and trade moves on. The chronicle tells when, and so does the card of the place.
+
+**Goldens**: histories change because worn slopes feed fewer people, and tiles hold one more plane. The land itself is the same.
+
+**Checked** over 24 worlds against 0.59.0: 11% fewer people in the middle world (7.7 instead of 8.7 million), realms live as long as before (182 and 176 years), wars as many (1,570 and 1,583).
+
+**Limits**: only deltas change on the map; the coast at a small river's silted harbour stays as it is. Ground given back to the sea is a guess at how deep it was. Not tried on a phone.
+
+**Next**: feasts and drying racks; clay pits; then how people live together: taxes, coins, serfs, hired soldiers, leagues of towns.
+
+![A delta of world 42 in the years 30, 2000, 5000 and 10000](devlog/2026-12-29-delta.jpg)

@@ -37,6 +37,7 @@ const history = () => {
 		markets: [],
 		routes: [],
 		mines: [],
+		deltas: [[0.3], [0.7], [1]],
 		disasters: []
 	} as unknown as HistoryDocument;
 	const json = new TextEncoder().encode(JSON.stringify(doc));
@@ -72,6 +73,7 @@ describe('History', () => {
 		expect([...h.at(140).realm]).toEqual([-1, -1]);
 		expect([...h.at(150).realm]).toEqual([-1, 0]);
 		expect(h.ages).toEqual([0, 100]);
+		expect(h.at(50).deltas).toEqual([0.5]);
 	});
 
 	it('knows who won a battle by who holds the field after it', () => {
