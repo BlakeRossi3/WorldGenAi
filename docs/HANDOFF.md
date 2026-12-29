@@ -13,15 +13,15 @@ of [DEVLOG](DEVLOG.md).
 - Blake prefers short answers: what to do, the commands, the result. He is often on his phone.
 
 ## Where things stand
-Engine **0.54.0**. The map is one 3D scene from the whole continent down to single trees (`#mapX,mapY,mpp,pitch,bearing`).
+Engine **0.57.0**. The map is one 3D scene from the whole continent down to single trees (`#mapX,mapY,mpp,pitch,bearing`).
 - **Land**: plates and uplift → coarse mesh; `TerrainDetail` adds the relief water leaves, at ~2 km, ~700 m and ~140 m (WG-035,
   D-051), then small noise close up. `.Drainage.cs` wears the land, `.Ground.cs` gives height and slope at a point, `.Tiles.cs`
   makes tiles.
 - **Look**: `web/src/lib/render/`: `ground.ts` and `rock.ts` colour the land, `sea.ts` and `water.ts` the water, `trees.ts` and
-  `vegetation.ts` the woods, `space.ts` light, haze and sky, `lava.ts` lava, `volcanoes.ts` its smoke and sparks, `works.ts` forts, temples, mounds and stone rings, `lakes.ts` lakes behind landslides, `glow.ts` the glow (D-055), `mist.ts` mist, `TileLayer.ts` and `prepare.ts` load tiles (in a worker).
+  `vegetation.ts` the woods, `space.ts` light, haze and sky, `lava.ts` lava, `volcanoes.ts` its smoke and sparks, `works.ts` forts, temples, mounds and stone rings, `lakes.ts` lakes behind landslides, `trade.ts` sea lanes, roads and who travels them on the wide map, `glow.ts` the glow (D-055), `mist.ts` mist, `TileLayer.ts` and `prepare.ts` load tiles (in a worker).
 - **People** (D-058): `engine/src/Chronicler.Peoples`: `Settlements.cs` finds towns and villages, `Roads.cs` roads, `Ores.cs` ores and mines (D-070), `Plans.cs` streets, blocks and houses (D-065), `Materials.cs` what they build with (D-064), `LandUse.cs` what a tile shows of them; `buildings.ts` draws houses,
   `fields` and `town` in `ground.ts` the ground around them.
-- **Time** (D-066, D-067): `engine/src/Chronicler.Sim` plays out 10,000 years once, `HistoryExporter.cs` sends them as one file, and on the web `data/history.ts` reads it, `Timeline.svelte`
+- **Time** (D-066, D-067): `engine/src/Chronicler.Sim` plays out 10,000 years once (`HistoryMaker.Trade.cs`: goods and markets, D-077), `HistoryExporter.cs` sends them as one file, and on the web `data/history.ts` reads it, `Timeline.svelte`
   is the bar, `Card.svelte` what a tap shows, `Chronicle.svelte` the list of events (`data/chronicle.ts` words them), `render/realms.ts` paints realms over the wide map,
   and what the year makes of the land close up: `past.ts` turns that into fields, houses, trees and stumps (D-068), `raised()` in `buildings.ts` into the homes of each age (D-069), the years before it into ruins (D-072), and `life.ts` puts people, herds, wild animals and boats there (D-071). Tiles hold for every year.
 - **Hour and season**: one button each. `hour()` in `space.ts` turns the finished colour to dusk or night (D-059); `seasons.ts` works out

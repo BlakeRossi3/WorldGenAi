@@ -95,7 +95,7 @@ public sealed partial class HistoryMaker
                 double stores = _ruler[c] < 0 ? 0 : 0.5 * _realms[_ruler[c]].Wisdom * Math.Clamp((_craft[c] - 2) / 2, 0, 1);
                 // A degree is worth 5% of the grain where summers are short.
                 double cold = 0.05 * _warmth * Math.Clamp((16 - _world.Climate.Temperature[_world.RegionOfCell(c)]) / 8, 0, 1.6);
-                double full = Fed(c, _craft[c]), fed = (full + _supply[c]) * (1 + (swing < 0 ? swing * (1 - stores) : swing) + cold) * (1 - (0.2 * _bare[c]));
+                double full = Fed(c, _craft[c]), fed = (full + _supply[c]) * (1 + (swing < 0 ? swing * (1 - stores) * (1 - (0.5 * _granary[c])) : swing) + cold) * (1 - (0.2 * _bare[c]));
                 _hungry[c] += 0.5 * (Math.Clamp(1 - (fed / _people[c]), 0, 1) - _hungry[c]);
                 double before = _people[c];
                 _people[c] *= 1 + ((_craft[c] >= 1 ? 0.25 : 0.12) * Math.Max(-2, 1 - (_people[c] / fed)));
@@ -127,9 +127,9 @@ public sealed partial class HistoryMaker
         {
             _trees[c] += Step * Regrowth * Math.Max(_trees[c], 0.01 * room) * (1 - (_trees[c] / room));
         }
-        double cleared = Math.Max(0, _trees[c] - room), need = (Step * _people[c] * (_cold[c] + ByAge(Timber, _craft[c]))) - (Step * Deadfall * _trees[c]) - cleared;
+        double cleared = Math.Max(0, _trees[c] - room), need = (Step * _people[c] * (_cold[c] + ByAge(Timber, _craft[c]))) - (Step * Deadfall * _trees[c]) - cleared + (Step * Math.Max(0, -_shipped[c]));
         _trees[c] -= cleared;
-        double lack = 0;
+        double lack = _lack[c] = 0;
         if (need > 0)
         {
             double felled = Math.Min(need, 0.9 * _trees[c]);
@@ -142,7 +142,9 @@ public sealed partial class HistoryMaker
                 _trees[n] -= carted;
                 lack -= carted;
             }
-            lack /= Step * _people[c] * (_cold[c] + ByAge(Timber, _craft[c]));
+            _lack[c] = lack / Step;
+            lack = Math.Max(0, lack - (Step * Math.Max(0, _shipped[c])));
+            lack /= Step * Math.Max(1, _people[c]) * (_cold[c] + ByAge(Timber, _craft[c]));
         }
         _bare[c] += 0.5 * (lack - _bare[c]);
     }

@@ -1,0 +1,244 @@
+using Chronicler.Peoples;
+using Chronicler.Worldgen;
+
+namespace Chronicler.Sim;
+
+// Trade: each good goes from where it is had to those who lack it, the cheapest way there is. Where much of it passes or changes ship,
+// people live off it. Costs are for one map unit by sea; a river costs 5 to 10 times that and a wagon 50 (docs/SIMULATION.md).
+public sealed partial class HistoryMaker
+{
+    private const int Round = 50; // years between two looks at who sells to whom
+    private const double ByRiver = 7, ByLand = 50;
+    private const double Loading = 1000, Toll = 400; // from shore to ship or back; over a border
+
+    // By good: how much its price can bear before no one buys, in the same units.
+    private static readonly double[] Worth = [40_000, 4_000, 3_000, 20_000, 60_000, 30_000, 150_000, 100_000, 200_000, 15_000];
+
+    private readonly double[] _market; // per cell: how many live off the trade that passes
+    private readonly double[] _lack, _shipped; // per cell: m³ of wood a year it needs beyond its own; that come (or, below zero, go) by trade
+    private readonly double[] _granary; // per cell: how well grain from elsewhere can reach it, 0 to 1
+    private readonly int[] _sold; // per cell: a bit for each metal it can buy
+    private readonly int[] _partner; // per cell with a harbour: the harbour it deals with most, or -1
+    private readonly bool[] _road, _brine; // per cell: whether trade has beaten a road through it; whether it has a salt spring
+    private readonly int[] _glass; // the cells of volcanoes, where obsidian is found
+    private readonly double[][] _apart; // per cell: how far off each cell of _near is
+    private readonly Dictionary<int, Market> _open = []; // by cell; only looked up
+    private readonly Dictionary<(int, int), Route> _busy = []; // by the two cells, the lower first; only looked up
+    private readonly List<Market> _markets = [];
+    private readonly List<Route> _routes = [];
+
+    // Who has a good to sell.
+    private bool Sells(Good good, int c)
+    {
+        int r = _world.RegionOfCell(c);
+        (double celsius, double rain, Biome biome) = (_world.Climate.Temperature[r], _world.Climate.Rainfall[r], _world.Biomes[r]);
+        return _people[c] > 0 && good switch
+        {
+            Good.Grain => _craft[c] >= 2 && _hungry[c] < 0.02 && _soil[c] * _health[c] > 0.5,
+            Good.Timber => _craft[c] >= 2 && _wood[c] >= 3 * TreesPerTimber * Area && _trees[c] > 0.6 * _wood[c],
+            Good.Salt => _craft[c] >= 1 && (_brine[c] || (_beside[c].Length < _near[c].Length && celsius > 11 && rain < 800)),
+            Good.Furs => biome is Biome.BorealForest or Biome.Tundra && _people[c] < 4 * _wild[c],
+            Good.Spices => biome is Biome.Rainforest or Biome.TropicalForest && celsius > 22,
+            Good.Wine => _craft[c] >= 2 && celsius is > 11 and < 19 && rain is > 300 and < 900 && _soil[c] > 0.15,
+            _ => false,
+        };
+    }
+
+    // What the people of a cell would spend on a good a year if it cost no more than where it is had, in one worker's yearly earnings.
+    private double Wants(Good good, int c)
+    {
+        (double craft, double people) = (_craft[c], _people[c]);
+        return good switch
+        {
+            Good.Obsidian => craft is >= 0.8 and < 2.3 ? 0.002 * people : 0,
+            Good.Grain => 0.3 * _supply[c],
+            Good.Timber => 0.05 * _lack[c],
+            Good.Salt => craft >= 1 ? 0.01 * people : 0,
+            Good.Copper => craft >= 1.8 ? 0.01 * people : 0,
+            Good.Iron => craft >= 2.8 ? 0.015 * people : 0,
+            Good.Silver => 0.003 * people * Math.Max(0, craft - 2),
+            Good.Furs => _cold[c] > 1 ? 0.003 * people * Math.Max(0, craft - 1) : 0,
+            Good.Spices => 0.003 * people * Math.Max(0, craft - 2),
+            _ => 0.006 * people * Math.Max(0, craft - 2),
+        };
+    }
+
+    private void Trade()
+    {
+        int n = _people.Length;
+        double[] passes = new double[n], lives = new double[n], most = new double[n], dealt = new double[n];
+        var main = new Good[n];
+        var edges = new Dictionary<(int, int), (double All, double Most, Good Good)>();
+        Array.Clear(_shipped);
+        Array.Clear(_granary);
+        Array.Clear(_sold);
+        Array.Fill(_partner, -1);
+        bool[] fighting = new bool[_realms.Count];
+        foreach (int realm in _raging.SelectMany(Everyone))
+        {
+            fighting[realm] = true;
+        }
+        bool sails = _unknown.TrueForAll(u => u.What != Invention.Sail), compass = _unknown.TrueForAll(u => u.What != Invention.Compass);
+        double[] pace = [.. Enumerable.Range(0, n).Select(c => Dry(c)
+            ? ByLand * (1 + _rough[c]) * (_road[c] ? 0.6 : 1) * (_people[c] > 0 ? 1 : 2) * (_ruler[c] >= 0 && fighting[_ruler[c]] ? 3 : 1)
+            : (sails ? 1 : 5) * (_beside[c].Length > 0 || compass ? 1 : sails ? 3 : 100))];
+        // What each step costs, to each cell of _near.
+        double[][] step = [.. _near.Select((near, c) => near.Select((to, k) => (_apart[c][k] * (_stream[c] && _stream[to] ? ByRiver : 0.5 * (pace[c] + pace[to])))
+            + (Dry(c) != Dry(to) ? Loading : 0) + (_ruler[c] != _ruler[to] && _ruler[c] >= 0 && _ruler[to] >= 0 ? Toll : 0)).ToArray())];
+        foreach (Good good in Enum.GetValues<Good>().Where(good => _land.Any(c => Wants(good, c) > 0)))
+        {
+            int[] sources = good switch
+            {
+                Good.Obsidian => _glass,
+                Good.Copper or Good.Iron or Good.Silver => [.. _lodes.Where(l => l.Opened >= 0 && (Good)((int)l.Metal + (int)Good.Copper) == good).Select(l => l.Cell).Distinct()],
+                _ => [.. _land.Where(c => Sells(good, c))],
+            };
+            (List<int> reached, double[] cost, int[] from, int[] source) = Spread(sources, step, Worth[(int)good]);
+            // What each buys, and how much of it each source has to send.
+            double[] load = new double[n], sent = new double[n];
+            foreach (int c in reached)
+            {
+                double share = 1 - (cost[c] / Worth[(int)good]);
+                if (Dry(c) && from[c] >= 0)
+                {
+                    load[c] = share * Wants(good, c);
+                    sent[source[c]] += good == Good.Timber ? share * _lack[c] : 0;
+                    _granary[c] = good == Good.Grain ? share : _granary[c];
+                }
+                if (good is Good.Copper or Good.Iron or Good.Silver)
+                {
+                    _sold[c] |= 1 << ((int)good - (int)Good.Copper);
+                }
+            }
+            if (good == Good.Timber)
+            {
+                foreach (int c in reached.Where(c => from[c] >= 0))
+                {
+                    // No wood gives more than 20,000 m³ a year to ships and rafts.
+                    double met = Math.Min(1, 20_000 / Math.Max(1, sent[source[c]]));
+                    load[c] *= met;
+                    _shipped[c] = Dry(c) ? met * (1 - (cost[c] / Worth[(int)good])) * _lack[c] : 0;
+                    _shipped[source[c]] -= _shipped[c];
+                }
+            }
+            // From the far ends back to where it came from, the loads add up.
+            for (int k = reached.Count - 1; k >= 0; k--)
+            {
+                int c = reached[k], to = from[c];
+                if (load[c] <= 0)
+                {
+                    continue;
+                }
+                passes[c] += load[c];
+                (main[c], most[c]) = load[c] > most[c] ? (good, load[c]) : (main[c], most[c]);
+                if (to < 0)
+                {
+                    lives[c] += 0.1 * load[c];
+                    continue;
+                }
+                load[to] += load[c];
+                if (load[c] > 100) // the rest never makes a busy route
+                {
+                    (int, int) edge = (Math.Min(c, to), Math.Max(c, to));
+                    (double all, double top, Good what) = edges.GetValueOrDefault(edge);
+                    edges[edge] = load[c] > top ? (all + load[c], load[c], good) : (all + load[c], top, what);
+                }
+                if (Dry(c) != Dry(to))
+                {
+                    lives[Dry(c) ? c : to] += 0.1 * load[c];
+                    int far = to;
+                    while (from[far] >= 0 && !Dry(far))
+                    {
+                        far = from[far];
+                    }
+                    if (Dry(c) && Dry(far))
+                    {
+                        (_partner[c], dealt[c]) = load[c] > dealt[c] ? (far, load[c]) : (_partner[c], dealt[c]);
+                        (_partner[far], dealt[far]) = load[c] > dealt[far] ? (c, load[c]) : (_partner[far], dealt[far]);
+                    }
+                }
+            }
+        }
+        // Towns grow a day or two apart: the smaller places live off half of what passes them, the greatest near by off the rest.
+        var towns = new List<int>();
+        double[] income = new double[n];
+        foreach (int c in _land.Where(c => lives[c] + (0.02 * passes[c]) > 50).OrderByDescending(c => (lives[c] + (0.02 * passes[c])) * (_open.ContainsKey(c) ? 1.5 : 1)))
+        {
+            double earned = lives[c] + (0.02 * passes[c]);
+            int near = towns.FindIndex(t => Away(c, t) < 40);
+            if (near < 0)
+            {
+                towns.Add(c);
+                income[c] += earned;
+            }
+            else
+            {
+                income[c] += 0.5 * earned;
+                income[towns[near]] += 0.5 * earned;
+            }
+        }
+        foreach (int c in _land)
+        {
+            _market[c] += 0.3 * (income[c] - _market[c]); // a town outlasts a bad war
+            _road[c] = passes[c] > 500;
+            Market? open = _open.GetValueOrDefault(c);
+            if (open is null && _market[c] > 1000 && towns.Contains(c))
+            {
+                _markets.Add(_open[c] = new Market(c, SomeYear(), main[c], _partner[c] >= 0 && lives[c] > 0.02 * passes[c]));
+            }
+            else if (open is not null && _market[c] < 500)
+            {
+                open.To = _year;
+                _open.Remove(c);
+            }
+        }
+        foreach (Route route in _routes.Where(r => r.To == History.Years && edges.GetValueOrDefault((r.A, r.B)).All < 1200))
+        {
+            route.To = _year;
+            _busy.Remove((route.A, route.B));
+        }
+        foreach (((int a, int b), (double all, _, Good good)) in edges.OrderBy(e => e.Key))
+        {
+            if (all > 2000 && !_busy.ContainsKey((a, b)))
+            {
+                _routes.Add(_busy[(a, b)] = new Route(a, b, _year, good));
+            }
+        }
+    }
+
+    // How cheaply goods come from the nearest of `sources` to each cell where they are still worth buying, nearest first; from which
+    // cell they come, and from which source.
+    private (List<int> Reached, double[] Cost, int[] From, int[] Source) Spread(int[] sources, double[][] step, double worth)
+    {
+        int n = step.Length;
+        (double[] cost, int[] from, int[] source, bool[] done) = (new double[n], new int[n], new int[n], new bool[n]);
+        Array.Fill(cost, worth);
+        var reached = new List<int>();
+        var next = new PriorityQueue<int, double>();
+        foreach (int c in sources)
+        {
+            (cost[c], from[c], source[c]) = (0, -1, c);
+            next.Enqueue(c, 0);
+        }
+        while (next.TryDequeue(out int c, out _))
+        {
+            if (done[c])
+            {
+                continue;
+            }
+            done[c] = true;
+            reached.Add(c);
+            for (int k = 0; k < _near[c].Length; k++)
+            {
+                int to = _near[c][k];
+                double there = cost[c] + step[c][k];
+                if (there < cost[to])
+                {
+                    (cost[to], from[to], source[to]) = (there, c, source[c]);
+                    next.Enqueue(to, there);
+                }
+            }
+        }
+        return (reached, cost, from, source);
+    }
+}

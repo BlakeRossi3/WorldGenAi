@@ -52,12 +52,14 @@ public sealed partial class HistoryMaker
                     taught = Math.Max(taught, before[n] - (_ruler[c] >= 0 && _ruler[n] == _ruler[c] ? 0.05 : Behind));
                 }
             }
+            // Sailors bring home what they saw.
+            taught = _partner[c] < 0 ? taught : Math.Max(taught, before[_partner[c]] - (1.5 * Behind));
             crowd /= crowd + 3000;
             State? home = _ruler[c] < 0 ? null : _realms[_ruler[c]];
             double thought = craft < 1 ? (_soil[c] > 0.7 && _year > 1000 && _people[c] > 0.6 * _wild[c] ? 0.0045 * _soil[c] : 0)
                 : craft < Kept ? 0.009 * crowd
                 : home is null ? -0.006
-                : 0.0125 * crowd * (1 - _hungry[c]) * (0.5 + home.Wisdom) * (home.Library ? 1.15 : 1) * (home.Has(craft < 3 ? Metal.Copper : Metal.Iron) ? 1 : craft < 3 ? 0.4 : 0.2); // kingdoms have been built with stone, castles hardly
+                : 0.0125 * crowd * (1 - _hungry[c]) * (0.5 + home.Wisdom) * (home.Library ? 1.15 : 1) * home.Ease(craft < 3 ? Metal.Copper : Metal.Iron);
             // Farming is only taken up where something grows, herding where there is grass.
             double learnt = taught > craft && (craft >= 1 || Math.Max(_soil[c], _graze[c]) > 0.2) ? 0.03 * (taught - craft) : 0;
             double now = Math.Clamp(craft + (thought * _rng.NextDouble(0, 2)) + learnt, 0, History.HighAge);
@@ -146,7 +148,7 @@ public sealed partial class HistoryMaker
             {
                 continue;
             }
-            int other = _belief[_rng.Pick(_beside[c])], crown = _ruler[c] < 0 ? -1 : _realms[_ruler[c]].Creed;
+            int other = _belief[_partner[c] >= 0 && _rng.Chance(0.05) ? _partner[c] : _rng.Pick(_beside[c])], crown = _ruler[c] < 0 ? -1 : _realms[_ruler[c]].Creed;
             if (other >= 0 && other != mine && _rng.Chance(mine < 0 ? 0.15 : other == crown ? 0.2 : mine == crown ? 0.004 : _faiths[other].Founded > _faiths[mine].Founded ? 0.02 : 0.01))
             {
                 _belief.Set(c, _year, other);

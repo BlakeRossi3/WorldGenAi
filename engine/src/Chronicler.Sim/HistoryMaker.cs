@@ -9,7 +9,7 @@ namespace Chronicler.Sim;
 /// Plays out a world's history on its map cells, a decade at a time (D-066, D-067). No outcome is set: land feeds people, who grow,
 /// clear woods, dig for metal and move on; crafts are thought of where many live together; realms rise, go to war for a reason, and lose
 /// what they fail to feed, reach or persuade. Chance is left where it rules in life: weather, plague, ore, battles and who
-/// inherits. Streams "history", "ores", "weather" and, for the names of each people, "tongue:n".
+/// inherits. Streams "history", "ores", "weather", "landslides", "brine" and, for the names of each people, "tongue:n".
 /// </summary>
 public sealed partial class HistoryMaker
 {
@@ -22,6 +22,7 @@ public sealed partial class HistoryMaker
     private readonly double[] _people, _craft; // per cell: how many live there; the ages behind them
     private readonly Vec2[] _at;
     private int _year;
+    private readonly bool[] _dry, _stream; // per cell: whether it is land; whether a river runs through it
     private double _warmth, _veil; // how much warmer than usual, °C, and how much of that a volcano's ash takes away
 
     private HistoryMaker(GeneratedWorld world)
@@ -29,7 +30,7 @@ public sealed partial class HistoryMaker
         _world = world;
         _rng = WorldRng.Derive(world.Seed.Key, "history");
         int n = world.CellCount;
-        bool Dry(int c) => world.Water.Cover[world.RegionOfCell(c)] == Water.Land;
+        _dry = [.. Enumerable.Range(0, n).Select(c => world.Water.Cover[world.RegionOfCell(c)] == Water.Land)];
         _at = [.. Enumerable.Range(0, n).Select(c => world.Mesh.RegionPosition(world.RegionOfCell(c)))];
         (_near, _beside) = (new int[n][], new int[n][]);
         var around = new List<int>(8);
@@ -42,12 +43,18 @@ public sealed partial class HistoryMaker
         }
         _land = [.. Enumerable.Range(0, n).Where(Dry)];
         _rivers = [.. _land.Where(River)];
+        _stream = [.. Enumerable.Range(0, n).Select(c => Dry(c) && River(c))];
         (_people, _craft) = (new double[n], new double[n]);
         (_wild, _soil, _rough, _wood, _cold) = (new double[n], new double[n], new double[n], new double[n], new double[n]);
         (_trees, _hungry, _bare, _health, _graze, _supply) = (new double[n], new double[n], new double[n], new double[n], new double[n], new double[n]);
         (_ruler, _belief, _folk) = (new Ledger(n), new Ledger(n), new Ledger(n));
         (_watered, _walled, _danger) = (new bool[n], new bool[n], new double[n]);
         (_loyal, _unrest) = (new double[n], new double[n]);
+        (_market, _lack, _shipped, _granary, _sold, _partner, _road) = (new double[n], new double[n], new double[n], new double[n], new int[n], new int[n], new bool[n]);
+        _apart = [.. _near.Select((near, c) => near.Select(to => Away(c, to)).ToArray())];
+        Pcg32 brine = WorldRng.Derive(world.Seed.Key, "brine");
+        _brine = [.. _dry.Select(dry => brine.Chance(0.006) && dry)];
+        _glass = [.. world.Volcanoes.Select(v => v.Region - world.Mesh.BoundaryRegionCount).Where(Dry)];
         _weather = new SimplexNoise(WorldRng.Derive(world.Seed.Key, "weather"));
         foreach (int c in _land)
         {
@@ -111,11 +118,17 @@ public sealed partial class HistoryMaker
                     Mines = _mines,
                     Disasters = _disasters,
                     Lakes = _lakes,
+                    Markets = _markets,
+                    Routes = _routes,
                 };
             }
             Live();
             Dig();
             Meet();
+            if (_year % Round == 0)
+            {
+                Trade();
+            }
             Learn();
             Believe();
             Drift();
@@ -126,6 +139,8 @@ public sealed partial class HistoryMaker
             Slide();
         }
     }
+
+    private bool Dry(int c) => _dry[c];
 
     private byte[] Frame(Func<int, double> value) => [.. Enumerable.Range(0, _people.Length).Select(c => (byte)Math.Round(Math.Min(255, value(c)), MidpointRounding.ToEven))];
 

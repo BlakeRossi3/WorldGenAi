@@ -3,7 +3,7 @@ using System.ComponentModel;
 namespace Chronicler.Export.Contract;
 
 /// <summary>What happened in a world, but for the fields per cell that follow it in the file (<see cref="HistoryExporter"/>).</summary>
-[Description("What happened in a world (GET /api/worlds/{seed}/history). Reasons: 0 none, 1 land, 2 timber, 3 metal, 4 faith, 5 glory, 6 revenge, 7 hunger, 8 distance, 9 conquest, 10 misrule, 11 a disputed throne, 12 another tongue, 13 freedom from tribute.")]
+[Description("What happened in a world (GET /api/worlds/{seed}/history). Reasons: 0 none, 1 land, 2 timber, 3 metal, 4 faith, 5 glory, 6 revenge, 7 hunger, 8 distance, 9 conquest, 10 misrule, 11 a disputed throne, 12 another tongue, 13 freedom from tribute, 14 the other's markets.")]
 public sealed record HistoryDocument(
     [property: Description("The last year.")] int Years,
     [property: Description("Years between two frames of the fields per cell.")] int Frame,
@@ -18,7 +18,9 @@ public sealed record HistoryDocument(
     [property: Description("Great works, in order.")] MonumentInfo[] Monuments,
     [property: Description("Mines, in the order they closed.")] MineInfo[] Mines,
     [property: Description("Disasters, in order.")] DisasterInfo[] Disasters,
-    [property: Description("Lakes that landslides dammed, in order.")] LakeInfo[] Lakes);
+    [property: Description("Lakes that landslides dammed, in order.")] LakeInfo[] Lakes,
+    [property: Description("Towns that lived off trade, in order.")] MarketInfo[] Markets,
+    [property: Description("Stretches of busy trade routes, five numbers each: the two cells it joins, its first and its last year, and what was carried there most.")] int[] Routes);
 
 /// <summary>A realm.</summary>
 [Description("A realm.")]
@@ -34,7 +36,7 @@ public sealed record RealmInfo(
     [property: Description("The realm that conquered or inherited it, or -1.")] int By,
     [property: Description("Why it was conquered or fell apart.")] int Why,
     [property: Description("Who holds power, once it has strongholds: 0 a ruling house, 1 a city that chooses, 2 priests.")] int Order,
-    [property: Description("What it is known for: 0 grain, 1 herds, 2 seafaring, 3 timber, 4 bronze, 5 iron, 6 treasure, 7 war, 8 learning, 9 faith.")] int Renown,
+    [property: Description("What it is known for: 0 grain, 1 herds, 2 seafaring, 3 timber, 4 bronze, 5 iron, 6 treasure, 7 war, 8 learning, 9 faith, 10 its markets.")] int Renown,
     [property: Description("Its rulers, in order.")] RulerInfo[] Rulers);
 
 /// <summary>A ruler.</summary>
@@ -129,3 +131,12 @@ public sealed record LakeInfo(
     [property: Description("The year the hill came down.")] int From,
     [property: Description("The year its dam burst or it had silted up; the last year if it is still there.")] int To,
     [property: Description("How many drowned down the valley.")] int Dead);
+
+/// <summary>A town that lives off the trade that passes.</summary>
+[Description("A town that lives off the trade that passes.")]
+public sealed record MarketInfo(
+    [property: Description("Its cell.")] int Cell,
+    [property: Description("The year it became one.")] int From,
+    [property: Description("The year trade left it; the last year if it never did.")] int To,
+    [property: Description("What was traded there most: 0 obsidian, 1 grain, 2 timber, 3 salt, 4 copper, 5 iron, 6 silver and gold, 7 furs, 8 spices and dyes, 9 wine.")] int Good,
+    [property: Description("Whether it lives off ships.")] bool Port);

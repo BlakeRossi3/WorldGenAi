@@ -5,6 +5,7 @@
 		count,
 		crops,
 		GIFTS,
+		GOODS,
 		HERDS,
 		HOMES,
 		METALS,
@@ -74,6 +75,11 @@
 	const lake = $derived(
 		doc.lakes.findLastIndex(
 			(l) => l.cell === cell && l.from <= year && (year < l.to || l.to === doc.years)
+		)
+	);
+	const market = $derived(
+		doc.markets.find(
+			(m) => m.cell === cell && m.from <= year && (year < m.to || m.to === doc.years)
 		)
 	);
 	const battles = $derived(
@@ -190,6 +196,10 @@
 			<dt>Mine</dt>
 			<dd>{METALS[mine.metal]}, since {mine.opened}</dd>
 		{/each}
+		{#if market}
+			<dt>{market.port ? 'Port' : 'Market'}</dt>
+			<dd>lives off the trade in {GOODS[market.good]}, since {market.from}</dd>
+		{/if}
 		{#if lake >= 0}
 			<dt>Lake</dt>
 			<dd>

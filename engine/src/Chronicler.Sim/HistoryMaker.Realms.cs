@@ -32,7 +32,7 @@ public sealed partial class HistoryMaker
         public Death How;
         public double Wisdom, Valour, Piety; // the ruler's gifts, 0 to 1
         public int Size, Largest, Conquests, Learned; // its cells, now and at most; how many it won; what it found out first
-        public double People, Might, Horse, Starved; // those in it; those loyal to it; the share of it that is grass; who died of hunger lately
+        public double People, Might, Horse, Tolls, Starved; // those in it; those loyal to it; the share of it that is grass; who live off its trade; who died of hunger lately
         public int Mined, Metals; // a bit for each metal it digs; and can buy, too
         public int Contested = -1, Hungry = -1000; // until when its throne is in dispute; when it last starved
         public int Built = -1, Roads; // the last of its rulers who had something built; its great roads
@@ -40,19 +40,22 @@ public sealed partial class HistoryMaker
         public Bond? Bond; // the tribute it pays
 
         public bool Has(Metal metal) => ((Metals >> (int)metal) & 1) == 1;
+
+        // How well its people learn to use a metal: what is bought is dear. Kingdoms have been built with stone, castles hardly.
+        public double Ease(Metal metal) => ((Mined >> (int)metal) & 1) == 1 ? 1 : Has(metal) ? 0.45 : metal == Metal.Copper ? 0.35 : 0.15;
     }
 
-    // Counts realms' cells and people, finds who borders on whom, and what metal they can get: their own, or by trade in peace.
+    // Counts realms' cells and people, finds who borders on whom, and what metal they can get: their own, or by trade.
     private void Meet()
     {
         foreach (State s in _realms)
         {
-            _supply[s.Seat] = 0;
-            (s.Size, s.People, s.Might, s.Horse, s.Mined) = (0, 0, 0, 0, 0);
+            (s.Size, s.People, s.Might, s.Horse, s.Tolls, s.Mined) = (0, 0, 0, 0, 0, 0);
             s.Neighbours.Clear();
         }
         foreach (int c in _land)
         {
+            _supply[c] = _market[c];
             if (_ruler[c] < 0)
             {
                 continue;
@@ -62,6 +65,7 @@ public sealed partial class HistoryMaker
             s.People += _people[c];
             s.Might += _people[c] * _loyal[c];
             s.Horse += _graze[c];
+            s.Tolls += _market[c];
             foreach (int n in _beside[c])
             {
                 if (_ruler[n] is int other and >= 0 && other != s.Number && !s.Neighbours.Contains(other))
@@ -76,17 +80,11 @@ public sealed partial class HistoryMaker
         }
         foreach (State s in _realms.Where(s => s.Size > 0))
         {
-            s.Metals = s.Mined;
+            s.Metals = s.Mined | _sold[s.Seat];
             s.Horse /= s.Size;
             // Taxes feed a court, its craftsmen and markets: 5,000 for a realm of 100,000, 24,000 for one of a million.
             double root = Math.Sqrt(s.People);
-            _supply[s.Seat] = 1.83 * root * Math.Sqrt(Math.Sqrt(Math.Sqrt(root * root * root))) * Math.Clamp((_craft[s.Seat] - 1.5) / 2.5, 0, 1);
-        }
-        // Traders carry it on through three realms that are at peace.
-        for (int k = 0; k < 3; k++)
-        {
-            int[] all = [.. _realms.Select(s => s.Size == 0 ? 0 : s.Neighbours.Where(n => !AtWar(s.Number, n)).Aggregate(s.Metals, (sum, n) => sum | _realms[n].Metals))];
-            _realms.ForEach(s => s.Metals = all[s.Number]);
+            _supply[s.Seat] += 1.83 * root * Math.Sqrt(Math.Sqrt(Math.Sqrt(root * root * root))) * Math.Clamp((_craft[s.Seat] - 1.5) / 2.5, 0, 1);
         }
     }
 
@@ -240,9 +238,9 @@ public sealed partial class HistoryMaker
     private void Reign(State s)
     {
         int seat = s.Seat;
-        bool port = _beside[seat].Length < _near[seat].Length, river = River(seat);
-        // Once there are strongholds, small trading towns may throw out their chiefs, and priests may rule where faith made the realm.
-        if (_craft[seat] >= 3 && s.Realm.Order == Order.Crown && s.Size < 40 && _rng.Chance(s.Realm.Reason == Reason.Faith ? 0.1 : (port || river) && s.Neighbours.Count > 1 ? 0.05 : 0))
+        bool port = _beside[seat].Length < _near[seat].Length;
+        // Once there are strongholds, merchants may throw out their chiefs, and priests may rule where faith made the realm.
+        if (_craft[seat] >= 3 && s.Realm.Order == Order.Crown && s.Size < 40 && _rng.Chance(s.Realm.Reason == Reason.Faith ? 0.1 : _open.ContainsKey(seat) ? 0.15 : 0))
         {
             s.Realm.Order = s.Realm.Reason == Reason.Faith ? Order.Temple : Order.Republic;
         }
@@ -419,6 +417,7 @@ public sealed partial class HistoryMaker
             s.Wealth[(int)Renown.Grain] += share * _soil[c];
             s.Wealth[(int)Renown.Herds] += share * 1.1 * _graze[c];
             s.Wealth[(int)Renown.Seafaring] += share * (_beside[c].Length < _near[c].Length ? 1.2 : 0);
+            s.Wealth[(int)Renown.Trade] += _market[c] / (0.15 * s.People);
             s.Wealth[(int)Renown.Timber] += share * (_trees[c] > 3.5 * TreesPerTimber * Area ? 0.8 : 0);
         }
         foreach (Lode lode in _lodes.Where(l => l.Opened >= 0 && _ruler[l.Cell] == s.Number))

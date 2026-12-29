@@ -33,6 +33,8 @@ public enum Reason : byte
     Tongue,
     /// <summary>They paid tribute, and would no longer.</summary>
     Freedom,
+    /// <summary>The other's markets and the tolls they bring.</summary>
+    Trade,
 }
 
 /// <summary>What a realm came to.</summary>
@@ -112,6 +114,8 @@ public enum Renown : byte
     Learning,
     /// <summary>The faith that began there.</summary>
     Faith,
+    /// <summary>Its markets and merchants.</summary>
+    Trade,
 }
 
 /// <summary>What a ruler was best at, or that it was nothing.</summary>
@@ -284,6 +288,53 @@ public sealed record Lake(int Cell, int From)
 
     /// <summary>How many drowned down the valley when the dam burst.</summary>
     public int Dead { get; internal set; }
+}
+
+/// <summary>What is carried from those who have it to those who lack it.</summary>
+public enum Good : byte
+{
+    /// <summary>Volcanic glass, for blades before there was metal.</summary>
+    Obsidian,
+    /// <summary>Grain, for towns.</summary>
+    Grain,
+    /// <summary>Timber.</summary>
+    Timber,
+    /// <summary>Salt, from the sea or a spring.</summary>
+    Salt,
+    /// <summary>Copper.</summary>
+    Copper,
+    /// <summary>Iron.</summary>
+    Iron,
+    /// <summary>Silver and gold.</summary>
+    Silver,
+    /// <summary>Furs from the cold woods.</summary>
+    Furs,
+    /// <summary>Spices and dyes from the hot woods.</summary>
+    Spices,
+    /// <summary>Wine.</summary>
+    Wine,
+}
+
+/// <summary>A town that lives off the trade that passes.</summary>
+/// <param name="Cell">Where.</param>
+/// <param name="From">The year it became one.</param>
+/// <param name="Good">What was traded there most.</param>
+/// <param name="Port">Whether it lives off ships.</param>
+public sealed record Market(int Cell, int From, Good Good, bool Port)
+{
+    /// <summary>The year trade left it, or <see cref="History.Years"/>.</summary>
+    public int To { get; internal set; } = History.Years;
+}
+
+/// <summary>A stretch of a busy trade route, between two cells side by side.</summary>
+/// <param name="A">The one.</param>
+/// <param name="B">The other.</param>
+/// <param name="From">Since when.</param>
+/// <param name="Good">What was carried there most.</param>
+public sealed record Route(int A, int B, int From, Good Good)
+{
+    /// <summary>Until when.</summary>
+    public int To { get; internal set; } = History.Years;
 }
 
 /// <summary>A people with a tongue of its own.</summary>
@@ -461,4 +512,10 @@ public sealed class History
 
     /// <summary>The lakes that landslides dammed, in order.</summary>
     public required IReadOnlyList<Lake> Lakes { get; init; }
+
+    /// <summary>The market towns and trading ports, in order.</summary>
+    public required IReadOnlyList<Market> Markets { get; init; }
+
+    /// <summary>The trade routes, a stretch at a time, in order.</summary>
+    public required IReadOnlyList<Route> Routes { get; init; }
 }

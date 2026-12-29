@@ -34,6 +34,8 @@ const history = () => {
 		discoveries: [],
 		monuments: [],
 		lakes: [],
+		markets: [],
+		routes: [],
 		mines: [],
 		disasters: []
 	} as unknown as HistoryDocument;

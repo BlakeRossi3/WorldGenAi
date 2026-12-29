@@ -1,11 +1,13 @@
 using Chronicler.Core;
+using Chronicler.Peoples;
 using Chronicler.Worldgen;
 
 namespace Chronicler.Sim.Tests;
 
 public class HistoryTests
 {
-    private static readonly History[] Histories = [.. new uint[] { 3, 42, 99 }.Select(seed => HistoryMaker.Make(WorldGenerator.Generate(new WorldSeed(seed))))];
+    private static readonly GeneratedWorld[] Worlds = [.. new uint[] { 3, 42, 99 }.Select(seed => WorldGenerator.Generate(new WorldSeed(seed)))];
+    private static readonly History[] Histories = [.. Worlds.Select(HistoryMaker.Make)];
 
     [Fact]
     public void The_first_people_have_only_a_campfire_and_few_realms_ever_reach_the_high_age()
@@ -126,6 +128,31 @@ public class HistoryTests
             Assert.InRange(held.Count(years => years == 0), 0.5 * held.Length, 0.85 * held.Length);
             Assert.Contains(held, years => years > 200);
             Assert.True(history.Lakes.Sum(lake => lake.Dead) > 0);
+        }
+    }
+
+    [Fact]
+    public void Goods_travel_from_where_they_are_had_and_ports_lie_by_the_water()
+    {
+        for (int k = 0; k < Histories.Length; k++)
+        {
+            (GeneratedWorld world, History history) = (Worlds[k], Histories[k]);
+            List<int> Near(int cell)
+            {
+                var around = new List<int>();
+                world.Mesh.RegionsAroundRegion(world.RegionOfCell(cell), around);
+                return [.. around.Select(r => r - world.Mesh.BoundaryRegionCount)];
+            }
+            Assert.NotEmpty(history.Markets);
+            Assert.All(history.Markets, m => Assert.InRange(m.To, m.From, History.Years));
+            Assert.All(history.Markets.Where(m => m.Port), m => Assert.Contains(Near(m.Cell), c => c >= 0 && world.Water.Cover[world.RegionOfCell(c)] != Water.Land));
+            Assert.All(history.Routes, r => Assert.Contains(r.B, Near(r.A)));
+            // No metal is carried before anyone digs for it.
+            foreach ((Good good, Metal metal) in new[] { (Good.Copper, Metal.Copper), (Good.Iron, Metal.Iron), (Good.Silver, Metal.Precious) })
+            {
+                int dug = history.Mines.Where(m => m.Metal == metal).Select(m => m.Opened).DefaultIfEmpty(History.Years).Min();
+                Assert.All(history.Routes.Where(r => r.Good == good), r => Assert.True(r.From + History.Step > dug, $"{r}, dug in {dug}"));
+            }
         }
     }
 

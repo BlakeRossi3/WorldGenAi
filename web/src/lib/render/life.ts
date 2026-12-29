@@ -22,8 +22,8 @@ import { cover, dryLimit, ground, readGround, SHADOW } from './vegetation.ts';
 /** Floats a creature in populate's output. */
 export const LIFE_STRIDE = 12;
 
-/** What they are: people on their way and at work, boats, pack horses; from HERD on tame animals, from WILD on wild ones, both plus a place in SPECIES. */
-export const [WALKER, WORKER, BOAT, PACK, HERD, WILD] = [0, 1, 2, 3, 10, 20];
+/** What they are: people on their way and at work, boats, pack horses, carts; from HERD on tame animals, from WILD on wild ones, both plus a place in SPECIES. */
+export const [WALKER, WORKER, BOAT, PACK, CART, HERD, WILD] = [0, 1, 2, 3, 4, 10, 20];
 
 /** Animals: how long and high they are, metres, and the darkest and the palest of them. */
 const SPECIES = [
@@ -100,7 +100,7 @@ export function populate(
 	const since = (p: number) =>
 		tile.rank[p] === 255 ? 0.5 : builtFrom(tile.use[p] / 255, tile.rank[p]) + 0.05;
 
-	// Along the streets and roads, here and there with a pack horse.
+	// Along the streets and roads, here and there with a pack horse or a cart.
 	for (let k = 0; k < 420; k++) {
 		const [x, y] = [random() * width, random() * width];
 		const p = pixelAt(x, y);
@@ -108,12 +108,13 @@ export function populate(
 		const open = tile.rank[p] === 255;
 		if (open && random() < 0.6) continue;
 		const end = stretch(x, y, 45, (at) => tile.road[at] < 20 && !tile.cover[at]);
-		const kind = random() < (open ? 0.3 : 0.06) ? PACK : WALKER;
+		const luck = random() * (open ? 1 : 5);
+		const kind = luck < 0.2 ? PACK : luck < 0.4 ? CART : WALKER;
 		if (end) add([x, y], end, kind, random(), tile.rank[p], since(p));
 	}
-	// At work around their houses.
+	// At work around their houses, and buying and selling at the stalls.
 	for (const { x, y, way, depth, kind } of tile.buildings) {
-		if (kind > 1 || random() > 0.4) continue;
+		if ((kind > 1 && kind !== 5) || random() > (kind ? 0.7 : 0.4)) continue;
 		const [off, along] = [(random() < 0.5 ? 1 : -1) * (depth / 2 + 1.5), 6 * (random() - 0.5)];
 		const a = [x * width - way[1] * off, y * width + way[0] * off];
 		const b = [a[0] + along * way[0], a[1] + along * way[1]];
@@ -203,7 +204,7 @@ bool present(int kind, float own, vec4 past) {
 	if (kind == ${BOAT}) return past.r > 0.04 + 0.4 * own && craft > 0.9;
 	if (kind < 2 && uNight > 0.35 + 0.5 * own) return false; // gone home
 	if (kind < 2 && aSince.y < 0.36 && camped(aSince.x, past)) return true;
-	return grown(aSince.x, past) > aSince.y && (kind != ${PACK} || craft > 2.4);
+	return grown(aSince.x, past) > aSince.y && (kind != ${PACK} || craft > 2.4) && (kind != ${CART} || craft > 1.75);
 }
 // Where a corner of theirs is: metres east and south of the point looked at and above the sea; and what they look like there.
 vec3 body(out vec3 n, out float above) {
@@ -235,6 +236,15 @@ vec3 body(out vec3 n, out float above) {
 		} else if (part < 4) p = 5.0 * past.g < 2.2 ? vec3(0.0) : part == 2 ? p * vec3(0.05, 0.05, 2.3) + vec3(0.3, 0.0, 2.3) : p * vec3(0.05, 1.4, 1.2) + vec3(0.42, 0.0, 3.1);
 		else p = p * vec3(0.17, 0.2, 0.42) + vec3(-1.0 + 1.7 * (left > 0.0 ? 1.0 : 0.0), 0.0, 0.75);
 		p.z += 0.07 * sin(1.3 * uTime + 40.0 * look);
+	} else if (kind == ${CART}) {
+		// A horse and its legs, the bed and the load on it, and two wheels.
+		float round_ = there * far / 0.55;
+		if (part == 0) p = p * vec3(0.85, 0.3, 0.33) + vec3(1.6, 0.0, 1.1);
+		else if (part == 1) p = p * vec3(0.3, 0.14, 0.24) + vec3(2.6, 0.0, 1.55);
+		else if (part == 2) p = p * vec3(0.62 + 0.12 * swing * p.z, 0.2, 0.4) + vec3(1.6, 0.0, 0.4);
+		else if (part == 3) p = p * vec3(1.15, p.z > 0.0 ? 0.5 : 0.65, own < 0.5 ? 0.55 : 0.3) + vec3(-0.75, 0.0, own < 0.5 ? 1.25 : 1.0);
+		else p = vec3(0.78 * (cos(round_) * p.x + sin(round_) * p.z), 0.05 * p.y, 0.78 * (cos(round_) * p.z - sin(round_) * p.x)) * vec3(0.707, 1.0, 0.707) + vec3(-0.8, 0.78 * (part == 4 ? 1.0 : -1.0), 0.55);
+		p.y += 0.9;
 	} else if (animal) {
 		vec2 big = SIZES[kind == ${PACK} ? 3 : (kind - ${HERD}) % 10] * (0.8 + 0.25 * own);
 		bool grazes = busy && moving == 0.0 && fract(look * 77.0 + floor(uTime / 9.0) * 0.37) < 0.7;
@@ -271,7 +281,10 @@ void main() {
 	if (above == -1.0) { gl_Position = vec4(0.0); return; }
 	int kind = int(aWho.z + 0.5), part = int(aNormal.w + 0.5);
 	float look = aWho.w, dye = fract(look * 13.3), own = fract(look * 57.1);
-	if (kind == ${PACK} || kind >= ${HERD}) {
+	if (kind == ${CART}) vColour = part < 3 ? mix(DARK[3], PALE[3], own) * (part == 2 ? 0.6 : 1.0)
+		: part == 3 && aPosition.z > 0.0 ? (own < 0.5 ? vec3(0.8, 0.75, 0.62) : vec3(0.6, 0.5, 0.28)) // under a cloth, or sacks and hay
+		: vec3(0.33, 0.24, 0.16);
+	else if (kind == ${PACK} || kind >= ${HERD}) {
 		int species = kind == ${PACK} ? 3 : (kind - ${HERD}) % 10;
 		vColour = mix(DARK[species], PALE[species], species == 0 ? 0.3 + 0.7 * sqrt(own) : own);
 		if (species == 0 && part > 0) vColour *= own < 0.3 ? 0.3 : 0.8;

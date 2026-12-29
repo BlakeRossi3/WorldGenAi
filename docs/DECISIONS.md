@@ -558,3 +558,9 @@ the history file, which would need the close-up ground before the first map show
 Our rivers run through flat valley floors 2 to 4 km wide, which no landslide could close, so lakes form in the hollows between spurs. The history decides when and in which cell; the engine finds the valley when someone looks (0.2 to 0.9 s),
 from one 30 m tile. The lake is a level sheet the ground cuts off at the shore, told as rows of squares, so no tile changes. Turned down: wider dams of lava, until lava flows reach the valleys; and edited tiles, which would
 have to load again at every step of the slider.
+
+## D-077: Trade is each good's cheapest way, and the rest follows from the loads (2026-12-29)
+Every 50 years each of ten goods spreads out from all its sources at once, over land, rivers and sea at what carrying it costs, as far as its price bears. The loads are then added up on the way back. Where they pile up lie the
+routes, markets and ports; no rule says where. Costs follow Roman prices between sea, river and wagon. A market's income is smoothed over some 150 years, or towns would open and close with every war. It takes 2.4 s
+of the 6.7 s a history needs (worlds 3 and 42). Turned down: merchants or caravans of their own, too many to follow for 10,000 years; and a price for each good in each place, which would need many rounds to settle.
+The price: a good is always bought from the source that is cheapest to reach, so a second source just behind it sells nothing.

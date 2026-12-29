@@ -168,7 +168,8 @@ export const REASONS = [
 	'misrule',
 	'a disputed throne',
 	'their own tongue',
-	'freedom from tribute'
+	'freedom from tribute',
+	'its markets'
 ];
 export const RENOWN = [
 	'its grain',
@@ -180,7 +181,21 @@ export const RENOWN = [
 	'its silver and gold',
 	'its conquests',
 	'its learning',
-	'the faith born there'
+	'the faith born there',
+	'its markets and merchants'
+];
+/** What is traded. */
+export const GOODS = [
+	'obsidian',
+	'grain',
+	'timber',
+	'salt',
+	'copper',
+	'iron',
+	'silver and gold',
+	'furs',
+	'spices and dyes',
+	'wine'
 ];
 export const GIFTS = ['a warrior', 'a wise ruler', 'a pious ruler', 'a weak ruler'];
 export const REVERES = [

@@ -31,6 +31,7 @@ import { Snowfall } from './snowfall.ts';
 import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
 import { TileLayer } from './TileLayer.ts';
 import { foliageTexture } from './trees.ts';
+import { Trade } from './trade.ts';
 import { Volcanoes } from './volcanoes.ts';
 import { Works } from './works.ts';
 import { Lakes } from './lakes.ts';
@@ -67,6 +68,7 @@ export class MapRenderer {
 	private volcanoes?: Volcanoes;
 	private works?: Works;
 	private lakes?: Lakes;
+	private trade?: Trade;
 	private uniforms?: Shared;
 	private stop = () => {};
 	private destroyed = false;
@@ -148,6 +150,7 @@ export class MapRenderer {
 		));
 		const works = (this.works = new Works(world, shared, (x, y) => tiles.heightAt(x, y)));
 		const lakes = (this.lakes = new Lakes(world, shared));
+		const trade = (this.trade = new Trade(world, shared, dpr));
 		const snowfall = new Snowfall(shared);
 		const glow = new Glow(easel, renderer);
 		let glowing = 1;
@@ -155,6 +158,7 @@ export class MapRenderer {
 			tiles.group,
 			works.group,
 			lakes.group,
+			trade.group,
 			volcanoes.group,
 			table,
 			heaven,
@@ -190,6 +194,7 @@ export class MapRenderer {
 			volcanoes.destroy();
 			works.destroy();
 			lakes.destroy();
+			trade.destroy();
 			glow.destroy();
 			rock.dispose();
 			foliage.dispose();
@@ -268,6 +273,7 @@ export class MapRenderer {
 			volcanoes.update(camera);
 			works.update(camera);
 			lakes.update(camera);
+			trade.update(camera, dt);
 			snowfall.update(
 				camera,
 				this.season,
@@ -317,6 +323,7 @@ export class MapRenderer {
 		this.volcanoes?.tell(history, now.year);
 		this.works?.tell(history, now);
 		this.lakes?.tell(history, now.year);
+		this.trade?.tell(history, now.year);
 		if (!this.realms || !this.uniforms) return;
 		this.realms.show(history, now);
 		const { uPast, uBefore, uOnce } = this.uniforms;

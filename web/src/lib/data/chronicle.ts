@@ -1,6 +1,7 @@
 import {
 	AGES,
 	count,
+	GOODS,
 	REASONS,
 	REVERES,
 	rulerOf,
@@ -93,6 +94,15 @@ export function happenings({ doc }: History, first: Moment): Happening[] {
 				to === from
 					? `A landslide dams a valley; weeks later the lake bursts out${dead ? `: ${count(dead)} dead` : ''}`
 					: `A landslide dams a valley, and a lake fills it for ${to === doc.years ? 'good' : `${count(to - from)} years`}`,
+			realms: []
+		})),
+		...doc.markets.map(({ cell, from, to, good, port }) => ({
+			year: from,
+			cell,
+			weight: 300 + to - from,
+			text: port
+				? `Ships laden with ${GOODS[good]} make a port rich`
+				: `A market town grows on the trade in ${GOODS[good]}`,
 			realms: []
 		})),
 		...doc.wars.map((w) => ({

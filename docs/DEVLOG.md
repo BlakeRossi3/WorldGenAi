@@ -1329,3 +1329,23 @@ TIME-040, from Blake's first list ("rivers become lakes").
 **Next**: goods that travel, with fairs and ports; quarries and mills.
 
 ![Lakes in world 42: from above, a fresh dam, one 4,000 years old, and one that has burst](devlog/2026-12-29-lakes.jpg)
+
+## 2026-12-29 (session 7, continued) — Goods that travel
+
+TIME-055, from the list in [SIMULATION](SIMULATION.md) (106 of 136 items are in).
+- **Ten goods** go the cheapest way from where they are had to those who lack them: obsidian, grain, timber, salt, copper, iron, silver, furs, spices, wine. Ships are cheap, rivers dearer, wagons dearest (D-077).
+- **Sea lanes, roads, markets and ports** are where many loads fall together. Lanes hug the coast until someone has a compass.
+- **What it changes**: grain ships soften bad years, bare lands buy timber, harbours pass on crafts, faiths and plagues, merchants throw out lords, raiders and kings come for rich ports.
+- **On the map**: dashed lanes with ships, roads with pack animals, a coin at each market. **Close up**: carts on the roads, and people at the stalls. The card of a place says what its market lives on, and the chronicle when it opened.
+
+**Checked** over 24 worlds against engine 0.56.0: reigns and lifespans are as before. More realms (976 instead of 850) and wars (1,569 instead of 1,333), as rich ports are worth fighting for.
+Fewer realms are left in the end (26 instead of 33), fewer faiths (12 instead of 21), since they cross the sea now, and fewer people (8.0 million instead of 9.6). The high age covers less land (3% instead of 17%): iron from abroad is dear.
+The older table counted worlds that never reach an age as early ones; that is put right.
+
+**Goldens**: engine **0.57.0** (trade feeds people, so every history differs), contract **v20** (`markets`, `routes`).
+
+**Limits**: close up, roads still run from village to village, not where trade goes, and every town has its stalls, market or not. Ships on the wide map go to and fro and carry nothing in particular. Not tried on a phone.
+
+**Next**: soldiers you can see marching; quarries and mills; deltas that grow.
+
+![World 42 in the year 9,500](devlog/2026-12-29-trade.jpg)

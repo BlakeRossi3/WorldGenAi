@@ -129,6 +129,7 @@ public sealed partial class HistoryMaker
         [
             (Reason.Land, 2 * Math.Max(0, (_people[s.Seat] / (Fed(s.Seat, _craft[s.Seat]) + _supply[s.Seat])) - 0.8)),
             (Reason.Timber, _bare[s.Seat]),
+            (Reason.Trade, 0.6 * foe.Tolls / (foe.Tolls + s.Tolls + 3000)),
             (Reason.Metal, (((foe.Mined & ~s.Mined) >> (int)needed) & 1) == 1 ? 0.4 : 0), // what it buys could be its own
             (Reason.Faith, s.Creed >= 0 && foe.Creed >= 0 && s.Creed != foe.Creed ? 0.5 * s.Piety : 0),
             (Reason.Glory, 0.6 * Math.Max(0, s.Valour - 0.5)),
@@ -233,12 +234,14 @@ public sealed partial class HistoryMaker
             }
             bool sails = _craft[c] >= 3 && _beside[c].Length < _near[c].Length;
             double riders = _craft[c] >= 2.5 ? _graze[c] : 0;
-            if (!_rng.Chance(Math.Min(1, 2 * _hungry[c]) * (_ruler[c] < 0 || sails ? 0.7 : 0.1 + (0.6 * riders))))
+            // Sailors know which harbour is rich.
+            bool rich = sails && _partner[c] >= 0 && _market[_partner[c]] > 500;
+            if (!_rng.Chance(Math.Min(1, (2 * _hungry[c]) + (rich ? 0.03 : 0)) * (_ruler[c] < 0 || sails ? 0.7 : 0.1 + (0.6 * riders))))
             {
                 continue;
             }
-            int to = sails && _rng.Chance(0.5) ? Sail(c) : _rng.Pick(_near[c]);
-            if (to < 0 || _people[to] < 200 || _hungry[to] >= _hungry[c] || (_ruler[c] >= 0 && _ruler[to] == _ruler[c])
+            int to = rich && _rng.Chance(0.5) ? _partner[c] : sails && _rng.Chance(0.5) ? Sail(c) : _rng.Pick(_near[c]);
+            if (to < 0 || _people[to] < 200 || _hungry[to] > _hungry[c] || (_ruler[c] >= 0 && _ruler[to] == _ruler[c])
                 || _people[c] * (1 + (1.5 * riders)) * _rng.NextDouble(0.5, 1.5) < (_walled[to] ? 1 : 0.4) * _people[to])
             {
                 continue;
@@ -269,7 +272,7 @@ public sealed partial class HistoryMaker
             {
                 int c = reached[k];
                 reached.AddRange(_beside[c].Where(n => _rng.Chance(Math.Min(0.6, _people[n] / 3000)) && seen.Add(n)));
-                if (_craft[c] >= 3 && _beside[c].Length < _near[c].Length && _rng.Chance(0.1) && Sail(c) is int port and >= 0 && _people[port] > 500 && seen.Add(port))
+                if (_partner[c] is int port and >= 0 && _rng.Chance(0.5) && seen.Add(port))
                 {
                     reached.Add(port);
                 }

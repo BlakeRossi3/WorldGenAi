@@ -73,8 +73,40 @@ Of 100 people who farm (shown when you tap a place; *ours*, from the rule that m
 
 ### Metal
 Copper, iron, silver and gold lie in hills and mountains, a little iron in bogs and woods. A deposit holds 50 to 60,000 tonnes; few are rich. A mine
-opens when people know the metal, digs more with better craft (about 5 tonnes of copper a year at first, 38 in the high age) and closes when it is worked out. Without
-copper of their own or by trade, people come to strongholds at under half the speed; without iron, to kingdoms and the high age at a fifth.
+opens when people know the metal, digs more with better craft (about 5 tonnes of copper a year at first, 38 in the high age) and closes when it is worked out. People who
+must buy their copper or iron learn from there on at 45% of the speed; those who can't get copper at 35%, those who can't get iron at 15% (*ours*).
+
+### Trade
+Every 50 years each good finds the cheapest way from where it is had to those who lack it, as far as its price bears. Nobody draws a route: a sea lane, a road or a market is where many of those ways fall together.
+
+| To carry a load one map unit (1.25 km) | Cost |
+|---|---|
+| By sea, along the coast or anywhere with a compass | 1 |
+| Over open sea without a compass | 3 with a sail, 500 without |
+| Along a coast before the sail | 5 |
+| On a river | 7 |
+| Over land | 50 on open plains, 60 to 80 in woods, up to 190 in high mountains; 40% less on a beaten road; twice as much where no one lives, three times where there is war |
+| Onto or off a ship; over a border | 1,000; 400 |
+
+The first, the river and the land follow the Romans' prices: a river cost 5 to 10 times as much as the sea, a wagon about 50 times. The rest is *ours*.
+
+| Good | From | Goes as far as (cost) |
+|---|---|---|
+| Obsidian, for blades | volcanoes, until bronze | 40,000 |
+| Grain | good land with no hunger | 4,000 |
+| Timber | dense woods, at most 20,000 m³ a year from a cell | 3,000 |
+| Salt | brine springs, and warm dry coasts | 20,000 |
+| Copper; iron; silver | mines | 60,000; 30,000; 150,000 |
+| Furs | cold woods | 100,000 |
+| Spices | hot rainforest | 200,000 |
+| Wine | mild dry slopes | 15,000 |
+
+So grain goes 4,000 units by sea, but only 80 (100 km) over land. How far each goes is *ours*.
+
+- **Living off it**: a tenth of a load feeds the harbour that ships it and the place it comes from, a fiftieth each place it passes. Towns lie at least 40 units (50 km) apart; the smaller ones near by lose half their trade
+  to the greatest. One where more than 1,000 people live off trade is a market. It closes below 500.
+- **What it changes**: grain from elsewhere makes up to half of a bad harvest good. Timber comes to bare land, and is felled where it came from. Harbours that deal with each other learn from each other, and pass on faiths and plagues.
+  Merchants may throw out their lord and rule themselves. Rich tolls are a reason for war, and rich harbours draw raiders.
 
 ### Strength
 What a realm brings to a battle: its loyal people, thinned out the more land it holds, times craft, iron and its ruler's gift for war, less with distance from its seat.
@@ -118,28 +150,30 @@ in its own cell and fewer in each of the next four down the river. Older ones ha
 The dams are 35 to 80 m high and less than 800 m long, and hold up to about 7 km² of water. The engine looks for the valley near by that gives the most lake for the least rubble, and never one with a village in it.
 
 ## 2. What comes out
-24 worlds, engine 0.56.0, nothing re-rolled. Median, with lowest and highest:
+24 worlds, engine 0.57.0, nothing re-rolled. Median, with lowest and highest:
 
 | | |
 |---|---|
-| First strongholds; kingdoms; high age | year 7,200; 7,900; 8,700 (some worlds never) |
-| Realms that ever were; still there in the end | 857 (313 to 1,519); 42 (5 to 92) |
-| **Realms that reach the high age and last** | **3 (0 to 14), under 1% of all; none in 7 of the 24 worlds** |
-| Conquered; inherited or merged; fell apart | 507; 120; 238 |
-| The largest realm ever, share of the land | 34% (9 to 75%) |
-| Life of a realm | 181 years |
-| Reigns; rulers murdered | 15.2 years; 16% |
-| Wars; with allies | 1,333; 31% |
-| Peoples with a tongue of their own, ever; in the end | 56; 22 |
-| Famines; cities sacked; plagues | 51; 134; 22 |
-| Raids that killed over 150; forts | 57 (0 to 220); 368 (1 to 1,321) |
-| Eruptions | 21 (none to 91) |
-| Valleys dammed; lakes that held for years; still there in the end; most drowned at once | 119; 41 (29 to 60); 2 (0 to 4); 227 (22 to 793) |
-| The largest capital and its country | 51,000 people (8,300 to 102,000) |
-| People in the last year | 9.6 million (1.0 to 20.1) |
-| Trees left | 76% (53 to 96%) |
-| Why regions left | a disputed throne 27%, hunger 26%, misrule 25%, distance 16%, faith 5% |
-| Why wars began | land 51%, a disputed throne 25%, timber 10%, faith 6%, glory 3%, revenge 2%, metal 2%, freedom 1% |
+| First strongholds; kingdoms; high age | year 7,450; 8,800 (2 worlds never); 9,600 (8 worlds never) |
+| Realms that ever were; still there in the end | 976 (346 to 1,539); 26 (8 to 80) |
+| **Realms that reach the high age and last** | **2 (0 to 11), under 1% of all; none in 8 of the 24 worlds** |
+| Conquered; inherited or merged; fell apart | 576; 145; 184 |
+| The largest realm ever, share of the land | 34% (6 to 69%) |
+| Life of a realm | 176 years |
+| Reigns; rulers murdered | 15.4 years; 16% |
+| Wars; with allies | 1,569; 31% |
+| Peoples with a tongue of their own, ever; in the end | 48; 18 |
+| Famines; cities sacked; plagues | 50; 153; 16 |
+| Raids that killed over 150; forts | 62 (0 to 208); 363 (5 to 1,117) |
+| Eruptions | 20 (none to 97) |
+| Valleys dammed; lakes that held for years; still there in the end; most drowned at once | 118; 41 (29 to 60); 2 (0 to 4); 166 (19 to 701) |
+| Markets ever; open in the last year, of them ports; the first | 40 (1 to 113); 22 (0 to 55), 17; about the year 6,250 |
+| What the last year's markets live on | iron 32%, salt 18%, copper 12%, wine 11%, furs 11%, grain 8%, silver 7%, spices 2% |
+| The largest capital and its country | 48,000 people (4,400 to 89,000) |
+| People in the last year | 8.0 million (1.0 to 16.5) |
+| Trees left | 80% (65 to 95%) |
+| Why regions left | a disputed throne 26%, misrule 26%, hunger 22%, distance 19%, faith 8% |
+| Why wars began | land 55%, a disputed throne 21%, faith 9%, timber 5%, glory 3%, revenge 3%, metal 2%, freedom 1%, trade 1% |
 
 ## 3. The list
 Blake's list had about 14 things. **In** means simulated and shown today, on the whole map. The rest name the phase of PLAN-time they belong to.
@@ -152,7 +186,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 5. Boats that reach other coasts, further with better craft. **In**
 6. What share farms, herds, cuts wood, builds, trades, fights, prays. **In**
 7. People you can see walking the roads and working by their houses and fields, most of them home by night. **In**, close up
-8. Carts and pack animals on the roads. Pack horses are there; carts in phase 6
+8. Carts and pack animals on the roads. **In**, close up and on the whole map
 9. Children, elders, how long people live. Phase 7
 10. Refugees who flee a lost battle to their own side. **In**
 11. Capitals that draw people in from the villages, and shrink when the realm does. **In**
@@ -192,12 +226,12 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 36. Deposits of copper, iron, silver and gold, by terrain. **In**
 37. Mines that open, yield and are worked out. **In**
 38. Craft held back without metal. **In**
-39. Buying metal through neighbours at peace. **In**
+39. Buying metal from whoever digs it, dearer the further it comes. **In**
 40. Wars for another's mines. **In**
 41. Mines you can see: shafts, sheds and heaps of spoil, once people there know the metal. **In**, close up
 42. Smelters and forges, and the woods they eat. Phase 3
 43. Quarries for castles, clay pits for brick. Phase 3
-44. Salt works, and roads named for salt. Phase 6
+44. Salt from brine springs and warm coasts, carried inland. **In**; the works to boil it in phase 6
 45. Coal, once wood is dear. Phase 3
 46. Gems, amber, and what they are traded for. Phase 7
 
@@ -234,7 +268,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 **War**
 
 71. Who began it, who led them, and why. **In**
-72. Land, timber, metal, faith, glory, revenge. **In**
+72. Land, timber, metal, trade, faith, glory, revenge. **In**
 73. Land won and lost, and how many died. **In**
 74. Mountains that protect. **In**
 75. Alliances, and neighbours who gang up on the strongest. **In**
@@ -259,11 +293,11 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 
 **Trade**
 
-91. Roads that follow trade. Phase 2
-92. Markets, fairs, ports. Phase 3
+91. Roads that follow trade. **In** on the whole map; close up they still run from village to village
+92. Markets and ports that open where trade passes, and close when it goes elsewhere. **In**
 93. Coins, once there is silver. Phase 7
-94. Goods that travel, and towns that live on them. Phase 6
-95. Ideas and plagues that travel with them. **In** between neighbours only
+94. Goods that travel, and towns that live on them. **In**
+95. Ideas, faiths and plagues that travel with them. **In**
 
 **Fate and the land**
 
@@ -306,6 +340,14 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 126. Ruins that tell what they were: a castle, a temple, a palisade. **In**, close up
 127. Stone taken from ruins for new houses. Phase 7
 128. Drowned villages, and people who tell of their bells. Phase 7
+129. Sea lanes that keep to the coast until someone has a compass. **In**
+130. Blades of volcano glass that go from hand to hand before there is any metal. **In**
+131. Grain ships that carry a country over a bad year. **In**
+132. Timber sent to lands that felled their own. **In**
+133. Merchants who throw out their lord. **In**
+134. Raiders who know which harbour is rich. **In**
+135. A yearly fair that fills a town for a week. Phase 6
+136. Towns that league together to keep their ships safe. Phase 7
 
 ## 4. Sources
 - Rulers: [Eisner, "Killing kings"](https://www.cam.ac.uk/research/news/killing-kings), 1,513 monarchs in 45 European monarchies, AD 600 to 1800; [reigns](https://sites.exeter.ac.uk/exhistoria/wp-content/uploads/sites/123/2025/04/Morris_1-19.pdf).
@@ -314,6 +356,9 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 - Cold: [Kelly and Ó Gráda](https://cepr.org/publications/dp7816), wheat in England. Kinship and war: [a study of Europe's royal houses](https://www.aeaweb.org/doi/10.1257/app.20180521).
 - Volcanic soils: [an encyclopedia chapter](https://edepot.wur.nl/484591); the 10% goes back to one estimate. The cold after 536: [tree rings from the Alps and the Altai](https://www.nature.com/articles/ngeo2652).
 - Raids and weather: [a study of China](https://blog.oup.com/2014/12/climate-shocks-dynastic-cycles/); [another](https://cp.copernicus.org/articles/12/137/2016/cp-12-137-2016.pdf) finds more war in warm times.
+- Trade: [what the Romans paid to carry goods](https://www.ancientportsantiques.com/wp-content/uploads/Documents/ETUDESarchivees/MedNavigationRoutes/ORBISprices-Scheidel2013.pdf) by sea, river and road;
+  [a wreck](https://source.washu.edu/?p=616612) with ten tonnes of copper and one of tin, a third of that from Central Asia; [the Black Death](https://www.lse.ac.uk/asset-library/information/wp212.pdf), which went faster by sea than by river or
+  road; and [some 600 towns](https://archives.history.ac.uk/cmh/gaz/fullintro.html) in England around 1300.
 - Horse peoples: [The Mongol military](https://www.cambridge.org/core/books/abs/mongols/mongol-military/489D4E337DB4CE09D8831DF401D78A6D).
 Read as search summaries, not in full.
 

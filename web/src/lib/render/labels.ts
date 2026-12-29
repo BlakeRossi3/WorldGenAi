@@ -257,6 +257,7 @@ export class MapLabels {
 	private marches: March[] = [];
 	private burning: { x: number; y: number; up: number }[] = [];
 	private fields: { x: number; y: number; up: number; year: number }[] = [];
+	private markets: { x: number; y: number; up: number }[] = [];
 	private forts: { x: number; y: number; up: number; number: number }[] = [];
 	private now?: Moment;
 	private last = true;
@@ -370,6 +371,9 @@ export class MapLabels {
 			)
 			.sort((a, b) => b.battle[2] - a.battle[2])
 			.map(({ battle: [year, cell] }) => ({ ...spot(cell), year }));
+		this.markets = doc.markets
+			.filter(({ from, to }) => from <= now.year && (now.year < to || to === doc.years))
+			.map(({ cell }) => spot(cell));
 		this.forts = doc.monuments
 			.map((work, number) => ({ ...work, number }))
 			.filter(
@@ -586,6 +590,20 @@ export class MapLabels {
 			}
 		}
 
+		// Market towns: a coin.
+		if (mpp > 40 && mpp < 900)
+			for (const { x, y, up } of this.markets) {
+				// Over the name of its greatest town, if that stands.
+				const town = this.towns.find(
+					(t) => Math.hypot(t.x - x, t.y - y) < 10 && this.stands(t.x, t.y)
+				);
+				const at = town ? project(town.x, town.y) : project(x, y, up);
+				if (!at || at[2] > 5) continue;
+				const [sx, sy] = [at[0], at[1] - (town ? 20 : 0)];
+				if (free(3, { left: sx - 7, top: sy - 7, right: sx + 7, bottom: sy + 7 }))
+					this.coin(sx, sy);
+			}
+
 		// Summits and volcanoes: named in the clearing in front of the peak, or over it in a tilted view, else beside it.
 		for (const { x, y, name, height, wide } of this.points) {
 			const at = project(x, y);
@@ -690,6 +708,23 @@ export class MapLabels {
 		[pen.lineWidth, pen.strokeStyle, pen.fillStyle] = [2.5, css(halo, 0.85), css(ink, 0.9)];
 		pen.stroke();
 		pen.fill();
+	}
+
+	/** A gold coin with a square hole: a market. */
+	private coin(x: number, y: number): void {
+		const { pen } = this;
+		for (const [r, colour] of [
+			[7, css(atlas.ink, 0.85)],
+			[5.8, '#d9a93c'],
+			[4.4, '#edcf78']
+		] as const) {
+			pen.fillStyle = colour;
+			pen.beginPath();
+			pen.arc(x, y, r, 0, 2 * Math.PI);
+			pen.fill();
+		}
+		pen.fillStyle = css(atlas.ink, 0.9);
+		pen.fillRect(x - 1.6, y - 1.6, 3.2, 3.2);
 	}
 
 	/** Marks a town: a dot, in a ring if it is a city, in two if it is the capital. */
