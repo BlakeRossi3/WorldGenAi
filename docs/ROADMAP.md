@@ -17,6 +17,11 @@ Each milestone ends with something demoable. Full descriptions: [KICKOFF.md §10
 | M9 — Launch polish | Planned | |
 | M10+ — Beyond | Ideas | |
 
+## Time (proposed 2026-12-29)
+Blake wants to scroll through the world's past, from cavemen to the medieval map of today. [PLAN-time](PLAN-time.md) orders the work in
+seven phases that cut across M3 to M7: the slider and history of peoples and realms (1), places that come and go (2), homes by age (3), war and ruin
+(4), a land that changes (5), the look (6), named people and houses in the last ~500 years (7). It waits for Blake's choices in its section 8.
+
 ## M0 — Foundations ✅
 - [x] Repo, solution, all engine projects, `.editorconfig`, nullable, warnings-as-errors.
 - [x] PCG32 + named sub-streams + golden tests; banned non-deterministic APIs at compile time.

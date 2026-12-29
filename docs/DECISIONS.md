@@ -500,3 +500,9 @@ Subdividing a street graph into blocks and plots needs robust polygon code. Inst
 rings outwards from the market, and each block is its point's Voronoi cell less half a street: two mirrored points always meet along the street's middle, so
 main streets come out straight and lined on both sides, and every block closes. Houses stand along the edges, and wings, beds and fences fill the
 middle. The outline is an oval bent by the place's key (`Settlement.Reach`, shared by houses, fields and roads), drawn in where the ground is too wet, low or steep.
+
+## D-066: The past is played out once and sent whole; the slider only looks at it (2026-12-29, proposed)
+Remaking a world for another year takes over 10 seconds, so nothing is remade. The engine plays history once from the seed (1 to 2 s in the prototype) and sends it as
+one file (140 to 410 KB). Tiles hold for every year: a spot carries a rank, how settled its place must be for it to exist, and the browser compares it with the history.
+Turned down: tiles per year (3 to 4 MB a step), founding years (cannot shrink or burn), playing history in the browser (a second copy of the rules, D-010).
+Changes to the land itself are dated local edits, and only the tiles they touch load again. Measurements in [PLAN-time](PLAN-time.md).

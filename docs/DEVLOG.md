@@ -1157,3 +1157,15 @@ village (93): software renderer, phone-sized window, which feels every triangle.
 **Not done**: no quays or mills yet where a town meets water; the gates are towers with a gap, not gatehouses; market squares are flat paving, without a well or a cross.
 
 ![Vatre's market (world 99), Paban in the cold north (world 123456), a village around its green (world 3), and Vatre at night](devlog/2026-12-27-layouts.jpg)
+
+## 2026-12-29 — Planning time: from cavemen to castles
+
+Blake wants homes to follow evolution and to scroll through the world's past like a god who controls time. This session planned it and built nothing: [PLAN-time](PLAN-time.md), D-066.
+- **Measured**: remaking the world for another year takes over 10 s, so the slider must never do that. A tile's ground is 43 to 189 KB, its people's part 2 to 40 KB.
+- **Tried**: a throwaway history of 10,000 years on the cells of worlds 3, 42 and 99. Peoples spread, start farming on good soil, form realms, fight and break up, in 0.9 to 1.8 s and 141 to 413 KB a world.
+- **Tried**: damming rivers. Every world has hundreds of places where it makes a lake.
+- **Not known yet**: how long a phone takes to repaint a tile. Here it takes nearly as long as loading, in software. TIME-001 measures it first.
+
+**Next**: Blake's three choices (plan, section 8), then TIME-001 to TIME-005: a working slider on the whole map.
+
+![Prototype history of world 3](devlog/2026-12-29-history-prototype.jpg)

@@ -162,6 +162,21 @@ Look:
 - [ ] QA-TRIM Milestone trim pass — AC: whole-repo review for unused members, one-use helpers, speculative options and verbose code; net line count goes down; tests and goldens unchanged.
 - [x] OPS-001 Run tests on Windows and macOS runners — AC: CI matrix for the engine job; golden hashes identical on all three OSes (determinism proof for the README).
 
+## Time: scroll through the past (PLAN-time; waits for Blake's three choices)
+Phase 1, the slider:
+- [ ] TIME-001 Time a repaint on the phone — AC: Blake's phone says how long one tile's repaint takes; the plan's section 4 confirmed or changed.
+- [ ] TIME-002 Deep history — `Chronicler.Sim` plays 10,000 years by decades on the cells: people, craft, realms, forest, events with causes. AC: named streams, no banned math; same bytes on all three systems; at most 2 s a world.
+- [ ] TIME-003 Histories worth watching — `batch` reports ages, realms and wars with pictures by year. AC: 500 worlds pass the gates; no straight borders; the ages spread over the whole span.
+- [ ] TIME-004 The history file — `/api/worlds/{seed}/history`. AC: at most 500 KB; round trip tested.
+- [ ] TIME-005 The slider — ages, year, play, year in the address; realms, borders, settled land and town names on the whole map. AC: no request while scrolling; works by touch and keyboard.
+
+Later phases, one item each until their turn comes:
+- [ ] TIME-010 Places live — ranks for houses, fields, roads and trees. AC: PLAN-time phase 2.
+- [ ] TIME-020 Homes through the ages. AC: phase 3.
+- [ ] TIME-030 War and ruin, and a list of events that takes you there. AC: phase 4.
+- [ ] TIME-040 The land changes: eruptions (with SIM-VOLCANO), dammed lakes, deltas. AC: phase 5.
+- [ ] TIME-050 The look of time. TIME-060 Named people in the last ~500 years. Phases 6 and 7.
+
 ## Terrain-driven history (design intent for M3–M5; Blake, 2026-12-12)
 Terrain must *heavily* shape what houses and characters do. These items are placeholders so the design isn't lost;
 see WORLD_BIBLE "Terrain shapes history" and D-015.
