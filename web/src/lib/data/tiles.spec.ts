@@ -3,11 +3,11 @@ import type { MapInfo } from './contract.ts';
 import { BORDER, decodeTile } from './tiles.ts';
 
 describe('decodeTile', () => {
-	it('undoes the elevation prediction, scales levels over the tile range to metres above the sea, then reads the nine planes and the buildings', () => {
+	it('undoes the elevation prediction, scales levels over the tile range to metres above the sea, then reads the planes and the buildings', () => {
 		const map = { tileSize: 2, seaLevel: 0.25, metresPerElevation: 1000 } as MapInfo;
 		const side = 2 + 2 * BORDER;
 		const n = side * side;
-		const bytes = new Uint8Array(8 + n * 2 + 10 * 4 + 14);
+		const bytes = new Uint8Array(8 + n * 2 + 11 * 4 + 14);
 		const view = new DataView(bytes.buffer);
 		view.setFloat32(0, 0.25, true);
 		view.setFloat32(4, 0.75, true);
@@ -60,6 +60,7 @@ describe('decodeTile', () => {
 				50,
 				60,
 				0,
+				...[0, 7, 254, 255],
 				...[0, 128, 0, 64, 127, 0, 95, 0, 44, 1, 17, 2, 51, 26]
 			],
 			8 + n * 2
@@ -81,6 +82,7 @@ describe('decodeTile', () => {
 		expect([...tile.use]).toEqual([100, 178, 255, 0]);
 		expect([...tile.road]).toEqual([8, 32, 255, 0]);
 		expect([...tile.ice]).toEqual([0, 50, 60, 0]);
+		expect([...tile.rank]).toEqual([0, 7, 254, 255]);
 		expect(tile.buildings).toEqual([
 			{
 				x: 0.5,

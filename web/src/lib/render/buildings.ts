@@ -7,9 +7,11 @@ import {
 	Mesh
 } from 'three';
 import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
+import { clamp } from './cells.ts';
 import { material } from './easel.ts';
 import { seasonLibrary, swing } from './seasons.ts';
 import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
+import { builtFrom, pastLibrary } from './past.ts';
 import { dryLimit, noise, temperature } from './vegetation.ts';
 import { stoneLibrary } from './rock.ts';
 
@@ -21,7 +23,7 @@ import { stoneLibrary } from './rock.ts';
  */
 
 /** Floats a building in raise's output. */
-const STRIDE = 20;
+const STRIDE = 22;
 
 /** Whether a building is a fence or a garden: these come last in raise's output, as they are too slight to see from afar. */
 const inYard = (kind: number) => kind === 8 || kind === 11;
@@ -30,10 +32,10 @@ const inYard = (kind: number) => kind === 8 || kind === 11;
  * A tile's buildings as the shaders take them, STRIDE floats each: x, y (metres from the tile's corner), the way the longer
  * side runs, its length, the shorter side's, height of the walls, kind, look (0–1), the ground's height (m) and its rise
  * over run east and south, the shares of the sun and the sky its hills leave it, the year's mean temperature and its swing, what
- * the walls and the roof are made of, and which stone and how dry the country is (stoneLibrary). `east` and `south`: the tile's corner, m.
+ * the walls and the roof are made of, and which stone and how dry the country is (stoneLibrary), and when it stands (past.ts): the rank of its place and how far that must have grown. `east` and `south`: the tile's corner, m.
  */
 export function raise(
-	{ buildings, elevation, shadow, sky, rain }: TerrainTile,
+	{ buildings, elevation, shadow, sky, rain, use, rank }: TerrainTile,
 	size: number,
 	pixel: number,
 	line: number,
@@ -65,7 +67,14 @@ export function raise(
 					(at(i, j + 1) - at(i, j - 1)) / (2 * pixel),
 					...[1 - shadow[p] / 255, sky[p] / 255],
 					...[t, swing(line, 16 * rain[p]), walls, roof, region],
-					Math.min(Math.max(4 * (0.95 - (16 * rain[p]) / dryLimit(t)), 0), 1)
+					Math.min(Math.max(4 * (0.95 - (16 * rain[p]) / dryLimit(t)), 0), 1),
+					// Bridges come with the roads, walls once there is a town to guard; the rest from the middle outwards, not quite in order.
+					kind === 7 ? 255 : rank[p],
+					kind === 7
+						? 0.5
+						: kind > 3 && kind < 7
+							? 0.7
+							: clamp(0.02 + 0.9 * builtFrom(use[p] / 255, rank[p]) + 0.1 * (look / 255 - 0.5))
 				],
 				k * STRIDE
 			);
@@ -83,19 +92,65 @@ in vec4 aPlace;    // x, y (metres from the tile's corner), the way of the longe
 in vec4 aSize;     // length, breadth, height (m), kind
 in vec4 aGround;   // look, height of the ground (m), its rise over run east and south
 in vec4 aLight;    // shares of the sun and of the sky; the year's mean temperature and how far winter falls below it, C
+in vec2 aSince;    // the rank of its place, and how far that must have grown
 in vec4 aMade;     // what the walls are made of, what the roof is; which stone the country has, and how dry it is
 uniform vec2 uCorner; // the tile's corner, metres from the point looked at
+uniform vec2 uOrigin; // the same as shares of the map
+uniform vec2 uBounds; // width and height of the map, metres
 uniform float uGrown; // 0 to 1 as they rise out of the ground
 ${placeLibrary}
+${pastLibrary}
+// This year's building: as it is at its best, or what stood there before (TIME-020); and whether that is so.
+vec4 size, made;
+bool old = false;
+// Works them out, and returns how much of it stands, 0 to 1.
+float raised() {
+	(size = aSize, made = aMade);
+	int kind = int(size.w + 0.5), walls = int(made.x + 0.5), covered = int(made.y + 0.5);
+	vec4 past = texture(uPast, uOrigin + aPlace.xy / uBounds);
+	float own = fract(aGround.x * 13.7), craft = 5.0 * past.g;
+	if (kind < 2 && aSince.y < 0.32 && camped(aSince.x, past)) {
+		size = vec4(4.4, 4.0, 0.12, 13.0); // a tent of hides
+		return own < 0.75 ? 1.0 : 0.0;
+	}
+	float stands = smoothstep(aSince.y, aSince.y + 0.04, grown(aSince.x, past));
+	if (kind < 2) {
+		// Each rebuilds in its own time. Until then daub or logs under thatch, and room between the houses.
+		float age = craft + 0.9 * (aGround.x - 0.5);
+		if (age >= 4.0) return stands;
+		if (kind == 1 && own < 0.75 - 0.15 * age) return 0.0;
+		(old = true, size.w = 0.0);
+		if (walls == 3 || walls == 2 && age < 3.0) made.x = 0.0;
+		if (covered > 0 && covered < 4) made.y = 0.0;
+		if (age >= 3.0) size.z = min(size.z, 3.2); // a hall
+		else if (walls == 4) size.xyz = min(size.xyz, vec3(6.5, 5.5, 2.4)); // of mud
+		else if (own > 0.8 && kind == 0) size.xyz = vec3(1.5 * size.x, 6.0, 1.7); // a longhouse
+		else (size = vec4(5.5 + own, 5.5 + own, 1.4, 14.0), made.x = 0.0); // a hut
+		return stands;
+	}
+	if (kind == 2 && craft < 4.0) {
+		// The ruler's hall, or an old god's.
+		size.xyz *= vec3(0.7, 0.8, 0.45);
+		made.xy = vec2(walls == 4 ? 4.0 : 1.0, covered == 5 ? 5.0 : 0.0);
+		return craft < 3.0 ? 0.0 : stands;
+	}
+	if (kind == 4 && craft < 3.9) {
+		size.z *= 0.6;
+		made.x = walls == 4 ? 4.0 : 1.0; // a palisade
+		return craft < 2.6 ? 0.0 : stands;
+	}
+	return craft < (kind == 3 || kind == 5 || kind == 6 ? 3.9 : kind == 9 || kind == 7 ? 2.8 : 0.9) ? 0.0 : stands;
+}
 // Height of the roof above the eaves, and the length of its ridge as a share of the building's. Thatch must be steep to shed the
 // rain, turf flat enough to stay; tiles lie flatter in the south.
 vec2 roof(int kind) {
-	int made = int(aMade.y + 0.5);
-	if (kind == 9 || kind == 10) return kind == 9 ? vec2(0.3 * aSize.y, 1.0) : vec2(0.75 * aSize.y, 0.0);
-	if (made == 5 || kind == 4 || kind > 5) return vec2(0.0, 1.0);
-	if (kind == 3 || kind == 5) return vec2((kind == 3 ? 2.4 : 0.8) * aSize.y, 0.0);
-	float pitch = made == 0 ? (aMade.x > 5.5 ? 0.8 : 0.6) : made == 1 ? mix(0.68, 0.32, smoothstep(10.0, 17.0, aLight.z)) : made == 2 ? 0.6 : made == 3 ? 0.78 : 0.36;
-	return vec2(pitch * aSize.y, made == 0 ? 0.8 : 1.0);
+	int covered = int(made.y + 0.5);
+	if (kind == 9 || kind == 10) return kind == 9 ? vec2(0.3 * size.y, 1.0) : vec2(0.75 * size.y, 0.0);
+	if (kind > 12) return vec2(kind == 13 ? 3.0 : 0.62 * size.y, 0.0);
+	if (covered == 5 || kind == 4 || kind > 5) return vec2(0.0, 1.0);
+	if (kind == 3 || kind == 5) return vec2((kind == 3 ? 2.4 : 0.8) * size.y, 0.0);
+	float pitch = covered == 0 ? (made.x > 5.5 ? 0.8 : 0.6) : covered == 1 ? mix(0.68, 0.32, smoothstep(10.0, 17.0, aLight.z)) : covered == 2 ? 0.6 : covered == 3 ? 0.78 : 0.36;
+	return vec2(pitch * size.y, covered == 0 ? 0.8 : 1.0);
 }
 `;
 
@@ -109,38 +164,41 @@ flat out vec4 vSize;   // the face's length, height of the eaves; kind, look
 flat out vec2 vLight;
 flat out float vRoof;
 void main() {
-	int kind = int(aSize.w + 0.5);
-	vec2 along = aPlace.zw, across = vec2(-along.y, along.x), top = roof(kind), half_ = 0.5 * aSize.xy;
-	vec3 at = vec3(aPosition.xy * half_, aPosition.z < 0.5 ? -3.5 : aSize.z);
+	float stands = raised();
+	int kind = int(size.w + 0.5);
+	gl_Position = vec4(0.0);
+	if (stands == 0.0) return;
+	vec2 along = aPlace.zw, across = vec2(-along.y, along.x), top = roof(kind), half_ = 0.5 * size.xy;
+	vec3 at = vec3(aPosition.xy * half_, aPosition.z < 0.5 ? -3.5 : size.z);
 	vec3 n = aNormal;
 	vRoof = aNormal.z;
 	bool chimney = aPosition.z > 2.5;
 	if (chimney) {
 		// On the ridge of most warm houses, at one end or the other.
 		float own = fract(aGround.x * 57.3);
-		at = vec3(0.4 * aPosition.xy + vec2((own - 0.5) * 1.5 * half_.x, 0.0), aSize.z + (aPosition.z > 3.5 ? top.x + 0.9 : 0.5 * top.x));
-		if (kind > 1 || top.x == 0.0 || aMade.x > 4.5 || fract(own * 7.7) < 0.25) at = vec3(0.0);
+		at = vec3(0.4 * aPosition.xy + vec2((own - 0.5) * 1.5 * half_.x, 0.0), size.z + (aPosition.z > 3.5 ? top.x + 0.9 : 0.5 * top.x));
+		if (old || kind > 1 || top.x == 0.0 || made.x > 4.5 || fract(own * 7.7) < 0.25) at = vec3(0.0);
 	} else if (aPosition.z > 1.5) {
-		if (vRoof > 0.5) at = vec3(aPosition.x * (top.y * half_.x + (top.y < 1.0 || top.x == 0.0 ? 0.0 : 0.35)), 0.0, aSize.z + top.x);
+		if (vRoof > 0.5) at = vec3(aPosition.x * (top.y * half_.x + (top.y < 1.0 || top.x == 0.0 ? 0.0 : 0.35)), 0.0, size.z + top.x);
 		else at.z += top.y < 1.0 ? 0.0 : top.x; // the gable
 	}
 	else if (vRoof > 0.5) at += vec3(0.35 * aPosition.xy, -0.35 * top.x / half_.y) * step(0.01, top.x); // the eaves stand out
 	if (vRoof > 0.5 && !chimney) n = normalize(vec3(n.xy * max(top.x, 1e-3), n.x != 0.0 ? half_.x * (1.0 - top.y) + 1e-4 : half_.y));
-	vSize = vec4(aNormal.x != 0.0 ? aSize.y : aSize.x, aSize.z, aSize.w, aGround.x);
+	vSize = vec4(aNormal.x != 0.0 ? size.y : size.x, size.z, size.w, aGround.x);
 	vFace = vec2(aNormal.x != 0.0 ? at.y : at.x, at.z);
 	if (vRoof > 0.5) {
-		if (top.x == 0.0) { vSize.xy = aSize.xy; vFace = at.xy; }
-		else vSize.x = aSize.z + top.x; // height of the ridge
+		if (top.x == 0.0) { vSize.xy = size.xy; vFace = at.xy; }
+		else vSize.x = size.z + top.x; // height of the ridge
 	}
 	if (chimney) vSize.z = 12.0;
-	vMade = aMade;
+	vMade = made;
 	vNormal = vec3(n.x * along + n.y * across, n.z);
 	vLight = aLight.xy;
 	vSnow = snowed(aLight.z - uSeason.x * aLight.w, 1000.0);
 	if (aNormal.x * vRoof != 0.0 && top.y == 1.0) at = vec3(0.0); // no hipped end over a gable
 	vec2 off = at.x * along + at.y * across;
 	float ground = aGround.y + (kind == 8 || kind == 11 ? dot(aGround.zw, off) : 0.0); // fences and gardens lie along a slope
-	gl_Position = place(uCorner + aPlace.xy + off, ground + uGrown * at.z / uLift);
+	gl_Position = place(uCorner + aPlace.xy + off, ground + uGrown * stands * at.z / uLift);
 }
 `;
 
@@ -177,6 +235,7 @@ void main() {
 	vec3 c, stone = mix(countryStone(vMade.z, vMade.w), vec3(0.72, 0.68, 0.6), 0.35), earth = mix(vec3(0.63, 0.53, 0.4), vec3(0.72, 0.52, 0.36), vMade.w);
 	float sky = 1.0;
 	if (kind == 12) c = (walls == 2 ? 0.85 * stone : vec3(0.5, 0.31, 0.24)) * (1.0 - 0.15 * lines(vFace.y, 0.3, 0.06, pixel)); // a chimney
+	else if (kind == 13) c = mix(vec3(0.6, 0.47, 0.33), vec3(0.42, 0.31, 0.22), own) * (1.0 - 0.3 * lines(vFace.x, 1.1, 0.07, pixel)); // hides sewn together
 	else if (kind == 8) {
 		// Dry stone, mud, or pales on rails.
 		c = walls == 2 ? stone * courses(vFace, 0.22, 0.4, 0.05, pixel) : walls == 4 ? earth : mix(vec3(0.44, 0.35, 0.25), vec3(0.5, 0.46, 0.4), own);
@@ -277,6 +336,8 @@ void main() {
 			float window = (1.0 - smoothstep(0.6, 0.6 + pixel, length(at))) * smoothstep(0.25 * vSize.y, 0.25 * vSize.y + pixel, vFace.y);
 			c = mix(c, vec3(0.12, 0.13, 0.17), window);
 			lamps = window * vec3(0.85, 0.48, 0.18);
+		} else if (kind == 14) {
+			if (abs(vFace.x) < 0.45 && fract(look * 7.0) > 0.5 == vNormal.x + vNormal.y > 0.0) c = mix(c, vec3(0.13, 0.1, 0.08), smoothstep(1.2, 0.5, pixel)); // its low door
 		} else if (kind == 7) {
 			// Arches: the river runs under them.
 			float span = vSize.x / max(1.0, floor(vSize.x / 14.0 + 0.5)), x = (fract((vFace.x - 0.5 * vSize.x) / span) - 0.5) * span;
@@ -296,12 +357,15 @@ out vec2 vQ;           // metres from the building's middle, east and south
 flat out vec4 vBox;    // the way of the longer side, half its length and half its breadth
 flat out vec2 vCast;   // where the top's shadow falls
 void main() {
-	int kind = int(aSize.w + 0.5);
-	vCast = vec2(0.495) * (aSize.z + 0.6 * roof(kind).x);
+	float stands = raised();
+	int kind = int(size.w + 0.5);
+	gl_Position = vec4(0.0);
+	if (stands == 0.0) return;
+	vCast = vec2(0.495) * (size.z + 0.6 * roof(kind).x);
 	if (kind == 7) vCast *= 0.4;
-	vBox = vec4(aPlace.zw, 0.5 * aSize.xy + 0.2);
+	vBox = vec4(aPlace.zw, 0.5 * size.xy + 0.2);
 	float reach = length(vBox.zw) + 1.5;
-	vQ = mix(vec2(-reach), vCast + reach, 0.5 + 0.5 * aPosition.xy) * uGrown;
+	vQ = mix(vec2(-reach), vCast + reach, 0.5 + 0.5 * aPosition.xy) * uGrown * stands;
 	gl_Position = lifted(place(uCorner + aPlace.xy + vQ, aGround.y + dot(aGround.zw, vQ)), 1.5);
 }
 `;
@@ -371,13 +435,19 @@ export function houseMeshes(shared: Shared, buildings: Float32Array) {
 			['aSize', 4, 4],
 			['aGround', 4, 8],
 			['aLight', 4, 12],
-			['aMade', 4, 16]
+			['aMade', 4, 16],
+			['aSince', 2, 20]
 		] as const)
 			geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, size, offset));
 		geometry.setIndex(index);
 		return geometry;
 	};
-	const uniforms = { ...shared, uCorner: { value: [0, 0] }, uGrown: { value: 1 } };
+	const uniforms = {
+		...shared,
+		uCorner: { value: [0, 0] },
+		uOrigin: { value: [0, 0] },
+		uGrown: { value: 1 }
+	};
 	const walls = new Mesh(
 		instanced(shape.position, shape.normal, shape.index),
 		material(vertex, fragment, uniforms, { side: 2 })
@@ -396,7 +466,7 @@ export function houseMeshes(shared: Shared, buildings: Float32Array) {
 		})
 	);
 	let homes = buildings.length / STRIDE;
-	while (homes > 0 && inYard(buildings[homes * STRIDE - 13])) homes--;
+	while (homes > 0 && inYard(buildings[(homes - 1) * STRIDE + 7])) homes--;
 	const count = (near: boolean) => (near ? buildings.length / STRIDE : homes);
 	walls.onBeforeRender = () => {
 		const near = shared.uMpp.value < 1;

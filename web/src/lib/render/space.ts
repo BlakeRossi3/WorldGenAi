@@ -20,6 +20,11 @@ export type Shared = Record<
 		uRealms: IUniform<Texture | null>;
 		uHistory: IUniform<number>;
 		uWorld: IUniform<number[]>;
+		/** What the year has made of the land (past.ts), the same 40 years before, and the map's width and height in metres. */
+		uYear: IUniform<number>;
+		uPast: IUniform<Texture | null>;
+		uBefore: IUniform<Texture | null>;
+		uBounds: IUniform<number[]>;
 	};
 
 /**

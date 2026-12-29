@@ -19,6 +19,7 @@ import { picture, type Easel } from './easel.ts';
 import { cellLibrary } from './cellular.ts';
 import { library } from './water.ts';
 import { seasonLibrary } from './seasons.ts';
+import { pastLibrary } from './past.ts';
 import { SHADOW, TREE_STRIDE } from './vegetation.ts';
 import { lavaMapLibrary } from './lava.ts';
 import { airLibrary, lightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
@@ -143,17 +144,30 @@ in vec4 aLook;     // shape, form seed, lean x, y (m)
 in vec4 aColour;   // sunlit foliage rgb, bloom
 in vec3 aGround;   // height of the ground, m; its rise over run east and south
 in vec3 aYear;     // the year's mean temperature, C, how far winter falls below it, and 1 if the tree sheds its leaves
+in vec3 aSince;    // the rank of the place whose land it is on, how far that must have grown to clear it, and the share of the woods left below which it is felled
 uniform float uTime;
 uniform vec2 uCorner; // the tile's corner, metres from the point looked at
+uniform vec2 uOrigin; // the same as shares of the map
+uniform vec2 uBounds; // width and height of the map, metres
+uniform sampler2D uBefore; // uPast 40 years ago
 uniform float uGrown; // 0 to 1 as a new tile's trees spring up
 ${placeLibrary}
 ${treeLibrary}
 ${depthLibrary}
 ${lavaMapLibrary}
+${pastLibrary}
 flat out float vShape;
 flat out float vSeed;
 flat out float vRadius;
 flat out float vHeight;
+
+// Whether it stands this year: 1 grown, 0.5 young, 0 not at all, -1 a stump.
+bool there(vec4 past) { return !(aSince.y < 0.32 && camped(aSince.x, past)) && grown(aSince.x, past) < aSince.y && past.b > aSince.z; }
+float standing() {
+	vec2 at = uOrigin + aTree.xy / uBounds;
+	bool stood = there(texture(uBefore, at));
+	return there(texture(uPast, at)) ? (stood || aLook.x > 9.5 ? 1.0 : 0.5) : stood && aLook.x < 7.5 ? -1.0 : 0.0;
+}
 
 // How tall it stands now: nothing grows from afar, on lava or by a crater.
 float grownHere() {
@@ -186,7 +200,7 @@ flat out float vTrunk;
 
 void main() {
 	gl_Position = place(uCorner + aTree.xy, aGround.x);
-	float grown = grownHere();
+	float stands = standing(), grown = grownHere() * abs(stands);
 	if (grown == 0.0) return;
 	float now = aYear.x - uSeason.x * aYear.y;
 	vLeafless = aYear.z * leafless(now);
@@ -199,7 +213,14 @@ void main() {
 	vTrunk = u > 1.5 ? 1.0 : 0.0;
 	vNormal = vec3(dir, 0.0);
 	vWide = 0.0;
-	if (vTrunk > 0.5) {
+	if (stands < 0.0) {
+		// A stump: the crown's core drawn as a short log.
+		if (vTrunk > 0.5 || aBough.z > 0.0) return;
+		float r = 0.15 + H / 60.0;
+		at = vec3(dir * r * (u < 0.5 ? 1.0 : 1.2), u < 0.5 ? 0.5 : -0.2);
+		vTrunk = 2.0;
+		vNormal = vec3(dir * r, r);
+	} else if (vTrunk > 0.5) {
 		// The trunk: thicker at the foot, up into the crown; boulders and shrubs have none.
 		bool up = u > 2.5;
 		at = vec3(dir * (up ? 0.0 : 1.0) * (0.08 + H / 90.0) * (shape == 8 || shape == 10 ? 0.0 : 1.0), up ? (palm ? H : H - 0.4 * deep) : -0.4);
@@ -336,6 +357,13 @@ float palm(vec2 p, int shape, inout vec3 n, inout vec3 colour, inout float tone)
 }
 
 void main() {
+	if (vTrunk > 1.5) {
+		// Bark, and on top the pale wood with its rings.
+		float r = length(vAt.xy) / vNormal.z, top = step(0.49, vAt.z);
+		vec3 wood = mix(vec3(0.76, 0.6, 0.4), vec3(0.62, 0.45, 0.28), 0.5 + 0.5 * sin(40.0 * r)) * (r > 0.88 ? 0.5 : 1.0);
+		outColour = vec4(air(shown(lit(mix(vec3(0.33, 0.26, 0.2), wood, top), daylight(top > 0.5 ? SUN.z : dot(normalize(vec3(vNormal.xy, 0.0)), SUN), top, 1.0, 0.8), vec3(0.0))), vMpp), 1.0);
+		return;
+	}
 	if (vTrunk > 0.5) {
 		if (vRadius < 2.0 * vMpp) discard;
 		outColour = vec4(air(lit(vec3(0.36, 0.3, 0.25), daylight(dot(normalize(vNormal), SUN), 0.0, 0.6, 0.6), vec3(0.0)), vMpp), 1.0);
@@ -400,7 +428,7 @@ out vec2 vQ;
 flat out vec2 vLean;
 void main() {
 	gl_Position = place(uCorner + aTree.xy, aGround.x);
-	float grown = grownHere();
+	float grown = grownHere() * max(standing(), 0.0);
 	if (grown == 0.0) return;
 	vec2 top = crownOffset() + SUN * aTree.w; // the crown's top, cast to the south-east
 	vec2 low = min(vec2(0.0), top) - aTree.z * 1.3;
@@ -561,7 +589,8 @@ export function treeMeshes(shared: Shared, trees: Float32Array) {
 			['aLook', 4, 4],
 			['aColour', 4, 8],
 			['aGround', 3, 12],
-			['aYear', 3, 15]
+			['aYear', 3, 15],
+			['aSince', 3, 18]
 		] as const)
 			geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, size, offset));
 		geometry.setIndex(index);
@@ -569,7 +598,12 @@ export function treeMeshes(shared: Shared, trees: Float32Array) {
 	};
 	const forms = FORMS.map(([, form]) => instanced(form));
 	const square = instanced(SQUARE);
-	const uniforms = { ...shared, uCorner: { value: [0, 0] }, uGrown: { value: 0 } };
+	const uniforms = {
+		...shared,
+		uCorner: { value: [0, 0] },
+		uOrigin: { value: [0, 0] },
+		uGrown: { value: 0 }
+	};
 	const group = new Group();
 	const add = (
 		geometry: InstancedBufferGeometry,

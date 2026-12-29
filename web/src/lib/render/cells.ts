@@ -34,3 +34,10 @@ export function hash(a: number, b: number, c = 0): number {
 	h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
 	return (h ^ (h >>> 13)) >>> 0;
 }
+
+/** `t` kept within 0 to 1, and eased from one to the other. */
+export const clamp = (t: number) => Math.min(1, Math.max(0, t));
+export const smooth = (t: number) => {
+	const u = clamp(t);
+	return u * u * (3 - 2 * u);
+};

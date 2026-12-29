@@ -47,6 +47,8 @@ export interface TerrainTile {
 	road: Uint8Array;
 	/** size² depths of glacier ice in 2 m steps; 50 at its edge, less where the ground stands above it (0: 100 m or more). */
 	ice: Uint8Array;
+	/** size² ranks of the place whose land it is: 0 a town, 1 its main streets, 2 to 254 villages, the later settled the higher, 255 none. */
+	rank: Uint8Array;
 	/** On the finest tiles, the buildings that stand on it. */
 	buildings: Building[];
 }
@@ -55,7 +57,7 @@ export interface TerrainTile {
  * Decodes the engine's binary tile format (TileExporter): float32 lowest and highest elevation, then (size + 2 BORDER)²
  * 14-bit elevation levels stored as int16 differences from the prediction left + up − up-left (a plane of low bytes,
  * then one of high bytes), then size² bytes each of cover, depth, rain, hand, bank, shadow, sky, use,
- * road and ice, then 14 bytes a building.
+ * road, ice and rank, then 14 bytes a building.
  */
 export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 	const size = map.tileSize;
@@ -81,7 +83,7 @@ export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 		elevation[i] = (low + level[i] * step - map.seaLevel) * map.metresPerElevation;
 	}
 	const buildings: Building[] = [];
-	for (let p = 8 + n * 2 + 10 * size * size; p < buffer.byteLength; p += 14)
+	for (let p = 8 + n * 2 + 11 * size * size; p < buffer.byteLength; p += 14)
 		buildings.push({
 			x: view.getUint16(p, true) / 65536,
 			y: view.getUint16(p + 2, true) / 65536,
@@ -107,6 +109,7 @@ export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 		use: plane(7),
 		road: plane(8),
 		ice: plane(9),
+		rank: plane(10),
 		buildings
 	};
 }

@@ -15,6 +15,7 @@ import { BORDER } from '#lib/data/tiles.ts';
 import { houseMeshes, type Houses } from './buildings.ts';
 import type { Camera } from './camera.ts';
 import type { Easel } from './easel.ts';
+import type { Realms } from './realms.ts';
 import { Painter } from './ground.ts';
 import { patchMaterials, patchUniforms, tileTextures, type TileTextures } from './terrain.ts';
 import { CELLS, rangeAt, snowline, TREE_PIXEL, type Prepared, type Square } from './prepare.ts';
@@ -35,8 +36,10 @@ interface Tile {
 	houses: Houses | null;
 	/** Milliseconds (performance.now) it was painted (0: not yet), for the fade-in, and last shown, for eviction. */
 	born: number;
-	/** The season it is painted in. */
-	season?: readonly number[];
+	/** What it is painted as: its season, and what the year has made of it. */
+	look?: string;
+	/** The moment that was worked out for. */
+	moment: number;
 	shown: number;
 }
 
@@ -200,11 +203,16 @@ export class TileLayer {
 	water = false;
 	private mpp = 0;
 	private zoomedAt = 0;
+	/** Counts the seasons and years shown; the last of each. */
+	private moment = 0;
+	private season?: readonly number[];
+	private year = 0;
 
 	constructor(
 		private readonly world: WorldDocument,
 		private readonly shared: Shared,
 		easel: Easel,
+		private readonly realms: Realms,
 		private readonly dpr: number
 	) {
 		this.map = world.map;
@@ -232,18 +240,29 @@ export class TileLayer {
 		}
 		const settled = now - this.zoomedAt >= SETTLE;
 		const season = this.shared.uSeason.value;
+		if (season !== this.season || this.realms.shown !== this.year) {
+			[this.season, this.year] = [season, this.realms.shown];
+			this.moment++;
+		}
+		const { moment } = this;
+		const look = ({ square }: Tile) => `${season.join()} ${this.realms.look(square)}`;
 		let painted = 0;
 		for (const tile of this.tiles.values())
 			if (!tile.born && painted++ < (settled ? 2 : 1)) {
 				this.painter.paint(tile.textures, tile.square);
-				[tile.born, tile.season] = [now, season];
+				[tile.born, tile.look, tile.moment] = [now, look(tile), moment];
 			}
 
-		// When the season changes, those in view come first.
-		const late = [...this.tiles.values()].filter((t) => t.born && t.season !== season);
-		for (const tile of late.sort((a, b) => b.shown - a.shown).slice(0, 4)) {
+		// When the season or the year changes, those in view are painted anew.
+		const late = [...this.tiles.values()].filter((t) => {
+			if (!t.born || t.moment === moment || now - t.shown > 1000) return false;
+			if (look(t) !== t.look) return true;
+			t.moment = moment;
+			return false;
+		});
+		for (const tile of late.slice(0, 4)) {
 			this.painter.paint(tile.textures, tile.square);
-			tile.season = season;
+			[tile.look, tile.moment] = [look(tile), moment];
 		}
 
 		const range = (s: Square) => this.range(s);
@@ -378,16 +397,19 @@ export class TileLayer {
 		if (tile.rivers) patch.river.geometry = tile.rivers;
 		tile.shown = now;
 		const corner = [east(tx * tileSize), south(ty * tileSize)];
+		const origin = [(tx * tileSize) / this.map.width, (ty * tileSize) / this.map.height];
 		if (tile.houses) {
 			const { group, uniforms } = tile.houses;
 			group.visible = true;
 			uniforms.uCorner.value = corner;
+			uniforms.uOrigin.value = origin;
 			uniforms.uGrown.value = old && !old.houses ? fade : 1; // those of the coarser tile already stand
 		}
 		if (tile.trees) {
 			const { group, uniforms, level } = tile.trees;
 			group.visible = true;
 			uniforms.uCorner.value = corner;
+			uniforms.uOrigin.value = origin;
 			uniforms.uGrown.value = fade;
 			const eye = camera.view.position;
 			const [dx, dy] = [eye.x, -eye.y].map((e, k) =>
@@ -477,6 +499,7 @@ export class TileLayer {
 			trees,
 			houses,
 			born: 0,
+			moment: -1,
 			shown: performance.now()
 		});
 	}

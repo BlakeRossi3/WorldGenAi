@@ -1,5 +1,7 @@
 import {
 	DataTexture,
+	FloatType,
+	HalfFloatType,
 	NearestFilter,
 	LinearFilter,
 	LinearMipmapLinearFilter,
@@ -11,6 +13,9 @@ import type { Moment } from '#lib/data/history.ts';
 import { cellEdges } from './cells.ts';
 import { picture, type Easel } from './easel.ts';
 import { REALMS } from './palette.ts';
+import { traces } from './past.ts';
+import { VILLAGES } from './ground.ts';
+import type { Square } from './prepare.ts';
 
 /** Cells to a row of the texture that says what goes on in each. */
 const ROW = 128;
@@ -61,8 +66,20 @@ export class Realms {
 		minFilter: LinearMipmapLinearFilter,
 		anisotropy: 4
 	});
+	/** What this year, and 40 years before it, made of the land close up (past.ts). */
+	readonly past = new WebGLRenderTarget(400, 250, {
+		count: 2,
+		depthBuffer: false,
+		type: HalfFloatType,
+		magFilter: LinearFilter,
+		minFilter: LinearFilter
+	});
 	/** Which cell each map unit lies in. */
 	readonly cells: Uint16Array;
+	/** Counts the moments shown. */
+	shown = 0;
+	private readonly traces: DataTexture[];
+	private readonly soil;
 	private readonly where: DataTexture;
 	private readonly state: DataTexture;
 	private readonly brush;
@@ -77,8 +94,18 @@ export class Realms {
 		this.cells.forEach((c, i) =>
 			pixels.set([c & 255, c >> 8, world.mesh.water[c] ? 0 : 255], 4 * i)
 		);
-		const texture = (data: Uint8Array<ArrayBuffer>, w: number, h: number) => {
-			const t = new DataTexture(data, w, h, RGBAFormat);
+		const texture = (
+			data: Uint8Array<ArrayBuffer> | Float32Array<ArrayBuffer>,
+			w: number,
+			h: number
+		) => {
+			const t = new DataTexture(
+				data,
+				w,
+				h,
+				RGBAFormat,
+				data instanceof Float32Array ? FloatType : undefined
+			);
 			t.minFilter = t.magFilter = NearestFilter;
 			t.needsUpdate = true;
 			return t;
@@ -86,6 +113,13 @@ export class Realms {
 		this.where = texture(pixels, width, height);
 		const rows = Math.ceil(world.mesh.cellCount / ROW);
 		this.state = texture(new Uint8Array(4 * ROW * rows), ROW, rows);
+		this.traces = [0, 1].map(() => texture(new Float32Array(4 * ROW * rows), ROW, rows));
+		this.soil = picture(pastFragment, {
+			uWhere: { value: this.where },
+			uNow: { value: this.traces[0] },
+			uThen: { value: this.traces[1] },
+			uSize: { value: [width, height] }
+		});
 		this.brush = picture(fragment, {
 			uWhere: { value: this.where },
 			uState: { value: this.state },
@@ -94,8 +128,14 @@ export class Realms {
 		});
 	}
 
-	/** Paints `now`; `first` is the world before anyone felled a tree. */
-	show(now: Moment, first: Moment): void {
+	/** Paints `now`; `before` is 40 years earlier, `first` the world before anyone felled a tree. */
+	show(now: Moment, before: Moment, first: Moment): void {
+		[now, before].forEach((moment, k) => {
+			(this.traces[k].image.data as Float32Array).set(traces(moment, first));
+			this.traces[k].needsUpdate = true;
+		});
+		this.easel.paint(this.soil, this.past);
+		this.shown++;
 		const data = this.state.image.data as Uint8Array;
 		now.realm.forEach((realm, c) => {
 			// Bare where dense woods stood shows most.
@@ -106,8 +146,24 @@ export class Realms {
 		this.easel.paint(this.brush, this.texture);
 	}
 
+	/** What the year has made of a tile, in steps so small that its picture need only be painted anew when this changes. */
+	look([z, x, y]: Square): string {
+		if (!this.shown || z < VILLAGES) return String(!this.shown);
+		const { width, height } = this.world.map;
+		const size = width / 2 ** z;
+		const state = this.traces[0].image.data as Float32Array;
+		let out = '';
+		for (let k = 0; k < 9; k++) {
+			const [i, j] = [(x + (k % 3) / 2) * size, (y + Math.floor(k / 3) / 2) * size].map(Math.floor);
+			const cell = this.cells[Math.min(height - 1, j) * width + Math.min(width - 1, i)];
+			for (let n = 0; n < 4; n++) out += String.fromCharCode(32 + 40 * state[4 * cell + n]);
+		}
+		return out;
+	}
+
 	destroy(): void {
-		for (const it of [this.texture, this.where, this.state, this.brush]) it.dispose();
+		const { texture, past, where, state, brush, soil } = this;
+		for (const it of [texture, past, where, state, brush, soil, ...this.traces]) it.dispose();
 	}
 }
 
@@ -162,5 +218,34 @@ void main() {
 		c = vec4(colour, 1.0) * a + c * (1.0 - a);
 	}
 	outColour = c;
+}
+`;
+
+const pastFragment = /* glsl */ `
+precision highp float;
+precision highp int;
+in vec2 vUV;
+layout(location = 0) out vec4 outNow;
+layout(location = 1) out vec4 outThen;
+uniform sampler2D uWhere;
+uniform sampler2D uNow; // of each cell: past.ts traces
+uniform sampler2D uThen;
+uniform vec2 uSize;
+void main() {
+	// Cells run into each other over some 15 km; the sea has no say.
+	outNow = outThen = vec4(0.0);
+	float land = 0.0;
+	for (int k = 0; k < 25; k++) {
+		vec2 step = vec2(k % 5, k / 5) - 2.0;
+		vec4 here = texelFetch(uWhere, ivec2(clamp(vUV * uSize + 2.5 * step, vec2(0.0), uSize - 1.0)), 0) * 255.0;
+		int cell = int(here.r + 256.0 * here.g + 0.5);
+		float share = here.b > 0.0 ? 1.0 / (1.0 + dot(step, step)) : 1e-6;
+		ivec2 at = ivec2(cell % ${ROW}, cell / ${ROW});
+		outNow += share * texelFetch(uNow, at, 0);
+		outThen += share * texelFetch(uThen, at, 0);
+		land += share;
+	}
+	outNow /= land;
+	outThen /= land;
 }
 `;

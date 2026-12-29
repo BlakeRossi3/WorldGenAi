@@ -17,11 +17,11 @@ describe('raise', () => {
 		};
 		const flat = new Float32Array(100);
 		const tile = {
-			...{ elevation: flat, shadow: flat, sky: flat, rain: flat },
+			...{ elevation: flat, shadow: flat, sky: flat, rain: flat, use: flat, rank: flat },
 			buildings: [8, 0, 11, 9, 1].map((kind) => ({ ...building, kind }))
 		} as unknown as TerrainTile;
 		const raised = raise(tile, 2, 8, 3000, 0, 0);
-		expect([0, 1, 2, 3, 4].map((k) => raised[20 * k + 7])).toEqual([0, 9, 1, 8, 11]);
+		expect([0, 1, 2, 3, 4].map((k) => raised[22 * k + 7])).toEqual([0, 9, 1, 8, 11]);
 	});
 
 	it('stands a building on its ground, its ridge along the longer side', () => {
@@ -33,6 +33,8 @@ describe('raise', () => {
 			shadow: new Uint8Array(size * size).fill(51),
 			sky: new Uint8Array(size * size).fill(255),
 			rain: new Uint8Array(size * size).fill(50),
+			use: new Uint8Array(size * size).fill(255),
+			rank: new Uint8Array(size * size).fill(9),
 			buildings: [
 				{
 					x: 0.5,

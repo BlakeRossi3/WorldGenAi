@@ -1,5 +1,6 @@
 import {
 	BufferGeometry,
+	DataTexture,
 	Float32BufferAttribute,
 	GLSL3,
 	LineBasicMaterial,
@@ -83,6 +84,9 @@ export class MapRenderer {
 		renderer.setPixelRatio(dpr);
 		const camera = (this.camera = new Camera(metres));
 		const uniform = (value: number) => ({ value });
+		// Until its history is there, the land is full.
+		const whole = new DataTexture(new Uint8Array(4).fill(255), 1, 1);
+		whole.needsUpdate = true;
 		const shared: Shared = {
 			uTime: uniform(0),
 			uDrift: uniform(0),
@@ -102,7 +106,11 @@ export class MapRenderer {
 			uSeason: { value: SEASONS.summer },
 			uRealms: { value: null },
 			uHistory: uniform(0),
-			uWorld: { value: [map.width, map.height] }
+			uWorld: { value: [map.width, map.height] },
+			uYear: uniform(0),
+			uPast: { value: whole },
+			uBefore: { value: whole },
+			uBounds: { value: [map.width * metres, map.height * metres] }
 		};
 		this.uniforms = shared;
 		const scene = new Scene();
@@ -116,7 +124,7 @@ export class MapRenderer {
 		const waves = new Waves(easel, shared);
 		const realms = (this.realms = new Realms(world, easel));
 		shared.uRealms.value = realms.texture.texture;
-		const tiles = new TileLayer(world, shared, easel, dpr);
+		const tiles = new TileLayer(world, shared, easel, realms, dpr);
 		const table = frame(shared);
 		const heaven = sky(shared);
 		const lines = (this.lines = meshLines(world, metres));
@@ -151,6 +159,7 @@ export class MapRenderer {
 			tiles.destroy();
 			waves.destroy();
 			realms.destroy();
+			whole.dispose();
 			volcanoes.destroy();
 			glow.destroy();
 			rock.dispose();
@@ -273,9 +282,12 @@ export class MapRenderer {
 
 	/** Shows whose land it was, who lived there and what woods stood, at one moment of `history`. */
 	tell(history: History, now: Moment): void {
-		this.realms?.show(now, history.first);
 		this.labels?.tell(history, now);
-		if (this.uniforms) this.uniforms.uHistory.value = 1;
+		if (!this.realms || !this.uniforms) return;
+		this.realms.show(now, history.at(Math.max(0, now.year - 40)), history.first);
+		[this.uniforms.uPast.value, this.uniforms.uBefore.value] = this.realms.past.textures;
+		this.uniforms.uYear.value = now.year;
+		this.uniforms.uHistory.value = 1;
 	}
 
 	/** Flies to map point (x, y), close enough to see the country around it. */

@@ -143,8 +143,8 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 14. Trees felled for fields, fire, houses and smelting. **In**
 15. Woods that grow back when people are gone. **In**
 16. Wood shortage: carting it in, fewer mouths fed, wars for timber. **In**
-17. Trees felled one by one, leaving a stump. Phase 2
-18. Stumps that rot, saplings that grow up between them. Phase 2
+17. Trees felled one by one, leaving a stump. **In**, close up
+18. Stumps that rot within 40 years, saplings that grow up where people left. **In**, close up
 19. Woodcutters, log piles, charcoal burners' smoke. Phase 6
 20. Coppiced woods near villages, tall timber kept for ships and halls. Phase 2
 21. Woods kept by a lord or a faith, which no one may fell. Phase 7
@@ -184,9 +184,9 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 
 47. Six ages, thought of where many live together, learnt from neighbours. **In**
 48. Craft that is lost when a realm falls. **In**
-49. Homes of each age: caves, huts, longhouses, halls, houses, castles. **In** as words; drawn in phase 3
+49. Homes of each age: tents of hides, huts, longhouses, halls, houses, castles. **In**; caves in phase 3
 50. A house that takes its trees from the wood beside it. Phase 2
-51. Towns that grow outwards, and shrink. Phase 2
+51. Towns that grow outwards, and shrink. **In**, close up
 52. Great works a realm is known for: walls, temples, roads, canals, harbours, libraries. **In**; drawn in phase 3
 53. Clothes, pots and patterns of each people. Phase 7
 54. Writing, and what is only known once someone writes it down. Phase 7

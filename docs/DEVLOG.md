@@ -1209,3 +1209,21 @@ Close up the map still shows its last year.
 **Next**: TIME-010, the close-up that follows the year.
 
 ![A realm's card, its chronicle, that of the age, and where one entry leads (world 3)](devlog/2026-12-29-chronicle.jpg)
+
+## 2026-12-29 (session 4) — Places live: the close-up follows the year (engine 0.53.0)
+
+TIME-010, and most of TIME-020. Move the slider while zoomed in, and the land changes under you.
+- **Villages and towns** grow from their middle and shrink back. Fields spread with the people of the country around, and the roads between towns come with carts.
+- **Trees** stand wherever no one has needed the land. Felled within the last 40 years, they leave a stump; where people left, saplings come up first.
+- **Homes by age**: tents of hides where a band camps for some years, then huts, a longhouse here and there, halls, and today's houses. Walls start as palisades; churches and stalls come late.
+- **How**: tiles hold for every year. Each spot carries a rank, and shaders compare it with two small pictures of the map, this year's and that of 40 years before (D-068, D-069).
+  The rank adds under 1% to a tile, zipped (five tiles of world 42).
+- **Found on the way**: a town first appeared whole, as its built-up land was marked all alike. It now falls off from the middle. The first camp was a single tent hidden under trees.
+
+**Limits**: towns stand where the land favours them, not where the history's capitals happen to be, and a place always grows back the way it was. No mines, people or animals yet. Repainting while time runs has not been tried on a phone.
+
+**Goldens**: tiles changed (the rank, and `Use` in towns); worlds only in their version, histories not at all.
+
+**Next**: mines you can see, then people, herds, smoke and boats.
+
+![A camp in 2520; a village in 8000 and 10,000; Tankidir in 7200, 8370 and 10,000 (world 42)](devlog/2026-12-29-places-live.jpg)

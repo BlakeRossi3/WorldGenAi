@@ -16,6 +16,7 @@ import { lavaLibrary } from './lava.ts';
 import { mistLibrary } from './mist.ts';
 import type { Prepared } from './prepare.ts';
 import { cellLibrary } from './cellular.ts';
+import { pastLibrary } from './past.ts';
 import { rockLibrary } from './rock.ts';
 import { seaFragment } from './sea.ts';
 import { airLibrary, heightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
@@ -84,6 +85,7 @@ ${cellLibrary()}
 ${airLibrary}
 ${lavaLibrary}
 ${mistLibrary}
+${pastLibrary}
 ${treeLibrary}
 ${rockLibrary}
 
@@ -207,7 +209,9 @@ void main() {
 	if (uNight > 0.0) {
 		if (nearFire(fire)) lamps = c * (1.3 * smoothstep(0.25, 0.65, c.r - c.b) + 0.7 * vec3(1.0, 0.3, 0.06) * exp(-length(fire) / 700.0));
 		// Light from the houses of towns: windows where they are too small to be drawn, and what falls on the ground.
-		float built = smoothstep(0.72, 1.0, texture(uUsed, vUV).r);
+		vec4 past = texture(uPast, (uTile.xy + vUV * uTile.z) / uWorld);
+		float rank = 255.0 * texelFetch(uUsed, ivec2(min(vUV, 0.999) * 256.0), 0).a;
+		float built = smoothstep(0.72, 1.0, useNow(texture(uUsed, vUV).r, rank, grown(rank, past)));
 		if (built > 0.0) {
 			float k = max(0.0, log2(mpp / 2.5));
 			float windows = mix(windowsAt(w / (9.0 * exp2(floor(k)))), windowsAt(w / (18.0 * exp2(floor(k)))), fract(k));

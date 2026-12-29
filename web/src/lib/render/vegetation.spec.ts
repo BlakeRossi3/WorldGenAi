@@ -19,6 +19,7 @@ function flat(t: number, rain: number, metres = 100, hand = 255, size = map.tile
 		use: new Uint8Array(size * size),
 		road: new Uint8Array(size * size).fill(255),
 		ice: new Uint8Array(size * size),
+		rank: new Uint8Array(size * size).fill(255),
 		buildings: [] as Building[]
 	};
 	const line = ((t + 6) / 6.5) * 1000 + metres; // the snowline that makes it t °C here (D-020)
@@ -75,7 +76,7 @@ describe('canopy', () => {
 });
 
 describe('plantTrees', () => {
-	it('grows no tree into a building', () => {
+	it('clears the trees where a building comes', () => {
 		const wood = flat(10, 1500);
 		const house = {
 			x: 0.5,
@@ -90,7 +91,8 @@ describe('plantTrees', () => {
 		};
 		wood.tile.buildings = [{ ...house, way: [0, 1] }];
 		const near = planted(wood).filter(([x, y]) => Math.abs(x - 32) < 5 && Math.abs(y - 32) < 10);
-		expect(near).toHaveLength(0);
+		expect(near.length).toBeGreaterThan(0);
+		expect(near.every((t) => t[19] < 1)).toBe(true);
 	});
 
 	it('fills a closed forest with hundreds of different trees a hectare, shortest first', () => {

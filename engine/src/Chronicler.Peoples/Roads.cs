@@ -5,7 +5,11 @@ using Chronicler.Worldgen;
 namespace Chronicler.Peoples;
 
 /// <summary>A road, street or lane: its line, map units, and its width, metres.</summary>
-public sealed record Road(Vec2[] Points, double Width);
+public sealed record Road(Vec2[] Points, double Width)
+{
+    /// <summary>Width of a main street, and of the road outside its gate.</summary>
+    internal const double Street = 8, Gate = 6;
+}
 
 // The roads between the towns, and the lanes between villages.
 public sealed partial class Settlements
@@ -232,7 +236,7 @@ public sealed partial class Settlements
     }
 
     // The lanes among these villages, and from each to a road that passes near; none through water or up steep hills.
-    private IEnumerable<Road> Lanes(List<Settlement> villages, List<Vec2> onRoads)
+    private IEnumerable<(Road Line, byte Rank)> Lanes(List<Settlement> villages, List<Vec2> onRoads)
     {
         for (int i = 0; i < villages.Count; i++)
         {
@@ -242,7 +246,7 @@ public sealed partial class Settlements
                 Settlement b = villages[j];
                 if (a.At.DistanceSquaredTo(b.At) < LongestLane * LongestLane && Joined(a, b, villages) && Lane(b.At, a.At, b.Key, a.Key) is { } lane)
                 {
-                    yield return lane;
+                    yield return (lane, Math.Max(a.Rank, b.Rank)); // as old as the younger of the two
                 }
             }
             (Vec2 on, double near) = (default, NearRoad * NearRoad);
@@ -253,7 +257,7 @@ public sealed partial class Settlements
             }
             if (near < NearRoad * NearRoad && Lane(a.At, on, a.Key, 0) is { } link)
             {
-                yield return link;
+                yield return (link, a.Rank);
             }
         }
     }

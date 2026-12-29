@@ -21,7 +21,7 @@ export interface Prepared {
 	wet: Uint8Array<ArrayBuffer>;
 	/** Per pixel: height above drainage, distance from a river's water, shadow of the hills, sky seen. */
 	near: Uint8Array<ArrayBuffer>;
-	/** Per pixel: how much the land is used, how far a road is, how deep the ice. */
+	/** Per pixel: how much the land is used, how far a road is, how deep the ice, whose land it is. */
 	used: Uint8Array<ArrayBuffer>;
 	/** Any sea or lake on the tile. */
 	water: boolean;
@@ -64,6 +64,7 @@ export function prepare(
 		used[p * 4] = tile.use[p];
 		used[p * 4 + 1] = tile.road[p];
 		used[p * 4 + 2] = tile.ice[p];
+		used[p * 4 + 3] = tile.rank[p];
 	}
 	return {
 		elevation: tile.elevation,

@@ -149,7 +149,7 @@ regrowth over all 10,000 years. The alternatives:
 - *A founding year per spot*: cannot shrink, burn and recover.
 - *Playing the history in the browser*: a second copy of the rules that must agree to the last bit (D-010).
 
-The rank plane should cost about what the people's planes do now. That is an estimate; phase 2 measures it.
+The rank plane costs under 1% of a tile (five tiles of world 42, zipped).
 
 ## 5. The ages
 
@@ -171,7 +171,7 @@ Each ends with a push that can be tried on the phone.
 1. **The slider.** The real history in `Chronicler.Sim`, sent as a file. A timeline along the bottom with ages, year and play. On the whole map:
    realms with borders, settled land, town names that come and go. *Up close nothing changes yet.*
    AC: no request while scrolling; the same history on all three operating systems; the 500-world gates pass; frame time on Blake's phone while scrolling no worse than while panning.
-2. **Places live.** Ranks for houses, fields, roads and trees; towns come from the history. AC: year 0 is wilderness everywhere; any year needs no new tiles; tiles
+2. **Places live.** *(built, engine 0.53.0, D-068; towns keep their places and take their size from the history)* Ranks for houses, fields, roads and trees; towns come from the history. AC: year 0 is wilderness everywhere; any year needs no new tiles; tiles
    grow by at most 30%; the last year looks as good as today's map.
 3. **Homes through the ages.** Camps, huts, longhouses, halls, towns: plans and models per age. AC: six pictures of one place, each clearly its age.
 4. **War and ruin.** Burnt towns, ruins, abandoned fields, walls that follow danger; a list of events that takes you to the place and year, with the cause.

@@ -235,11 +235,11 @@ public sealed partial class Settlements
                 var out_ = new Vec2(end.X / off, end.Y / off);
                 Faced([At(out_, 0.6 * step, 0, Stalls(end)), At(out_, 0.4 * off, bend), At(out_, 0.75 * off, 0.7 * bend), end], width);
             }
-            gates.ForEach(gate => Radial(gate, 8));
+            gates.ForEach(gate => Radial(gate, Road.Street));
             if (great)
             {
                 // Where the first wall stood, a street runs around the old town.
-                Faced([.. Enumerable.Range(0, 25).Select(k => Round(k / 24.0)).Select(way => At(way, 0.5 * Reach(way), 0))], 6);
+                Faced([.. Enumerable.Range(0, 25).Select(k => Round(k / 24.0)).Select(way => At(way, 0.5 * Reach(way), 0))], 5.5);
             }
             // Lesser streets lead where no road does.
             var ends = gates.ToList();
@@ -256,7 +256,7 @@ public sealed partial class Settlements
             for (int k = 0; k < outside.Length; k++)
             {
                 Vec2[] road = [gates[k], .. outside[k]];
-                Avenue(road, 6);
+                Avenue(road, Road.Gate);
                 Suburb(road, -1);
                 Suburb(road, 1);
             }
@@ -357,7 +357,7 @@ public sealed partial class Settlements
             {
                 for (double share = 0.94; share > 0; share -= 0.12)
                 {
-                    Streets.Add(Paved([.. edges.Append(edges[0]).Select(edge => new Vec2(middle.X + (share * edge.From.X), middle.Y + (share * edge.From.Y)))], 8));
+                    Streets.Add(Paved([.. edges.Append(edges[0]).Select(edge => new Vec2(middle.X + (share * edge.From.X), middle.Y + (share * edge.From.Y)))], 7.9));
                 }
             }
             if (use is Market or Castled || edges.Count < 3)

@@ -28,6 +28,9 @@ public enum SettlementKind
 /// <param name="Key">What its plan is drawn from.</param>
 public sealed record Settlement(string Name, SettlementKind Kind, Vec2 At, double Radius, double Fields, ulong Key)
 {
+    /// <summary>When it is settled, among the places around it: 0 a town, the first; villages 2 to 254.</summary>
+    public byte Rank => Kind == SettlementKind.Village ? (byte)(2 + ((Key >> 40) % 253)) : (byte)0;
+
     /// <summary>How far its houses reach looking this way (a unit vector), metres: no town is round.</summary>
     public double Reach(Vec2 way)
     {

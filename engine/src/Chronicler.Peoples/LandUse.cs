@@ -4,11 +4,18 @@ using Chronicler.Worldgen;
 namespace Chronicler.Peoples;
 
 /// <summary>What people have made of the ground of a tile; per interior pixel, row-major.</summary>
-/// <param name="Use">How much of the land is used: 0 wild, up to <see cref="Tilled"/> the share under the plough, 1 built up.</param>
+/// <param name="Use">How much of the land is used: 0 wild, up to <see cref="Tilled"/> the share under the plough, and from there to 1 the nearer the middle of a town (of a village 0.9).</param>
 /// <param name="Road">Pixels to the edge of the nearest road, at most <see cref="Beyond"/>.</param>
+/// <param name="Rank">The <see cref="Settlement.Rank"/> of the place whose land or lane it is, or <see cref="Nobody"/>.</param>
 /// <param name="Buildings">On the finest tiles, the buildings whose middle lies on it, that middle given as shares of the way across and down it.</param>
-public sealed record LandUse(float[] Use, float[] Road, IReadOnlyList<Building> Buildings)
+public sealed record LandUse(float[] Use, float[] Road, byte[] Rank, IReadOnlyList<Building> Buildings)
 {
+    /// <summary>The rank of land that belongs to no place.</summary>
+    public const byte Nobody = 255;
+
+    /// <summary>The rank of a main street, which leads to the middle of a town however small that is yet.</summary>
+    public const byte Main = 1;
+
     /// <summary><see cref="Use"/> where all is fields and nothing is built.</summary>
     public const double Tilled = 0.7;
 
@@ -29,6 +36,8 @@ public sealed partial class Settlements
         double size = _world.Settings.Width / (1 << z), pixel = size / N, left = x * size, top = y * size;
         float[] use = new float[N * N], road = new float[N * N];
         Array.Fill(road, (float)LandUse.Beyond);
+        byte[] rank = new byte[N * N];
+        Array.Fill(rank, LandUse.Nobody);
         var buildings = new List<Building>();
         List<Settlement> villages = z < VillagesFrom ? [] : VillagesIn(left, top, size, z < LanesFrom ? 1.6 * MostFields / Unit : 1.5 * LongestLane);
         List<Settlement> towns = [.. Towns.Where(town => Near(town.At, 1.6 * town.Fields))];
@@ -43,8 +52,9 @@ public sealed partial class Settlements
                 double away = Math.Sqrt(at.DistanceSquaredTo(place.At));
                 double built = place.Reach(new Vec2((at.X - place.At.X) / Math.Max(away, 1e-9), (at.Y - place.At.Y) / Math.Max(away, 1e-9))) / Unit;
                 double stray = 1 + (0.5 * _wander.Sample(at.X / 1.6, at.Y / 1.6)) + (0.25 * _wander.Sample(at.X / 0.5, (at.Y / 0.5) + 9)); // good soil runs on here and ends there
-                double share = LandUse.Tilled * Ease(2.2 * (1 - (away * stray / fields))), town = (place.Kind == SettlementKind.Village ? 0.65 : 1) * Ease((1.15 - (away / built)) / 0.25);
-                use[n] = Math.Max(use[n], (float)(town > 0 ? Math.Max(share, (LandUse.Tilled * Ease(3 * town)) + ((1 - LandUse.Tilled) * town)) : share));
+                double share = LandUse.Tilled * Ease(2.2 * (1 - (away * stray / fields))), size = place.Kind == SettlementKind.Village ? 0.65 : 1, middle = size * Math.Clamp(1 - (away / built / 1.15), 0, 1), town = size * Ease((1.15 - (away / built)) / 0.25);
+                float used = (float)(town > 0 ? Math.Max(share, (LandUse.Tilled * Ease(3 * town)) + ((1 - LandUse.Tilled) * middle)) : share);
+                (use[n], rank[n]) = used > use[n] ? (used, place.Rank) : (use[n], rank[n]);
             });
         }
         if (z < VillagesFrom)
@@ -70,15 +80,15 @@ public sealed partial class Settlements
         if (z >= VillagesFrom)
         {
             const double Around = (1.5 * LongestLane) + NearRoad;
-            List<Road> roads = [.. Roads];
+            List<(Road Line, byte Rank)> roads = [.. Roads.Select(road => (road, LandUse.Nobody))];
             if (z >= LanesFrom)
             {
                 roads.AddRange(Lanes(villages, [.. Roads.SelectMany(road => road.Points).Where(at => Near(at, Around * Unit))]));
             }
-            roads.ForEach(road => Draw(z < PlansFrom ? road : villages.Aggregate(road, Entering)));
+            roads.ForEach(road => Draw(z < PlansFrom ? road.Line : villages.Aggregate(road.Line, Entering), road.Rank));
             if (z >= BuildingsFrom)
             {
-                buildings.AddRange(roads.Where(road => road.Points.Any(at => Near(at, 500))).SelectMany(road => _bridges.GetOrAdd(road, _ => [.. Bridges(road)])));
+                buildings.AddRange(roads.Select(road => road.Line).Where(road => road.Points.Any(at => Near(at, 500))).SelectMany(road => _bridges.GetOrAdd(road, _ => [.. Bridges(road)])));
             }
         }
         if (z >= PlansFrom)
@@ -87,7 +97,7 @@ public sealed partial class Settlements
             {
                 foreach (Road street in plan.Streets)
                 {
-                    Draw(street);
+                    Draw(street, street.Width is Road.Street or Road.Gate ? LandUse.Main : LandUse.Nobody);
                 }
                 if (z >= BuildingsFrom)
                 {
@@ -95,7 +105,7 @@ public sealed partial class Settlements
                 }
             }
         }
-        return new LandUse(use, road, [.. buildings.Where(b => b.At.X >= left && b.At.Y >= top && b.At.X < left + size && b.At.Y < top + size)
+        return new LandUse(use, road, rank, [.. buildings.Where(b => b.At.X >= left && b.At.Y >= top && b.At.X < left + size && b.At.Y < top + size)
             .Select(b => b with { At = new Vec2((b.At.X - left) / size, (b.At.Y - top) / size) })]);
 
         // A lane that meets a village: it comes in along the street whose end is nearest, not through the crofts.
@@ -111,7 +121,7 @@ public sealed partial class Settlements
             way.Insert(last ? way.Count : 0, street);
             return new Road([.. way], lane.Width);
         }
-        void Draw(Road line)
+        void Draw(Road line, byte whose)
         {
             double half = line.Width / 2 / Unit, reach = half + (LandUse.Beyond * pixel);
             for (int k = 1; k < line.Points.Length; k++)
@@ -122,7 +132,11 @@ public sealed partial class Settlements
                     continue;
                 }
                 Box(new Vec2(Math.Min(a.X, b.X) - reach, Math.Min(a.Y, b.Y) - reach), new Vec2(Math.Max(a.X, b.X) + reach, Math.Max(a.Y, b.Y) + reach),
-                    (n, at) => road[n] = Math.Min(road[n], (float)(Math.Max(0, Away(at, a, b) - half) / pixel)));
+                    (n, at) =>
+                    {
+                        road[n] = Math.Min(road[n], (float)(Math.Max(0, Away(at, a, b) - half) / pixel));
+                        rank[n] = rank[n] == 0 && whose == LandUse.Main && road[n] < 2 ? whose : road[n] < LandUse.Beyond ? Math.Min(rank[n], whose) : rank[n];
+                    });
             }
         }
         void Each(Vec2 middle, double reach, Action<int, Vec2> pixels) => Box(new Vec2(middle.X - reach, middle.Y - reach), new Vec2(middle.X + reach, middle.Y + reach), pixels);

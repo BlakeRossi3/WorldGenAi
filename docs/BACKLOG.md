@@ -172,9 +172,9 @@ Phase 1, the slider:
 
 Later phases, one item each until their turn comes:
 - [x] TIME-008 A past closer to ours — tired and salted soil, herders, cold centuries, granaries, heirs, marriages, tribute, allies, peoples with tongues, discoveries, great works; and a chronicle that takes you
-  there. [SIMULATION](SIMULATION.md): 77 of 120 items in.
-- [ ] TIME-010 Places live — ranks for houses, fields, roads and trees. AC: PLAN-time phase 2.
-- [ ] TIME-020 Homes through the ages. AC: phase 3.
+  there. [SIMULATION](SIMULATION.md): 80 of 120 items in.
+- [x] TIME-010 Places live — houses, fields, roads and trees close up come and go with the year; felled trees leave stumps (D-068).
+- [ ] TIME-020 Homes through the ages. AC: phase 3. Done: tents, huts, longhouses, halls, palisades (D-069). Left: mines, quarries, mills, burial mounds, temples of each faith.
 - [ ] TIME-030 War and ruin. AC: phase 4.
 - [ ] TIME-040 The land changes: eruptions (with SIM-VOLCANO), dammed lakes, deltas. AC: phase 5.
 - [ ] TIME-050 The look of time. TIME-060 Named people in the last ~500 years. Phases 6 and 7.

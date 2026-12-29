@@ -512,3 +512,14 @@ Blake: "it shouldn't be pre set". So histories have no quotas, no gates and no f
 against each other, and stores that reason. Chance is left where life has it: weather, ore, plague, battles, who inherits. The price: some worlds never build a castle (8 of 24 looked at),
 though the map close up still shows the medieval towns of D-058 there until phase 2.
 The file stores each cell's years in a row, not each year's cells: 40% smaller. Land and faith change hands by decades, all else has its own year.
+
+## D-068: A place grows from its middle, by a rank it carries for good (2026-12-29)
+Every pixel of a tile says which place's land it is by a rank: 0 a town, 1 its main streets, 2 to 254 villages in the order they are founded, 255 no one's. The history gives each cell how much of its land is
+settled; a village stands once that passes its rank, and grows as it rises on. `Use` falls from the middle of a place outwards, so one number says where fields end and houses begin in any year, growing or shrinking.
+The browser keeps this year and that of 40 years before as two small pictures of the whole map. A tree that stood then and not now is a stump; one that stands now and not then is a sapling. Trees are planted
+as if no one had ever lived there. Turned down: a founding year for each house, which cannot shrink (D-066). The price: a place always grows back the way it was.
+
+## D-069: The homes of earlier ages stand where today's do (2026-12-29)
+The engine lays out a place once, at its best. The shader then puts what the age knew on the same plots: tents where wanderers camp, round huts, a longhouse here and there, halls, and from about the high age
+the houses of ZOOM-020. Houses are rebuilt each in its own time, so ages mix. Walls begin as palisades. Nothing is loaded again when the year changes. The price: a hut of 6 m stands on the plot of a town house, so early
+towns are roomier than they were, and their streets already run as they will.

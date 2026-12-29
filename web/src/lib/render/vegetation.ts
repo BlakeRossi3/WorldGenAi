@@ -1,6 +1,7 @@
 import type { MapInfo } from '#lib/data/contract.ts';
 import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
-import { hash } from './cells.ts';
+import { clamp, hash, smooth } from './cells.ts';
+import { builtFrom } from './past.ts';
 import { swing } from './seasons.ts';
 
 /**
@@ -73,11 +74,6 @@ interface Species {
 	niche: (g: Ground) => number;
 }
 
-const clamp = (t: number) => Math.min(1, Math.max(0, t));
-const smooth = (t: number) => {
-	const u = clamp(t);
-	return u * u * (3 - 2 * u);
-};
 // 1 within [b, c], 0 outside [a, d], smooth between.
 const band = (v: number, a: number, b: number, c: number, d: number) =>
 	smooth((v - a) / (b - a)) * (1 - smooth((v - c) / (d - c)));
@@ -411,15 +407,11 @@ export const ground = (): Ground => ({
 });
 
 /** Whether the spot is a field: fields fill the land around a village with ragged edges, and leave woods and pasture between. */
-const tilled = ({ x, y, use }: Ground) =>
-	smooth(
-		(1.2 * Math.min(1, use / 0.7) -
-			0.1 -
-			0.65 * noise(x / 500, y / 500, 50) -
-			0.35 * noise(x / 170, y / 170, 51)) /
-			0.05 +
-			0.5
-	);
+const tilled = (g: Ground) => smooth((1.2 / 0.05) * (Math.min(1, g.use / 0.7) - ploughed(g)) + 0.5);
+
+/** The share of its land a place must use for the spot to be a field. */
+const ploughed = ({ x, y }: Ground) =>
+	(0.1 + 0.65 * noise(x / 500, y / 500, 50) + 0.35 * noise(x / 170, y / 170, 51)) / 1.2;
 
 /** How far the spot is built up. */
 const town = (g: Ground) => smooth((g.use - 0.7) / 0.1);
@@ -501,7 +493,10 @@ export const SHADOW = 0.495;
 const SPACING = 3.2;
 
 /** Floats per tree in plantTrees' output. */
-export const TREE_STRIDE = 18;
+export const TREE_STRIDE = 21;
+
+/** Metres across the stretches of wood that are felled together, and the noise they come from. */
+export const COUPE = [90, 61] as const;
 
 /** Where buildings stand, a little beyond their walls, so no tree grows into them: 1 a pixel. */
 function footprints({ buildings }: TerrainTile, size: number, pixel: number): Uint8Array {
@@ -533,7 +528,8 @@ function footprints({ buildings }: TerrainTile, size: number, pixel: number): Ui
  * Returns TREE_STRIDE floats a tree, shortest first (so taller crowns draw over lower ones): x, y (metres from the
  * tile's corner), crown radius, height, shape, form seed (0–1), lean x, y (metres the crown stands off its trunk's
  * base), r, g, b (0–1), bloom (0 none, else 1–4 a flower colour), the ground's height (m) and its rise over run east and
- * south, for its shadow to lie on, the year's mean temperature and its swing (seasons.ts), and 1 if it sheds its leaves. Where rock and scree keep trees out, boulders lie instead.
+ * south, for its shadow to lie on, the year's mean temperature and its swing (seasons.ts), 1 if it sheds its leaves, and when it stands (past.ts): the rank of the place
+ * whose land it is on, how far that must have grown to clear the spot, and below which share of the woods left it is felled. Where rock and scree keep trees out, boulders lie instead.
  */
 export function plantTrees(
 	tile: TerrainTile,
@@ -565,10 +561,30 @@ export function plantTrees(
 			const x = (q + (r & 1) * 0.5 + (u(h1, 0) - 0.5) * 0.7) * SPACING;
 			const y = (r + (u(h1, 1) - 0.5) * 0.7) * row;
 			const [i, j] = [Math.floor((x - x0) / pixel), Math.floor((y - y0) / pixel)];
-			if (i < 0 || j < 0 || i >= size || j >= size || built[j * size + i]) continue;
+			if (i < 0 || j < 0 || i >= size || j >= size) continue;
 			const line = snowline[0] + ((snowline[1] - snowline[0]) * (j + 0.5)) / size;
 			readGround(tile, map, x0, y0, pixel, line, i, j, g);
+			// As it was before anyone came; then whoever ploughs or builds here clears it.
+			const { use, road } = g;
+			[g.use, g.road] = [0, Infinity];
 			const c = cover(g);
+			const rank = tile.rank[j * size + i];
+			const house = built[j * size + i];
+			const yard = use > 0.72 && !house && road >= 1.5 && u(hash(h1, 10, seed), 0) < 0.06;
+			const clears = yard
+				? 2
+				: Math.min(
+						use > 0 ? Math.max(0.02, 1 - Math.min(1, use / 0.7) + ploughed(g)) : 2,
+						use > 0.7 ? builtFrom(use, rank) + 0.02 : 2,
+						road < 1.5 ? 0.05 : 2,
+						house ? 0.9 : 2
+					);
+			const felled = clamp(
+				0.35 * u(hash(h1, 11, seed), 0) +
+					0.65 * smooth((noise(x / COUPE[0], y / COUPE[0], COUPE[1]) - 0.2) / 0.6) +
+					0.3 * Math.min(1, use / 0.7)
+			);
+			const since = [rank, clears, 0.02 + 0.97 * felled];
 			const [east, south] = [(at(i + 1, j) - at(i - 1, j)) / (2 * pixel), g.south];
 			// By the hills around, as daylight() has it (space.ts), brightness on screen going by the square root or so.
 			const p = j * size + i;
@@ -587,7 +603,7 @@ export function plantTrees(
 					trees.push([
 						...[x - x0, y - y0, size, size * (0.6 + 0.5 * u(h2, 0)), Shape.boulder, u(h1, 0), 0, 0],
 						...[grey, grey * 0.97, grey * 0.92, 0, foot - 0.1 * size, east, south],
-						...[g.t, swing(line, g.rain), 0]
+						...[g.t, swing(line, g.rain), 0, rank, clears, -1]
 					]);
 				}
 				continue;
@@ -652,7 +668,8 @@ export function plantTrees(
 				south + off / 2,
 				g.t,
 				swing(line, g.rain),
-				sp.sheds ? 1 : 0
+				sp.sheds ? 1 : 0,
+				...since
 			]);
 		}
 	}

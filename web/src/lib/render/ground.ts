@@ -6,7 +6,8 @@ import { seasonLibrary } from './seasons.ts';
 import { stoneLibrary } from './rock.ts';
 import { heightLibrary, type Shared } from './space.ts';
 import type { TileTextures } from './terrain.ts';
-import { GROVES } from './vegetation.ts';
+import { pastLibrary } from './past.ts';
+import { COUPE, GROVES } from './vegetation.ts';
 import { library, wrapped } from './water.ts';
 
 /*
@@ -86,8 +87,11 @@ layout(location = 1) out vec4 outMatter;
 uniform sampler2D uElev; // heights, metres, border included; over water, its surface
 uniform sampler2D uWet;  // r ocean, g lake (0 or 1), b sqrt(depth / 1250 m) (on land: blown sand), a rain / 16 mm
 uniform sampler2D uNear; // r metres above drainage, g decimetres from a river's water (255: far), b shadow of the hills, a sky seen
-uniform sampler2D uUsed; // r how much people use the land (0 wild .. 0.7 all fields .. 1 built up), g 8ths of 8 pixels from a road, b depth of glacier ice / 510 m + 50 / 255
+uniform sampler2D uUsed; // r how much people use the land (0 wild .. 0.7 all fields .. 1 built up), g 8ths of 8 pixels from a road, b depth of glacier ice / 510 m + 50 / 255, a rank of the place whose land it is
 uniform sampler2D uFoliage;
+${pastLibrary}
+uniform vec2 uBounds;    // width and height of the map, metres
+uniform float uWild;     // 1 to paint the land as it was before people
 uniform float uPixel;    // metres per height sample
 uniform float uTrees;    // 1 on tiles that draw trees
 uniform vec2 uCorner;    // the tile's corner, metres
@@ -170,6 +174,8 @@ struct Ground {
 	float wash;   // m above the dry bed of its brook, in a desert
 	float use;    // how much people use it: 0 wild .. 0.7 all fields .. 1 built up
 	float road;   // pixels from a road, 8 at most
+	float craft;  // how far its people have come: 0 wanderers .. 1 the high age
+	float woods;  // share of its woods left standing, 0 to 1
 	float ice;    // depth of the glacier, m; below 0 how far the ground stands above it
 };
 
@@ -221,8 +227,12 @@ Ground ground() {
 	g.arid = sat(4.0 * (0.95 - g.rain / dryLimit(g.t)));
 	g.wash = g.arid > 0.0 ? g.hand - 1.0 - max(0.0, (500.0 - g.rain) / 20.0) : 1e9;
 	vec3 used = texture(uUsed, vUV).rgb;
-	g.use = used.r;
-	g.road = 255.0 / 32.0 * used.g;
+	vec4 past = texture(uPast, g.m / uBounds);
+	float rank = 255.0 * texelFetch(uUsed, ivec2(min(vUV, 0.999) * 256.0), 0).a, k = grown(rank, past) * (1.0 - uWild);
+	g.use = useNow(used.r, rank, k);
+	g.road = mix(8.0, 255.0 / 32.0 * used.g, smoothstep(0.0, 0.05, used.r > 0.7 && g.use < 0.71 && abs(rank - 1.0) > 0.5 ? 0.0 : k));
+	g.craft = past.g;
+	g.woods = mix(past.b, 1.0, uWild);
 	g.ice = 510.0 * used.b - 100.0;
 	g.sand = g.ice > 0.0 ? 0.0 : wet.b * (1.0 - g.water);
 	g.rubble = wet.b;
@@ -489,6 +499,8 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 
 	float open = canopy(g, beach, mangal);
 	float wood = cover(g.m, g.hand, open) * (1.0 - 0.75 * built);
+	// Woods are felled a stretch at a time (vegetation.ts).
+	if (g.woods < 1.0) wood *= mix(g.woods, smoothstep(-0.18, 0.18, g.woods - 0.17 - 0.65 * sm((vnoise(g.m / ${COUPE[0]}.0, ${COUPE[1]}) - 0.2) / 0.6)), smoothstep(2.0, 5.0, ${COUPE[0]}.0 / mpp));
 	// Woods grow up the gullies between the crags of grassy hills, where the tile is too coarse to show each tree.
 	wood = max(wood, 0.7 * sat(3.0 * g.hollow - 0.8) * sm((g.t - 2.0) / 3.0) * sm((g.rain - 0.7 * grassLimit(g.t)) / 250.0) * smoothstep(6.0, 30.0, uPixel) * (1.0 - g.snow));
 	bool trees = uTrees > 0.5;
@@ -515,7 +527,7 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	for (float w = 64.0; w >= 2.0; w *= 0.5) grain += (1.0 - smoothstep(14.0, 40.0, w / mpp)) * seenNoise(g.w + w, w);
 	shade *= 1.0 + (trees ? 0.08 : 0.22) * (1.0 - 0.7 * g.snow) * (1.0 - 0.8 * g.sand) * grain;
 	// Roads of trodden earth: a line at least a pixel wide, the fainter the wider that is.
-	float road = (1.0 - smoothstep(0.35, 1.0, g.road)) * mix(0.9, 0.4, smoothstep(6.0, 150.0, uPixel)) * (1.0 - 0.5 * built * step(5.0, uPixel)) * (1.0 - 0.6 * g.white);
+	float road = (1.0 - smoothstep(0.35, 1.0, g.road)) * mix(0.35, 1.0, smoothstep(0.2, 0.7, g.craft)) * mix(0.9, 0.4, smoothstep(6.0, 150.0, uPixel)) * (1.0 - 0.5 * built * step(5.0, uPixel)) * (1.0 - 0.6 * g.white);
 	vec3 way = vec3(0.67, 0.59, 0.46);
 	if (road > 0.0 && built > 0.0 && uPixel < 5.0) {
 		// Streets in a town are cobbled, worn and dirty in places.
@@ -623,6 +635,9 @@ void main() {
 }
 `;
 
+/** The first zoom whose tiles tell villages apart (LandUse.cs). */
+export const VILLAGES = 5;
+
 /** Paints the ground of tiles. */
 export class Painter {
 	private readonly material = picture(paintFragment, {
@@ -632,6 +647,7 @@ export class Painter {
 		uUsed: { value: null },
 		uPixel: { value: 1 },
 		uTrees: { value: 0 },
+		uWild: { value: 0 },
 		uCorner: { value: null },
 		uWave: { value: null },
 		uLine: { value: null }
@@ -640,10 +656,10 @@ export class Painter {
 	constructor(
 		private readonly easel: Easel,
 		private readonly map: MapInfo,
-		shared: Shared
+		private readonly shared: Shared
 	) {
-		this.material.uniforms.uFoliage = shared.uFoliage;
-		this.material.uniforms.uSeason = shared.uSeason;
+		const { uFoliage, uSeason, uPast, uBounds } = shared;
+		Object.assign(this.material.uniforms, { uFoliage, uSeason, uPast, uBounds });
 	}
 
 	/** Paints tile (z, x, y) into its textures. */
@@ -660,6 +676,8 @@ export class Painter {
 		u.uUsed.value = textures.used;
 		u.uPixel.value = pixel;
 		u.uTrees.value = pixel < TREE_PIXEL ? 1 : 0;
+		// Tiles too coarse to tell villages apart lie under the picture of realms and cleared land.
+		u.uWild.value = z < VILLAGES && this.shared.uHistory.value ? 1 : 0;
 		u.uCorner.value = corner;
 		u.uWave.value = wrapped(...corner);
 		u.uLine.value = [snowline(map, y * size), snowline(map, (y + 1) * size)];
