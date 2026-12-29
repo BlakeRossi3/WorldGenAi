@@ -52,7 +52,7 @@ an active volcano who can make it erupt to help allies. Open questions for Blake
 (volcano, deep forest, reef, peak)? Until decided, eruptions are natural events only.
 
 ## Time (M4)
-*Proposed 2026-12-29 ([PLAN-time](PLAN-time.md)): history runs 10,000 years from the first wanderers to the high age, decided by decades; the seasons and ~500
+*Since 2026-12-29 ([PLAN-time](PLAN-time.md), [SIMULATION](SIMULATION.md)): history runs 10,000 years from the first wanderers to the high age, decided by decades; the seasons and ~500
 years below become its last stretch, where named people live.*
 - One tick = one season; four seasons per year; histories run ~500 years.
 - Dates: `Year N, Season` counted from a founding event; each world names its own calendar (M3).

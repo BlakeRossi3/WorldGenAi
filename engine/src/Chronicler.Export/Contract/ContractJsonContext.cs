@@ -11,4 +11,5 @@ namespace Chronicler.Export.Contract;
     WriteIndented = false,
     UseStringEnumConverter = true)]
 [JsonSerializable(typeof(WorldDocument))]
+[JsonSerializable(typeof(HistoryDocument))]
 public sealed partial class ContractJsonContext : JsonSerializerContext;

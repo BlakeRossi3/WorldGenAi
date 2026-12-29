@@ -4,9 +4,11 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { WorldDocument } from '#lib/data/contract.ts';
+	import { loadHistory, type History } from '#lib/data/history.ts';
 	import { loadWorld } from '#lib/data/world.ts';
 	import type { MapRenderer, View } from '#lib/render/MapRenderer.ts';
 	import type { Season } from '#lib/render/seasons.ts';
+	import Timeline from '#lib/Timeline.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -21,34 +23,59 @@
 	const seasons: Season[] = ['summer', 'autumn', 'winter', 'spring'];
 	let season = $state(0);
 	const next = $derived((season + 1) % 4);
+	let history = $state.raw<History | null>(null);
+	let year = $state(0);
+	let cell = $state(-1); // the one asked about
 
 	$effect(() => renderer?.setMeshVisible(showMesh));
 	$effect(() => {
 		if (renderer) [renderer.hour, renderer.season] = [hour, seasons[season]];
 	});
 
-	// The view lives in the address, so a link or a reload comes back to the same spot.
+	// The view and the year (but for the last) live in the address, so a link or a reload comes back to the same spot.
 	let remember = 0;
-	function moved(view: View) {
+	let view = $state.raw<View>();
+	$effect(() => {
+		if (!view) return;
 		[pitch, bearing] = [Math.round(view[3]), Math.round(view[4])];
 		const [x, y, mpp] = view;
-		const hash: `#${string}` = `#${[x.toFixed(3), y.toFixed(3), +mpp.toPrecision(3), pitch, bearing].join()}`;
+		const hash: `#${string}` = `#${[
+			x.toFixed(3),
+			y.toFixed(3),
+			+mpp.toPrecision(3),
+			Math.round(view[3]),
+			Math.round(view[4]),
+			...(history && year < history.doc.years ? [year] : [])
+		].join()}`;
 		if (hash === location.hash) return;
 		clearTimeout(remember);
 		remember = window.setTimeout(
 			() => void goto(resolve(`w/${data.seed}${hash}`), { shallow: true, replace: true }),
 			400
 		);
-	}
-	function remembered(): View | null {
+	});
+	function remembered(): number[] | null {
 		const view = location.hash.slice(1).split(',').map(Number);
-		return view.length === 5 && view.every(Number.isFinite) && view[2] > 0 ? (view as View) : null;
+		return [5, 6].includes(view.length) && view.every(Number.isFinite) && view[2] > 0 ? view : null;
 	}
 
 	function map(world: WorldDocument): Attachment<HTMLDivElement> {
 		return (host) => {
 			let current: MapRenderer | undefined;
 			let disposed = false;
+			const start = remembered();
+			void loadHistory(world.seed, world.mesh).then((all) => {
+				if (disposed || !all) return;
+				year = Math.min(all.doc.years, Math.max(0, start?.[5] ?? all.doc.years));
+				history = all;
+			});
+			// A tap, not a drag, asks about a place.
+			let down = [0, 0];
+			host.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
+			host.addEventListener('click', (e) => {
+				if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8)
+					cell = current?.cellAt(e.offsetX, e.offsetY) ?? -1;
+			});
 			// three.js is loaded lazily so the landing page stays light.
 			void import('#lib/render/MapRenderer.ts').then(async ({ MapRenderer }) => {
 				if (disposed) return;
@@ -57,8 +84,8 @@
 					host,
 					world,
 					untrack(() => showMesh),
-					remembered(),
-					moved
+					start ? (start.slice(0, 5) as View) : null,
+					(now) => (view = now)
 				);
 				charted = true;
 			});
@@ -68,6 +95,9 @@
 				current?.destroy();
 				renderer = undefined;
 				charted = false;
+				view = undefined;
+				history = null;
+				cell = -1;
 			};
 		};
 	}
@@ -97,6 +127,9 @@
 			data-testid="map"
 		></div>
 		{#if !charted}{@render charting()}{/if}
+		{#if history && renderer && charted}
+			<Timeline world={doc} {history} {renderer} bind:year bind:cell />
+		{/if}
 		<div class="view">
 			<button
 				type="button"
@@ -179,7 +212,7 @@
 	.view {
 		position: absolute;
 		right: 0.75rem;
-		bottom: 1.25rem;
+		bottom: 7.5rem; /* above the time bar */
 		display: grid;
 		gap: 0.5rem;
 	}

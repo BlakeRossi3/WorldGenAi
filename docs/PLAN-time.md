@@ -5,7 +5,8 @@ fully advanced civilizations are medieval. "The world should change as time prog
 who can control time." Civilizations move, expand and fight; volcanoes erupt, rivers become lakes, forests are cut down. The worry: loading
 the world anew every time the timeline moves.
 
-**Nothing here is built yet.** The numbers in section 2 come from throwaway experiments. Section 8 has the choices that are Blake's.
+**Phase 1 is built** (2026-12-29, engine 0.51.0). What is simulated, the maths and the long list are in [SIMULATION](SIMULATION.md). The numbers in section 2
+come from the throwaway experiments before it. Section 8 has Blake's answers.
 
 ![Prototype: world 3 over 10,000 years](devlog/2026-12-29-history-prototype.jpg)
 *Prototype, world 3. Dots are people: pale for foragers, then darker with each age. Colours are realms.*
@@ -95,7 +96,7 @@ map; squeezing cavemen to castles into 500 years could not look right.
 
 **Is the slider even?** No. Each age gets a similar width, so the slow stone age does not eat most of the bar. The year is always written out.
 
-**Does every people reach the last age?** Not by itself: in the prototype deserts and far coasts keep their foragers. Recommended, see section 8.
+**Does every people reach the last age?** Very few do (section 8), and no rule says how many.
 
 **How does one town grow without jumping around?** Its site never moves. Each age has its own plan for the site (camp, hamlet, village, town),
 drawn from the same key. Houses of a plan appear from the middle outwards, and those of the older plan go one by one.
@@ -123,8 +124,8 @@ it is left out at first (section 7).
 
 **Must the past explain itself?** Yes. Every event stores what caused it (KICKOFF §5), so "why did this town burn?" has an answer.
 
-**How do we know a history is good?** The way terrain does it: gates over 500 worlds, and a fresh roll if one fails. Ages begin within set windows; no realm
-holds more than a set share for long; there are wars, falls and at least one great realm; people do not get stuck.
+**How do we know a history is good?** By its rules and its numbers against real ones, looked at over many worlds. Not by gates with a fresh roll, as terrain has: Blake
+wants what happens to be what the rules give, not what we asked for.
 
 **Does it stay deterministic?** Yes. The prototype used exponents and logarithms, which are banned (D-012); the real one uses polynomials and square roots.
 
@@ -183,18 +184,19 @@ Each ends with a push that can be tried on the phone.
 | Risk | What we do |
 |---|---|
 | Repainting is slow on phones | Phase 1 needs none. Its first task is to time a repaint on Blake's phone; if it is slow, people's colours are drawn on top instead of painted in. |
-| Histories all feel alike | Gates look at variety across worlds too, not only at each world alone. |
+| Histories all feel alike | Variety is measured across worlds too, not only in each world alone. |
 | Sudden pops while scrolling | Houses rise and sink as they already do when they load; ranks spread changes over years. |
 | Today's towns move | They will: history places them. The gallery is reviewed before phase 2 is pushed. |
 | Tuning eats the time | `chronicler batch` gets a history report with pictures by year, before any 3D work. |
 
 **Left out for now**: ice ages and sea level, rivers that change course, tides of climate, trade routes, visitors who change history.
 
-## 8. Blake's choices
+## 8. Blake's choices (2026-12-29)
 
-1. **Do you only watch, or also act?** Recommended: watch first. Striking a mountain or saving a town can come later.
-2. **Does everyone reach the medieval age?** Recommended: no. Heartlands do; deserts and far coasts still have tribes at the end.
-3. **Which year does a world open on?** Recommended: the last, the finished map, with a play button that starts from the first camp fire.
+1. **Do you only watch, or also act?** "Right now just watch."
+2. **Does everyone reach the medieval age?** "Very few make it to the end", and "it shouldn't be pre set": the strongest
+   survive and take over those around them, and a split needs a political, religious or resource reason.
+3. **Which year does a world open on?** The last, the finished map, with a play button that starts from the first camp fire: "yes".
 
 ## 9. What others do
 

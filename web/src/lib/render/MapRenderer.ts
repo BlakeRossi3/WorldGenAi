@@ -11,6 +11,7 @@ import {
 	WebGLRenderer
 } from 'three';
 import type { WorldDocument } from '#lib/data/contract.ts';
+import type { History, Moment } from '#lib/data/history.ts';
 import { loadLava, loadSummits, loadTowns } from '#lib/data/world.ts';
 import { Camera } from './camera.ts';
 import { cellEdges } from './cells.ts';
@@ -21,6 +22,7 @@ import { Glow } from './glow.ts';
 import { Pace } from './pace.ts';
 import { atlas } from './palette.ts';
 import { snowline } from './prepare.ts';
+import { Realms } from './realms.ts';
 import { rockTexture } from './rock.ts';
 import { Waves } from './sea.ts';
 import { SEASONS, type Season } from './seasons.ts';
@@ -40,6 +42,8 @@ const DEGREE = Math.PI / 180;
 const TILTED = 58 * DEGREE;
 /** Tilt from which the horizon can show: from a high peak the land's far edge lies well below level. */
 const HORIZON = 50 * DEGREE;
+/** Pixels the title takes at the top, and the time bar at the bottom. */
+const [TITLE, TIME] = [70, 125];
 /** Milliseconds after the view last changed that it counts as still. */
 const STILL = 400;
 /** Seconds from day to night, or back. */
@@ -55,6 +59,9 @@ export class MapRenderer {
 	private camera?: Camera;
 	private controls?: Controls;
 	private lines?: LineSegments;
+	private realms?: Realms;
+	private labels?: MapLabels;
+	private uniforms?: Shared;
 	private stop = () => {};
 	private destroyed = false;
 	/** The hour it is, or is becoming: 0 day, 0.5 dusk, 1 night. */
@@ -92,8 +99,12 @@ export class MapRenderer {
 			uChop: { value: null },
 			uLava: { value: null },
 			uFire: { value: [0, 0, 0] },
-			uSeason: { value: SEASONS.summer }
+			uSeason: { value: SEASONS.summer },
+			uRealms: { value: null },
+			uHistory: uniform(0),
+			uWorld: { value: [map.width, map.height] }
 		};
+		this.uniforms = shared;
 		const scene = new Scene();
 		const easel = new Easel(renderer);
 		const rock = rockTexture(easel);
@@ -103,6 +114,8 @@ export class MapRenderer {
 		const weather = weatherTexture(easel);
 		shared.uWeather.value = weather.texture;
 		const waves = new Waves(easel, shared);
+		const realms = (this.realms = new Realms(world, easel));
+		shared.uRealms.value = realms.texture.texture;
 		const tiles = new TileLayer(world, shared, easel, dpr);
 		const table = frame(shared);
 		const heaven = sky(shared);
@@ -114,7 +127,12 @@ export class MapRenderer {
 		const glow = new Glow(easel, renderer);
 		let glowing = 1;
 		scene.add(tiles.group, volcanoes.group, table, heaven, snowfall.points, lines);
-		const labels = new MapLabels(world, summits, loadTowns(world.seed));
+		const labels = (this.labels = new MapLabels(
+			world,
+			summits,
+			loadTowns(world.seed),
+			realms.cells
+		));
 		host.append(renderer.domElement, labels.canvas);
 		const meter = new URLSearchParams(location.search).has('fps') ? fpsMeter(host) : null;
 
@@ -132,6 +150,7 @@ export class MapRenderer {
 			controls.destroy();
 			tiles.destroy();
 			waves.destroy();
+			realms.destroy();
 			volcanoes.destroy();
 			glow.destroy();
 			rock.dispose();
@@ -252,6 +271,22 @@ export class MapRenderer {
 		await ground;
 	}
 
+	/** Shows whose land it was, who lived there and what woods stood, at one moment of `history`. */
+	tell(history: History, now: Moment): void {
+		this.realms?.show(now, history.first);
+		this.labels?.tell(history, now);
+		if (this.uniforms) this.uniforms.uHistory.value = 1;
+	}
+
+	/** The cell under screen point (x, y), or -1 off the map. */
+	cellAt(x: number, y: number): number {
+		const at = this.camera?.unproject(x, y);
+		if (!at || !this.realms) return -1;
+		const { width, height } = this.controls!.limits;
+		const [i, j] = at.map(Math.floor);
+		return i < 0 || j < 0 || i >= width || j >= height ? -1 : this.realms.cells[j * width + i];
+	}
+
 	/** Zooms to show the whole map from straight above, north up, with a margin. */
 	fit(): void {
 		this.controls?.flyTo(this.whole());
@@ -280,10 +315,10 @@ export class MapRenderer {
 	private whole() {
 		const { limits } = this.controls!;
 		const { width, height } = this.camera!;
-		const units = Math.max(limits.width / width, limits.height / height) / 0.92;
+		const units = Math.max(limits.width / width / 0.92, limits.height / (height - TITLE - TIME));
 		return {
 			x: limits.width / 2,
-			y: limits.height / 2,
+			y: limits.height / 2 + (units * (TIME - TITLE)) / 2,
 			mpp: units * this.camera!.metresPerUnit,
 			pitch: 0,
 			bearing: 0
@@ -414,7 +449,7 @@ void main() {
 function fpsMeter(host: HTMLElement) {
 	const box = document.createElement('output');
 	box.style.cssText =
-		'position:absolute;left:8px;bottom:8px;padding:4px 8px;font:13px monospace;color:#fff;background:#000a;pointer-events:none';
+		'position:absolute;left:8px;top:64px;padding:4px 8px;font:13px monospace;color:#fff;background:#000a;pointer-events:none';
 	host.append(box);
 	let [frames, time, worst] = [0, 0, 0];
 	return {

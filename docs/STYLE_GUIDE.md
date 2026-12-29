@@ -89,3 +89,8 @@ Self-hosted through Fontsource npm packages (no third-party font CDN at runtime)
 - 2026-12-12 — **Map frame: simple double rule** (heavy inner ink rule + thin faded outer rule), not ornamental.
 - 2026-12-13 — **The far view is the same natural terrain** (PLAN-seamless-zoom decision 1): drawn mountain and forest
   symbols retire; names stay.
+
+## Time
+- Realms are a wash of one ink each (`REALMS` in `palette.ts`, picked by hand), darker along the border, over the land's own light. It fades out from 600 to 50 m a pixel.
+- Camp fires glow by day too; villages no one rules are ink dots. At most 8 realms carry a name, in a dark shade of their ink.
+- The bar and the card are parchment, like the title. One line of news, never a list.

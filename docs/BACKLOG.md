@@ -162,13 +162,13 @@ Look:
 - [ ] QA-TRIM Milestone trim pass — AC: whole-repo review for unused members, one-use helpers, speculative options and verbose code; net line count goes down; tests and goldens unchanged.
 - [x] OPS-001 Run tests on Windows and macOS runners — AC: CI matrix for the engine job; golden hashes identical on all three OSes (determinism proof for the README).
 
-## Time: scroll through the past (PLAN-time; waits for Blake's three choices)
+## Time: scroll through the past (PLAN-time; SIMULATION has the long list)
 Phase 1, the slider:
-- [ ] TIME-001 Time a repaint on the phone — AC: Blake's phone says how long one tile's repaint takes; the plan's section 4 confirmed or changed.
-- [ ] TIME-002 Deep history — `Chronicler.Sim` plays 10,000 years by decades on the cells: people, craft, realms, forest, events with causes. AC: named streams, no banned math; same bytes on all three systems; at most 2 s a world.
-- [ ] TIME-003 Histories worth watching — `batch` reports ages, realms and wars with pictures by year. AC: 500 worlds pass the gates; no straight borders; the ages spread over the whole span.
-- [ ] TIME-004 The history file — `/api/worlds/{seed}/history`. AC: at most 500 KB; round trip tested.
-- [ ] TIME-005 The slider — ages, year, play, year in the address; realms, borders, settled land and town names on the whole map. AC: no request while scrolling; works by touch and keyboard.
+- [ ] TIME-001 Time it on the phone — AC: Blake's phone says how smooth playing is (`?fps`), and how long one tile's repaint takes; the plan's section 4 confirmed or changed.
+- [x] TIME-002 Deep history — `Chronicler.Sim` plays 10,000 years by decades: people, craft, trees, mines, realms, rulers, wars, faiths, each with its reason.
+- [x] TIME-004 The history file — `/api/worlds/{seed}/history`, 210 to 520 KB.
+- [x] TIME-005 The slider — ages, year, play, year in the address; realms, borders, camp fires and towns on the whole map; a card for the place you tap.
+- [ ] TIME-007 `batch` reports histories — ages, realms, reasons and pictures by year over 500 worlds, for tuning; no gates (D-067).
 
 Later phases, one item each until their turn comes:
 - [ ] TIME-010 Places live — ranks for houses, fields, roads and trees. AC: PLAN-time phase 2.

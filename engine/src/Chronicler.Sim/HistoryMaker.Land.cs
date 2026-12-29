@@ -1,0 +1,213 @@
+using Chronicler.Core.Random;
+using Chronicler.Geometry;
+using Chronicler.Worldgen;
+
+namespace Chronicler.Sim;
+
+// What people live on: food, wood and metal. A tree is one full-grown, a cubic metre of wood (figures and sources: docs/SIMULATION.md).
+public sealed partial class HistoryMaker
+{
+    private const double Area = 228; // km² in a cell
+    private const double TreesPerTimber = 5000; // trees a km² bears by nature, per point of its biome's timber: 25,000 in temperate forest
+    private const double Regrowth = 0.04; // a year, of what stands, while there is room: at most 1% of a full wood
+    private const double Deadfall = 0.005; // share of the trees that falls by itself each year
+
+    // By age: farmers a km² of the best land feeds; hectares of field and pasture each needs; wood each builds and smelts with, m³ a year.
+    private static readonly double[] Farmers = [0, 1.5, 5, 12, 25, 45];
+    private static readonly double[] Hectares = [0, 3, 2.2, 1.8, 1.5, 1.4];
+    private static readonly double[] Timber = [0.02, 0.1, 0.3, 0.45, 0.6, 0.7];
+
+    private readonly double[] _wild, _soil, _rough, _wood, _cold; // per cell: foragers it feeds; how good its soil is, 0 to 1; how hard to cross, 0 to about 2; trees by nature; m³ of firewood a head a year
+    private readonly double[] _trees; // per cell: how many stand
+    private readonly double[] _hungry, _bare; // per cell: the share of food, and of wood, that its people lack
+    private readonly SimplexNoise _weather;
+    private readonly List<Lode> _lodes = [];
+    private readonly List<Mine> _mines = [];
+
+    // Ore in the ground, and the mine on it since `Opened` (-1: none).
+    private sealed class Lode(int cell, Metal metal, double tonnes)
+    {
+        public int Cell { get; } = cell;
+        public Metal Metal { get; } = metal;
+        public double Left { get; set; } = tonnes;
+        public double Dug { get; set; }
+        public int Opened { get; set; } = -1;
+    }
+
+    // What a cell offers.
+    private void Survey(int c)
+    {
+        int r = _world.RegionOfCell(c);
+        BiomeTraits traits = Biomes.Traits[(int)_world.Biomes[r]];
+        double celsius = _world.Climate.Temperature[r];
+        bool river = _world.Water.Flux[r] >= Hydrology.RiverFlux, shore = river || _beside[c].Length < _near[c].Length;
+        (double level, _rough[c]) = _world.Land.Landforms[r] switch { Landform.Plains => (1.0, 0.0), Landform.Hills => (0.6, 0.4), Landform.Plateau => (0.5, 0.3), _ => (0.08, 2.0) };
+        _rough[c] += 0.4 * (traits.Movement - 1);
+        _wild[c] = Area * ((0.02 * traits.Game) + (shore ? 0.12 : 0)) * Math.Clamp((celsius + 12) / 12, 0.1, 1);
+        double rain = Math.Max(Math.Clamp((_world.Climate.Rainfall[r] - 250) / 400, 0, 1), river ? 0.8 : 0);
+        _soil[c] = Math.Min(1, level * Math.Clamp(celsius / 7, 0, 1) * rain * (0.5 + (0.13 * traits.Food) + (river ? 0.35 : 0)));
+        _trees[c] = _wood[c] = TreesPerTimber * traits.Timber * Area;
+        _cold[c] = 1 + (2 * Math.Clamp((12 - celsius) / 14, 0, 1));
+    }
+
+    // Ore lies in hills and mountains, where biomes have it; bogs hold a little iron.
+    private void Lodes(Pcg32 rng)
+    {
+        foreach (int c in _land)
+        {
+            double chance = 0.012 * Math.Min(1.2, _rough[c]);
+            foreach (Metal metal in Enum.GetValues<Metal>())
+            {
+                bool bog = metal == Metal.Iron && _world.Biomes[_world.RegionOfCell(c)] is Biome.Marsh or Biome.BorealForest or Biome.TemperateForest;
+                if (rng.Chance(chance * metal switch { Metal.Copper => 1.5, Metal.Iron => 4, _ => 0.6 }) || (bog && rng.Chance(0.01)))
+                {
+                    double rich = rng.NextDouble();
+                    _lodes.Add(new Lode(c, metal, (metal switch { Metal.Copper => 20_000, Metal.Iron => 60_000, _ => 1_500 } * rich * rich * rich) + 50));
+                }
+            }
+        }
+    }
+
+    // The first people: a few bands around one warm and rich spot.
+    private void Begin()
+    {
+        int first = _land.MaxBy(c => _wild[c] * (_world.Climate.Temperature[_world.RegionOfCell(c)] > 10 ? 1 : 0.2) * _rng.NextDouble(0.5, 1.5));
+        foreach (int c in _land.OrderBy(c => Away(c, first)).Take(40))
+        {
+            _people[c] = 0.5 * _wild[c];
+        }
+    }
+
+    private static double ByAge(double[] table, double craft)
+    {
+        int age = Math.Min((int)craft, table.Length - 2);
+        return table[age] + ((table[age + 1] - table[age]) * (craft - age));
+    }
+
+    // How many a cell feeds at a craft in a middling year.
+    private double Fed(int c, double craft) => Math.Max(_wild[c], ByAge(Farmers, craft) * Area * _soil[c]);
+
+    // People grow to what the land and the weather feed, some move on, and all of them need fields, fire and houses.
+    private void Live()
+    {
+        foreach (int c in _land)
+        {
+            if (_people[c] > 0)
+            {
+                // Weather changes over some 500 km and a few decades; bad runs are what kills.
+                double harvest = 1 + (0.45 * _weather.Sample((_at[c].X / 400) + (_year * 0.011), (_at[c].Y / 400) - (_year * 0.007)));
+                double fed = Fed(c, _craft[c]) * harvest * (1 - (0.2 * _bare[c]));
+                _hungry[c] += 0.5 * (Math.Clamp(1 - (fed / _people[c]), 0, 1) - _hungry[c]);
+                _people[c] *= 1 + ((_craft[c] >= 1 ? 0.25 : 0.12) * Math.Max(-2, 1 - (_people[c] / fed)));
+                if (_people[c] < 2)
+                {
+                    _people[c] = 0; // the last of them left
+                }
+                else if (_people[c] > (_craft[c] < 1 ? 0.3 : 0.5) * fed)
+                {
+                    MoveOn(c);
+                }
+            }
+            Fell(c);
+        }
+    }
+
+    // Woods: cleared for fields, felled for what fire, houses and smelting need beyond the wood that falls by itself, and grown back.
+    private void Fell(int c)
+    {
+        double fields = Math.Min(0.95, _people[c] * ByAge(Hectares, _craft[c]) / 100 / Area), room = _wood[c] * (1 - fields);
+        if (_trees[c] < room)
+        {
+            _trees[c] += Step * Regrowth * Math.Max(_trees[c], 0.01 * room) * (1 - (_trees[c] / room));
+        }
+        double cleared = Math.Max(0, _trees[c] - room), need = (Step * _people[c] * (_cold[c] + ByAge(Timber, _craft[c]))) - (Step * Deadfall * _trees[c]) - cleared;
+        _trees[c] -= cleared;
+        double lack = 0;
+        if (need > 0)
+        {
+            double felled = Math.Min(need, 0.9 * _trees[c]);
+            _trees[c] -= felled;
+            lack = need - felled;
+            // What is missing comes from the best wood next door, if it is no one else's.
+            if (lack > 0 && _beside[c].Where(n => _ruler[n] == _ruler[c] || _ruler[n] < 0).DefaultIfEmpty(-1).MaxBy(n => n < 0 ? 0 : _trees[n]) is int n and >= 0)
+            {
+                double carted = Math.Min(lack, 0.1 * _trees[n]);
+                _trees[n] -= carted;
+                lack -= carted;
+            }
+            lack /= Step * _people[c] * (_cold[c] + ByAge(Timber, _craft[c]));
+        }
+        _bare[c] += 0.5 * (lack - _bare[c]);
+    }
+
+    private void MoveOn(int c)
+    {
+        (int to, double most) = (-1, 0);
+        foreach (int n in _beside[c])
+        {
+            double room = (Fed(n, Math.Max(_craft[n], Math.Min(_craft[c], 1))) - _people[n]) / (1 + _rough[n]);
+            (to, most) = room > most ? (n, room) : (to, most);
+        }
+        if (_rng.Chance(0.02 + (0.02 * _craft[c])) && Sail(c) is int far and >= 0 && _people[far] < 0.2 * _wild[far])
+        {
+            (to, most) = (far, _wild[far]);
+        }
+        // They go as a band or a few families, not one by one.
+        double band = _craft[c] < 1 ? 6 : 10, going = Math.Min(0.08 * _people[c], 0.25 * most);
+        if (to < 0 || _people[c] < 2 * band || _rng.NextDouble(0, band) > going)
+        {
+            return;
+        }
+        going = Math.Max(going, band);
+        _craft[to] = Math.Max(_craft[to], ((_craft[to] * _people[to]) + (_craft[c] * going)) / (_people[to] + going));
+        _people[c] -= going;
+        _people[to] += going;
+    }
+
+    // The coast that a boat from `c` reaches on a straight course, or -1: further, the better its people's craft.
+    private int Sail(int c)
+    {
+        var there = new Vec2(_at[c].X + _rng.NextDouble(-400, 400), _at[c].Y + _rng.NextDouble(-400, 400));
+        int at = c;
+        for (int k = 0; k < 4 + (int)(4 * _craft[c]); k++)
+        {
+            at = _near[at].MinBy(n => _at[n].DistanceSquaredTo(there));
+            if (_world.Water.Cover[_world.RegionOfCell(at)] == Water.Land)
+            {
+                return k > 0 ? at : -1;
+            }
+        }
+        return -1;
+    }
+
+    // Mines open where people know the metal, yield more with better craft, and close when worked out or no one is left to dig.
+    private void Dig()
+    {
+        foreach (Lode lode in _lodes)
+        {
+            int c = lode.Cell;
+            bool known = _craft[c] >= lode.Metal switch { Metal.Copper => 1.8, Metal.Iron => 2.8, _ => 2.3 } && _people[c] > 50;
+            if (lode.Opened < 0 ? !known || lode.Left <= 0 : !known)
+            {
+                Close(lode);
+                continue;
+            }
+            lode.Opened = lode.Opened < 0 ? SomeYear() : lode.Opened;
+            double yield = Math.Min(lode.Left, Step * _craft[c] * _craft[c] * (lode.Metal == Metal.Precious ? 0.05 : 1.5));
+            (lode.Dug, lode.Left) = (lode.Dug + yield, lode.Left - yield);
+            if (lode.Left <= 0)
+            {
+                Close(lode);
+            }
+        }
+    }
+
+    private void Close(Lode lode)
+    {
+        if (lode.Opened >= 0)
+        {
+            _mines.Add(new Mine(lode.Cell, lode.Metal, lode.Opened, Math.Min(_year + Step, History.Years), (int)Math.Round(lode.Dug, MidpointRounding.ToEven)));
+            (lode.Opened, lode.Dug) = (-1, 0);
+        }
+    }
+}

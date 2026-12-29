@@ -2,6 +2,7 @@ using Chronicler.Core;
 using Chronicler.Export;
 using Chronicler.Geometry;
 using Chronicler.Peoples;
+using Chronicler.Sim;
 using Chronicler.Worldgen;
 using Microsoft.AspNetCore.ResponseCompression;
 
@@ -16,8 +17,8 @@ var app = builder.Build();
 app.UseResponseCompression();
 app.UseCors(DevCors);
 
-var recent = new List<(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail, Lazy<Settlements> People)>(); // the worlds last asked for, newest at the end
-(Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail, Lazy<Settlements> People) Recall(WorldSeed seed)
+var recent = new List<(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail, Lazy<Settlements> People, Lazy<byte[]> History)>(); // the worlds last asked for, newest at the end
+(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail, Lazy<Settlements> People, Lazy<byte[]> History) Recall(WorldSeed seed)
 {
     lock (recent)
     {
@@ -25,13 +26,13 @@ var recent = new List<(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail
         // Lazy: requests that arrive together wait for one world instead of each making it.
         var world = new Lazy<GeneratedWorld>(() => WorldGenerator.Generate(seed));
         var detail = new Lazy<TerrainDetail>(() => new TerrainDetail(world.Value));
-        var entry = at >= 0 ? recent[at] : (seed.Value, world, detail, new(() => new Settlements(detail.Value)));
+        var entry = at >= 0 ? recent[at] : (seed.Value, world, detail, new(() => new Settlements(detail.Value)), new(() => HistoryExporter.ToBytes(HistoryMaker.Make(world.Value))));
         if (at >= 0 || recent.Count == 4)
         {
             recent.RemoveAt(Math.Max(at, 0));
         }
         recent.Add(entry);
-        return (entry.World, entry.Detail, entry.People);
+        return entry;
     }
 }
 
@@ -45,8 +46,10 @@ app.MapGet("/api/worlds/{seed}", (string seed, HttpContext http) =>
         return BadSeed();
     }
     Cacheable(http, $"{worldSeed}");
-    (Lazy<GeneratedWorld> world, _, Lazy<Settlements> people) = Recall(worldSeed);
-    _ = Task.Run(() => people.Value.Roads); // takes seconds: under way by the time the map asks for its tiles
+    (_, Lazy<GeneratedWorld> world, _, Lazy<Settlements> people, Lazy<byte[]> history) = Recall(worldSeed);
+    // These take seconds: under way by the time the map asks for them.
+    _ = Task.Run(() => people.Value.Roads);
+    _ = Task.Run(() => history.Value);
     return Results.Bytes(WorldExporter.ToJsonBytes(WorldExporter.ToDocument(world.Value)), "application/json");
 });
 
@@ -56,7 +59,7 @@ app.MapGet("/api/worlds/{seed}/tiles/{z:int}/{x:int}/{y:int}", (string seed, int
     {
         return BadSeed();
     }
-    (_, Lazy<TerrainDetail> ground, Lazy<Settlements> people) = Recall(worldSeed);
+    (_, _, Lazy<TerrainDetail> ground, Lazy<Settlements> people, _) = Recall(worldSeed);
     TerrainDetail detail = ground.Value;
     if (z < 0 || z > TerrainDetail.MaxZoom || x < 0 || x >= 1 << z || y < 0 || y >= detail.Rows(z))
     {
@@ -118,6 +121,17 @@ app.MapGet("/api/worlds/{seed}/towns", (string seed, HttpContext http) =>
     }
     Cacheable(http, $"{worldSeed}-towns");
     return Results.Ok(Recall(worldSeed).People.Value.Towns.Select(town => new { town.Name, town.Kind, town.At.X, town.At.Y }));
+});
+
+// All that happened there, from the first campfires to the last year (HistoryExporter).
+app.MapGet("/api/worlds/{seed}/history", (string seed, HttpContext http) =>
+{
+    if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed))
+    {
+        return BadSeed();
+    }
+    Cacheable(http, $"{worldSeed}-history");
+    return Results.Bytes(Recall(worldSeed).History.Value, "application/octet-stream");
 });
 
 app.Run();

@@ -1169,3 +1169,24 @@ Blake wants homes to follow evolution and to scroll through the world's past lik
 **Next**: Blake's three choices (plan, section 8), then TIME-001 to TIME-005: a working slider on the whole map.
 
 ![Prototype history of world 3](devlog/2026-12-29-history-prototype.jpg)
+
+## 2026-12-29 (session 2) — The slider: 10,000 years to scroll through (engine 0.51.0, contract 16)
+
+Blake answered the plan's choices, then asked for a much deeper simulation, and for nothing in it to be set in advance (D-067). Phase 1 of [PLAN-time](PLAN-time.md) is built: TIME-002, 004 and 005.
+- **History** (`Chronicler.Sim`): people, trees counted one by one, harvests, mines, six ages, realms with every ruler by name, wars, faiths, plagues and eruptions, by decades.
+  Every war, split, overthrow and collapse has its reason. The strong take over the weak; regions leave when what they hold against their ruler outgrows what the ruler can send.
+- **What comes of it**, 24 worlds: about 530 realms a world, of which 4 reach the high age and last. In 8 of the 24 worlds none does.
+- **The map**: a bar with the ages, a play button and one line of news. Camp fires spread, realms are washed over the land with their borders, towns wait until someone lives there.
+  Tap a place for its ruler, wars and their causes, who does what, animals, homes, trees left, mines and faith. The year is in the address.
+- **The list**: [SIMULATION](SIMULATION.md) has the maths (woods start to run out at about 44 people a km²) and 110 things to simulate, 46 of them in.
+- **Found on the way**: with splits by chance, realms broke up at random. With mines but free trade, metal never caused a war; now buying it from a neighbour is a reason to want the mine.
+
+**Limits**: close up, the map still shows its last year, with medieval towns even where history has none; nothing is felled, dug or walked there yet (phases 2, 3 and 6).
+The 24 worlds were run by a scratch tool, not by `batch` (TIME-007). A history takes 1.6 to 2.1 s here. Not tried on a phone.
+
+**Goldens**: worlds and tiles unchanged but for the version; `history-hashes.txt` is new.
+
+**Next**: TIME-001 on Blake's phone, then TIME-010: trees that fall and leave stumps, and fields and houses that come and go.
+
+![World 3 in the years 900, 4,440, 6,850, 8,100, 9,210 and 10,000](devlog/2026-12-29-timeline.jpg)
+![On a phone: a camp, a hill fort no one rules, and a realm in its last year (world 42)](devlog/2026-12-29-timeline-card.jpg)

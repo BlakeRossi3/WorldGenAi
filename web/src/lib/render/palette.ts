@@ -8,3 +8,9 @@ export const atlas = {
 	waterDeep: 0x1d3a4c,
 	nightDeep: 0x10151f
 } as const;
+
+/** What realms are tinted with: the inks of old political maps, apart from each other and from the land's greens. */
+export const REALMS = [
+	0xb5523b, 0x3f6d8c, 0xc99a35, 0x6f4f86, 0x3c7f6a, 0xa8446a, 0x7d8a3a, 0x4a5a9a, 0xc97a4a,
+	0x2f8a99, 0x8a5a3a, 0x9a78b0, 0x5f7f4f
+];

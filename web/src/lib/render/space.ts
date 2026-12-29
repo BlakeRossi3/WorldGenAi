@@ -16,6 +16,10 @@ export type Shared = Record<
 		uFire: IUniform<number[]>;
 		/** The season: see SEASONS. */
 		uSeason: IUniform<readonly number[]>;
+		/** Realms and cleared land (realms.ts), its strength, and the map's width and height. */
+		uRealms: IUniform<Texture | null>;
+		uHistory: IUniform<number>;
+		uWorld: IUniform<number[]>;
 	};
 
 /**

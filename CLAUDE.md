@@ -6,7 +6,7 @@ Owner: Blake Rossi. Portfolio-grade: clean architecture, real tests, every world
 
 Docs: [KICKOFF](docs/KICKOFF.md) (vision, full spec) · [ROADMAP](docs/ROADMAP.md) · [BACKLOG](docs/BACKLOG.md) ·
 [DECISIONS](docs/DECISIONS.md) · [DEVLOG](docs/DEVLOG.md) · [QUALITY](docs/QUALITY.md) ·
-[STYLE_GUIDE](docs/STYLE_GUIDE.md) · [WORLD_BIBLE](docs/WORLD_BIBLE.md) · [HANDOFF](docs/HANDOFF.md)
+[STYLE_GUIDE](docs/STYLE_GUIDE.md) · [WORLD_BIBLE](docs/WORLD_BIBLE.md) · [SIMULATION](docs/SIMULATION.md) · [HANDOFF](docs/HANDOFF.md)
 
 ## Commands
 ```bash

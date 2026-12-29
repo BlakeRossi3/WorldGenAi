@@ -9,7 +9,7 @@ public static class ContractTypeScript
 {
     /// <summary>Generates the module text.</summary>
     public static string Generate() => TypeScriptGenerator.Generate(
-        [typeof(WorldDocument)],
+        [typeof(WorldDocument), typeof(HistoryDocument)],
         [
             new("SCHEMA_VERSION", ContractInfo.SchemaVersion),
             new("ENGINE_VERSION", EngineInfo.EngineVersion),

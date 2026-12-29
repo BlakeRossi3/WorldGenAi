@@ -501,8 +501,14 @@ rings outwards from the market, and each block is its point's Voronoi cell less 
 main streets come out straight and lined on both sides, and every block closes. Houses stand along the edges, and wings, beds and fences fill the
 middle. The outline is an oval bent by the place's key (`Settlement.Reach`, shared by houses, fields and roads), drawn in where the ground is too wet, low or steep.
 
-## D-066: The past is played out once and sent whole; the slider only looks at it (2026-12-29, proposed)
+## D-066: The past is played out once and sent whole; the slider only looks at it (2026-12-29)
 Remaking a world for another year takes over 10 seconds, so nothing is remade. The engine plays history once from the seed (1 to 2 s in the prototype) and sends it as
 one file (140 to 410 KB). Tiles hold for every year: a spot carries a rank, how settled its place must be for it to exist, and the browser compares it with the history.
 Turned down: tiles per year (3 to 4 MB a step), founding years (cannot shrink or burn), playing history in the browser (a second copy of the rules, D-010).
 Changes to the land itself are dated local edits, and only the tiles they touch load again. Measurements in [PLAN-time](PLAN-time.md).
+
+## D-067: No outcome of history is set (2026-12-29)
+Blake: "it shouldn't be pre set". So histories have no quotas, no gates and no fresh rolls, unlike terrain. Every war, split, overthrow and collapse comes from what people lack or hold
+against each other, and stores that reason. Chance is left where life has it: weather, ore, plague, battles, who inherits. The price: some worlds never build a castle (8 of 24 looked at),
+though the map close up still shows the medieval towns of D-058 there until phase 2.
+The file stores each cell's years in a row, not each year's cells: 40% smaller. Land and faith change hands by decades, all else has its own year.

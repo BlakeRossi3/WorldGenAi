@@ -1,7 +1,9 @@
 import type { WorldDocument } from '#lib/data/contract.ts';
+import type { History, Moment } from '#lib/data/history.ts';
 import type { Town } from '#lib/data/world.ts';
 import type { Camera } from './camera.ts';
 import { atlas } from './palette.ts';
+import { realmColour } from './realms.ts';
 
 /**
  * The line a feature's name follows: a parabola u = k·(t² − t2) across the feature's principal axis (dx, dy), through
@@ -31,6 +33,11 @@ const TOWNS = [
 	{ size: 16, from: 800 },
 	{ size: 14, from: 220 }
 ];
+
+/** Realms are named from this many cells up, and only the greatest. */
+const [REALM_CELLS, REALM_NAMES] = [40, 8];
+/** People at `VILLAGERS` ages or beyond live in houses, not round campfires. */
+const VILLAGERS = 2;
 
 /** A river is named once this many pixels of its course are in view. */
 const RIVER_IN_VIEW = 260;
@@ -191,6 +198,9 @@ const halfway = (points: number[]) => points[3 * Math.floor(points.length / 6) +
 const sum = (values: number[]) => values.reduce((s, v) => s + v, 0);
 const css = (c: number, alpha = 1) =>
 	`rgb(${(c >> 16) & 255} ${(c >> 8) & 255} ${c & 255} / ${alpha})`;
+/** A colour as an ink that reads on parchment. */
+const darker = (c: number) =>
+	[16, 8, 0].reduce((ink, s) => ink | (Math.round(((c >> s) & 255) * 0.45) << s), 0);
 const font = (size: number, italic: boolean) => `${italic ? 'italic ' : ''}${size}px "EB Garamond"`;
 
 /**
@@ -210,14 +220,24 @@ export class MapLabels {
 	/** Summits; a volcano's name keeps off its crater, `wide` metres from the middle to beyond the rim. */
 	private points: { x: number; y: number; name: string; height: string; wide: number }[] = [];
 	private towns: Town[] = [];
+	/** At the moment told: names of realms, and who lives where no realm rules, with the height of the ground there. */
+	private realms: { name: Name; arc: Arc }[] = [];
+	private camps: { x: number; y: number; up: number; people: number; fires: boolean }[] = [];
+	private now?: Moment;
+	private last = true;
 	/** What the last drawing showed; the same view needs no new one. */
 	private drawn = '';
 	/** The light of a town seen from afar. */
 	private readonly lamp = lampPicture();
 	private night = 0;
 
-	/** `summits` and `towns` as loadSummits and loadTowns give them. */
-	constructor(world: WorldDocument, summits: Promise<number[][]>, towns: Promise<Town[]>) {
+	/** `summits` and `towns` as loadSummits and loadTowns give them; `cells`: which cell each map unit lies in. */
+	constructor(
+		private readonly world: WorldDocument,
+		summits: Promise<number[][]>,
+		towns: Promise<Town[]>,
+		private readonly cells: Uint16Array
+	) {
 		const { mesh } = world;
 		this.metresPerUnit = world.map.kilometresPerUnit * 1000;
 		const site = (cell: number) => [mesh.sites[cell * 2], mesh.sites[cell * 2 + 1]];
@@ -265,6 +285,46 @@ export class MapLabels {
 		});
 	}
 
+	/** Shows the realms and peoples of one moment of `history` from now on, and only the towns already lived in. */
+	tell({ doc }: History, now: Moment): void {
+		const { map, mesh } = this.world;
+		[this.now, this.last, this.drawn] = [now, now.year === doc.years, ''];
+		const lands = new Map<number, number[]>();
+		this.camps = [];
+		now.realm.forEach((realm, c) => {
+			const [x, y] = [mesh.sites[2 * c], mesh.sites[2 * c + 1]];
+			if (realm >= 0) {
+				if (!lands.has(realm)) lands.set(realm, []);
+				lands.get(realm)!.push(x, y);
+			} else if (now.people[c] > 0)
+				this.camps.push({
+					x,
+					y,
+					up: Math.max(0, mesh.elevation[c] - map.seaLevel) * map.metresPerElevation,
+					people: now.people[c],
+					fires: now.craft[c] < VILLAGERS
+				});
+		});
+		this.realms = [...lands]
+			.filter(([, at]) => at.length >= 2 * REALM_CELLS)
+			.sort((a, b) => b[1].length - a[1].length)
+			.slice(0, REALM_NAMES)
+			.map(([realm, at]) => ({
+				name: new Name(doc.realms[realm].name.toUpperCase(), at.length > 400 ? 20 : 15, {
+					...land,
+					ink: darker(realmColour(realm))
+				}),
+				arc: within(fitArc(at), map.width, map.height)
+			}));
+	}
+
+	/** Whether the town at (x, y) stands at the moment told. In the last year all do: they are on the ground. */
+	private stands(x: number, y: number): boolean {
+		if (!this.now || this.last) return true;
+		const c = this.cells[Math.floor(y) * this.world.map.width + Math.floor(x)];
+		return this.now.craft[c] >= VILLAGERS && this.now.people[c] > 300;
+	}
+
 	resize(width: number, height: number, dpr: number): void {
 		[this.canvas.width, this.canvas.height] = [width * dpr, height * dpr];
 		[this.canvas.style.width, this.canvas.style.height] = [`${width}px`, `${height}px`];
@@ -303,13 +363,13 @@ export class MapLabels {
 				};
 				return placed.some((b) => overlaps(b, around));
 			}) && placed.push(...boxes) > 0;
-		const project = (px: number, py: number) =>
-			camera.project(px, py, heightAt(px, py) * camera.lift);
+		const project = (px: number, py: number, up = heightAt(px, py)) =>
+			camera.project(px, py, up * camera.lift);
 
 		this.pen.globalAlpha = Math.max(0, 2 * night - 1) * Math.min(1, Math.max(0, mpp / 40 - 1));
 		if (this.pen.globalAlpha > 0)
 			for (const { kind, x, y } of this.towns) {
-				const at = project(x, y);
+				const at = this.stands(x, y) && project(x, y);
 				if (!at || at[2] > 5) continue;
 				const wide = Math.max([30, 22, 14][kind], [2400, 1700, 900][kind] / mpp / at[2]);
 				this.pen.drawImage(this.lamp, at[0] - wide / 2, at[1] - wide / 2, wide, wide);
@@ -332,7 +392,22 @@ export class MapLabels {
 				);
 		};
 
-		for (const { name, arc: ground } of this.areas) {
+		// Who lives where no realm rules: glowing campfires, then villages.
+		if (mpp > 60)
+			for (const { x, y, up, people, fires } of this.camps) {
+				const at = project(x, y, up);
+				if (!at || at[2] > 5) continue;
+				if (fires) {
+					const wide = Math.max(7, (4000 + 200 * Math.sqrt(people)) / mpp / at[2]);
+					this.pen.drawImage(this.lamp, at[0] - wide / 2, at[1] - wide / 2, wide, wide);
+				} else {
+					const wide = Math.max(1.5, Math.min(4, 1500 / mpp / at[2]));
+					this.pen.fillStyle = css(atlas.ink, 0.8);
+					this.pen.fillRect(at[0] - wide / 2, at[1] - wide / 2, wide, wide);
+				}
+			}
+
+		for (const { name, arc: ground } of mpp > 60 ? [...this.realms, ...this.areas] : this.areas) {
 			const arc = onScreen(ground, project);
 			if (!arc) continue;
 			// A name shows once its feature is wide enough for it, its letters spaced out to 70% of the feature.
@@ -347,6 +422,7 @@ export class MapLabels {
 		for (const { name, kind, x, y } of this.towns) {
 			const { size, from } = TOWNS[kind];
 			if (mpp > from || mpp < 1) break; // the rest are smaller; and close up, its streets need no name over them
+			if (!this.stands(x, y)) continue;
 			const at = project(x, y);
 			if (!at || at[2] > 5) continue;
 			const [sx, sy] = at;

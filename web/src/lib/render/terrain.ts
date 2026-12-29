@@ -75,6 +75,10 @@ uniform vec2 uWave;
 uniform vec4 uPatch;
 uniform sampler2D uFoliage;
 uniform vec3 uRect;
+uniform vec4 uTile; // the tile: its corner and width, map units; metres in one
+uniform sampler2D uRealms;
+uniform float uHistory;
+uniform vec2 uWorld;
 ${library}
 ${cellLibrary()}
 ${airLibrary}
@@ -210,6 +214,12 @@ void main() {
 			lamps += built * vec3(1.0, 0.6, 0.25) * (0.13 + 0.3 * noiseAt(w, 32.0) + 1.8 * windows * smoothstep(1.5, 3.0, mpp));
 		}
 	}
+	// Whose land it is, on the wide map: a wash that keeps the ground's own light and shade.
+	float told = uHistory * smoothstep(50.0, 600.0, uMpp);
+	if (told > 0.0) {
+		vec4 realm = texture(uRealms, (uTile.xy + vUV * uTile.z) / uWorld) * told;
+		c = c * (1.0 - realm.a) + realm.rgb * (0.45 + 1.1 * dot(c, vec3(0.3, 0.5, 0.2)));
+	}
 	c = misty(c, vUV, w, wet.a, length(vRise)) * clouds(w);
 	outColour = vec4(air(shown(c), uMpp), 1.0);
 }
@@ -233,6 +243,7 @@ export const patchUniforms = (shared: Shared) => ({
 	uFoot: { value: 1 },
 	uClose: { value: 0 },
 	uWave: { value: [0, 0] },
+	uTile: { value: [0, 0, 1, 1] },
 	uLine: { value: [0, 0] }
 });
 

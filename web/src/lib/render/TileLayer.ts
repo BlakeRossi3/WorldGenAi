@@ -42,7 +42,7 @@ interface Tile {
 
 /** One tile, or part of a coarser one, on screen. */
 interface Patch {
-	uniforms: ReturnType<typeof patchUniforms> & { uTile: { value: number[] } };
+	uniforms: ReturnType<typeof patchUniforms>;
 	land: Mesh;
 	river: Mesh;
 	sea: Mesh;
@@ -398,7 +398,7 @@ export class TileLayer {
 	}
 
 	private patch(): Patch {
-		const uniforms = { ...patchUniforms(this.shared), uTile: { value: [0, 0, 1, 1] } };
+		const uniforms = patchUniforms(this.shared);
 		const [land, sea] = patchMaterials(uniforms);
 		const mesh = (material: RawShaderMaterial, order: number) => {
 			const m = new Mesh(this.grid, material);

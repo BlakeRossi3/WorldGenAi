@@ -46,6 +46,19 @@ public class WorldGoldenTests
     }
 
     [Fact]
+    public void Histories_match_golden_hashes()
+    {
+        var output = new StringBuilder();
+        output.Append("# seed sha256(history) — engine ").Append(EngineInfo.EngineVersion).Append('\n');
+        foreach (uint seed in GoldenSeeds)
+        {
+            byte[] history = HistoryExporter.ToBytes(Sim.HistoryMaker.Make(Worldgen.WorldGenerator.Generate(new WorldSeed(seed))));
+            output.Append(seed).Append(' ').Append(Convert.ToHexStringLower(SHA256.HashData(history))).Append('\n');
+        }
+        GoldenFile.Verify("history-hashes.txt", output.ToString());
+    }
+
+    [Fact]
     public void Generating_twice_in_one_process_is_byte_identical()
     {
         byte[] a = WorldExporter.ToJsonBytes(WorldExporter.ToDocument(Worldgen.WorldGenerator.Generate(new WorldSeed(99))));
