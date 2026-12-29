@@ -2,6 +2,7 @@
 	import type { WorldDocument } from '#lib/data/contract.ts';
 	import { happenings, news, type Happening } from '#lib/data/chronicle.ts';
 	import { AGES, count, placeOf, yearAt, type History } from '#lib/data/history.ts';
+	import { loadSpot } from '#lib/data/world.ts';
 	import type { MapRenderer } from '#lib/render/MapRenderer.ts';
 	import Chronicle from './Chronicle.svelte';
 	import Place from './Place.svelte';
@@ -35,6 +36,13 @@
 	/** The realm whose chronicle is open, -1 for the world's, or null. */
 	let chronicle = $state<number | null>(null);
 
+	/** Goes to a cell, or right up to a `spot` there, as loadSpot takes it. */
+	async function go(cell: number, spot?: string) {
+		const [x, y] = spot ? await loadSpot(world.seed, spot) : [];
+		if (x) renderer.visit(x, y, spot!.startsWith('works') ? 0.15 : 4);
+		else renderer.visit(sites[2 * cell], sites[2 * cell + 1]);
+	}
+
 	$effect(() => renderer.tell(history, now));
 	$effect(() => {
 		if (!playing) return;
@@ -61,7 +69,7 @@
 		visit={(h: Happening) => {
 			playing = false;
 			year = Math.min(doc.years, Math.ceil(h.year / doc.step) * doc.step);
-			void renderer.visit(sites[2 * h.cell], sites[2 * h.cell + 1], h.work);
+			void go(h.cell, h.spot);
 		}}
 	/>
 {:else if cell >= 0 && !world.mesh.water[cell]}
@@ -72,8 +80,8 @@
 		{cell}
 		close={() => (cell = -1)}
 		chronicle={(realm: number) => (chronicle = realm)}
-		visit={(work: number) => {
-			void renderer.visit(sites[2 * cell], sites[2 * cell + 1], work);
+		visit={(spot: string) => {
+			void go(cell, spot);
 			cell = -1; // out of the way
 		}}
 	/>

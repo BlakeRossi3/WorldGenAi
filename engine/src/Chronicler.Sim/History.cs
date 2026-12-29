@@ -274,6 +274,18 @@ public enum Blow : byte
 /// <param name="Dead">How many died.</param>
 public sealed record Disaster(int Year, int Cell, Blow Blow, int Dead);
 
+/// <summary>A lake behind a landslide that dammed a valley.</summary>
+/// <param name="Cell">Where.</param>
+/// <param name="From">The year the hill came down.</param>
+public sealed record Lake(int Cell, int From)
+{
+    /// <summary>The year its dam burst, or it had silted up; <see cref="History.Years"/> if it is still there.</summary>
+    public int To { get; internal set; }
+
+    /// <summary>How many drowned down the valley when the dam burst.</summary>
+    public int Dead { get; internal set; }
+}
+
 /// <summary>A people with a tongue of its own.</summary>
 /// <param name="Name">What it calls itself.</param>
 /// <param name="Cell">Where it began.</param>
@@ -446,4 +458,7 @@ public sealed class History
 
     /// <summary>The disasters, in order.</summary>
     public required IReadOnlyList<Disaster> Disasters { get; init; }
+
+    /// <summary>The lakes that landslides dammed, in order.</summary>
+    public required IReadOnlyList<Lake> Lakes { get; init; }
 }

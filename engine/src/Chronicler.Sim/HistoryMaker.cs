@@ -53,6 +53,7 @@ public sealed partial class HistoryMaker
         {
             Survey(c);
         }
+        (_slides, _steep) = (WorldRng.Derive(world.Seed.Key, "landslides"), [.. _land.Where(c => _rough[c] >= 1)]);
         // Old ash makes the best soil.
         foreach (Volcano volcano in world.Volcanoes)
         {
@@ -109,6 +110,7 @@ public sealed partial class HistoryMaker
                     Monuments = _monuments,
                     Mines = _mines,
                     Disasters = _disasters,
+                    Lakes = _lakes,
                 };
             }
             Live();
@@ -121,6 +123,7 @@ public sealed partial class HistoryMaker
             Fight();
             Raid();
             Suffer();
+            Slide();
         }
     }
 

@@ -33,6 +33,7 @@ const history = () => {
 		folks: [],
 		discoveries: [],
 		monuments: [],
+		lakes: [],
 		mines: [],
 		disasters: []
 	} as unknown as HistoryDocument;

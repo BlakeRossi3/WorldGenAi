@@ -155,6 +155,26 @@ app.MapGet("/api/worlds/{seed}/works/{number:int}", (string seed, int number, Ht
             : Array.Empty<double>());
 });
 
+// Where one of the lakes that landslides dammed lies, by its place in the history's list: x, y of the dam's middle (map units), the water's height and that
+// of the valley's floor under the dam (metres), both ends of the dam (x, y), the width of the squares its water is told in (map units), then row,
+// first and last square of every stretch of water. Empty if no valley there would hold one.
+app.MapGet("/api/worlds/{seed}/lakes/{number:int}", (string seed, int number, HttpContext http) =>
+{
+    if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed))
+    {
+        return BadSeed();
+    }
+    (_, Lazy<GeneratedWorld> world, _, Lazy<Settlements> people, Lazy<History> history) = Recall(worldSeed);
+    if (number < 0 || number >= history.Value.Lakes.Count)
+    {
+        return Results.NotFound();
+    }
+    Cacheable(http, $"{worldSeed}-lake-{number}");
+    return Results.Ok(people.Value.LakeFor(world.Value.Mesh.RegionPosition(world.Value.RegionOfCell(history.Value.Lakes[number].Cell))) is DammedLake lake
+        ? [(lake.From.X + lake.To.X) / 2, (lake.From.Y + lake.To.Y) / 2, lake.Level, lake.Foot, lake.From.X, lake.From.Y, lake.To.X, lake.To.Y, lake.Pixel, .. lake.Water.SelectMany(at => new double[] { at.Row, at.First, at.Last })]
+        : Array.Empty<double>());
+});
+
 app.Run();
 
 static IResult BadSeed() => Results.BadRequest(new { error = "Seed must be an integer from 0 to 4294967295." });

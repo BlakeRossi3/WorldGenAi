@@ -54,9 +54,17 @@ export async function loadWorld(
 	return doc;
 }
 
-/** Fetches where a great work stands, by its place in the history's list: x, y (map units), what it is built of, warmth (C) and rain (mm); empty if it stands in town. */
-export const loadWork = (seed: number, number: number) =>
-	loadPlaces<number>(seed, `works/${number}`);
+const spots = new Map<string, Promise<number[]>>();
+
+/**
+ * Fetches where one thing of the history is, by its place in the history's list; empty if nowhere in particular. `works/3`: x, y (map units), what it is built of,
+ * warmth (C) and rain (mm). `lakes/3`: see unpack (lakes.ts).
+ */
+export function loadSpot(seed: number, spot: string): Promise<number[]> {
+	const key = `${seed}/${spot}`;
+	if (!spots.has(key)) spots.set(key, loadPlaces<number>(seed, spot));
+	return spots.get(key)!;
+}
 
 const loadPlaces = async <T>(seed: number, what: string): Promise<T[]> => {
 	const response = await fetch(`/api/worlds/${seed}/${what}`).catch(() => null);

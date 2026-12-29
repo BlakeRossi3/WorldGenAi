@@ -140,6 +140,27 @@ public class SettlementTests
     }
 
     [Fact]
+    public void Landslides_dam_valleys_that_hold_their_water_and_drown_no_village()
+    {
+        GeneratedWorld world = Detail.World;
+        int[] hills = [.. Enumerable.Range(world.Mesh.BoundaryRegionCount, world.CellCount).Where(r => world.Land.Landforms[r] == Landform.Mountains)];
+        int found = 0;
+        for (int k = 0; k < 8; k++)
+        {
+            if (People.LakeFor(world.Mesh.RegionPosition(hills[k * hills.Length / 8])) is not DammedLake lake)
+            {
+                continue;
+            }
+            found++;
+            Assert.InRange(lake.Level - lake.Foot, 30, 100);
+            Assert.InRange(Math.Sqrt(lake.From.DistanceSquaredTo(lake.To)) * Unit, 60, 800);
+            Assert.InRange(lake.Water.Sum(row => row.Last - row.First + 1) * lake.Pixel * lake.Pixel * Unit * Unit / 1e6, 0.02, 8);
+            Assert.All(People.Towns, town => Assert.DoesNotContain(lake.Water, row => row.Row == (int)(town.At.Y / lake.Pixel) && row.First <= town.At.X / lake.Pixel && row.Last >= town.At.X / lake.Pixel));
+        }
+        Assert.True(found >= 5, $"{found} lakes");
+    }
+
+    [Fact]
     public void Neighbouring_tiles_agree_on_fields_and_roads()
     {
         Vec2 at = People.Towns[0].At;

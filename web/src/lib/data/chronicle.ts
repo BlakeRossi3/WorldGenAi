@@ -21,8 +21,8 @@ export interface Happening {
 	cell: number;
 	/** The realms it happened to. */
 	realms: number[];
-	/** The great work it was, by its place in the history's list. */
-	work?: number;
+	/** What there is to see of it, as loadSpot takes it. */
+	spot?: string;
 }
 
 /** What was found out, by the contract's numbers. */
@@ -83,6 +83,18 @@ export function happenings({ doc }: History, first: Moment): Happening[] {
 			text: `${BLOWS[blow]}${dead ? `: ${count(dead)} dead` : ''}`,
 			realms: []
 		})),
+		...doc.lakes.map(({ cell, from, to, dead }, number) => ({
+			year: from,
+			to,
+			cell,
+			spot: `lakes/${number}`,
+			weight: to - from > 100 ? 1200 : dead,
+			text:
+				to === from
+					? `A landslide dams a valley; weeks later the lake bursts out${dead ? `: ${count(dead)} dead` : ''}`
+					: `A landslide dams a valley, and a lake fills it for ${to === doc.years ? 'good' : `${count(to - from)} years`}`,
+			realms: []
+		})),
 		...doc.wars.map((w) => ({
 			year: w.from,
 			to: w.to,
@@ -111,8 +123,8 @@ export function happenings({ doc }: History, first: Moment): Happening[] {
 			text: `${name(vassal)} pays tribute to ${name(lord)}`,
 			realms: [vassal, lord]
 		})),
-		...doc.monuments.map(({ what, year, cell, realm, ruler }, work) => ({
-			work,
+		...doc.monuments.map(({ what, year, cell, realm, ruler }, number) => ({
+			spot: `works/${number}`,
 			year,
 			cell,
 			weight: [500, 300, 2000, 1000, 1500, 1500, 1500, 2500, 200][what],

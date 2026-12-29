@@ -1312,3 +1312,20 @@ TIME-020. What the history says was built now stands in the country.
 **Next**: rivers dammed into lakes; then goods that travel, with fairs and ports.
 
 ![Fort of timber, castle, its ruin, a temple of the sea, mound and stone ring in world 42](devlog/2026-12-29-works.jpg)
+
+## 2026-12-29 (session 7, continued) — Valleys dammed into lakes
+
+TIME-040, from Blake's first list ("rivers become lakes").
+- **A hill comes down** across a valley and a lake fills behind it. Two in three burst within weeks, and the water drowns people down the river; a few stand for thousands of years (D-076).
+- **Close up**: water that follows the valley, brown at the edge and deep in the middle, behind a bank of earth and boulders. The bank grows over with grass, then trees. When the dam bursts, it stays with a gap in it.
+- **Going there**: from the chronicle, or from the card of the place.
+
+**Checked** over 24 worlds against engine 0.55.0: realms, wars, reigns and lifespans are as before. The median world has 42 realms in the end instead of 24, within the same spread (5 to 92).
+
+**Goldens**: engine **0.56.0** (floods kill, so every history differs), contract **v19** (`lakes`), one more endpoint (`/lakes/{number}`).
+
+**Limits**: the lake appears full, and is gone at once. In winter it does not freeze. The river below is no lower while it fills. Not tried on a phone.
+
+**Next**: goods that travel, with fairs and ports; quarries and mills.
+
+![Lakes in world 42: from above, a fresh dam, one 4,000 years old, and one that has burst](devlog/2026-12-29-lakes.jpg)

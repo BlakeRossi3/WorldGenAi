@@ -33,6 +33,7 @@ import { TileLayer } from './TileLayer.ts';
 import { foliageTexture } from './trees.ts';
 import { Volcanoes } from './volcanoes.ts';
 import { Works } from './works.ts';
+import { Lakes } from './lakes.ts';
 import { library, tickWater } from './water.ts';
 import { weatherTexture } from './weather.ts';
 
@@ -65,6 +66,7 @@ export class MapRenderer {
 	private labels?: MapLabels;
 	private volcanoes?: Volcanoes;
 	private works?: Works;
+	private lakes?: Lakes;
 	private uniforms?: Shared;
 	private stop = () => {};
 	private destroyed = false;
@@ -107,6 +109,8 @@ export class MapRenderer {
 			uLava: { value: null },
 			uFire: { value: [0, 0, 0] },
 			uFlame: { value: [0, 0] },
+			uLakes: { value: new Array<number>(8).fill(0) },
+			uDams: { value: new Array<number>(8).fill(0) },
 			uWorks: { value: new Array<number>(12).fill(0) },
 			uSeason: { value: SEASONS.summer },
 			uRealms: { value: null },
@@ -143,10 +147,20 @@ export class MapRenderer {
 			shared
 		));
 		const works = (this.works = new Works(world, shared, (x, y) => tiles.heightAt(x, y)));
+		const lakes = (this.lakes = new Lakes(world, shared));
 		const snowfall = new Snowfall(shared);
 		const glow = new Glow(easel, renderer);
 		let glowing = 1;
-		scene.add(tiles.group, works.group, volcanoes.group, table, heaven, snowfall.points, lines);
+		scene.add(
+			tiles.group,
+			works.group,
+			lakes.group,
+			volcanoes.group,
+			table,
+			heaven,
+			snowfall.points,
+			lines
+		);
 		const labels = (this.labels = new MapLabels(
 			world,
 			summits,
@@ -175,6 +189,7 @@ export class MapRenderer {
 			whole.dispose();
 			volcanoes.destroy();
 			works.destroy();
+			lakes.destroy();
 			glow.destroy();
 			rock.dispose();
 			foliage.dispose();
@@ -252,6 +267,7 @@ export class MapRenderer {
 			settled = tiles.update(camera);
 			volcanoes.update(camera);
 			works.update(camera);
+			lakes.update(camera);
 			snowfall.update(
 				camera,
 				this.season,
@@ -300,6 +316,7 @@ export class MapRenderer {
 		this.labels?.tell(history, now);
 		this.volcanoes?.tell(history, now.year);
 		this.works?.tell(history, now);
+		this.lakes?.tell(history, now.year);
 		if (!this.realms || !this.uniforms) return;
 		this.realms.show(history, now);
 		const { uPast, uBefore, uOnce } = this.uniforms;
@@ -308,12 +325,9 @@ export class MapRenderer {
 		this.uniforms.uHistory.value = 1;
 	}
 
-	/** Flies to map point (x, y), close enough to see the country around it; or up to a great work there, by its place in the history's list. */
-	async visit(x: number, y: number, work = -1): Promise<void> {
-		const [east, south] = (work >= 0 && (await this.works?.find(work))) || [];
-		this.controls?.flyTo(
-			east ? { x: east, y: south, mpp: 0.15, pitch: TILTED } : { x, y, mpp: 500 }
-		);
+	/** Flies to map point (x, y): close enough to see the country around it, or as close as `mpp` metres a pixel, looking across. */
+	visit(x: number, y: number, mpp?: number): void {
+		this.controls?.flyTo(mpp ? { x, y, mpp, pitch: TILTED } : { x, y, mpp: 500 });
 	}
 
 	/** The cell under screen point (x, y), or -1 off the map. */

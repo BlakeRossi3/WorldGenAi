@@ -116,6 +116,19 @@ public class HistoryTests
         }
     }
 
+    [Fact]
+    public void Most_dammed_lakes_burst_at_once_and_a_few_hold_for_centuries()
+    {
+        foreach (History history in Histories)
+        {
+            int[] held = [.. history.Lakes.Select(lake => lake.To - lake.From)];
+            Assert.All(history.Lakes, lake => Assert.InRange(lake.To, lake.From, History.Years));
+            Assert.InRange(held.Count(years => years == 0), 0.5 * held.Length, 0.85 * held.Length);
+            Assert.Contains(held, years => years > 200);
+            Assert.True(history.Lakes.Sum(lake => lake.Dead) > 0);
+        }
+    }
+
     private static int[] Rulers(History history)
     {
         int[] rulers = new int[history.People[0].Length];

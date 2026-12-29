@@ -18,6 +18,9 @@ export type Shared = Record<
 		uFlame: IUniform<number[]>;
 		/** The great works near the point looked at: metres east and south of it, and how far around them no tree grows. */
 		uWorks: IUniform<number[]>;
+		/** The nearest dammed lakes: metres east and south of the point looked at, radius and height; and their dams: where, and which way is up the valley. */
+		uLakes: IUniform<number[]>;
+		uDams: IUniform<number[]>;
 		/** The season: see SEASONS. */
 		uSeason: IUniform<readonly number[]>;
 		/** Realms and cleared land (realms.ts), its strength, and the map's width and height. */

@@ -1,7 +1,7 @@
 import { Group } from 'three';
 import type { WorldDocument } from '#lib/data/contract.ts';
 import type { History, Moment } from '#lib/data/history.ts';
-import { loadWork } from '#lib/data/world.ts';
+import { loadSpot } from '#lib/data/world.ts';
 import { houseMeshes, type Houses } from './buildings.ts';
 import type { Camera } from './camera.ts';
 import { snowline } from './prepare.ts';
@@ -205,13 +205,6 @@ export class Works {
 		this.works = standing(history, now);
 	}
 
-	/** Where a work stands: see `sites`. */
-	async find(number: number): Promise<number[]> {
-		const site = this.sites.get(number) ?? (await loadWork(this.world.seed, number));
-		this.sites.set(number, site);
-		return site;
-	}
-
 	/** Places those near the point looked at for a frame, asks the engine for spots it needs, and clears the woods from them (uWorks). */
 	update(camera: Camera): void {
 		const { mesh } = this.world;
@@ -237,7 +230,10 @@ export class Works {
 			.sort((a, b) => a.far - b.far)[0];
 		if (next && !this.asking) {
 			this.asking = true;
-			void this.find(next.number).then(() => (this.asking = false));
+			void loadSpot(this.world.seed, `works/${next.number}`).then((site) => {
+				this.sites.set(next.number, site);
+				this.asking = false;
+			});
 		}
 		if (!this.group.visible) return;
 		const seen = near

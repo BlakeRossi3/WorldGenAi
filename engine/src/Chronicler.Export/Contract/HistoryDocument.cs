@@ -17,7 +17,8 @@ public sealed record HistoryDocument(
     [property: Description("What was found out, in order.")] DiscoveryInfo[] Discoveries,
     [property: Description("Great works, in order.")] MonumentInfo[] Monuments,
     [property: Description("Mines, in the order they closed.")] MineInfo[] Mines,
-    [property: Description("Disasters, in order.")] DisasterInfo[] Disasters);
+    [property: Description("Disasters, in order.")] DisasterInfo[] Disasters,
+    [property: Description("Lakes that landslides dammed, in order.")] LakeInfo[] Lakes);
 
 /// <summary>A realm.</summary>
 [Description("A realm.")]
@@ -120,3 +121,11 @@ public sealed record DisasterInfo(
     [property: Description("The cell it began in.")] int Cell,
     [property: Description("What it was: 0 plague, 1 eruption, 2 famine, 3 earthquake, 4 flood, 5 a seat sacked in war, 6 raiders, 7 a volcano's ash dimmed the sun.")] int Blow,
     [property: Description("How many died.")] int Dead);
+
+/// <summary>A lake behind a landslide that dammed a valley.</summary>
+[Description("A lake behind a landslide that dammed a valley.")]
+public sealed record LakeInfo(
+    [property: Description("The cell it lies in.")] int Cell,
+    [property: Description("The year the hill came down.")] int From,
+    [property: Description("The year its dam burst or it had silted up; the last year if it is still there.")] int To,
+    [property: Description("How many drowned down the valley.")] int Dead);

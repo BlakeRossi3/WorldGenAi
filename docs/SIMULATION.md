@@ -111,28 +111,35 @@ An active volcano erupts about every 330 years, a quiet one every 1,250 (*ours*)
 70%. Ash ruins the fields, which take some two centuries to recover. One in 14 dims the sun: 1.5 °C colder for a decade, then 0.6. The years from 536 to 545 were such a decade.
 Old ash is among the best soil there is: within some 35 km of a volcano land is 30% better (*ours*). Volcanic soils cover about 1% of the land and feed about 10% of all people. So people come back, and the next one finds them there.
 
+### Landslides and the lakes behind them
+About 12 times in a thousand years a hill comes down across a valley, somewhere in the high country (*ours*). Two in three of these dams burst within weeks and one in three holds for years; each of those then has some six chances in ten to
+last two to four times as long, and again, up to thousands of years. In reality about a quarter burst within a day and half within ten days, while some last for millennia. A lake that bursts within 800 years drowns up to 6% of those
+in its own cell and fewer in each of the next four down the river. Older ones have silted up and hurt no one.
+The dams are 35 to 80 m high and less than 800 m long, and hold up to about 7 km² of water. The engine looks for the valley near by that gives the most lake for the least rubble, and never one with a village in it.
+
 ## 2. What comes out
-24 worlds, engine 0.55.0, nothing re-rolled. Median, with lowest and highest:
+24 worlds, engine 0.56.0, nothing re-rolled. Median, with lowest and highest:
 
 | | |
 |---|---|
-| First strongholds; kingdoms; high age | year 7,100; 8,000; 8,600 (some worlds never) |
-| Realms that ever were; still there in the end | 826 (321 to 1,461); 24 (7 to 89) |
-| **Realms that reach the high age and last** | **2 (0 to 12), under 1% of all; none in 6 of the 24 worlds** |
-| Conquered; inherited or merged; fell apart | 498; 116; 225 |
-| The largest realm ever, share of the land | 39% (7 to 94%) |
-| Life of a realm | 180 years |
-| Reigns; rulers murdered | 15.3 years; 16% |
-| Wars; with allies | 1,301; 32% |
-| Peoples with a tongue of their own, ever; in the end | 54; 20 |
-| Famines; cities sacked; plagues | 51; 110; 22 |
-| Raids that killed over 150; forts | 32 (0 to 357); 296 (0 to 1,220) |
-| Eruptions | 28 (none to 105) |
-| The largest capital and its country | 51,000 people (7,400 to 102,000) |
-| People in the last year | 9.4 million (1.1 to 26.4) |
-| Trees left | 76% (50 to 96%) |
-| Why regions left | hunger 27%, misrule 25%, a disputed throne 25%, distance 16%, faith 6% |
-| Why wars began | land 51%, a disputed throne 24%, timber 10%, faith 7%, glory 3%, revenge 2%, metal 2%, freedom 1% |
+| First strongholds; kingdoms; high age | year 7,200; 7,900; 8,700 (some worlds never) |
+| Realms that ever were; still there in the end | 857 (313 to 1,519); 42 (5 to 92) |
+| **Realms that reach the high age and last** | **3 (0 to 14), under 1% of all; none in 7 of the 24 worlds** |
+| Conquered; inherited or merged; fell apart | 507; 120; 238 |
+| The largest realm ever, share of the land | 34% (9 to 75%) |
+| Life of a realm | 181 years |
+| Reigns; rulers murdered | 15.2 years; 16% |
+| Wars; with allies | 1,333; 31% |
+| Peoples with a tongue of their own, ever; in the end | 56; 22 |
+| Famines; cities sacked; plagues | 51; 134; 22 |
+| Raids that killed over 150; forts | 57 (0 to 220); 368 (1 to 1,321) |
+| Eruptions | 21 (none to 91) |
+| Valleys dammed; lakes that held for years; still there in the end; most drowned at once | 119; 41 (29 to 60); 2 (0 to 4); 227 (22 to 793) |
+| The largest capital and its country | 51,000 people (8,300 to 102,000) |
+| People in the last year | 9.6 million (1.0 to 20.1) |
+| Trees left | 76% (53 to 96%) |
+| Why regions left | a disputed throne 27%, hunger 26%, misrule 25%, distance 16%, faith 5% |
+| Why wars began | land 51%, a disputed throne 25%, timber 10%, faith 6%, glory 3%, revenge 2%, metal 2%, freedom 1% |
 
 ## 3. The list
 Blake's list had about 14 things. **In** means simulated and shown today, on the whole map. The rest name the phase of PLAN-time they belong to.
@@ -263,7 +270,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 96. Plagues that run through crowded land. **In**
 97. Eruptions that kill near a volcano. **In**, with lava, ash and burnt villages close up
 98. Lava that cools and greens over. **In**
-99. Rivers dammed into lakes. Phase 5
+99. Valleys dammed into lakes, by landslides. **In**; by lava later
 100. Floods that kill, and leave good silt. **In**
 101. Droughts that last a lifetime. **In** through harvests
 102. Colder and warmer centuries. **In**
@@ -294,6 +301,11 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 121. Villages burnt where land is won in war, and rebuilt in a generation. **In**, close up
 122. Places people left: walls without roofs, and woods growing through them. **In**, close up
 123. Great eruptions that dim the sun and spoil harvests everywhere. **In**
+124. Dams of rubble that burst and drown those down the valley. **In**
+125. Old lakes that silt up into meadows. **In** as words; the ground shows no meadow yet
+126. Ruins that tell what they were: a castle, a temple, a palisade. **In**, close up
+127. Stone taken from ruins for new houses. Phase 7
+128. Drowned villages, and people who tell of their bells. Phase 7
 
 ## 4. Sources
 - Rulers: [Eisner, "Killing kings"](https://www.cam.ac.uk/research/news/killing-kings), 1,513 monarchs in 45 European monarchies, AD 600 to 1800; [reigns](https://sites.exeter.ac.uk/exhistoria/wp-content/uploads/sites/123/2025/04/Morris_1-19.pdf).

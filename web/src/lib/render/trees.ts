@@ -152,6 +152,7 @@ uniform vec2 uBounds; // width and height of the map, metres
 uniform sampler2D uBefore; // uPast 40 years ago
 uniform float uGrown; // 0 to 1 as a new tile's trees spring up
 uniform vec3 uWorks[4]; // great works: metres from the point looked at, and how far around them is clear
+uniform vec4 uLakes[2], uDams[2]; // see space.ts
 ${placeLibrary}
 ${treeLibrary}
 ${depthLibrary}
@@ -174,6 +175,10 @@ float standing() {
 float grownHere() {
 	float grown = uGrown * treesHere(vMpp);
 	for (int k = 0; k < 4; k++) if (length(uCorner + aTree.xy - uWorks[k].xy) < uWorks[k].z) return 0.0;
+	for (int k = 0; k < 2; k++) {
+		vec2 at = uCorner + aTree.xy;
+		if (aGround.x < uLakes[k].w && length(at - uLakes[k].xy) < uLakes[k].z && dot(at - uDams[k].xy, uDams[k].zw) > 0.0) return 0.0; // drowned
+	}
 	vec2 fire = uCorner + aTree.xy - uFire.xy;
 	if (grown == 0.0 || !nearFire(fire) || fract(aLook.y * 7.7) > uFlame.y) return grown;
 	vec4 lava = lavaAt(fire);

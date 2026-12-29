@@ -27,7 +27,8 @@ public static class HistoryExporter
             [.. history.Discoveries.Select(d => new DiscoveryInfo((int)d.What, d.Year, d.Cell, d.Realm))],
             [.. history.Monuments.Select(m => new MonumentInfo((int)m.What, m.Year, m.Cell, m.Realm, m.Ruler))],
             [.. history.Mines.Select(m => new MineInfo(m.Cell, (int)m.Metal, m.Opened, m.Closed, m.Tonnes))],
-            [.. history.Disasters.Select(d => new DisasterInfo(d.Year, d.Cell, (int)d.Blow, d.Dead))]);
+            [.. history.Disasters.Select(d => new DisasterInfo(d.Year, d.Cell, (int)d.Blow, d.Dead))],
+            [.. history.Lakes.Select(l => new LakeInfo(l.Cell, l.From, l.To, l.Dead))]);
         byte[] json = JsonSerializer.SerializeToUtf8Bytes(document, ContractJsonContext.Default.HistoryDocument);
 
         using var file = new MemoryStream();

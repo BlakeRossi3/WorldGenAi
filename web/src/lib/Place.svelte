@@ -37,8 +37,8 @@
 		close: () => void;
 		/** Shows what happened to a realm. */
 		chronicle: (realm: number) => void;
-		/** Goes to a great work, by its place in the history's list. */
-		visit: (work: number) => void;
+		/** Goes to a spot, as loadSpot takes it. */
+		visit: (spot: string) => void;
 	} = $props();
 
 	const { doc } = $derived(history);
@@ -70,6 +70,11 @@
 		doc.monuments
 			.map((m, number) => ({ ...m, number }))
 			.filter((m) => m.cell === cell && m.year <= year)
+	);
+	const lake = $derived(
+		doc.lakes.findLastIndex(
+			(l) => l.cell === cell && l.from <= year && (year < l.to || l.to === doc.years)
+		)
 	);
 	const battles = $derived(
 		doc.wars.filter(({ battle }) => battle[1] === cell && battle[2] > 100 && battle[0] <= year)
@@ -185,10 +190,21 @@
 			<dt>Mine</dt>
 			<dd>{METALS[mine.metal]}, since {mine.opened}</dd>
 		{/each}
+		{#if lake >= 0}
+			<dt>Lake</dt>
+			<dd>
+				<button type="button" class="there" onclick={() => visit(`lakes/${lake}`)}>
+					behind a landslide
+				</button>
+				of {doc.lakes[lake].from}
+			</dd>
+		{/if}
 		{#each works as { what, year: built, realm, ruler, number } (number)}
 			<dt>Work</dt>
 			<dd>
-				<button type="button" class="there" onclick={() => visit(number)}>{WORKS[what]}</button>, by
+				<button type="button" class="there" onclick={() => visit(`works/${number}`)}>
+					{WORKS[what]}
+				</button>, by
 				{doc.realms[realm].rulers[ruler].name} in {built}
 			</dd>
 		{/each}

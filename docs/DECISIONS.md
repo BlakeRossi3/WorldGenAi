@@ -553,3 +553,8 @@ belong. Of each war only the deadliest battle is kept: one more record a war, an
 The history says which cell a work stands in, not where in it. The engine tries 24 spots there (forts: the highest that isn't steep; the rest: level ground) and checks them close up, some 0.15 s a work. World 42 has 637 such works,
 over a minute for all, so the map asks for one at a time, nearest first, once the view is closer than 120 m a pixel. They are drawn as buildings but not put in the tiles: a tile is the same in every year. Turned down: spots in
 the history file, which would need the close-up ground before the first map shows.
+
+## D-076: Landslides dam side valleys, not the great rivers (2026-12-29)
+Our rivers run through flat valley floors 2 to 4 km wide, which no landslide could close, so lakes form in the hollows between spurs. The history decides when and in which cell; the engine finds the valley when someone looks (0.2 to 0.9 s),
+from one 30 m tile. The lake is a level sheet the ground cuts off at the shore, told as rows of squares, so no tile changes. Turned down: wider dams of lava, until lava flows reach the valleys; and edited tiles, which would
+have to load again at every step of the slider.
