@@ -1,6 +1,7 @@
 import type { WorldDocument } from '#lib/data/contract.ts';
 import type { History, Moment } from '#lib/data/history.ts';
 import type { Town } from '#lib/data/world.ts';
+import type { Armies } from './army.ts';
 import type { Camera } from './camera.ts';
 import { atlas, REALMS } from './palette.ts';
 import { FORT, MANNED } from './works.ts';
@@ -36,8 +37,8 @@ const TOWNS = [
 
 /** Realms are named from this many cells up, and only the greatest. */
 const [REALM_CELLS, REALM_NAMES] = [40, 8];
-/** How far behind the border a march begins at most, map units; how many wars are drawn, and years a burnt city glows. */
-const [MARCH, MARCHES, EMBERS] = [70, 8, 8];
+/** Years a burnt city glows. */
+const EMBERS = 8;
 /** Years a battlefield keeps its name, and the dead a battle takes to be remembered. */
 const [TOLD, GREAT] = [250, 1000];
 /** People at `VILLAGERS` ages or beyond live in houses, not round campfires. */
@@ -178,33 +179,6 @@ class Name {
 	}
 }
 
-/** A campaign as atlases draw it: from the attacker's land over the border at the defender's, map units. */
-export interface March {
-	from: [number, number];
-	to: [number, number];
-	colour: number;
-}
-
-/** The march of a war between lands (flat [x, y, ...]): out of the middle of `ours`, over the nearest of `theirs`, and further towards their middle as the war goes on (`done` 0 to 1). */
-export function march(ours: number[], theirs: number[], done: number, colour: number): March {
-	const middle = (at: number[]) => {
-		const { cx, cy } = fitArc(at);
-		return [cx, cy] as const;
-	};
-	const [a, b] = [middle(ours), middle(theirs)];
-	let front: [number, number] = [theirs[0], theirs[1]];
-	const away = ([x, y]: readonly [number, number]) => Math.hypot(x - a[0], y - a[1]);
-	for (let i = 2; i < theirs.length; i += 2)
-		if (away([theirs[i], theirs[i + 1]]) < away(front)) front = [theirs[i], theirs[i + 1]];
-	const back = Math.min(1, MARCH / away(front));
-	const on = 0.2 + 0.5 * done;
-	return {
-		from: [front[0] + (a[0] - front[0]) * back, front[1] + (a[1] - front[1]) * back],
-		to: [front[0] + (b[0] - front[0]) * on, front[1] + (b[1] - front[1]) * on],
-		colour
-	};
-}
-
 function lampPicture(): HTMLCanvasElement {
 	const canvas = document.createElement('canvas');
 	canvas.width = canvas.height = 64;
@@ -254,7 +228,6 @@ export class MapLabels {
 	/** At the moment told: names of realms, and who lives where no realm rules, with the height of the ground there. */
 	private realms: { name: Name; arc: Arc }[] = [];
 	private camps: { x: number; y: number; up: number; people: number; fires: boolean }[] = [];
-	private marches: March[] = [];
 	private burning: { x: number; y: number; up: number }[] = [];
 	private fields: { x: number; y: number; up: number; year: number }[] = [];
 	private markets: { x: number; y: number; up: number }[] = [];
@@ -267,13 +240,14 @@ export class MapLabels {
 	private readonly lamp = lampPicture();
 	private night = 0;
 
-	/** `summits` and `towns` as loadSummits and loadTowns give them; `cells`: which cell each map unit lies in; `sites`: where great works stand (Works). */
+	/** `summits` and `towns` as loadSummits and loadTowns give them; `cells`: which cell each map unit lies in; `sites`: where great works stand (Works); `armies`: those on the march. */
 	constructor(
 		private readonly world: WorldDocument,
 		summits: Promise<number[][]>,
 		towns: Promise<Town[]>,
 		private readonly cells: Uint16Array,
-		private readonly sites: Map<number, number[]>
+		private readonly sites: Map<number, number[]>,
+		private readonly armies: Armies
 	) {
 		const { mesh } = world;
 		this.metresPerUnit = world.map.kilometresPerUnit * 1000;
@@ -350,15 +324,6 @@ export class MapLabels {
 					fires: now.craft[c] < VILLAGERS
 				});
 		});
-		this.marches = history
-			.wars(now.year)
-			.sort((a, b) => b.dead - a.dead)
-			.flatMap(({ attacker, defender, from, to }) => {
-				const [ours, theirs] = [lands.get(attacker), lands.get(defender)];
-				const done = (now.year - from) / Math.max(1, to - from);
-				return ours && theirs ? [march(ours, theirs, done, REALMS[history.hues[attacker]])] : [];
-			})
-			.slice(0, MARCHES);
 		this.burning = doc.disasters
 			.filter(
 				({ blow, year }) =>
@@ -421,7 +386,8 @@ export class MapLabels {
 			bearing * 1000,
 			ground / mpp,
 			night * 40,
-			this.sites.size
+			this.sites.size,
+			this.armies.known
 		];
 		const key = view.map(Math.round).join();
 		if (key === this.drawn) return;
@@ -486,7 +452,7 @@ export class MapLabels {
 
 		// Wars, cities they have just burnt, and eruptions.
 		if (mpp > 250) {
-			for (const { from, to, colour } of this.marches) {
+			for (const { from, to, colour } of this.armies.marches) {
 				const [a, b] = [project(...from), project(...to)];
 				if (a && b && Math.max(a[2], b[2]) < 5) this.arrow(a, b, colour);
 			}
@@ -590,6 +556,15 @@ export class MapLabels {
 			}
 		}
 
+		// Armies: a banner, until they can be seen themselves.
+		if (mpp > 1.2 && mpp < 250)
+			for (const { road, colour } of this.armies.marches) {
+				if (!road?.length) continue;
+				const half = 2 * Math.floor(road.length / 4);
+				const at = project(road[half], road[half + 1]);
+				if (at && at[2] < 5) this.banner(at[0], at[1], colour);
+			}
+
 		// Market towns: a coin.
 		if (mpp > 40 && mpp < 900)
 			for (const { x, y, up } of this.markets) {
@@ -678,6 +653,32 @@ export class MapLabels {
 			[pen.lineWidth, pen.strokeStyle] = [wide, colour];
 			pen.stroke();
 		}
+	}
+
+	/** A banner on its pole: an army. */
+	private banner(x: number, y: number, colour: number): void {
+		const { pen } = this;
+		const { ink, halo } = this.lettering(land);
+		pen.beginPath();
+		pen.moveTo(x, y);
+		pen.lineTo(x, y - 26);
+		[pen.lineWidth, pen.strokeStyle] = [4, css(halo, 0.85)];
+		pen.stroke();
+		[pen.lineWidth, pen.strokeStyle] = [1.5, css(ink, 0.9)];
+		pen.stroke();
+		pen.beginPath();
+		for (const [dx, dy] of [
+			[0.5, -26],
+			[20, -26],
+			[15, -20],
+			[20, -14],
+			[0.5, -14]
+		])
+			pen.lineTo(x + dx, y + dy);
+		pen.closePath();
+		[pen.lineWidth, pen.strokeStyle, pen.fillStyle] = [2, css(halo, 0.85), css(colour, 1)];
+		pen.stroke();
+		pen.fill();
 	}
 
 	/** A small tower with battlements: a fort. */

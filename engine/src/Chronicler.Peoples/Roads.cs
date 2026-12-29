@@ -23,6 +23,24 @@ public sealed partial class Settlements
     /// <summary>The roads between the towns: from a gate or a fork to the next.</summary>
     public IReadOnlyList<Road> Roads => _roads.Value;
 
+    /// <summary>The road between towns nearest to <paramref name="at"/>, for as far as <paramref name="length"/> along it, map units; empty if none is within 25.</summary>
+    public IReadOnlyList<Vec2> RoadNear(Vec2 at, double length)
+    {
+        ((Vec2[] line, int k), double off) = Roads.SelectMany(road => road.Points.Select((point, k) => ((road.Points, k), point.DistanceSquaredTo(at)))).MinBy(spot => spot.Item2);
+        if (line is null || off > 25 * 25)
+        {
+            return [];
+        }
+        // On from there both ways, by turns.
+        (int from, int to) = (k, k);
+        for (double far = 0; far < length && (from > 0 || to < line.Length - 1);)
+        {
+            bool back = from > 0 && (to == line.Length - 1 || k - from <= to - k);
+            far += Math.Sqrt(back ? line[from].DistanceSquaredTo(line[--from]) : line[to].DistanceSquaredTo(line[++to]));
+        }
+        return line[from..(to + 1)];
+    }
+
     // Each town is joined to those around it with no third between, the nearest first, so that later roads fall in with older ones.
     private List<Road> BuildRoads()
     {

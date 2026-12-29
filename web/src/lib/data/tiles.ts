@@ -13,7 +13,7 @@ export interface Building {
 	width: number;
 	depth: number;
 	height: number;
-	/** 0 cottage, 1 house, 2 church, 3 steeple, 4 wall, 5 tower, 6 keep, 7 bridge, 8 fence, 9 stall, 10 haystack, 11 garden, 12 spoil heap, 13 mine shaft. */
+	/** 0 cottage, 1 house, 2 church, 3 steeple, 4 wall, 5 tower, 6 keep, 7 bridge, 8 fence, 9 stall, 10 haystack, 11 garden, 12 spoil heap, 13 mine shaft, 15 windmill, 16 its sails, 17 mill wheel, 18 a block of cut stone, 19 a quarry (its height is how deep it is). */
 	kind: number;
 	/** 0 to 255, its own. */
 	look: number;

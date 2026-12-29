@@ -14,6 +14,7 @@ import {
 import type { WorldDocument } from '#lib/data/contract.ts';
 import type { History, Moment } from '#lib/data/history.ts';
 import { loadLava, loadSummits, loadTowns } from '#lib/data/world.ts';
+import { Armies } from './army.ts';
 import { Camera } from './camera.ts';
 import { cellEdges } from './cells.ts';
 import { Controls } from './controls.ts';
@@ -67,6 +68,7 @@ export class MapRenderer {
 	private labels?: MapLabels;
 	private volcanoes?: Volcanoes;
 	private works?: Works;
+	private armies?: Armies;
 	private lakes?: Lakes;
 	private trade?: Trade;
 	private uniforms?: Shared;
@@ -114,6 +116,9 @@ export class MapRenderer {
 			uLakes: { value: new Array<number>(8).fill(0) },
 			uDams: { value: new Array<number>(8).fill(0) },
 			uWorks: { value: new Array<number>(12).fill(0) },
+			uPit: { value: [0, 0, 1, 0] },
+			uPitSize: { value: [0, 0, 0] },
+			uPitStone: { value: [0, 0] },
 			uSeason: { value: SEASONS.summer },
 			uRealms: { value: null },
 			uHistory: uniform(0),
@@ -149,6 +154,7 @@ export class MapRenderer {
 			shared
 		));
 		const works = (this.works = new Works(world, shared, (x, y) => tiles.heightAt(x, y)));
+		const armies = (this.armies = new Armies(world, shared, (x, y) => tiles.heightAt(x, y)));
 		const lakes = (this.lakes = new Lakes(world, shared));
 		const trade = (this.trade = new Trade(world, shared, dpr));
 		const snowfall = new Snowfall(shared);
@@ -157,6 +163,7 @@ export class MapRenderer {
 		scene.add(
 			tiles.group,
 			works.group,
+			armies.group,
 			lakes.group,
 			trade.group,
 			volcanoes.group,
@@ -170,7 +177,8 @@ export class MapRenderer {
 			summits,
 			loadTowns(world.seed),
 			realms.cells,
-			works.sites
+			works.sites,
+			armies
 		));
 		host.append(renderer.domElement, labels.canvas);
 		const meter = new URLSearchParams(location.search).has('fps') ? fpsMeter(host) : null;
@@ -193,6 +201,7 @@ export class MapRenderer {
 			whole.dispose();
 			volcanoes.destroy();
 			works.destroy();
+			armies.destroy();
 			lakes.destroy();
 			trade.destroy();
 			glow.destroy();
@@ -272,6 +281,7 @@ export class MapRenderer {
 			settled = tiles.update(camera);
 			volcanoes.update(camera);
 			works.update(camera);
+			armies.update(camera);
 			lakes.update(camera);
 			trade.update(camera, dt);
 			snowfall.update(
@@ -319,6 +329,7 @@ export class MapRenderer {
 
 	/** Shows whose land it was, who lived there and what woods stood, at one moment of `history`. */
 	tell(history: History, now: Moment): void {
+		this.armies?.tell(history, now);
 		this.labels?.tell(history, now);
 		this.volcanoes?.tell(history, now.year);
 		this.works?.tell(history, now);

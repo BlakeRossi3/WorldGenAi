@@ -564,3 +564,14 @@ Every 50 years each of ten goods spreads out from all its sources at once, over 
 routes, markets and ports; no rule says where. Costs follow Roman prices between sea, river and wagon. A market's income is smoothed over some 150 years, or towns would open and close with every war. It takes 2.4 s
 of the 6.7 s a history needs (worlds 3 and 42). Turned down: merchants or caravans of their own, too many to follow for 10,000 years; and a price for each good in each place, which would need many rounds to settle.
 The price: a good is always bought from the source that is cheapest to reach, so a second source just behind it sells nothing.
+
+## D-078: A quarry is dug by the ground's own shader (2026-12-29)
+Most land around towns is flat, so a quarry has to be a hole, and tiles can't change with the year. The engine only says where it is and how large. The shader then follows the look down through four steps of rock, so walls, floors and
+shadows come out right though the ground it is drawn on stays flat, and the pit grows with its town for free. Turned down: heights carved into the tile (3.8 m between corners, too coarse for steps, and there in every year), and a
+mesh with a hole cut around it. The price: only the nearest quarry is drawn, and someone whose path crosses it walks on air.
+Mills are buildings like others, with a stream of random numbers of their own, so no house moved. Sails and wheels are drawn flat and turned by the shader.
+
+## D-079: One army at a time, moved by the browser (2026-12-29)
+People walk to and fro inside a tile (D-071). An army crosses many, so its men are one mesh, placed anew each frame along a road the engine gives on request (`/roads/{x}/{y}`). Only the army nearest to the middle of the view
+exists; the others are a banner on the map. It walks 3 to 4 km of road and then begins again. Turned down: armies in the history file, which knows years, not days; and a march over open country, where they would wade rivers.
+The price: a war with no road within 30 km shows no army, and no one ever arrives or fights.

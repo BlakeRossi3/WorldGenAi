@@ -161,6 +161,43 @@ public class SettlementTests
     }
 
     [Fact]
+    public void Mills_stand_by_water_or_in_the_wind_and_quarries_where_a_town_builds_of_stone()
+    {
+        int turning = 0, dug = 0;
+        foreach (Settlement town in People.Towns.Take(24))
+        {
+            IReadOnlyList<Building> all = People.PlanOf(town).Buildings;
+            foreach (Building works in all.Where(b => b.Kind is BuildingKind.Windmill or BuildingKind.Wheel or BuildingKind.Pit))
+            {
+                Site site = Detail.SiteAt(works.At.X, works.At.Y, close: true);
+                Assert.True(site.Dry, $"{town}: {works}");
+                if (works.Kind == BuildingKind.Wheel)
+                {
+                    Assert.True(site.Bank < 15, $"{town}: a wheel {site.Bank} m from the river");
+                    continue;
+                }
+                double houses = all.Where(b => b.Kind == BuildingKind.House).Min(b => Math.Sqrt(b.At.DistanceSquaredTo(works.At))) * Unit;
+                Assert.True(houses > 20, $"{town}: {works.Kind} {houses} m from a house");
+                (turning, dug) = works.Kind == BuildingKind.Pit ? (turning, dug + 1) : (turning + 1, dug);
+                Assert.True(works.Kind == BuildingKind.Windmill || works.Walls == Walls.Stone, $"{town} has a quarry but builds of {works.Walls}");
+            }
+            Assert.Equal(all.Count(b => b.Kind == BuildingKind.Windmill), all.Count(b => b.Kind == BuildingKind.Sails));
+        }
+        Assert.True(turning > 5 && dug > 5, $"{turning} windmills, {dug} quarries");
+    }
+
+    [Fact]
+    public void An_army_finds_the_road_nearest_to_where_it_goes()
+    {
+        Vec2 on = People.Roads[3].Points[People.Roads[3].Points.Length / 2];
+        IReadOnlyList<Vec2> way = People.RoadNear(on, 3);
+        Assert.Contains(on, way);
+        double long_ = way.Zip(way.Skip(1), (a, b) => Math.Sqrt(a.DistanceSquaredTo(b))).Sum();
+        Assert.InRange(long_, 1, 4.5);
+        Assert.Empty(People.RoadNear(new Vec2(-500, -500), 3));
+    }
+
+    [Fact]
     public void Neighbouring_tiles_agree_on_fields_and_roads()
     {
         Vec2 at = People.Towns[0].At;

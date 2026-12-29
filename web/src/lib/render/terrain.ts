@@ -17,7 +17,7 @@ import { mistLibrary } from './mist.ts';
 import type { Prepared } from './prepare.ts';
 import { cellLibrary } from './cellular.ts';
 import { pastLibrary } from './past.ts';
-import { rockLibrary } from './rock.ts';
+import { quarryLibrary, rockLibrary, stoneLibrary } from './rock.ts';
 import { seaFragment } from './sea.ts';
 import { airLibrary, heightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
 import { library } from './water.ts';
@@ -88,6 +88,8 @@ ${mistLibrary}
 ${pastLibrary}
 ${treeLibrary}
 ${rockLibrary}
+${stoneLibrary}
+${quarryLibrary}
 
 // The ground's grain from about a metre a pixel inwards (RENDER-015): its colour, and how it tilts the
 // surface. k: stones, turf, snow.
@@ -184,7 +186,7 @@ void main() {
 		bare = max(matter.r, 0.8 * matter.g * (1.0 - smoothstep(0.05, 0.15, c.r - c.b))) * (1.0 - smoothstep(0.7, 1.6, mpp));
 		damp = matter.g * smoothstep(0.9, 0.3, vHigh); // sand the waves have just left
 	}
-	vec2 fire = uPatch.xy + (vUV - uRect.xy) * 256.0 * uPatch.w - uFire.xy;
+	vec2 p = uPatch.xy + (vUV - uRect.xy) * 256.0 * uPatch.w, fire = p - uFire.xy;
 	bool hidden = nearFire(fire) && uFlame.y > 0.9 && dot(fire, fire) < 20000.0; // under the lake of lava
 	if (hidden) bare = snow = damp = 0.0;
 	else c = rock(c, paint.a, bare, w, tilt);
@@ -204,6 +206,11 @@ void main() {
 			shine = gloss * (sun * glint(n, eye, rough, 0.04) + skyGlint(n, eye, rough, 0.04));
 		}
 		c = sqrt(c * c * min(change, 2.5) + shine); // lit(), near enough, for a tenth of the work
+	}
+	if (uPitSize.z > 0.0 && mpp < 8.0 && length(p - uPit.xy) < uPitSize.x + uPitSize.y + 20.0) {
+		vec4 past = texture(uPast, (uTile.xy + vUV * uTile.z) / uWorld);
+		float grown = past.a * smoothstep(2.7, 3.4, 5.0 * past.g);
+		if (grown > 0.02) c = quarry(c, p, vRise, grown);
 	}
 	if (nearFire(fire)) c = burnt(c, fire, vRise);
 	if (uNight > 0.0) {

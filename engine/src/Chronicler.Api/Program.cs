@@ -155,6 +155,17 @@ app.MapGet("/api/worlds/{seed}/works/{number:int}", (string seed, int number, Ht
             : Array.Empty<double>());
 });
 
+// A stretch of the road between towns nearest to a point of the map, for an army to march along: x, y of its points (map units). Empty if none is near by.
+app.MapGet("/api/worlds/{seed}/roads/{x:int}/{y:int}", (string seed, int x, int y, HttpContext http) =>
+{
+    if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed))
+    {
+        return BadSeed();
+    }
+    Cacheable(http, $"{worldSeed}-road-{x}-{y}");
+    return Results.Ok(Recall(worldSeed).People.Value.RoadNear(new Vec2(x, y), 3).SelectMany(at => new[] { at.X, at.Y }));
+});
+
 // Where one of the lakes that landslides dammed lies, by its place in the history's list: x, y of the dam's middle (map units), the water's height and that
 // of the valley's floor under the dam (metres), both ends of the dam (x, y), the width of the squares its water is told in (map units), then row,
 // first and last square of every stretch of water. Empty if no valley there would hold one.

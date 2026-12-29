@@ -36,6 +36,16 @@ public enum BuildingKind : byte
     Heap,
     /// <summary>A windlass over the shaft of a mine, under a small roof.</summary>
     Shaft,
+    /// <summary>A windmill, without its sails.</summary>
+    Windmill = 15,
+    /// <summary>The sails of a windmill, their height that of the axle.</summary>
+    Sails,
+    /// <summary>The wheel of a water mill, its height that of the axle.</summary>
+    Wheel,
+    /// <summary>A block of cut stone.</summary>
+    Rock,
+    /// <summary>A quarry, its height that of the pit's floor below the ground.</summary>
+    Pit,
 }
 
 /// <summary>A building.</summary>
@@ -83,7 +93,7 @@ public sealed partial class Settlements
     }
 
     // A settlement as it is built, in metres east and south of its middle.
-    private sealed class Plot(TerrainDetail detail, Settlement place, Materials materials)
+    private sealed partial class Plot(TerrainDetail detail, Settlement place, Materials materials)
     {
         private const int Square = 32; // metres
         private readonly Pcg32 _rng = new(place.Key, 3);
@@ -154,6 +164,7 @@ public sealed partial class Settlements
                     Fenced(At(front, 1, 12, farm), front, 42, 36);
                 }
             }
+            Mills(0.35 * place.Fields, 0.8 * place.Fields, 1);
         }
 
         public void Mine()
@@ -333,6 +344,11 @@ public sealed partial class Settlements
             if (walled)
             {
                 Ring(gates, great ? 9 : 7);
+            }
+            Mills(500, 900, great ? 5 : 2);
+            if (materials.Great == Walls.Stone)
+            {
+                Quarry();
             }
         }
 
@@ -586,12 +602,7 @@ public sealed partial class Settlements
         // same make as this one.
         private bool Build(Vec2 at, Vec2 way, double wide, double deep, double high, BuildingKind kind, bool crowded = false, Building? like = null)
         {
-            double half = Math.Min(wide, deep) / 2;
-            if (!crowded && (_avenues.Exists(street => Away(at, street.A, street.B) < street.Half + half) || Around(at).Any(other => Overlap(at, way, wide, deep, other))))
-            {
-                return false;
-            }
-            if (!Buildable(at, half, out Vec2 map))
+            if ((!crowded && !Free(at, way, wide, deep)) || !Buildable(at, Math.Min(wide, deep) / 2, out Vec2 map))
             {
                 return false;
             }
@@ -606,6 +617,10 @@ public sealed partial class Settlements
             Buildings.Add(new Building(map, way, wide, deep, high, kind, like?.Look ?? (byte)_rng.NextInt(256), walls, roof));
             return true;
         }
+
+        // Whether no street and no other building is there.
+        private bool Free(Vec2 at, Vec2 way, double wide, double deep) =>
+            !_avenues.Exists(street => Away(at, street.A, street.B) < street.Half + (Math.Min(wide, deep) / 2)) && !Around(at).Any(other => Overlap(at, way, wide, deep, other));
 
         private IEnumerable<(Vec2 At, Vec2 Way, double Width, double Depth)> Around(Vec2 at)
         {

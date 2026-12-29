@@ -23,7 +23,7 @@ import { stoneLibrary } from './rock.ts';
  */
 
 /** Floats a building in raise's output. */
-const STRIDE = 22;
+export const STRIDE = 22;
 
 /** Whether a building is a fence or a garden: these come last in raise's output, as they are too slight to see from afar. */
 const inYard = (kind: number) => kind === 8 || kind === 11;
@@ -68,11 +68,11 @@ export function raise(
 					...[1 - shadow[p] / 255, sky[p] / 255],
 					...[t, swing(line, 16 * rain[p]), walls, roof, region],
 					Math.min(Math.max(4 * (0.95 - (16 * rain[p]) / dryLimit(t)), 0), 1),
-					// Bridges come with the roads, walls once there is a town to guard; the rest from the middle outwards, not quite in order.
+					// Bridges come with the roads, walls, mills and quarries once there is a town of some size; the rest from the middle outwards, not quite in order.
 					kind === 7 ? 255 : rank[p],
 					kind === 7
 						? 0.5
-						: kind > 3 && kind < 7
+						: (kind > 3 && kind < 7) || kind > 14
 							? 0.7
 							: clamp(0.02 + 0.9 * builtFrom(use[p] / 255, rank[p]) + 0.1 * (look / 255 - 0.5))
 				],
@@ -145,7 +145,7 @@ float raised(vec4 past) {
 		made.x = walls == 4 ? 4.0 : 1.0; // a palisade
 		return craft < 2.6 ? 0.0 : stands;
 	}
-	return craft < (kind == 3 || kind == 5 || kind == 6 ? 3.9 : kind == 9 || kind == 7 ? 2.8 : 0.9) ? 0.0 : stands;
+	return kind == 19 || craft < (kind == 15 || kind == 16 ? 4.45 : kind == 3 || kind == 5 || kind == 6 ? 3.9 : kind == 17 ? 3.5 : kind == 9 || kind == 7 || kind == 18 ? 2.8 : 0.9) ? 0.0 : stands;
 }
 // The same for this year, or what is left of one that stood here (TIME-030).
 float raised() {
@@ -170,6 +170,8 @@ vec2 roof(int kind) {
 	int covered = int(made.y + 0.5);
 	if (ruin > 0) return vec2(0.0, 1.0);
 	if (kind == 9 || kind == 10) return kind == 9 ? vec2(0.3 * size.y, 1.0) : vec2(0.75 * size.y, 0.0);
+	if (kind == 15) return made.x < 1.5 ? vec2(0.55 * size.y, 1.0) : vec2(0.4 * size.y, 0.0);
+	if (kind > 15 && kind < 19) return vec2(0.0, 1.0);
 	if (kind > 11) return vec2(kind == 21 ? 3.0 : (kind == 12 ? 0.4 : kind == 13 ? 0.5 : 0.62) * size.y, 0.0);
 	if (covered == 5 || kind == 4 || kind > 5) return vec2(0.0, 1.0);
 	if (kind == 3 || kind == 5) return vec2((kind == 3 ? 2.4 : 0.8) * size.y, 0.0);
@@ -180,6 +182,7 @@ vec2 roof(int kind) {
 
 const vertex = /* glsl */ `${vertexHead}
 ${seasonLibrary}
+uniform float uTime;
 flat out float vSnow;
 flat out vec4 vMade;
 out vec2 vFace;        // metres along the face, and up from the ground; on a flat roof along and across it
@@ -216,13 +219,35 @@ void main() {
 		at = n * t * half_.x + vec3(0.0, 0.0, aPosition.z < 0.5 ? -3.5 : size.z * (1.0 - t * t) - 0.2);
 		n = normalize(vec3(n.xy * 2.0 * t * size.z, half_.x));
 	}
+	bool post = kind == 15 && made.x < 1.5, turns = kind == 16 || kind == 17;
+	if (kind == 15 && !chimney) {
+		// Of stone it narrows towards its cap; of boards it stands on a post, on which it turns to the wind.
+		if (!post) at.xy *= aPosition.z < 0.5 ? 1.15 : 0.8;
+		else if (aPosition.z < 0.5) at.z = 0.32 * size.z;
+	} else if (post) at = vec3(aPosition.xy * (aPosition.z > 3.5 ? 0.35 : 1.3), aPosition.z > 3.5 ? 0.33 * size.z : -2.0);
+	vec2 blade = vec2(0.0);
+	bool paddle = false;
+	if (turns) {
+		// All of it turns about an axle: four sails on one sheet, or the two sides of a wheel and eight paddles between them.
+		float radius = half_.x, about = uTime * (kind == 16 ? 0.8 : 0.6) + 6.3 * fract(aGround.x * 7.1), high = aPosition.z > 1.0 ? 2.0 * aPosition.z - 3.0 : 2.0 * aPosition.z - 1.0;
+		bool face = aNormal.y != 0.0 && vRoof < 0.5;
+		paddle = !face;
+		if (paddle) about += 0.7854 * (aNormal.x > 0.0 ? 0.0 : aNormal.x < 0.0 ? 2.0 : aNormal.y > 0.0 ? 1.0 : 3.0);
+		blade = face ? vec2(aPosition.x, high) * radius : vec2((aNormal.x != 0.0 ? aPosition.y : aPosition.x) * half_.y, high * radius);
+		vec2 flat_ = face ? blade : vec2(blade.y, 0.0), spin = vec2(cos(about), sin(about));
+		at = vec3(flat_.x * spin.x - flat_.y * spin.y, (face ? aNormal.y * half_.y : blade.x) - (kind == 16 ? 3.6 : 4.2), size.z + flat_.x * spin.y + flat_.y * spin.x);
+		n = face ? n : vec3(-spin.y, 0.0, spin.x);
+		if (chimney || kind == 16 && (paddle || aNormal.y < 0.0)) at = vec3(0.0);
+		vRoof = 0.0;
+	}
 	vSize = vec4(aNormal.x != 0.0 ? size.y : size.x, size.z, size.w, aGround.x);
 	vFace = kind == 14 ? at.xy : vec2(aNormal.x != 0.0 ? at.y : at.x, at.z);
 	if (vRoof > 0.5) {
 		if (top.x == 0.0) { vSize.xy = size.xy; vFace = at.xy; }
 		else vSize.x = size.z + top.x; // height of the ridge
 	}
-	if (chimney) vSize.z = 20.0;
+	if (turns) (vFace = blade, vSize.x = paddle ? 0.0 : half_.x);
+	if (chimney) vSize.z = post ? 13.0 : 20.0;
 	vMade = made;
 	vNormal = vec3(n.x * along + n.y * across, n.z);
 	vLight = aLight.xy;
@@ -301,6 +326,22 @@ void main() {
 		// Turf over earth.
 		float tuft = hash(floor(vFace.x / 0.4) + 7.0 * floor(vFace.y / 0.4));
 		c = mix(vec3(0.35, 0.39, 0.19), vec3(0.62, 0.56, 0.36), vMade.w) * (0.8 + 0.4 * mix(0.5, tuft, smoothstep(0.5, 0.15, pixel)));
+	} else if (kind == 16) {
+		// Four arms, each with a cloth on laths to one side.
+		vec2 p = abs(vFace.x) > abs(vFace.y) ? vec2(abs(vFace.x), sign(vFace.x) * vFace.y) : vec2(abs(vFace.y), -sign(vFace.y) * vFace.x);
+		bool cloth = p.x > 0.24 * vSize.x && p.y > 0.0 && p.y < 0.2 * vSize.x;
+		if (!cloth && (abs(p.y) > max(0.13, 0.6 * pixel) || p.x > vSize.x)) discard;
+		c = cloth ? mix(vec3(0.86, 0.81, 0.7), vec3(0.72, 0.6, 0.46), step(0.7, own)) * (1.0 - 0.45 * max(lines(p.x, 0.75, 0.09, pixel), lines(p.y, 0.5, 0.08, pixel))) : vec3(0.3, 0.23, 0.16);
+	} else if (kind == 17) {
+		// Rim, spokes and axle; or a paddle, wet at its end.
+		float r = length(vFace);
+		if (vSize.x > 0.0) {
+			vec2 p = abs(vFace), q = abs(vec2(vFace.x + vFace.y, vFace.x - vFace.y)) * 0.707;
+			if (r > vSize.x || r < 0.78 * vSize.x && min(min(p.x, p.y), min(q.x, q.y)) > 0.09 && r > 0.28) discard;
+		} else if (abs(vFace.y) < 1.4 && abs(vFace.y) > 0.16) discard;
+		c = mix(vec3(0.34, 0.26, 0.18), vec3(0.2, 0.19, 0.13), smoothstep(1.2, 2.2, r));
+	} else if (kind == 18) {
+		c = 1.12 * stone * (0.88 + 0.24 * own);
 	} else if (kind == 13 && vRoof < 0.5) {
 		// Posts around a dark hole.
 		if (vFace.y > 0.9 && abs(vFace.x) < 0.5 * vSize.x - 0.3) discard;
@@ -344,7 +385,7 @@ void main() {
 			c = mix(c, vec3(0.27, 0.2, 0.14), (kind == 1 ? 0.85 : 0.4) * max(lines(at.x, bay, 0.18, pixel), lines(up, storey, 0.22, pixel)) * step(0.3, hash(look + 0.1)));
 		} else if (walls == 1) {
 			// Logs lie one on the other; those of a palisade stand.
-			float along = kind == 4 ? at.x : up;
+			float along = kind == 4 || kind == 15 ? at.x : up;
 			c = mix(vec3(0.46, 0.33, 0.21), vec3(0.5, 0.45, 0.38), own) * (1.0 - 0.45 * lines(along + 0.14, 0.28, 0.07, pixel));
 			c *= 0.93 + 0.14 * hash(floor(along / 0.28) + look) * smoothstep(0.35, 0.15, pixel);
 		} else if (walls == 2) c = stone * mix(vec3(0.9), vec3(1.16, 1.12, 1.04), hash(look + 0.7)) * (home ? courses(at, 0.3, 0.55, 0.05, pixel) : courses(at, 0.55, 0.9, 0.06, pixel));
@@ -402,6 +443,10 @@ void main() {
 			// Arches: the river runs under them.
 			float span = vSize.x / max(1.0, floor(vSize.x / 14.0 + 0.5)), x = (fract((vFace.x - 0.5 * vSize.x) / span) - 0.5) * span;
 			if (length(vec2(x / (0.42 * span), max(vFace.y, 0.0) / (vSize.y - 0.8))) < 1.0) discard;
+		} else if (kind == 15) {
+			// Weathered boards, or limewash; and a door.
+			c = walls == 1 ? mix(c, vec3(0.6, 0.56, 0.48), 0.5) : mix(c, vec3(0.88, 0.84, 0.75), 0.55);
+			if (walls != 1 && up < 2.1 && abs(vFace.x) < 0.5) c = vec3(0.28, 0.21, 0.15);
 		} else if (pixel < 0.6 && (walls == 1 ? up > vSize.y - abs(fract(at.x / 0.28) - 0.5) : up > vSize.y - 0.9 && lines(at.x, 1.8, 0.8, pixel) > 0.5)) discard; // battlements, or the points of a palisade
 	}
 	if (vRuin > 0) {
@@ -427,7 +472,7 @@ void main() {
 	float stands = raised();
 	int kind = int(size.w + 0.5);
 	gl_Position = vec4(0.0);
-	if (stands == 0.0 || kind == 14) return;
+	if (stands == 0.0 || kind == 14 || kind == 16 || kind == 17) return;
 	vCast = vec2(0.495) * (size.z + 0.6 * roof(kind).x);
 	if (kind == 7) vCast *= 0.4;
 	vDark = ruin == 2 ? clamp(texture(uOnce, uOrigin + aPlace.xy / uBounds).b, 0.3, 0.65) : ruin == 1 ? 0.25 : 0.45; // ashes that wash away, or grass growing in

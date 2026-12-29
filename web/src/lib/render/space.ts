@@ -18,6 +18,10 @@ export type Shared = Record<
 		uFlame: IUniform<number[]>;
 		/** The great works near the point looked at: metres east and south of it, and how far around them no tree grows. */
 		uWorks: IUniform<number[]>;
+		/** The nearest quarry (rock.ts): metres east and south of the point looked at, the way its longer side runs; half its length and breadth, its depth; its stone's region and drought. */
+		uPit: IUniform<readonly number[]>;
+		uPitSize: IUniform<readonly number[]>;
+		uPitStone: IUniform<readonly number[]>;
 		/** The nearest dammed lakes: metres east and south of the point looked at, radius and height; and their dams: where, and which way is up the valley. */
 		uLakes: IUniform<number[]>;
 		uDams: IUniform<number[]>;

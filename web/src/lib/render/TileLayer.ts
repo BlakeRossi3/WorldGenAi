@@ -12,7 +12,7 @@ import {
 import type { MapInfo, WorldDocument } from '#lib/data/contract.ts';
 import { loadRiverLevels } from '#lib/data/world.ts';
 import { BORDER } from '#lib/data/tiles.ts';
-import { houseMeshes, type Houses } from './buildings.ts';
+import { houseMeshes, STRIDE, type Houses } from './buildings.ts';
 import type { Camera } from './camera.ts';
 import type { Easel } from './easel.ts';
 import { lifeMeshes, type Life } from './life.ts';
@@ -35,6 +35,8 @@ interface Tile {
 	rivers: BufferGeometry | null;
 	trees: Trees | null;
 	houses: Houses | null;
+	/** Its quarries, as raise has them, but for where they are: map units. */
+	pits: Float32Array[];
 	life: Life | null;
 	/** Milliseconds (performance.now) it was painted (0: not yet), for the fade-in, and last shown, for eviction. */
 	born: number;
@@ -282,6 +284,7 @@ export class TileLayer {
 			if (k >= used) p.land.visible = p.river.visible = p.sea.visible = false;
 		});
 		this.water = this.patches.some((p) => p.sea.visible);
+		this.dig(camera);
 
 		this.request(wanted, camera, range, settled);
 		// Evict the tiles shown longest ago beyond the cache size; never the base.
@@ -313,6 +316,19 @@ export class TileLayer {
 		const [z, tx, ty] = tile.square;
 		const n = 2 ** z / width;
 		return sample(tile.heights, tileSize, x * n - tx, y * n - ty);
+	}
+
+	/** Tells the ground where the quarry nearest to the point looked at is. */
+	private dig(camera: Camera): void {
+		let near = Infinity;
+		for (const [x, y, e, s, ...pit] of [...this.tiles.values()].flatMap(({ pits }) => pits)) {
+			const [dx, dy] = [(x - camera.x) * this.metres, (y - camera.y) * this.metres];
+			if (Math.hypot(dx, dy) >= near) continue;
+			near = Math.hypot(dx, dy);
+			this.shared.uPit.value = [dx, dy, e, s];
+			this.shared.uPitSize.value = [pit[0] / 2, pit[1] / 2, pit[2]];
+			this.shared.uPitStone.value = [pit[14], pit[15]];
+		}
 	}
 
 	destroy(): void {
@@ -492,6 +508,13 @@ export class TileLayer {
 		const pixel = (size * metres) / map.tileSize;
 		const trees = tile.trees?.length ? treeMeshes(this.shared, tile.trees) : null;
 		const houses = tile.buildings.length ? houseMeshes(this.shared, tile.buildings) : null;
+		const pits: Float32Array[] = [];
+		for (let k = 0; k < tile.buildings.length; k += STRIDE)
+			if (tile.buildings[k + 7] === 19) {
+				const pit = tile.buildings.slice(k, k + STRIDE);
+				pit.set([x * size + pit[0] / metres, y * size + pit[1] / metres]);
+				pits.push(pit);
+			}
 		const life = tile.life?.length ? lifeMeshes(this.shared, tile.life) : null;
 		for (const things of [trees, houses, life]) if (things) this.group.add(things.group);
 		// Rivers are drawn at least a few pixels wide, so they reach further into coarse tiles.
@@ -506,6 +529,7 @@ export class TileLayer {
 			rivers: this.rivers[z <= FAR ? 0 : 1].within(x * size, y * size, size, reach),
 			trees,
 			houses,
+			pits,
 			life,
 			born: 0,
 			moment: -1,

@@ -1349,3 +1349,19 @@ The older table counted worlds that never reach an age as early ones; that is pu
 **Next**: soldiers you can see marching; quarries and mills; deltas that grow.
 
 ![World 42 in the year 9,500](devlog/2026-12-29-trade.jpg)
+
+## 2026-12-29 (session 7, continued) — Mills, quarries and armies on the march
+
+TIME-020 and TIME-030, from the list in [SIMULATION](SIMULATION.md) (109 of 136 items are in).
+- **Windmills** on the heights outside towns and villages, their sails turning in the west wind: on a post where people build of wood, else a tower. **Water mills** at the river, with a wheel. Both come once people know how.
+- **Quarries** where a town builds with stone: a pit in steps with blocks, rubble and a shed around it. It is as deep as it looks, and grows with the town (D-078).
+- **Armies** of the greatest wars march along the nearest road under their realm's banner: riders first, then four abreast with spears and shields, then the carts (D-079). A banner on the map shows where.
+- **Everyone has a better body**: ten parts instead of six. People have tunics, and hoods or hair; horses and cattle necks, tails and legs of their own; carts rounder wheels.
+
+**Goldens**: engine **0.58.0** (new buildings in the tiles; histories are as before), one more endpoint (`/roads/{x}/{y}`).
+
+**Limits**: water mills are rare, as brooks are not drawn as water. Armies never arrive or fight. A path may cross a quarry. Not tried on a phone.
+
+**Next**: brooks you can see, with mills on them; deltas that grow; battles and sieges.
+
+![A quarry, a windmill, a water mill and an army in world 42](devlog/2026-12-29-work.jpg)

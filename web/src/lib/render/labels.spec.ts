@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alongArc, fitArc, march, onScreen, straightest, within } from './labels.ts';
+import { alongArc, fitArc, onScreen, straightest, within } from './labels.ts';
 
 const line = (degrees: number, from = -50, to = 50) => {
 	const [dx, dy] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
@@ -24,19 +24,6 @@ describe('fitArc', () => {
 		const bowl: number[] = [];
 		for (let x = -50; x <= 50; x += 5) bowl.push(x, 0.01 * x * x);
 		expect(fitArc(bowl).k).toBeCloseTo(0.01);
-	});
-});
-
-describe('march', () => {
-	it("starts in the attacker's land, crosses the border and goes on as the war does", () => {
-		const [ours, theirs] = [
-			[0, 0, 10, 0, 20, 0],
-			[30, 0, 40, 0, 50, 0]
-		];
-		const [early, late] = [march(ours, theirs, 0, 1), march(ours, theirs, 1, 1)];
-		expect(early.from[0]).toBeLessThan(21);
-		expect(early.to[0]).toBeGreaterThan(30);
-		expect(late.to[0]).toBeGreaterThan(early.to[0]);
 	});
 });
 

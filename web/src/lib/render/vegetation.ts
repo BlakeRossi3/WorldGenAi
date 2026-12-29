@@ -498,18 +498,19 @@ export const TREE_STRIDE = 21;
 /** Metres across the stretches of wood that are felled together, and the noise they come from. */
 export const COUPE = [90, 61] as const;
 
-/** Where buildings stand, a little beyond their walls, so no tree grows into them: 1 a pixel. */
+/** Where buildings stand, a little beyond their walls, so no tree grows into them, and what lies bare around quarries and windmills: 1 a pixel. */
 function footprints({ buildings }: TerrainTile, size: number, pixel: number): Uint8Array {
 	const built = new Uint8Array(size * size);
-	for (const { x, y, way, width, depth } of buildings) {
-		const reach = Math.ceil((Math.hypot(width, depth) / 2 + 2) / pixel);
+	for (const { x, y, way, width, depth, kind } of buildings) {
+		const beyond = kind === 15 ? 25 : kind === 19 ? 18 : 2;
+		const reach = Math.ceil((Math.hypot(width, depth) / 2 + beyond) / pixel);
 		const [ci, cj] = [Math.floor(x * size), Math.floor(y * size)];
 		for (let j = Math.max(0, cj - reach); j <= Math.min(size - 1, cj + reach); j++)
 			for (let i = Math.max(0, ci - reach); i <= Math.min(size - 1, ci + reach); i++) {
 				const [dx, dy] = [(i + 0.5 - x * size) * pixel, (j + 0.5 - y * size) * pixel];
 				if (
-					Math.abs(dx * way[0] + dy * way[1]) < width / 2 + 2 &&
-					Math.abs(dy * way[0] - dx * way[1]) < depth / 2 + 2
+					Math.abs(dx * way[0] + dy * way[1]) < width / 2 + beyond &&
+					Math.abs(dy * way[0] - dx * way[1]) < depth / 2 + beyond
 				)
 					built[j * size + i] = 1;
 			}

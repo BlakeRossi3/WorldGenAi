@@ -114,6 +114,11 @@ Hills and mountains help the defender. A battle is won with 1.2 times the other'
 
 On grass every man rides, so herders fight like up to 2.5 times as many (*ours*; the Mongols fielded some 100,000 of perhaps a million people).
 
+### Armies and mills close up
+Of each war of the year, up to the eight that kill most, the attackers' army is on the road between towns that is nearest to where the arrow points. One in a hundred of the realm's people marches (*ours*), of whom 40 to 600 are drawn;
+one in twenty rides once they have horses. England had 6,000 watermills in 1086, a mill to some 40 households, and perhaps 10,000 mills in 1300. We have far fewer: world 42 has windmills outside 83 of its 155 towns, and only 3 towns
+near a river that is drawn wide enough to turn a wheel.
+
 ### Rulers
 Each year a ruler has a 1% chance of being murdered and 2.5% of dying of a fever or a fall; else they die at 24 to 84, mostly around 54. More die at the head of their army. That
 gives reigns of 15.3 years and 16% murdered. Europe's kings from 600 to 1800 ruled 14.5 years, and about 15% were murdered.
@@ -215,7 +220,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 28. Flocks and herds on the pastures. **In**, close up
 29. Crops by climate: wheat, barley, rye, millet, rice. **In** as words; drawn in phase 3
 30. Vines, olives, orchards. Phase 3
-31. Ploughs, then heavy ploughs, watermills and windmills. Phase 3
+31. Ploughs, then heavy ploughs, watermills and windmills. **In**, the mills close up
 32. Fishing boats and drying racks. Boats are there, with sails from the third age; racks in phase 6
 33. Granaries that carry a realm over bad years. **In**
 34. Rivers that water dry land, and salt that ruins it. **In**
@@ -230,7 +235,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 40. Wars for another's mines. **In**
 41. Mines you can see: shafts, sheds and heaps of spoil, once people there know the metal. **In**, close up
 42. Smelters and forges, and the woods they eat. Phase 3
-43. Quarries for castles, clay pits for brick. Phase 3
+43. Quarries where towns build with stone, deeper as the town grows. **In**, close up; clay pits for brick in phase 3
 44. Salt from brine springs and warm coasts, carried inland. **In**; the works to boil it in phase 6
 45. Coal, once wood is dear. Phase 3
 46. Gems, amber, and what they are traded for. Phase 7
@@ -272,7 +277,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 73. Land won and lost, and how many died. **In**
 74. Mountains that protect. **In**
 75. Alliances, and neighbours who gang up on the strongest. **In**
-76. Armies you can see marching. Arrows on the whole map show who attacks whom; soldiers close up in phase 6
+76. Armies you can see marching: riders, those on foot, carts, under their realm's banner. **In**, close up; arrows and banners on the map
 77. Capitals stormed and burnt. **In**, with the ruins close up
 78. Walls round a capital, and forts where trouble keeps coming. **In**; forts stand on high ground you can visit (D-075)
 79. Truces and tribute. **In**
@@ -359,6 +364,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 - Trade: [what the Romans paid to carry goods](https://www.ancientportsantiques.com/wp-content/uploads/Documents/ETUDESarchivees/MedNavigationRoutes/ORBISprices-Scheidel2013.pdf) by sea, river and road;
   [a wreck](https://source.washu.edu/?p=616612) with ten tonnes of copper and one of tin, a third of that from Central Asia; [the Black Death](https://www.lse.ac.uk/asset-library/information/wp212.pdf), which went faster by sea than by river or
   road; and [some 600 towns](https://archives.history.ac.uk/cmh/gaz/fullintro.html) in England around 1300.
+- Mills: [the Domesday count](https://windmillworld.com/watermills/domesday.htm), [Langdon's 10,000](https://scholarworks.iu.edu/journals/index.php/tmr/article/view/15972) for 1300.
 - Horse peoples: [The Mongol military](https://www.cambridge.org/core/books/abs/mongols/mongol-military/489D4E337DB4CE09D8831DF401D78A6D).
 Read as search summaries, not in full.
 
