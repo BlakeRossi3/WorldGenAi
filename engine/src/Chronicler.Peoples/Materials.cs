@@ -94,7 +94,7 @@ public sealed partial class Settlements
         }
         Site site = _detail.SiteAt(place.At.X, place.At.Y);
         double celsius = Celsius(place.At, site), limit = Biomes.DryLimit(celsius);
-        bool town = place.Kind != SettlementKind.Village;
+        bool town = place.Kind is not (SettlementKind.Village or SettlementKind.Mine);
         timber /= all;
         // Hills are quarried anywhere; belts of good stone run under the plains, too.
         double stone = Math.Clamp((1.5 * hills / all) + Ease(2.5 * (_belts.Sample(place.At.X / 160, place.At.Y / 160) - 0.15)), 0, 1);

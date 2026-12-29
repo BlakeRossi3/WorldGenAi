@@ -523,3 +523,13 @@ as if no one had ever lived there. Turned down: a founding year for each house, 
 The engine lays out a place once, at its best. The shader then puts what the age knew on the same plots: tents where wanderers camp, round huts, a longhouse here and there, halls, and from about the high age
 the houses of ZOOM-020. Houses are rebuilt each in its own time, so ages mix. Walls begin as palisades. Nothing is loaded again when the year changes. The price: a hut of 6 m stands on the plot of a town house, so early
 towns are roomier than they were, and their streets already run as they will.
+
+## D-070: A mine stands on every ore, and shows once people there know its metal (2026-12-29)
+Ores moved from the history to `Chronicler.Peoples`, so that tiles and the history read the same ones, drawn from the same stream in the same order. A mine is a settlement with a rank of its own (252 to 254, by metal), and
+the shader asks how far the craft around it has come. Turned down: sending each mine's years to the shader, which would need a third picture of the map. The price: close up a mine that history has worked
+out still has its sheds, and one no one got round to opening may stand there too. The card tells the true years.
+
+## D-071: People and animals walk between two spots, and the shader does the walking (2026-12-29)
+When a tile of the finest zoom loads, the worker picks spots on its roads, beside its houses, in its fields, pastures and wilds, and on its water, each with a second spot to go to and fro between. A creature is one
+instance of twelve numbers and six boxes; the shader places it, bends its legs and asks the past whether its village stands. So nothing is worked out per frame in JavaScript. Turned down: paths
+over the road network and people with errands, which would need the processor for every one of them. The price: they turn round after at most 45 m, and no one arrives anywhere.

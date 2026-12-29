@@ -1,5 +1,6 @@
 using Chronicler.Core.Random;
 using Chronicler.Geometry;
+using Chronicler.Peoples;
 using Chronicler.Worldgen;
 
 namespace Chronicler.Sim;
@@ -27,7 +28,7 @@ public sealed partial class HistoryMaker
     private readonly double[] _health, _graze, _supply; // per cell: what is left of its soil, 0 to 1; how good its grass is, 0 to 1; how many the rest of a realm feeds there
     private readonly bool[] _watered; // per cell: fields that live on a river's water in a dry land, and salt up
     private readonly SimplexNoise _weather;
-    private readonly List<Lode> _lodes = [];
+    private readonly List<Lode> _lodes;
     private readonly List<Mine> _mines = [];
 
     // Ore in the ground, and the mine on it since `Opened` (-1: none).
@@ -49,8 +50,8 @@ public sealed partial class HistoryMaker
         BiomeTraits traits = Biomes.Traits[(int)_world.Biomes[r]];
         double celsius = _world.Climate.Temperature[r];
         bool river = River(c), shore = river || _beside[c].Length < _near[c].Length;
-        (double level, _rough[c]) = _world.Land.Landforms[r] switch { Landform.Plains => (1.0, 0.0), Landform.Hills => (0.6, 0.4), Landform.Plateau => (0.5, 0.3), _ => (0.08, 2.0) };
-        _rough[c] += 0.4 * (traits.Movement - 1);
+        double level = _world.Land.Landforms[r] switch { Landform.Plains => 1, Landform.Hills => 0.6, Landform.Plateau => 0.5, _ => 0.08 };
+        _rough[c] = Ore.Rough(_world, c);
         _wild[c] = Area * ((0.02 * traits.Game) + (shore ? 0.12 : 0)) * Math.Clamp((celsius + 12) / 12, 0.1, 1);
         double rain = Math.Max(Math.Clamp((_world.Climate.Rainfall[r] - 250) / 400, 0, 1), river ? 0.8 : 0);
         _soil[c] = Math.Min(1, level * Math.Clamp(celsius / 7, 0, 1) * rain * (0.5 + (0.13 * traits.Food) + (river ? 0.35 : 0)));
@@ -59,24 +60,6 @@ public sealed partial class HistoryMaker
         _graze[c] = (1 - Math.Min(0.8, 0.3 * _rough[c])) * _world.Biomes[r] switch { Biome.Grassland or Biome.Savanna => 1, Biome.Alpine or Biome.Tundra => 0.25, Biome.Desert => 0.1, _ => 0 };
         _trees[c] = _wood[c] = TreesPerTimber * traits.Timber * Area;
         _cold[c] = 1 + (2 * Math.Clamp((12 - celsius) / 14, 0, 1));
-    }
-
-    // Ore lies in hills and mountains, where biomes have it; bogs hold a little iron.
-    private void Lodes(Pcg32 rng)
-    {
-        foreach (int c in _land)
-        {
-            double chance = 0.012 * Math.Min(1.2, _rough[c]);
-            foreach (Metal metal in Enum.GetValues<Metal>())
-            {
-                bool bog = metal == Metal.Iron && _world.Biomes[_world.RegionOfCell(c)] is Biome.Marsh or Biome.BorealForest or Biome.TemperateForest;
-                if (rng.Chance(chance * metal switch { Metal.Copper => 1.5, Metal.Iron => 4, _ => 0.6 }) || (bog && rng.Chance(0.01)))
-                {
-                    double rich = rng.NextDouble();
-                    _lodes.Add(new Lode(c, metal, (metal switch { Metal.Copper => 20_000, Metal.Iron => 60_000, _ => 1_500 } * rich * rich * rich) + 50));
-                }
-            }
-        }
     }
 
     // The first people: a few bands around one warm and rich spot.

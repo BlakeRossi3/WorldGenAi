@@ -32,6 +32,10 @@ public enum BuildingKind : byte
     Stack,
     /// <summary>Beds of vegetables.</summary>
     Garden,
+    /// <summary>A heap of spoil, as steep as spoil lies.</summary>
+    Heap,
+    /// <summary>A windlass over the shaft of a mine, under a small roof.</summary>
+    Shaft,
 }
 
 /// <summary>A building.</summary>
@@ -64,6 +68,10 @@ public sealed partial class Settlements
             if (place.Kind == SettlementKind.Village)
             {
                 plot.Village();
+            }
+            else if (place.Kind == SettlementKind.Mine)
+            {
+                plot.Mine();
             }
             else
             {
@@ -145,6 +153,36 @@ public sealed partial class Settlements
                     Build(At(front, 5, 32, farm), front, 5, 5, 3, BuildingKind.Stack);
                     Fenced(At(front, 1, 12, farm), front, 42, 36);
                 }
+            }
+        }
+
+        public void Mine()
+        {
+            Vec2 way = Round(_rng.NextDouble());
+            Avenue(Street(way, place.Radius, -1), 4);
+            for (int k = 0, shafts = 1 + (int)(place.Radius / 45); k < shafts; k++)
+            {
+                Vec2 at = At(way, (k - ((shafts - 1) / 2.0)) * 45, _rng.Chance(0.5) ? 14 : -14);
+                Build(at, way, 4, 4, 2.6, BuildingKind.Shaft);
+                // What comes up is tipped as near as it can be, heap on heap.
+                for (int n = 0; n < 7; n++)
+                {
+                    Vec2 out_ = Round((n + _rng.NextDouble()) / 7);
+                    double wide = _rng.NextDouble(8, 19);
+                    Vec2 heap = At(out_, 6 + (0.75 * wide), 0, at);
+                    if (Build(heap, Round(_rng.NextDouble()), wide, wide, 0.1, BuildingKind.Heap))
+                    {
+                        for (int tip = 0; tip < 4; tip++)
+                        {
+                            double less = wide * _rng.NextDouble(0.6, 0.95);
+                            Build(At(Round((tip + _rng.NextDouble()) / 4), 0.3 * wide, 0, heap), Round(_rng.NextDouble()), less, less * _rng.NextDouble(0.7, 1), 0.1, BuildingKind.Heap, crowded: true);
+                        }
+                    }
+                }
+            }
+            for (int k = 0; k < 9; k++)
+            {
+                Build(At(way, _rng.NextDouble(-0.95, 0.95) * place.Radius, _rng.Chance(0.5) ? 9 : -9), way, _rng.NextDouble(6, 9), 5, 2.4, BuildingKind.Cottage);
             }
         }
 

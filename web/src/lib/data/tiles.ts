@@ -13,7 +13,7 @@ export interface Building {
 	width: number;
 	depth: number;
 	height: number;
-	/** 0 cottage, 1 house, 2 church, 3 steeple, 4 wall, 5 tower, 6 keep, 7 bridge, 8 fence, 9 stall, 10 haystack, 11 garden. */
+	/** 0 cottage, 1 house, 2 church, 3 steeple, 4 wall, 5 tower, 6 keep, 7 bridge, 8 fence, 9 stall, 10 haystack, 11 garden, 12 spoil heap, 13 mine shaft. */
 	kind: number;
 	/** 0 to 255, its own. */
 	look: number;
@@ -47,7 +47,7 @@ export interface TerrainTile {
 	road: Uint8Array;
 	/** size² depths of glacier ice in 2 m steps; 50 at its edge, less where the ground stands above it (0: 100 m or more). */
 	ice: Uint8Array;
-	/** size² ranks of the place whose land it is: 0 a town, 1 its main streets, 2 to 254 villages, the later settled the higher, 255 none. */
+	/** size² ranks of the place whose land it is: 0 a town, 1 its main streets, 2 to 251 villages, the later settled the higher, 252 to 254 mines of copper, iron, silver and gold, 255 none. */
 	rank: Uint8Array;
 	/** On the finest tiles, the buildings that stand on it. */
 	buildings: Building[];

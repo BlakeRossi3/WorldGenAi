@@ -1,5 +1,6 @@
 using Chronicler.Core.Random;
 using Chronicler.Geometry;
+using Chronicler.Peoples;
 using Chronicler.Worldgen;
 
 namespace Chronicler.Sim;
@@ -52,7 +53,7 @@ public sealed partial class HistoryMaker
         {
             Survey(c);
         }
-        Lodes(WorldRng.Derive(world.Seed.Key, "ores"));
+        _lodes = [.. Ore.In(world).Select(ore => new Lode(ore.Cell, ore.Metal, ore.Tonnes))];
     }
 
     /// <summary>The history of <paramref name="world"/>.</summary>

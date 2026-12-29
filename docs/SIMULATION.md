@@ -130,8 +130,8 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 4. People moving on when their land is full. **In**
 5. Boats that reach other coasts, further with better craft. **In**
 6. What share farms, herds, cuts wood, builds, trades, fights, prays. **In**
-7. People you can see walking: to the fields at dawn, home at dusk. Phase 6
-8. Carts and pack animals on the roads. Phase 6
+7. People you can see walking the roads and working by their houses and fields, most of them home by night. **In**, close up
+8. Carts and pack animals on the roads. Pack horses are there; carts in phase 6
 9. Children, elders, how long people live. Phase 7
 10. Refugees who flee a lost battle to their own side. **In**
 11. Capitals that draw people in from the villages, and shrink when the realm does. **In**
@@ -155,13 +155,13 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 
 24. Farmland by soil, slope, warmth, rain and rivers. **In**
 25. Good and bad harvests over decades. **In**
-26. Herds that fit the land: reindeer, goats, horses, pigs, camels. **In** (as words)
-27. Wild animals you can see, fewer where they are hunted. Phase 6
-28. Flocks and herds on the pastures. Phase 6
+26. Herds that fit the land: reindeer, goats, horses, pigs, camels. **In**
+27. Wild animals you can see, gone where people settle. **In**, close up
+28. Flocks and herds on the pastures. **In**, close up
 29. Crops by climate: wheat, barley, rye, millet, rice. **In** as words; drawn in phase 3
 30. Vines, olives, orchards. Phase 3
 31. Ploughs, then heavy ploughs, watermills and windmills. Phase 3
-32. Fishing boats and drying racks. Phase 6
+32. Fishing boats and drying racks. Boats are there, with sails from the third age; racks in phase 6
 33. Granaries that carry a realm over bad years. **In**
 34. Rivers that water dry land, and salt that ruins it. **In**
 35. Tired soil, fallow years, manure. **In**
@@ -173,7 +173,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 38. Craft held back without metal. **In**
 39. Buying metal through neighbours at peace. **In**
 40. Wars for another's mines. **In**
-41. Mines you can see: adits, spoil heaps, wheels, scarred hills. Phase 3
+41. Mines you can see: shafts, sheds and heaps of spoil, once people there know the metal. **In**, close up
 42. Smelters and forges, and the woods they eat. Phase 3
 43. Quarries for castles, clay pits for brick. Phase 3
 44. Salt works, and roads named for salt. Phase 6

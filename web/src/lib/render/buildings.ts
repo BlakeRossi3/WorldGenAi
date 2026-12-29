@@ -110,7 +110,7 @@ float raised() {
 	vec4 past = texture(uPast, uOrigin + aPlace.xy / uBounds);
 	float own = fract(aGround.x * 13.7), craft = 5.0 * past.g;
 	if (kind < 2 && aSince.y < 0.32 && camped(aSince.x, past)) {
-		size = vec4(4.4, 4.0, 0.12, 13.0); // a tent of hides
+		size = own < 0.18 ? vec4(1.1, 1.1, 0.12, 23.0) : vec4(4.4, 4.0, 0.12, 21.0); // a fire, or a tent of hides
 		return own < 0.75 ? 1.0 : 0.0;
 	}
 	float stands = smoothstep(aSince.y, aSince.y + 0.04, grown(aSince.x, past));
@@ -125,7 +125,7 @@ float raised() {
 		if (age >= 3.0) size.z = min(size.z, 3.2); // a hall
 		else if (walls == 4) size.xyz = min(size.xyz, vec3(6.5, 5.5, 2.4)); // of mud
 		else if (own > 0.8 && kind == 0) size.xyz = vec3(1.5 * size.x, 6.0, 1.7); // a longhouse
-		else (size = vec4(5.5 + own, 5.5 + own, 1.4, 14.0), made.x = 0.0); // a hut
+		else (size = vec4(5.5 + own, 5.5 + own, 1.4, 22.0), made.x = 0.0); // a hut
 		return stands;
 	}
 	if (kind == 2 && craft < 4.0) {
@@ -146,7 +146,7 @@ float raised() {
 vec2 roof(int kind) {
 	int covered = int(made.y + 0.5);
 	if (kind == 9 || kind == 10) return kind == 9 ? vec2(0.3 * size.y, 1.0) : vec2(0.75 * size.y, 0.0);
-	if (kind > 12) return vec2(kind == 13 ? 3.0 : 0.62 * size.y, 0.0);
+	if (kind > 11) return vec2(kind == 21 ? 3.0 : (kind == 12 ? 0.4 : kind == 13 ? 0.5 : 0.62) * size.y, 0.0);
 	if (covered == 5 || kind == 4 || kind > 5) return vec2(0.0, 1.0);
 	if (kind == 3 || kind == 5) return vec2((kind == 3 ? 2.4 : 0.8) * size.y, 0.0);
 	float pitch = covered == 0 ? (made.x > 5.5 ? 0.8 : 0.6) : covered == 1 ? mix(0.68, 0.32, smoothstep(10.0, 17.0, aLight.z)) : covered == 2 ? 0.6 : covered == 3 ? 0.78 : 0.36;
@@ -182,7 +182,7 @@ void main() {
 		if (vRoof > 0.5) at = vec3(aPosition.x * (top.y * half_.x + (top.y < 1.0 || top.x == 0.0 ? 0.0 : 0.35)), 0.0, size.z + top.x);
 		else at.z += top.y < 1.0 ? 0.0 : top.x; // the gable
 	}
-	else if (vRoof > 0.5) at += vec3(0.35 * aPosition.xy, -0.35 * top.x / half_.y) * step(0.01, top.x); // the eaves stand out
+	else if (vRoof > 0.5 && kind != 12) at += vec3(0.35 * aPosition.xy, -0.35 * top.x / half_.y) * step(0.01, top.x); // the eaves stand out
 	if (vRoof > 0.5 && !chimney) n = normalize(vec3(n.xy * max(top.x, 1e-3), n.x != 0.0 ? half_.x * (1.0 - top.y) + 1e-4 : half_.y));
 	vSize = vec4(aNormal.x != 0.0 ? size.y : size.x, size.z, size.w, aGround.x);
 	vFace = vec2(aNormal.x != 0.0 ? at.y : at.x, at.z);
@@ -190,14 +190,14 @@ void main() {
 		if (top.x == 0.0) { vSize.xy = size.xy; vFace = at.xy; }
 		else vSize.x = size.z + top.x; // height of the ridge
 	}
-	if (chimney) vSize.z = 12.0;
+	if (chimney) vSize.z = 20.0;
 	vMade = made;
 	vNormal = vec3(n.x * along + n.y * across, n.z);
 	vLight = aLight.xy;
 	vSnow = snowed(aLight.z - uSeason.x * aLight.w, 1000.0);
 	if (aNormal.x * vRoof != 0.0 && top.y == 1.0) at = vec3(0.0); // no hipped end over a gable
 	vec2 off = at.x * along + at.y * across;
-	float ground = aGround.y + (kind == 8 || kind == 11 ? dot(aGround.zw, off) : 0.0); // fences and gardens lie along a slope
+	float ground = aGround.y + (kind == 8 || kind == 11 || kind == 12 ? dot(aGround.zw, off) : 0.0); // fences, gardens and heaps lie along a slope
 	gl_Position = place(uCorner + aPlace.xy + off, ground + uGrown * stands * at.z / uLift);
 }
 `;
@@ -214,6 +214,7 @@ flat in float vSnow;
 flat in vec4 vMade;
 out vec4 outColour;
 uniform float uMpp;
+uniform float uTime;
 ${lightLibrary}
 ${airLibrary}
 ${stoneLibrary}
@@ -234,8 +235,13 @@ void main() {
 	float look = vSize.w, own = hash(look), pixel = vMpp;
 	vec3 c, stone = mix(countryStone(vMade.z, vMade.w), vec3(0.72, 0.68, 0.6), 0.35), earth = mix(vec3(0.63, 0.53, 0.4), vec3(0.72, 0.52, 0.36), vMade.w);
 	float sky = 1.0;
-	if (kind == 12) c = (walls == 2 ? 0.85 * stone : vec3(0.5, 0.31, 0.24)) * (1.0 - 0.15 * lines(vFace.y, 0.3, 0.06, pixel)); // a chimney
-	else if (kind == 13) c = mix(vec3(0.6, 0.47, 0.33), vec3(0.42, 0.31, 0.22), own) * (1.0 - 0.3 * lines(vFace.x, 1.1, 0.07, pixel)); // hides sewn together
+	if (kind == 20) c = (walls == 2 ? 0.85 * stone : vec3(0.5, 0.31, 0.24)) * (1.0 - 0.15 * lines(vFace.y, 0.3, 0.06, pixel)); // a chimney
+	else if (kind == 23) {
+		// Logs, and what glows between them.
+		float glow = 0.5 + 0.5 * hash(floor(vFace.x / 0.12) + 9.0 * floor(vFace.y / 0.12) + floor(6.0 * uTime));
+		c = mix(vec3(0.16, 0.11, 0.08), vec3(1.0, 0.55, 0.16), 0.75 * glow);
+		lamps = glow * vec3(1.6, 0.8, 0.25);
+	} else if (kind == 21) c = mix(vec3(0.6, 0.47, 0.33), vec3(0.42, 0.31, 0.22), own) * (1.0 - 0.3 * lines(vFace.x, 1.1, 0.07, pixel)); // hides sewn together
 	else if (kind == 8) {
 		// Dry stone, mud, or pales on rails.
 		c = walls == 2 ? stone * courses(vFace, 0.22, 0.4, 0.05, pixel) : walls == 4 ? earth : mix(vec3(0.44, 0.35, 0.25), vec3(0.5, 0.46, 0.4), own);
@@ -245,6 +251,19 @@ void main() {
 		vec3 dye = own < 0.35 ? vec3(0.62, 0.2, 0.16) : own < 0.6 ? vec3(0.22, 0.34, 0.48) : own < 0.8 ? vec3(0.66, 0.5, 0.2) : vec3(0.3, 0.42, 0.26);
 		c = vRoof > 0.5 ? mix(vec3(0.82, 0.77, 0.66), dye, lines(vFace.x, 0.8, 0.4, pixel)) : vec3(0.42, 0.32, 0.22);
 		if (vRoof < 0.5 && vFace.y > 0.9 && abs(vFace.x) < 0.5 * vSize.x - 0.12) discard;
+	} else if (kind == 12) {
+		// Broken rock, stained by what is in it.
+		vec3 stain = vMade.w > 0.5 ? vec3(0.62, 0.5, 0.38) : vec3(0.5, 0.45, 0.4);
+		vec2 at = mat2(0.8, 0.6, -0.6, 0.8) * vFace;
+		c = mix(0.85 * stone, stain, 0.3 + 0.4 * hash(look + 0.3));
+		for (float wide = 1.1; wide > 0.2; wide *= 0.45) {
+			vec2 q = at / wide + 0.5 * hash(floor(at.y / wide)), i = floor(q), in_ = fract(q) - 0.5;
+			c *= 1.0 + smoothstep(0.8 * wide, 0.4 * wide, pixel) * (0.3 * (hash(i.x + 13.0 * i.y) - 0.5) - 0.5 * max(0.0, dot(in_, in_) - 0.15));
+		}
+	} else if (kind == 13 && vRoof < 0.5) {
+		// Posts around a dark hole.
+		if (vFace.y > 0.9 && abs(vFace.x) < 0.5 * vSize.x - 0.3) discard;
+		c = vFace.y > 0.9 ? vec3(0.4, 0.31, 0.22) : vec3(0.16, 0.13, 0.11);
 	} else if (kind == 10) c = mix(vec3(0.72, 0.6, 0.34), vec3(0.58, 0.5, 0.32), own) * (0.9 + 0.2 * hash(floor(vFace.x / 0.3) + 5.0 * floor(vFace.y / 0.25)));
 	else if (kind == 11) {
 		// Beds of greens in rows, each of its own kind.
@@ -336,7 +355,7 @@ void main() {
 			float window = (1.0 - smoothstep(0.6, 0.6 + pixel, length(at))) * smoothstep(0.25 * vSize.y, 0.25 * vSize.y + pixel, vFace.y);
 			c = mix(c, vec3(0.12, 0.13, 0.17), window);
 			lamps = window * vec3(0.85, 0.48, 0.18);
-		} else if (kind == 14) {
+		} else if (kind == 22) {
 			if (abs(vFace.x) < 0.45 && fract(look * 7.0) > 0.5 == vNormal.x + vNormal.y > 0.0) c = mix(c, vec3(0.13, 0.1, 0.08), smoothstep(1.2, 0.5, pixel)); // its low door
 		} else if (kind == 7) {
 			// Arches: the river runs under them.
@@ -344,7 +363,7 @@ void main() {
 			if (length(vec2(x / (0.42 * span), max(vFace.y, 0.0) / (vSize.y - 0.8))) < 1.0) discard;
 		} else if (pixel < 0.6 && (walls == 1 ? up > vSize.y - abs(fract(at.x / 0.28) - 0.5) : up > vSize.y - 0.9 && lines(at.x, 1.8, 0.8, pixel) > 0.5)) discard; // battlements, or the points of a palisade
 	}
-	vec3 n = normalize(vNormal);
+	vec3 n = normalize(kind == 12 ? vNormal + vec3(0.0, 0.0, 0.7) : vNormal); // heaps are rounder than they are drawn
 	// Snow slides off here and there, sooner on the sunny side.
 	if (vRoof > 0.5) c = mix(c, vec3(0.88, 0.91, 0.95), vSnow * (0.65 + 0.3 * own) * (1.0 - 0.35 * max(0.0, dot(n.xy, SUN.xy))));
 	sky = vLight.y * (vRoof > 0.5 ? 1.0 : mix(0.45, 0.9, clamp(vFace.y / 4.0, 0.0, 1.0)));
@@ -364,6 +383,7 @@ void main() {
 	vCast = vec2(0.495) * (size.z + 0.6 * roof(kind).x);
 	if (kind == 7) vCast *= 0.4;
 	vBox = vec4(aPlace.zw, 0.5 * size.xy + 0.2);
+	if (kind == 12) vBox.zw *= 0.5; // a heap is low at its edge
 	float reach = length(vBox.zw) + 1.5;
 	vQ = mix(vec2(-reach), vCast + reach, 0.5 + 0.5 * aPosition.xy) * uGrown * stands;
 	gl_Position = lifted(place(uCorner + aPlace.xy + vQ, aGround.y + dot(aGround.zw, vQ)), 1.5);
@@ -389,6 +409,48 @@ void main() {
 	float soft = max(vMpp, 0.3), a = 1.0 - smoothstep(-soft, soft, d);
 	if (a <= 0.002) discard;
 	outColour = vec4(0.02, 0.03, 0.06, 1.0) * (0.45 * a * exp(-0.1 * max(0.0, vAway - 1.6)));
+}
+`;
+
+/** Puffs of smoke over a roof at any time. */
+const PUFFS = 10;
+
+// Smoke from the hearths (TIME-050): out of the chimney, or through the thatch; from camp fires, and thick over a mine's sheds.
+const smokeVertex = /* glsl */ `${vertexHead}
+uniform float uTime;
+uniform vec2 uSeason;
+out vec2 vCorner;
+flat out float vThick;
+void main() {
+	gl_Position = vec4(0.0);
+	float stands = raised(), own = fract(aGround.x * 91.3);
+	int kind = int(size.w + 0.5);
+	bool mined = aSince.x > 251.5 && aSince.x < 254.5, fire = kind == 23;
+	if (stands < 1.0 || kind > 1 && kind != 22 && !fire || !fire && !mined && own > 0.3 + 0.25 * uSeason.x || made.y > 4.5 && own > 0.1) return;
+	float age = fract(uTime * 0.09 + aPosition.z / ${PUFFS}.0 + own), radius = (0.5 + 2.6 * age) * (mined ? 1.8 : 1.0);
+	vec2 top = roof(kind), at = uCorner + aPlace.xy + aPlace.zw * (fract(aGround.x * 57.3) - 0.5) * (old || fire ? 0.0 : 0.75) * size.x;
+	at += vec2(0.92, 0.39) * 9.0 * pow(age, 1.4) + 0.5 * age * sin(vec2(1.7, 2.3) * uTime * 0.3 + 40.0 * own + 5.0 * aPosition.z);
+	float high = aGround.y + (size.z + (fire ? 0.3 : top.x + (old ? 0.0 : 0.9)) + (mined ? 9.0 : 5.5) * (1.0 - (1.0 - age) * (1.0 - age))) / uLift;
+	vCorner = aPosition.xy;
+	vThick = (mined ? 0.7 : 0.5) * smoothstep(0.0, 0.1, age) * pow(1.0 - age, 1.5);
+	vec4 middle = place(at, high);
+	if (vMpp > 1.0) return;
+	gl_Position = lifted(middle, 1.0) + vec4(aPosition.xy * radius * vec2(projectionMatrix[0][0], projectionMatrix[1][1]), 0.0, 0.0);
+}
+`;
+
+const smokeFragment = /* glsl */ `
+precision highp float;
+in vec2 vCorner;
+flat in float vThick;
+uniform float uMpp;
+out vec4 outColour;
+${lightLibrary}
+${airLibrary}
+void main() {
+	float a = vThick * smoothstep(1.0, 0.0, dot(vCorner, vCorner));
+	if (a < 0.004) discard;
+	outColour = vec4(air(vec3(0.74, 0.75, 0.77), uMpp), 1.0) * a;
 }
 `;
 
@@ -465,6 +527,19 @@ export function houseMeshes(shared: Shared, buildings: Float32Array) {
 			side: 2
 		})
 	);
+	const cards = Array.from({ length: PUFFS }, (_, k) => k);
+	const smoke = new Mesh(
+		instanced(
+			cards.flatMap((k) => [-1, -1, k, 1, -1, k, 1, 1, k, -1, 1, k]),
+			new Array<number>(12 * PUFFS).fill(0),
+			cards.flatMap((k) => [0, 1, 2, 0, 2, 3].map((v) => 4 * k + v))
+		),
+		material(smokeVertex, smokeFragment, uniforms, {
+			transparent: true,
+			premultipliedAlpha: true,
+			depthWrite: false
+		})
+	);
 	let homes = buildings.length / STRIDE;
 	while (homes > 0 && inYard(buildings[(homes - 1) * STRIDE + 7])) homes--;
 	const count = (near: boolean) => (near ? buildings.length / STRIDE : homes);
@@ -476,9 +551,12 @@ export function houseMeshes(shared: Shared, buildings: Float32Array) {
 	shadows.onBeforeRender = () => {
 		shadows.geometry.instanceCount = count(shared.uMpp.value < 0.2);
 	};
+	smoke.onBeforeRender = () => {
+		smoke.geometry.instanceCount = shared.uMpp.value < 1 ? homes : 0;
+	};
 	const group = new Group();
-	[walls, shadows].forEach((mesh, k) => {
-		mesh.renderOrder = k ? 3 : -1;
+	[walls, shadows, smoke].forEach((mesh, k) => {
+		mesh.renderOrder = [-1, 3, 4][k];
 		mesh.frustumCulled = false;
 		group.add(mesh);
 	});
@@ -486,7 +564,7 @@ export function houseMeshes(shared: Shared, buildings: Float32Array) {
 		group,
 		uniforms,
 		destroy: () => {
-			for (const mesh of [walls, shadows]) {
+			for (const mesh of [walls, shadows, smoke]) {
 				mesh.geometry.dispose();
 				mesh.material.dispose();
 			}

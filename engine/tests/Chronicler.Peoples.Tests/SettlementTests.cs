@@ -104,6 +104,17 @@ public class SettlementTests
     }
 
     [Fact]
+    public void Every_ore_that_can_be_reached_has_a_mine()
+    {
+        Assert.InRange(People.Mines.Count, 0.9 * Ore.In(Detail.World).Count, Ore.In(Detail.World).Count);
+        foreach (Settlement mine in People.Mines.Take(12))
+        {
+            Assert.InRange(mine.Rank, 252, 254);
+            Assert.Contains(People.PlanOf(mine).Buildings, b => b.Kind == BuildingKind.Heap);
+        }
+    }
+
+    [Fact]
     public void Neighbouring_tiles_agree_on_fields_and_roads()
     {
         Vec2 at = People.Towns[0].At;

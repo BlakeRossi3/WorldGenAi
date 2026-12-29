@@ -1,4 +1,5 @@
 using Chronicler.Core.Random;
+using Chronicler.Peoples;
 
 namespace Chronicler.Sim;
 

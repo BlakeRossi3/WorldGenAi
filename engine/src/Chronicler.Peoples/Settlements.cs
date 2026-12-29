@@ -17,10 +17,12 @@ public enum SettlementKind
     Town,
     /// <summary>A few dozen houses and their fields.</summary>
     Village,
+    /// <summary>Shafts, heaps of spoil and a few sheds.</summary>
+    Mine,
 }
 
 /// <summary>A place where people live.</summary>
-/// <param name="Name">Its name; empty for a village.</param>
+/// <param name="Name">Its name; empty for a village or a mine.</param>
 /// <param name="Kind">How great it is.</param>
 /// <param name="At">Its middle, map units.</param>
 /// <param name="Radius">How far its houses reach on average, metres.</param>
@@ -28,8 +30,11 @@ public enum SettlementKind
 /// <param name="Key">What its plan is drawn from.</param>
 public sealed record Settlement(string Name, SettlementKind Kind, Vec2 At, double Radius, double Fields, ulong Key)
 {
-    /// <summary>When it is settled, among the places around it: 0 a town, the first; villages 2 to 254.</summary>
-    public byte Rank => Kind == SettlementKind.Village ? (byte)(2 + ((Key >> 40) % 253)) : (byte)0;
+    /// <summary>When it is settled, among the places around it: 0 a town, the first; villages 2 to 251; mines 252 and up, by their <see cref="Metal"/>.</summary>
+    public byte Rank => Kind switch { SettlementKind.Village => (byte)(2 + ((Key >> 40) % 250)), SettlementKind.Mine => (byte)(252 + (int)Metal), _ => 0 };
+
+    /// <summary>What a mine yields.</summary>
+    public Metal Metal { get; init; }
 
     /// <summary>How far its houses reach looking this way (a unit vector), metres: no town is round.</summary>
     public double Reach(Vec2 way)
@@ -44,7 +49,7 @@ public sealed record Settlement(string Name, SettlementKind Kind, Vec2 At, doubl
 /// <summary>
 /// Where people live (PPL-TERRAIN): towns where the land favours them - on rivers and good harbours, in farmland, on ground that is
 /// easy to build on and hard to flood - and villages over the country they feed on, a parish each, thinning out into the wild.
-/// Towns are found once; villages are worked out where they are asked for. Streams "settlements", "villages", "roads" and "stone".
+/// Towns are found once; villages are worked out where they are asked for. Streams "settlements", "villages", "roads", "stone" and "mines".
 /// </summary>
 public sealed partial class Settlements
 {
@@ -72,6 +77,7 @@ public sealed partial class Settlements
         _belts = new SimplexNoise(WorldRng.Derive(_world.Seed.Key, "stone"));
         _wander = new SimplexNoise(WorldRng.Derive(_world.Seed.Key, "roads"));
         _roads = new(() => BuildRoads());
+        _mines = new(() => [.. FindMines()]);
     }
 
     /// <summary>The towns, greatest first: the capital, the cities, the rest.</summary>

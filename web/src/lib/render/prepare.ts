@@ -1,6 +1,7 @@
 import type { MapInfo } from '#lib/data/contract.ts';
 import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
 import { raise } from './buildings.ts';
+import { populate } from './life.ts';
 import { plantTrees } from './vegetation.ts';
 
 /** A square of the map: zoom, column, row. */
@@ -31,6 +32,8 @@ export interface Prepared {
 	trees: Float32Array | null;
 	/** raise's output: the buildings on it. */
 	buildings: Float32Array;
+	/** populate's output, on the finest tiles. */
+	life: Float32Array | null;
 }
 
 /** Height of the permanent snowline (m) at map row `y`. */
@@ -48,6 +51,7 @@ export function prepare(
 	const span = size * map.kilometresPerUnit * 1000;
 	const pixel = span / map.tileSize;
 	const lines: [number, number] = [snowline(map, y * size), snowline(map, (y + 1) * size)];
+	const fine = [tile, map, x * span, y * span, pixel, lines, seed] as const;
 	const n = tile.cover.length;
 	const wet = new Uint8Array(n * 4);
 	const near = new Uint8Array(n * 4);
@@ -74,8 +78,8 @@ export function prepare(
 		used,
 		water: tile.cover.some((c) => c !== 0),
 		land: tile.cover.includes(0),
-		trees:
-			pixel < TREE_PIXEL ? plantTrees(tile, map, x * span, y * span, pixel, lines, seed) : null,
+		trees: pixel < TREE_PIXEL ? plantTrees(...fine) : null,
+		life: pixel < TREE_PIXEL ? populate(...fine) : null,
 		buildings: raise(tile, map.tileSize, pixel, (lines[0] + lines[1]) / 2, x * span, y * span)
 	};
 }

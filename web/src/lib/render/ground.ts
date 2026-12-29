@@ -174,6 +174,7 @@ struct Ground {
 	float wash;   // m above the dry bed of its brook, in a desert
 	float use;    // how much people use it: 0 wild .. 0.7 all fields .. 1 built up
 	float road;   // pixels from a road, 8 at most
+	float mined;  // 1 at a mine
 	float craft;  // how far its people have come: 0 wanderers .. 1 the high age
 	float woods;  // share of its woods left standing, 0 to 1
 	float ice;    // depth of the glacier, m; below 0 how far the ground stands above it
@@ -230,6 +231,7 @@ Ground ground() {
 	vec4 past = texture(uPast, g.m / uBounds);
 	float rank = 255.0 * texelFetch(uUsed, ivec2(min(vUV, 0.999) * 256.0), 0).a, k = grown(rank, past) * (1.0 - uWild);
 	g.use = useNow(used.r, rank, k);
+	g.mined = rank > 251.5 && rank < 254.5 ? 1.0 : 0.0;
 	g.road = mix(8.0, 255.0 / 32.0 * used.g, smoothstep(0.0, 0.05, used.r > 0.7 && g.use < 0.71 && abs(rank - 1.0) > 0.5 ? 0.0 : k));
 	g.craft = past.g;
 	g.woods = mix(past.b, 1.0, uWild);
@@ -363,6 +365,7 @@ vec3 fields(Ground g, out float hedge) {
 // Where people live: trodden earth and gardens, and under tiles that don't draw the houses, their roofs.
 vec3 town(Ground g, inout float shade) {
 	vec3 c = mix(vec3(0.42, 0.47, 0.27), vec3(0.54, 0.48, 0.38), sat(5.0 * (g.use - 0.8) + 1.6 * mosaic(g.m, 60.0, 53)));
+	if (g.mined > 0.0) return mix(vec3(0.5, 0.45, 0.38), vec3(0.42, 0.37, 0.31), sat(0.5 + 1.6 * mosaic(g.m, 18.0, 53) + 0.8 * mosaic(g.m, 3.0, 54))); // trampled spoil
 	if (uPixel < 5.0) return c;
 	vec4 q = cells(g.m / 11.0);
 	float roof = sm((q.w + 2.0 * g.use - 1.4) / 0.2) * smoothstep(0.05, 0.15, q.x), seen = resolved(11.0);
@@ -492,7 +495,8 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 		vec3 crop = fields(g, hedge);
 		c = mix(c, mix(crop, grazed(crop, g), 0.45) * (1.0 + 0.12 * patchy), 0.9 * farmed);
 		c = mix(c, canopyColour(g), 0.8 * farmed * hedge);
-		c = mix(c, grazed(town(g, shade), g), built);
+		vec3 trodden = town(g, shade);
+		c = mix(c, g.mined > 0.0 ? trodden : grazed(trodden, g), built);
 	}
 
 	c = mix(c, SNOW * (1.0 + 0.05 * patchy), g.white * (0.95 - 0.45 * built - 0.2 * farmed));

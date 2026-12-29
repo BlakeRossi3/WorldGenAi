@@ -19,10 +19,16 @@ self.onmessage = async ({ data: { id, tile } }: MessageEvent<TileRequest>) => {
 	try {
 		const raw = await fetchTile(seed, engineVersion, map, ...square, abort.signal);
 		const ready = prepare(raw, map, square, seed);
-		const { elevation, ranges, wet, near, used, buildings, trees } = ready;
-		const transfer = [elevation, ranges, wet, near, used, buildings, ...(trees ? [trees] : [])].map(
-			(a) => a.buffer
-		);
+		const { elevation, ranges, wet, near, used, buildings, trees, life } = ready;
+		const transfer = [
+			elevation,
+			ranges,
+			wet,
+			near,
+			used,
+			buildings,
+			...(trees && life ? [trees, life] : [])
+		].map((a) => a.buffer);
 		self.postMessage({ id, tile: ready }, { transfer });
 	} catch {
 		self.postMessage({ id, tile: null });

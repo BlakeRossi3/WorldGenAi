@@ -1227,3 +1227,22 @@ TIME-010, and most of TIME-020. Move the slider while zoomed in, and the land ch
 **Next**: mines you can see, then people, herds, smoke and boats.
 
 ![A camp in 2520; a village in 8000 and 10,000; Tankidir in 7200, 8370 and 10,000 (world 42)](devlog/2026-12-29-places-live.jpg)
+
+## 2026-12-29 (session 5) — Life: mines, people, herds, boats and smoke (engine 0.54.0)
+
+More of the list in [SIMULATION](SIMULATION.md): 84 of 120 are in. More of TIME-020, most of TIME-050.
+- **Mines** stand where the history has its ores: shafts under small roofs, heaps of broken rock, sheds and a track, on ground trodden bare. They show once people there know the metal (D-070).
+- **People** walk the roads and streets, some with a pack horse, and work beside their houses and in the fields. At night most are gone. Wanderers stay near their tents, in hides; later clothes are of wool, some of it dyed.
+- **Animals**: sheep, goats, cattle, horses, camels or reindeer by climate on the pastures; deer, antelopes or wild reindeer where no one farms.
+- **Boats** off settled coasts, with a sail from the third age on.
+- **Smoke** from hearths, more of it in winter, from mines, and from the fires between the tents.
+- **How**: each creature goes to and fro between two spots, and the shader does it all (D-071). Picking them took 0 to 7 ms a tile.
+- **Found on the way**: the sea is drawn a little nearer than it is, to clear its bed, and hid every hull.
+
+**Limits**: no one arrives anywhere. A mine's sheds outlast its ore. Over a town at phone size, frames took no longer with life than without, but this machine draws in software at about one frame a second, so only a phone can tell (TIME-001).
+
+**Goldens**: worlds and histories only in their version; tiles with villages or mines changed (their ranks).
+
+**Next**: war and ruin (TIME-030).
+
+![A camp in 2480; streets of Tankidir; an iron mine; sheep; a boat; a village (world 42)](devlog/2026-12-29-life.jpg)

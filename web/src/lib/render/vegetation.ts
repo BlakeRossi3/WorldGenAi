@@ -346,7 +346,7 @@ export const temperature = (line: number, metres: number) =>
  * Reads interior pixel (i, j) of a tile into `g`: `x0`, `y0` is the tile's corner and `pixel` its pixel size, in
  * metres; `line` is the snowline at that row.
  */
-function readGround(
+export function readGround(
 	tile: TerrainTile,
 	map: MapInfo,
 	x0: number,
@@ -469,7 +469,7 @@ export const GROVES = [
  * savanna, thickets and thinner stands in forest), thinner high above the brooks, where the ground is dry, and opening
  * into meadows where it is thinnest. The shader's cover() is the same.
  */
-function cover(g: Ground): number {
+export function cover(g: Ground): number {
 	const c = canopy(g);
 	if (c === 0) return 0;
 	let n = -0.3 * smooth((g.hand - 25) / 130);
@@ -570,7 +570,8 @@ export function plantTrees(
 			const c = cover(g);
 			const rank = tile.rank[j * size + i];
 			const house = built[j * size + i];
-			const yard = use > 0.72 && !house && road >= 1.5 && u(hash(h1, 10, seed), 0) < 0.06;
+			const yard =
+				use > 0.72 && rank < 252 && !house && road >= 1.5 && u(hash(h1, 10, seed), 0) < 0.06;
 			const clears = yard
 				? 2
 				: Math.min(

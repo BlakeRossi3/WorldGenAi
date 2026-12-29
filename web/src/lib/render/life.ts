@@ -1,0 +1,391 @@
+import {
+	Float32BufferAttribute,
+	Group,
+	InstancedBufferGeometry,
+	InstancedInterleavedBuffer,
+	InterleavedBufferAttribute,
+	Mesh
+} from 'three';
+import type { MapInfo } from '#lib/data/contract.ts';
+import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
+import { hash } from './cells.ts';
+import { material } from './easel.ts';
+import { builtFrom, pastLibrary } from './past.ts';
+import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
+import { cover, dryLimit, ground, readGround, SHADOW } from './vegetation.ts';
+
+/*
+ * People, their herds and boats, and wild animals (TIME-050, D-071): one instance each, six boxes that the shader makes into a
+ * body, walking to and fro between two spots. Which of them are there depends on the year (past.ts) and the hour.
+ */
+
+/** Floats a creature in populate's output. */
+export const LIFE_STRIDE = 12;
+
+/** What they are: people on their way and at work, boats, pack horses; from HERD on tame animals, from WILD on wild ones, both plus a place in SPECIES. */
+export const [WALKER, WORKER, BOAT, PACK, HERD, WILD] = [0, 1, 2, 3, 10, 20];
+
+/** Animals: how long and high they are, metres, and the darkest and the palest of them. */
+const SPECIES = [
+	[1.2, 0.85, 'vec3(0.62, 0.58, 0.5)', 'vec3(0.86, 0.83, 0.76)'], // sheep
+	[1.2, 0.8, 'vec3(0.28, 0.21, 0.16)', 'vec3(0.8, 0.76, 0.68)'], // goats
+	[2.2, 1.35, 'vec3(0.25, 0.17, 0.12)', 'vec3(0.7, 0.52, 0.38)'], // cattle
+	[2.2, 1.5, 'vec3(0.2, 0.14, 0.1)', 'vec3(0.55, 0.42, 0.3)'], // horses
+	[2.7, 2, 'vec3(0.55, 0.42, 0.28)', 'vec3(0.74, 0.6, 0.42)'], // camels
+	[1.8, 1.15, 'vec3(0.36, 0.3, 0.25)', 'vec3(0.66, 0.62, 0.56)'], // reindeer
+	[1.7, 1.15, 'vec3(0.4, 0.27, 0.17)', 'vec3(0.56, 0.4, 0.26)'], // deer
+	[1.4, 0.95, 'vec3(0.6, 0.45, 0.28)', 'vec3(0.76, 0.62, 0.42)'] // antelopes
+] as const;
+
+/**
+ * Who lives on a tile of the finest zoom, LIFE_STRIDE floats each: the two spots they go between (metres from the tile's corner), the
+ * ground's height at both, what they are, a look (0–1), and when they are there (past.ts): the rank of their place and how far
+ * that must have grown; then the shares of the sun and the sky the hills leave them. The rest as plantTrees has it.
+ */
+export function populate(
+	tile: TerrainTile,
+	map: MapInfo,
+	x0: number,
+	y0: number,
+	pixel: number,
+	snowline: [number, number],
+	seed: number
+): Float32Array {
+	const size = map.tileSize;
+	const width = size * pixel;
+	const out: number[] = [];
+	let draw = 0;
+	/** The next random number, 0 to 1. */
+	const random = () => (hash(hash(x0, y0, seed), draw++, 77) >>> 0) / 2 ** 32;
+	const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < width;
+	const pixelAt = (x: number, y: number) => Math.floor(y / pixel) * size + Math.floor(x / pixel);
+	const high = (x: number, y: number) => {
+		const [p, q] = [x / pixel + BORDER - 0.5, y / pixel + BORDER - 0.5];
+		const [i, j] = [Math.floor(p), Math.floor(q)];
+		const at = (a: number, b: number) => tile.elevation[(j + b) * (size + 2 * BORDER) + i + a];
+		const row = (b: number) => at(0, b) + (at(1, b) - at(0, b)) * (p - i);
+		return row(0) + (row(1) - row(0)) * (q - j);
+	};
+	const add = (
+		a: number[],
+		b: number[],
+		kind: number,
+		look: number,
+		rank: number,
+		from: number
+	) => {
+		const p = pixelAt(a[0], a[1]);
+		const [za, zb] = [high(a[0], a[1]), high(b[0], b[1])];
+		// Nobody walks through a bank or over a hollow.
+		if (Math.abs(high((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) - (za + zb) / 2) > 0.6) return;
+		const light = [1 - tile.shadow[p] / 255, tile.sky[p] / 255];
+		out.push(...a, ...b, za, zb, kind, look, rank, Math.min(0.95, from), ...light);
+	};
+	/** How far one can go from (x, y) without leaving where `free` holds, the best of eight ways: the end, or null if nowhere. */
+	const stretch = (x: number, y: number, most: number, free: (p: number) => boolean) => {
+		let [best, end]: [number, number[] | null] = [0, null];
+		const first = random();
+		for (let k = 0; k < 8; k++) {
+			const turn = (k / 8 + first) * 2 * Math.PI;
+			const [e, s] = [Math.cos(turn), Math.sin(turn)];
+			let far = 0;
+			while (far < most && inside(x + (far + 1) * e, y + (far + 1) * s)) {
+				if (!free(pixelAt(x + (far + 1) * e, y + (far + 1) * s))) break;
+				far++;
+			}
+			if (far > best) [best, end] = [far, [x + far * e, y + far * s]];
+		}
+		return best > 8 ? end : null;
+	};
+	const since = (p: number) =>
+		tile.rank[p] === 255 ? 0.5 : builtFrom(tile.use[p] / 255, tile.rank[p]) + 0.05;
+
+	// Along the streets and roads, here and there with a pack horse.
+	for (let k = 0; k < 420; k++) {
+		const [x, y] = [random() * width, random() * width];
+		const p = pixelAt(x, y);
+		if (tile.road[p] > 6 || tile.cover[p]) continue;
+		const open = tile.rank[p] === 255;
+		if (open && random() < 0.6) continue;
+		const end = stretch(x, y, 45, (at) => tile.road[at] < 20 && !tile.cover[at]);
+		const kind = random() < (open ? 0.3 : 0.06) ? PACK : WALKER;
+		if (end) add([x, y], end, kind, random(), tile.rank[p], since(p));
+	}
+	// At work around their houses.
+	for (const { x, y, way, depth, kind } of tile.buildings) {
+		if (kind > 1 || random() > 0.4) continue;
+		const [off, along] = [(random() < 0.5 ? 1 : -1) * (depth / 2 + 1.5), 6 * (random() - 0.5)];
+		const a = [x * width - way[1] * off, y * width + way[0] * off];
+		const b = [a[0] + along * way[0], a[1] + along * way[1]];
+		if (!inside(a[0], a[1]) || !inside(b[0], b[1])) continue;
+		const p = pixelAt(x * width, y * width);
+		add(a, b, WORKER, random(), tile.rank[p], builtFrom(tile.use[p] / 255, tile.rank[p]) + 0.05);
+	}
+	const g = ground();
+	for (let k = 0; k < 14; k++) {
+		const [x, y] = [random() * width, random() * width];
+		const [i, j] = [Math.floor(x / pixel), Math.floor(y / pixel)];
+		const p = j * size + i;
+		const line = snowline[0] + ((snowline[1] - snowline[0]) * (j + 0.5)) / size;
+		readGround(tile, map, x0, y0, pixel, line, i, j, g);
+		const [use, way] = [tile.use[p] / 255, 2 * Math.PI * random()];
+		const go = (from: number[], far: number) => [
+			from[0] + far * Math.cos(way),
+			from[1] + far * Math.sin(way)
+		];
+		if (tile.cover[p]) {
+			// One boat on such a stretch of water, at most.
+			if (k || random() > 0.4 || tile.depth[p] < 6) continue;
+			const end = stretch(x, y, 120, (at) => tile.cover[at] > 0 && tile.depth[at] > 4);
+			if (end) add([x, y], end, BOAT, random(), 255, 0);
+		} else if (use > 0.1 && use < 0.68 && k > 3) {
+			// In the fields.
+			if (random() < 0.3 && inside(...(go([x, y], 9) as [number, number])))
+				add([x, y], go([x, y], 9), WORKER, random(), tile.rank[p], 1.1 - use / 0.7);
+		} else if (k < 3 && use < 0.68 && g.slope < 0.4 && g.snow < 0.5) {
+			// A herd; no more than one of the tame kind and one of the wild.
+			const tame = use > 0.1 && k < 1;
+			if ((!tame && (use > 0.05 || cover(g) > 0.45)) || random() > (tame ? 0.5 : 0.3)) continue;
+			const pick = random();
+			const dry = g.rain < 1.4 * dryLimit(g.t);
+			const kind = tame
+				? g.t < 1
+					? 5
+					: dry && g.t > 16
+						? pick < 0.4
+							? 4
+							: 1
+						: g.slope > 0.2
+							? 1
+							: pick < 0.45
+								? 0
+								: pick < 0.85
+									? 2
+									: 3
+				: g.t < 1
+					? 5
+					: g.t < 17
+						? 6
+						: 7;
+			for (let n = 4 + Math.floor(12 * random()); n > 0; n--) {
+				const a = [x + 26 * (random() - 0.5) * (0.5 + random()), y + 26 * (random() - 0.5)];
+				const b = go(a, 4 + 5 * random());
+				if (!inside(a[0], a[1]) || !inside(b[0], b[1])) continue;
+				const at = pixelAt(a[0], a[1]);
+				if (tile.cover[at] || tile.use[at] > 178) continue;
+				if (tame) add(a, b, HERD + kind, random(), tile.rank[p], 1.05 - use / 0.7);
+				else add(a, b, WILD + kind, random(), 255, pick);
+			}
+		}
+	}
+	return new Float32Array(out);
+}
+
+const common = /* glsl */ `
+precision highp float;
+precision highp int;
+in vec3 aPosition; // corner of a box, -1 to 1
+in vec4 aNormal;   // its side's, and which of the six boxes it is
+in vec4 aWay;      // from one spot to the other, metres from the tile's corner
+in vec4 aWho;      // height of the ground there and there; what they are, look
+in vec4 aSince;    // rank of their place and how far that must have grown; shares of the sun and the sky
+uniform vec2 uCorner; // the tile's corner, metres from the point looked at
+uniform vec2 uOrigin; // the same as shares of the map
+uniform vec2 uBounds; // width and height of the map, metres
+uniform float uTime;
+uniform float uNight;
+${placeLibrary}
+${pastLibrary}
+const vec2 SIZES[${SPECIES.length}] = vec2[](${SPECIES.map(([l, h]) => `vec2(${l.toFixed(2)}, ${h.toFixed(2)})`).join(', ')});
+bool present(int kind, float own, vec4 past) {
+	float craft = 5.0 * past.g;
+	if (kind >= ${WILD}) return past.r < 0.3 * aSince.y; // hunted, and driven off by the fields
+	if (kind == ${BOAT}) return past.r > 0.04 + 0.4 * own && craft > 0.9;
+	if (kind < 2 && uNight > 0.35 + 0.5 * own) return false; // gone home
+	if (kind < 2 && aSince.y < 0.36 && camped(aSince.x, past)) return true;
+	return grown(aSince.x, past) > aSince.y && (kind != ${PACK} || craft > 2.4);
+}
+// Where a corner of theirs is: metres east and south of the point looked at and above the sea; and what they look like there.
+vec3 body(out vec3 n, out float above) {
+	int kind = int(aWho.z + 0.5), part = int(aNormal.w + 0.5);
+	float look = aWho.w, own = fract(look * 31.7), far = distance(aWay.xy, aWay.zw);
+	vec4 past = texture(uPast, uOrigin + aWay.xy / uBounds);
+	above = -1.0;
+	if (!present(kind, own, past)) return vec3(0.0);
+	bool animal = kind == ${PACK} || kind >= ${HERD}, busy = kind == ${WORKER} || kind >= ${HERD};
+	// There and back again; those at work or grazing stop on the way.
+	float turn = fract(uTime * (kind == ${BOAT} ? 1.3 : busy ? 0.35 : 1.0 + 0.4 * own) / (2.0 * far) + look), there = 1.0 - abs(2.0 * turn - 1.0), moving = 1.0;
+	if (busy) {
+		float leg = far / 2.5, on = fract(there * leg);
+		moving = step(0.6, on);
+		there = min(1.0, (floor(there * leg) + smoothstep(0.6, 1.0, on)) / leg);
+	}
+	vec2 way = normalize(aWay.zw - aWay.xy) * (turn < 0.5 ? 1.0 : -1.0), side = vec2(-way.y, way.x);
+	vec2 at = uCorner + mix(aWay.xy, aWay.zw, there);
+	float ground = mix(aWho.x, aWho.y, there);
+	place(at, ground);
+	if (vMpp > 0.9) return vec3(0.0);
+	float swing = moving * sin(there * far * (animal ? 4.0 : 4.6)), left = part % 2 == 0 ? 1.0 : -1.0;
+	vec3 p = aPosition;
+	if (kind == ${BOAT}) {
+		// Two halves of a hull, a mast and its sail, and two people.
+		if (part < 2) {
+			bool end = p.x * left > 0.0;
+			p = vec3(left * (end ? 2.7 : 0.0), p.y * (end ? 0.12 : 0.8) * (p.z > 0.0 ? 1.0 : 0.6), p.z > 0.0 ? (end ? 0.85 : 0.55) : -0.3);
+		} else if (part < 4) p = 5.0 * past.g < 2.2 ? vec3(0.0) : part == 2 ? p * vec3(0.05, 0.05, 2.3) + vec3(0.3, 0.0, 2.3) : p * vec3(0.05, 1.4, 1.2) + vec3(0.42, 0.0, 3.1);
+		else p = p * vec3(0.17, 0.2, 0.42) + vec3(-1.0 + 1.7 * (left > 0.0 ? 1.0 : 0.0), 0.0, 0.75);
+		p.z += 0.07 * sin(1.3 * uTime + 40.0 * look);
+	} else if (animal) {
+		vec2 big = SIZES[kind == ${PACK} ? 3 : (kind - ${HERD}) % 10] * (0.8 + 0.25 * own);
+		bool grazes = busy && moving == 0.0 && fract(look * 77.0 + floor(uTime / 9.0) * 0.37) < 0.7;
+		if (part == 0) p = p * vec3(0.4, kind == ${PACK} ? 0.24 : 0.16, 0.23) * vec3(big.x, big.x, big.y) + vec3(0.0, 0.0, 0.74 * big.y);
+		else if (part == 1) p = p * vec3(0.14, 0.07, 0.13) * vec3(big.x, big.x, big.y) + vec3(0.5 * big.x, 0.0, (grazes ? 0.3 : 1.0) * big.y);
+		else {
+			float fore = part < 4 ? 1.0 : -1.0;
+			p = p * vec3(0.035 * big.x, 0.035 * big.x, 0.28 * big.y) + vec3(fore * 0.32 * big.x, left * 0.1 * big.x, 0.28 * big.y);
+			p.x += 0.35 * swing * fore * left * (0.56 * big.y - p.z);
+		}
+	} else {
+		if (part == 0) p = p * vec3(0.13, 0.2, 0.4) * vec3(vec2(1.15 - 0.2 * p.z), 1.0) + vec3(0.0, 0.0, 1.03);
+		else if (part == 1) p = p * vec3(0.1, 0.09, 0.13) + vec3(0.0, 0.0, 1.57);
+		else if (part < 4) p = p * vec3(0.07, 0.07, 0.36) + vec3(0.45 * swing * left * (0.72 - (0.36 + 0.36 * p.z)), left * 0.1, 0.36);
+		else p = p * vec3(0.05, 0.05, 0.3) + vec3((kind == ${WORKER} ? 0.5 + 0.35 * sin(2.6 * uTime + 50.0 * look) * (1.0 - moving) : -0.4 * swing * left) * (0.5 - 0.5 * p.z), left * 0.25, 1.1);
+		if (kind == ${WORKER} && moving == 0.0) p.x += 0.3 * max(0.0, p.z - 0.7); // bent over it
+		p *= (own < 0.2 ? 0.68 : 0.92 + 0.12 * fract(look * 9.1)) * clamp(2.4 * vMpp, 1.0, 1.6); // children too; and a little larger from afar
+		p.y += 0.6; // each keeps to their side
+	}
+	above = p.z;
+	n = vec3(aNormal.x * way + aNormal.y * side, aNormal.z);
+	return vec3(at + p.x * way + p.y * side, ground + p.z / uLift);
+}
+`;
+
+const vertex = /* glsl */ `${common}
+out vec3 vColour;
+out vec3 vNormal;
+flat out vec2 vLight;
+const vec3 DARK[${SPECIES.length}] = vec3[](${SPECIES.map((s) => s[2]).join(', ')}), PALE[${SPECIES.length}] = vec3[](${SPECIES.map((s) => s[3]).join(', ')});
+void main() {
+	float above;
+	vec3 at = body(vNormal, above);
+	if (above == -1.0) { gl_Position = vec4(0.0); return; }
+	int kind = int(aWho.z + 0.5), part = int(aNormal.w + 0.5);
+	float look = aWho.w, dye = fract(look * 13.3), own = fract(look * 57.1);
+	if (kind == ${PACK} || kind >= ${HERD}) {
+		int species = kind == ${PACK} ? 3 : (kind - ${HERD}) % 10;
+		vColour = mix(DARK[species], PALE[species], species == 0 ? 0.3 + 0.7 * sqrt(own) : own);
+		if (species == 0 && part > 0) vColour *= own < 0.3 ? 0.3 : 0.8;
+		if (part > 1) vColour *= 0.75;
+		if (kind == ${PACK} && part == 0 && aPosition.z > 0.0) vColour = vec3(0.62, 0.54, 0.4); // its load
+	} else if (part == 1 && kind != ${BOAT}) vColour = mix(vec3(0.42, 0.28, 0.2), vec3(0.72, 0.52, 0.4), own) * (aPosition.z > 0.0 ? 0.6 : 1.0);
+	else {
+		// Wool as it grows, and what madder, woad and weld make of it; wanderers wear hides.
+		vec3 wool = mix(vec3(0.34, 0.27, 0.2), vec3(0.66, 0.6, 0.5), own);
+		vColour = 5.0 * texture(uPast, uOrigin + aWay.xy / uBounds).g < 0.9 ? 0.8 * wool * vec3(1.1, 0.95, 0.8) : dye < 0.55 ? wool : dye < 0.7 ? vec3(0.52, 0.22, 0.17) : dye < 0.85 ? vec3(0.24, 0.32, 0.44) : vec3(0.62, 0.54, 0.26);
+		if (kind != ${BOAT} && (part == 2 || part == 3)) vColour = vec3(0.3, 0.24, 0.18);
+		if (kind == ${BOAT} && part < 3) vColour = vec3(0.36, 0.26, 0.18);
+		if (kind == ${BOAT} && part == 3) vColour = mix(vec3(0.84, 0.8, 0.7), vec3(0.62, 0.3, 0.22), step(0.75, dye));
+	}
+	vLight = aSince.zw;
+	gl_Position = lifted(place(at.xy, at.z), kind == ${BOAT} ? 2.0 * uLift : 0.0); // boats above the sea, itself lifted off its bed
+}
+`;
+
+const fragment = /* glsl */ `
+precision highp float;
+in vec3 vColour;
+in vec3 vNormal;
+flat in vec2 vLight;
+uniform float uMpp;
+out vec4 outColour;
+${lightLibrary}
+${airLibrary}
+void main() {
+	vec3 n = normalize(vNormal);
+	outColour = vec4(air(shown(lit(vColour, daylight(dot(n, SUN), n.z, vLight.x, vLight.y), vec3(0.0))), uMpp), 1.0);
+}
+`;
+
+const shadowVertex = /* glsl */ `${common}
+void main() {
+	vec3 n;
+	float above;
+	vec3 at = body(n, above);
+	if (above == -1.0 || int(aWho.z + 0.5) == ${BOAT}) { gl_Position = vec4(0.0); return; }
+	gl_Position = lifted(place(at.xy + ${SHADOW} * above, at.z - (above - 0.05) / uLift), 1.0);
+}
+`;
+
+const shadowFragment = /* glsl */ `
+precision highp float;
+out vec4 outColour;
+void main() { outColour = vec4(0.02, 0.03, 0.06, 1.0) * 0.3; }
+`;
+
+/** Six boxes, each corner knowing which it belongs to. */
+const boxes = (() => {
+	const position: number[] = [];
+	const normal: number[] = [];
+	const index: number[] = [];
+	for (let part = 0; part < 6; part++)
+		for (let axis = 0; axis < 3; axis++)
+			for (const s of [-1, 1]) {
+				const first = position.length / 3;
+				for (const [u, v] of [
+					[-1, -1],
+					[1, -1],
+					[1, 1],
+					[-1, 1]
+				]) {
+					const corner = [0, 0, 0];
+					[corner[axis], corner[(axis + 1) % 3], corner[(axis + 2) % 3]] = [s, u, v];
+					position.push(...corner);
+					normal.push(...[0, 1, 2].map((k) => (k === axis ? s : 0)), part);
+				}
+				index.push(first, first + 1, first + 2, first, first + 2, first + 3);
+			}
+	return { position, normal, index };
+})();
+
+/** The people and animals of a tile. */
+export type Life = ReturnType<typeof lifeMeshes>;
+
+/** A tile's people and animals and their shadows, from populate's output. */
+export function lifeMeshes(shared: Shared, life: Float32Array) {
+	const geometry = new InstancedBufferGeometry();
+	geometry.setAttribute('aPosition', new Float32BufferAttribute(boxes.position, 3));
+	geometry.setAttribute('aNormal', new Float32BufferAttribute(boxes.normal, 4));
+	const buffer = new InstancedInterleavedBuffer(life, LIFE_STRIDE);
+	['aWay', 'aWho', 'aSince'].forEach((name, k) =>
+		geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, 4, 4 * k))
+	);
+	geometry.setIndex(boxes.index);
+	geometry.instanceCount = life.length / LIFE_STRIDE;
+	const uniforms = { ...shared, uCorner: { value: [0, 0] }, uOrigin: { value: [0, 0] } };
+	const meshes = [
+		new Mesh(geometry, material(vertex, fragment, uniforms, { side: 2 })),
+		new Mesh(
+			geometry,
+			material(shadowVertex, shadowFragment, uniforms, {
+				transparent: true,
+				premultipliedAlpha: true,
+				depthWrite: false,
+				side: 2
+			})
+		)
+	];
+	const group = new Group();
+	meshes.forEach((mesh, k) => {
+		mesh.renderOrder = k ? 3 : 2.5; // after the water, for boats to lie on it
+		mesh.frustumCulled = false;
+		group.add(mesh);
+	});
+	return {
+		group,
+		uniforms,
+		destroy: () => {
+			geometry.dispose();
+			for (const mesh of meshes) mesh.material.dispose();
+		}
+	};
+}

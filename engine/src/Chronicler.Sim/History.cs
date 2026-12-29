@@ -1,3 +1,5 @@
+using Chronicler.Peoples;
+
 namespace Chronicler.Sim;
 
 /// <summary>Why a war began, a region broke away, a ruler was overthrown or a realm fell.</summary>
@@ -123,17 +125,6 @@ public enum Gift : byte
     Pious,
     /// <summary>Nothing much.</summary>
     Weak,
-}
-
-/// <summary>What a mine yields.</summary>
-public enum Metal : byte
-{
-    /// <summary>Copper, for bronze.</summary>
-    Copper,
-    /// <summary>Iron.</summary>
-    Iron,
-    /// <summary>Silver and gold.</summary>
-    Precious,
 }
 
 /// <summary>What a faith reveres: whatever is great where it began.</summary>
