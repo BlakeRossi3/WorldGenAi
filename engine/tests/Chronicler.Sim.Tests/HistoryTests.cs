@@ -61,6 +61,9 @@ public class HistoryTests
             Assert.InRange(Trees(40) / Trees(0), 0.9, 1);
             Assert.InRange(Trees(100) / Trees(0), 0.4, 0.95);
             Assert.All(history.Trees, frame => Assert.All(frame, (t, c) => Assert.True(t <= history.Trees[0][c])));
+            // Lords keep some to hunt in, however many crowd around.
+            int[] rulers = Rulers(history), kept = [.. Enumerable.Range(0, rulers.Length).Where(c => rulers[c] >= 0 && history.Craft[^1][c] >= 75 && history.Trees[0][c] > 20)];
+            Assert.True(kept.Count(c => Math.Pow(history.Trees[^1][c] / (double)history.Trees[0][c], 2) > 0.03) > 0.95 * kept.Length, $"{kept.Length}");
         }
     }
 

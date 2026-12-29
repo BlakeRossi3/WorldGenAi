@@ -50,7 +50,9 @@ public sealed partial class Settlements
     /// <param name="Great">The walls of what is built to last: churches, castles and town walls.</param>
     /// <param name="Stony">Share of good stone, 0 to 1.</param>
     /// <param name="Dry">Whether so little rain falls that roofs are flat.</param>
-    internal sealed record Materials(double[] Common, Walls Great, double Stony, bool Dry)
+    /// <param name="Timber">How wooded the country is by nature, 0 to 1.</param>
+    /// <param name="Celsius">The year's mean temperature.</param>
+    internal sealed record Materials(double[] Common, Walls Great, double Stony, bool Dry, double Timber, double Celsius)
     {
         /// <summary>The walls and roof of the next building.</summary>
         public (Walls Walls, Roof Roof) Next(Pcg32 rng, BuildingKind kind)
@@ -111,6 +113,6 @@ public sealed partial class Settlements
         ];
         // What costs more is worth it where it is to last; a frame, sods and reeds don't.
         double[] lasting = [0, 1, 3, 2, 1, 0, 0];
-        return new Materials([.. worth.Select(w => w * w * w)], (Walls)Enumerable.Range(0, worth.Length).MaxBy(k => lasting[k] * worth[k]), stone, site.Rain < 1.35 * limit);
+        return new Materials([.. worth.Select(w => w * w * w)], (Walls)Enumerable.Range(0, worth.Length).MaxBy(k => lasting[k] * worth[k]), stone, site.Rain < 1.35 * limit, timber, celsius);
     }
 }

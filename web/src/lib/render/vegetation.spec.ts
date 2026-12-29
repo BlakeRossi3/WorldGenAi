@@ -97,6 +97,33 @@ describe('plantTrees', () => {
 		expect(near.every((t) => t[19] < 1)).toBe(true);
 	});
 
+	it('plants orchards that suit the climate, clear of the road', () => {
+		const tree = { width: 3, depth: 3, height: 5, kind: 29, look: 0, walls: 0, roof: 0 };
+		const orchard = (t: number, rain: number, road = 255) => {
+			const land = flat(t, rain);
+			land.tile.use.fill(255);
+			land.tile.road.fill(road);
+			land.tile.buildings = [0.2, 0.5, 0.8].map((x) => ({ ...tree, x, y: 0.5, way: [1, 0] }));
+			return planted(land).filter((p) => p[20] === -2);
+		};
+		expect(orchard(10, 900).map((p) => p[4])).toEqual(Array(3).fill(Shape.lobed));
+		expect(orchard(16, 700).map((p) => p[4])).toEqual(Array(3).fill(Shape.lacy));
+		expect(orchard(25, 200).map((p) => p[4])).toEqual(Array(3).fill(Shape.datePalm));
+		expect(orchard(10, 900, 0)).toHaveLength(0);
+	});
+
+	it('coppices the woods of a village, leaving some tall, and no wild ones', () => {
+		const coppiced = (rank: number) => {
+			const wood = flat(10, 1500);
+			wood.tile.rank.fill(rank);
+			const sheds = planted(wood).filter((p) => p[4] !== Shape.boulder && p[17] > 0);
+			return sheds.filter((p) => p[17] >= 2).length / sheds.length;
+		};
+		expect(coppiced(9)).toBeGreaterThan(0.8);
+		expect(coppiced(9)).toBeLessThan(1);
+		expect(coppiced(255)).toBe(0);
+	});
+
 	it('fills a closed forest with hundreds of different trees a hectare, shortest first', () => {
 		const trees = plant(10, 1500);
 		expect(trees.length / 0.4096).toBeGreaterThan(150); // per hectare

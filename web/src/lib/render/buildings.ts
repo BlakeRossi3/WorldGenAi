@@ -25,8 +25,8 @@ import { stoneLibrary } from './rock.ts';
 /** Floats a building in raise's output. */
 export const STRIDE = 22;
 
-/** Whether a building is a fence or a garden: these come last in raise's output, as they are too slight to see from afar. */
-const inYard = (kind: number) => kind === 8 || kind === 11;
+/** Whether a building is a fence, a garden, a stack of logs or a row of vines: these come last in raise's output, as they are too slight to see from afar. */
+const inYard = (kind: number) => kind === 8 || kind === 11 || kind === 28 || kind === 30;
 
 /**
  * A tile's buildings as the shaders take them, STRIDE floats each: x, y (metres from the tile's corner), the way the longer
@@ -35,14 +35,18 @@ const inYard = (kind: number) => kind === 8 || kind === 11;
  * the walls and the roof are made of, and which stone and how dry the country is (stoneLibrary), and when it stands (past.ts): the rank of its place and how far that must have grown. `east` and `south`: the tile's corner, m.
  */
 export function raise(
-	{ buildings, elevation, shadow, sky, rain, use, rank }: TerrainTile,
+	{ buildings, elevation, shadow, sky, rain, use, road, rank }: TerrainTile,
 	size: number,
 	pixel: number,
 	line: number,
 	east: number,
 	south: number
 ): Float32Array<ArrayBuffer> {
-	const out = new Float32Array(buildings.length * STRIDE);
+	// Kilns, vines and pits leave the lanes between villages free; the trees of orchards grow in vegetation.ts.
+	const free = ({ x, y }: { x: number; y: number }) =>
+		(road[Math.floor(y * size) * size + Math.floor(x * size)] / 32) * pixel > 3;
+	const built = buildings.filter((b) => b.kind < 25 || (b.kind !== 29 && free(b)));
+	const out = new Float32Array(built.length * STRIDE);
 	const at = (i: number, j: number) => elevation[(j + BORDER) * (size + 2 * BORDER) + i + BORDER];
 	// The ground's mosaic (ground.ts) down to a few hundred metres, in the middle of the tile.
 	let region = 0;
@@ -51,7 +55,7 @@ export function raise(
 		region += strength * (noise(at(east), at(south), 200 + i) - 0.5);
 	}
 	const [homes, yards] = [false, true].map((yard) =>
-		buildings.filter(({ kind }) => inYard(kind) === yard)
+		built.filter(({ kind }) => inYard(kind) === yard)
 	);
 	[...homes, ...yards].forEach(
 		({ x, y, way: [e, s], width, depth, height, kind, look, walls, roof }, k) => {
@@ -68,13 +72,15 @@ export function raise(
 					...[1 - shadow[p] / 255, sky[p] / 255],
 					...[t, swing(line, 16 * rain[p]), walls, roof, region],
 					Math.min(Math.max(4 * (0.95 - (16 * rain[p]) / dryLimit(t)), 0), 1),
-					// Bridges come with the roads, walls, mills and quarries once there is a town of some size; the rest from the middle outwards, not quite in order.
+					// Bridges come with the roads, walls, mills and quarries once there is a town of some size, kilns, vines and feasts sooner; the rest from the middle outwards, not quite in order.
 					kind === 7 ? 255 : rank[p],
 					kind === 7
 						? 0.5
-						: (kind > 3 && kind < 7) || kind > 14
-							? 0.7
-							: clamp(0.02 + 0.9 * builtFrom(use[p] / 255, rank[p]) + 0.1 * (look / 255 - 0.5))
+						: kind > 24
+							? 0.4
+							: (kind > 3 && kind < 7) || kind > 14
+								? 0.7
+								: clamp(0.02 + 0.9 * builtFrom(use[p] / 255, rank[p]) + 0.1 * (look / 255 - 0.5))
 				],
 				k * STRIDE
 			);
@@ -98,6 +104,8 @@ uniform vec2 uCorner; // the tile's corner, metres from the point looked at
 uniform vec2 uOrigin; // the same as shares of the map
 uniform vec2 uBounds; // width and height of the map, metres
 uniform float uGrown; // 0 to 1 as they rise out of the ground
+uniform float uNight;
+${seasonLibrary}
 ${placeLibrary}
 ${pastLibrary}
 // This year's building: as it is at its best, or what stood there before (TIME-020); and whether that is so.
@@ -145,6 +153,16 @@ float raised(vec4 past) {
 		made.x = walls == 4 ? 4.0 : 1.0; // a palisade
 		return craft < 2.6 ? 0.0 : stands;
 	}
+	if (kind == 32) {
+		// Fires at midsummer and midwinter, a pole to dance around in spring, and tables when the harvest is in (TIME-050).
+		bool harvest = uSeason.y > 0.5 && uSeason.x < 0.5;
+		if (craft < 0.9 || size.y < 1.5 != harvest) return 0.0;
+		if (uSeason.y < 0.0) size = vec4(0.24, 0.24, 9.0, 33.0);
+		else if (!harvest) size = vec4(vec2((uSeason.x < 0.0 ? 3.4 : 2.4) * (uNight > 0.3 ? 0.65 : 1.0)), 0.3, 32.0);
+		return stands;
+	}
+	if (kind == 25) size.z = max(size.z, 0.12);
+	if (kind > 24) return craft < (kind == 31 || kind == 26 && size.x > 3.0 ? 2.8 : kind == 27 ? 0.9 : 1.8) ? 0.0 : stands;
 	return kind == 19 || craft < (kind == 15 || kind == 16 ? 4.45 : kind == 3 || kind == 5 || kind == 6 ? 3.9 : kind == 17 ? 3.5 : kind == 9 || kind == 7 || kind == 18 ? 2.8 : 0.9) ? 0.0 : stands;
 }
 // The same for this year, or what is left of one that stood here (TIME-030).
@@ -171,7 +189,10 @@ vec2 roof(int kind) {
 	if (ruin > 0) return vec2(0.0, 1.0);
 	if (kind == 9 || kind == 10) return kind == 9 ? vec2(0.3 * size.y, 1.0) : vec2(0.75 * size.y, 0.0);
 	if (kind == 15) return made.x < 1.5 ? vec2(0.55 * size.y, 1.0) : vec2(0.4 * size.y, 0.0);
-	if (kind > 15 && kind < 19 || kind == 24) return vec2(0.0, 1.0);
+	if (kind == 25) return vec2(size.z > 0.2 ? 0.17 * size.x : 0.0, size.z > 0.2 ? 0.0 : 1.0);
+	if (kind == 27) return vec2(2.8, 1.0);
+	if (kind == 32 && size.x < 5.0) return vec2((uNight > 0.3 ? 1.8 : 1.15) * size.y, 0.0);
+	if (kind > 15 && kind < 19 || kind > 23) return vec2(0.0, 1.0);
 	if (kind > 11) return vec2(kind == 21 ? 3.0 : (kind == 12 ? 0.4 : kind == 13 ? 0.5 : 0.62) * size.y, 0.0);
 	if (covered == 5 || kind == 4 || kind > 5) return vec2(0.0, 1.0);
 	if (kind == 3 || kind == 5) return vec2((kind == 3 ? 2.4 : 0.8) * size.y, 0.0);
@@ -181,7 +202,6 @@ vec2 roof(int kind) {
 `;
 
 const vertex = /* glsl */ `${vertexHead}
-${seasonLibrary}
 uniform float uTime;
 flat out float vSnow;
 flat out vec4 vMade;
@@ -191,6 +211,7 @@ flat out vec4 vSize;   // the face's length, height of the eaves; kind, look
 flat out vec2 vLight;
 flat out float vRoof;
 flat out int vRuin;
+flat out vec4 vLeaves; // of vines: their colour, and the share that has fallen
 void main() {
 	float stands = raised();
 	int kind = int(size.w + 0.5);
@@ -219,6 +240,10 @@ void main() {
 		at = n * t * half_.x + vec3(0.0, 0.0, aPosition.z < 0.5 ? -3.5 : size.z * (1.0 - t * t) - 0.2);
 		n = normalize(vec3(n.xy * 2.0 * t * size.z, half_.x));
 	}
+	if (kind == 25 && aPosition.z < 0.5) at.xy *= 1.3;
+	if (kind == 26 && vRoof > 0.5) at.xy *= size.x > 3.0 ? 0.85 : 0.6;
+	else if (kind == 26 && aPosition.z > 0.5) at.xy *= size.x > 3.0 ? 0.85 : 0.6;
+	if (kind == 27 && vRoof < 0.5) at = vec3(0.0); // nothing but its poles
 	bool post = kind == 15 && made.x < 1.5, turns = kind == 16 || kind == 17;
 	if (kind == 15 && !chimney) {
 		// Of stone it narrows towards its cap; of boards it stands on a post, on which it turns to the wind.
@@ -265,12 +290,14 @@ void main() {
 	vMade = made;
 	vNormal = vec3(n.x * along + n.y * across, n.z);
 	vLight = aLight.xy;
-	vSnow = snowed(aLight.z - uSeason.x * aLight.w, 1000.0);
+	float now = aLight.z - uSeason.x * aLight.w;
+	vSnow = snowed(now, 1000.0);
+	vLeaves = vec4(turning(vec3(0.36, 0.46, 0.18), now, fract(aGround.x * 7.0)), leafless(now));
 	if (aNormal.x * vRoof != 0.0 && top.y == 1.0) at = vec3(0.0); // no hipped end over a gable
 	vRuin = ruin;
 	if (ruin > 0 && vRoof > 0.5) at = vec3(0.0); // open to the sky
 	vec2 off = at.x * along + at.y * across;
-	float ground = aGround.y + (kind == 8 || kind == 11 || kind == 12 ? dot(aGround.zw, off) : 0.0); // fences, gardens and heaps lie along a slope
+	float ground = aGround.y + (kind == 8 || kind == 11 || kind == 12 || kind == 25 || kind == 28 || kind == 30 ? dot(aGround.zw, off) : 0.0); // fences, gardens and heaps lie along a slope
 	gl_Position = place(uCorner + aPlace.xy + off, ground + uGrown * stands * at.z / uLift);
 	// Over the water, itself lifted off its bed (water.ts); nothing of it may reach into the ground, or that would show.
 	if (kind == 7) gl_Position = lifted(place(uCorner + aPlace.xy + off, ground + uGrown * stands * max(at.z, 0.0) / uLift), 8.0);
@@ -288,6 +315,7 @@ flat in float vRoof;
 flat in int vRuin;
 flat in float vSnow;
 flat in vec4 vMade;
+flat in vec4 vLeaves;
 out vec4 outColour;
 uniform float uMpp;
 uniform float uTime;
@@ -357,6 +385,63 @@ void main() {
 			if (r > vSize.x || r < 0.78 * vSize.x && min(min(p.x, p.y), min(q.x, q.y)) > 0.09 && r > 0.28) discard;
 		} else if (abs(vFace.y) < 1.4 && abs(vFace.y) > 0.16) discard;
 		c = mix(vec3(0.34, 0.26, 0.18), vec3(0.2, 0.19, 0.13), smoothstep(1.2, 2.2, r));
+	} else if (kind == 25) {
+		// Turf and earth over the smouldering wood, scorched where the smoke gets out; or the black ring it leaves.
+		float speck = hash(floor(vFace.x / 0.16) + 7.0 * floor(vFace.y / 0.13) + look), sod = hash(floor(vFace.x / 0.6) + 5.0 * floor(vFace.y / 0.5 + 0.3 * vFace.x) + look);
+		if (vRoof > 0.5 ? vNormal.z > 0.99 : vSize.y < 0.2) {
+			if (vRoof < 0.5 || length(vFace) > vSize.x * (0.42 + 0.08 * speck)) discard;
+			c = vec3(0.1, 0.09, 0.08) * (0.8 + 0.6 * speck);
+		} else c = mix(vec3(0.27, 0.23, 0.17), vec3(0.33, 0.34, 0.2), 0.6 * sod) * (0.75 + 0.5 * mix(0.5, speck, smoothstep(0.16, 0.06, pixel))) * mix(0.5, 1.0, smoothstep(0.1, 0.9, vFace.y));
+	} else if (kind == 26) {
+		// Clay, or courses of brick, scorched towards the top; fire in its mouth.
+		bool kiln = vSize.x > 3.0;
+		c = kiln ? vec3(0.55, 0.33, 0.24) * courses(vFace, 0.16, 0.32, 0.025, pixel) : mix(vec3(0.6, 0.42, 0.29), vec3(0.42, 0.31, 0.25), own);
+		c *= 1.0 - 0.5 * smoothstep(0.5, 1.0, vFace.y / vSize.y) * step(vRoof, 0.5);
+		bool mouth = vRoof > 0.5 ? length(vFace) < (kiln ? 1.1 : 0.3) : length(vFace / (kiln ? vec2(0.55, 1.1) : vec2(0.24, 0.45))) < 1.0;
+		if (mouth) (c = mix(vec3(0.2, 0.08, 0.04), vec3(1.0, 0.5, 0.15), 0.6 + 0.3 * sin(9.0 * uTime + 40.0 * look)), lamps = vec3(1.7, 0.75, 0.2));
+	} else if (kind == 27) {
+		// Poles on trestles, and split fish hung over them by the tail.
+		float along = vFace.x, up = vFace.y - 0.3, rail = lines(up, 0.62, 0.08, pixel), leg = lines(along, 2.4, 0.11, pixel);
+		float slot = floor(along / 0.17), drop = fract(up / 0.62 + 0.5);
+		bool fish = hash(slot + 31.0 * floor(up / 0.62 + 0.5) + look) > 0.18 && up > 0.5 && drop > 0.12 + 0.2 * hash(slot) && (pixel > 0.12 || abs(fract(along / 0.17) - 0.5) < 0.36);
+		if (pixel < 0.35 && !fish && max(rail, leg) < 0.5) discard;
+		c = fish ? mix(vec3(0.72, 0.68, 0.58), vec3(0.55, 0.5, 0.42), hash(slot + 5.0)) : vec3(0.42, 0.36, 0.29);
+	} else if (kind == 28) {
+		// Cut ends in the sides, bark on top.
+		vec2 q = vec2(vFace.x / 0.21 + 0.5 * mod(floor(vFace.y / 0.18), 2.0), vFace.y / 0.18), in_ = fract(q) - 0.5;
+		float n = hash(floor(q.x) + 17.0 * floor(q.y) + look), seen = smoothstep(0.16, 0.06, pixel);
+		c = vRoof > 0.5 ? mix(vec3(0.33, 0.26, 0.19), vec3(0.45, 0.37, 0.28), mix(0.5, hash(floor(vFace.x / 0.19) + look), smoothstep(0.19, 0.07, pixel))) : mix(vec3(0.5, 0.39, 0.27), mix(vec3(0.7, 0.55, 0.37), vec3(0.55, 0.42, 0.28), n) * (dot(in_, in_) < 0.2 ? 1.0 : 0.3), seen);
+	} else if (kind == 30) {
+		// Leaves on stakes, bunches among them; in winter the bare stocks.
+		vec2 q = vFace / 0.28;
+		float n = hash(floor(q.x) + 13.0 * floor(q.y) + look * 91.0), seen = smoothstep(0.3, 0.1, pixel);
+		bool stake = abs(fract(vFace.x / 1.3) - 0.5) < 0.04;
+		if (vFace.y > 0.0 && !stake && n < seen * max(vLeaves.a * 0.85, vFace.y < 0.35 ? 0.75 : 0.22)) discard;
+		c = stake || vLeaves.a > 0.6 ? vec3(0.36, 0.28, 0.2) : vLeaves.rgb * mix(1.0, 0.7 + 0.6 * n, seen);
+	} else if (kind == 31) {
+		// Muddy water in a hole in the clay.
+		float r = length(vFace / (0.5 * vSize.xy)) + 0.07 * sin(2.0 * atan(vFace.y, vFace.x) + 30.0 * look) + 0.05 * sin(3.0 * atan(vFace.y, vFace.x) + 70.0 * look);
+		if (vRoof < 0.5 || r > 0.98) discard;
+		c = mix(vec3(0.42, 0.44, 0.38), vec3(0.6, 0.45, 0.31), smoothstep(0.72, 0.8, r));
+	} else if (kind == 32 && vSize.x < 5.0) {
+		// Branches leant together; at night the flames.
+		float streak = hash(floor(vFace.x / 0.14) + look), up = vFace.y / vSize.x;
+		c = mix(vec3(0.24, 0.18, 0.12), vec3(0.46, 0.37, 0.26), streak);
+		if (uNight > 0.3) {
+			float lick = hash(floor(vFace.x / 0.22 + sin(5.0 * uTime + 3.0 * vFace.y)) + floor(7.0 * uTime));
+			if (up > 0.2 + 0.9 * lick * lick) discard;
+			c = mix(vec3(1.0, 0.8, 0.35), vec3(0.95, 0.35, 0.08), up);
+			lamps = mix(vec3(2.6, 1.7, 0.6), vec3(1.6, 0.5, 0.1), up);
+		}
+	} else if (kind == 32) {
+		// A board on trestles, laid with bread, bowls and jugs.
+		if (vRoof < 0.5 && vFace.y < vSize.y - 0.1 && abs(fract(vFace.x / 2.2) - 0.5) > 0.05) discard;
+		vec2 q = vFace / 0.36, in_ = fract(q) - 0.5;
+		float n = hash(floor(q.x) + 11.0 * floor(q.y) + look);
+		c = vRoof > 0.5 ? n > 0.45 && dot(in_, in_) < 0.12 ? mix(vec3(0.7, 0.5, 0.28), vec3(0.45, 0.25, 0.18), step(0.8, n)) : vec3(0.82, 0.78, 0.68) : vec3(0.42, 0.32, 0.22);
+	} else if (kind == 33) {
+		c = fract(vFace.y / 0.9 + vFace.x) < 0.5 ? vec3(0.62, 0.2, 0.16) : vec3(0.85, 0.81, 0.7); // ribbons wound around the pole
+		if (vFace.y > vSize.y - 0.8) c = vec3(0.3, 0.45, 0.2);
 	} else if (kind == 18) {
 		c = 1.12 * stone * (0.88 + 0.24 * own);
 	} else if (kind == 13 && vRoof < 0.5) {
@@ -489,13 +574,14 @@ void main() {
 	float stands = raised();
 	int kind = int(size.w + 0.5);
 	gl_Position = vec4(0.0);
-	if (stands == 0.0 || kind == 14 || kind == 16 || kind == 17) return;
+	if (stands == 0.0 || kind == 14 || kind == 16 || kind == 17 || kind == 31 || kind == 25 && size.z < 0.2) return;
 	vCast = vec2(0.495) * (size.z + 0.6 * roof(kind).x);
 	if (kind == 7) vCast *= 0.4;
 	vDark = ruin == 2 ? clamp(texture(uOnce, uOrigin + aPlace.xy / uBounds).b, 0.3, 0.65) : ruin == 1 ? 0.25 : 0.45; // ashes that wash away, or grass growing in
 	vBox = vec4(aPlace.zw, 0.5 * size.xy + 0.2);
 	if (kind == 12) vBox.zw *= 0.5; // a heap is low at its edge
 	float reach = length(vBox.zw) + 1.5;
+	if (uNight > 0.3 && (kind == 23 || kind == 32 && size.x < 5.0)) (vDark = -1.0, vCast = vec2(0.0), reach = kind == 23 ? 7.0 : 20.0); // it lights the ground instead
 	vQ = mix(vec2(-reach), vCast + reach, 0.5 + 0.5 * aPosition.xy) * uGrown * stands;
 	gl_Position = lifted(place(uCorner + aPlace.xy + vQ, aGround.y + dot(aGround.zw, vQ)), 1.5);
 }
@@ -516,6 +602,12 @@ float beyond(vec2 axis, float half_) {
 	return max(min(s, 0.0) - half_ - q, q - max(s, 0.0) - half_);
 }
 void main() {
+	if (vDark < 0.0) {
+		bool small = vBox.z < 1.0;
+		float near = max(0.0, 1.0 - length(vQ) / (small ? 7.0 : 20.0));
+		outColour = vec4(vec3(0.75, 0.34, 0.1) * near * near * (small ? 1.0 : 0.4), 0.0);
+		return;
+	}
 	vec2 u = vBox.xy, v = vec2(-u.y, u.x), w = normalize(vec2(-vCast.y, vCast.x));
 	float d = max(max(beyond(u, vBox.z), beyond(v, vBox.w)), beyond(w, abs(dot(u, w)) * vBox.z + abs(dot(v, w)) * vBox.w));
 	float soft = max(vMpp, 0.3), a = 1.0 - smoothstep(-soft, soft, d);
@@ -530,14 +622,13 @@ const PUFFS = 10;
 // Smoke from the hearths (TIME-050): out of the chimney, or through the thatch; from camp fires, and thick over a mine's sheds.
 const smokeVertex = /* glsl */ `${vertexHead}
 uniform float uTime;
-uniform vec2 uSeason;
 out vec2 vCorner;
 flat out float vThick;
 void main() {
 	gl_Position = vec4(0.0);
 	float stands = raised(), own = fract(aGround.x * 91.3);
 	int kind = int(size.w + 0.5);
-	bool mined = aSince.x > 251.5 && aSince.x < 254.5, fire = kind == 23;
+	bool mined = aSince.x > 251.5 && aSince.x < 254.5 || kind == 25 || kind == 26, fire = kind == 23 || kind == 25 && size.z > 0.2 || kind == 26 || kind == 32 && size.x < 5.0 && uNight > 0.3;
 	bool burns = ruin == 2 && texture(uOnce, uOrigin + aPlace.xy / uBounds).b > 0.95 && own < 0.4;
 	if (burns) (mined = true, stands = 1.0, kind = 0, old = true);
 	else if (ruin > 0 || stands < 1.0 || kind > 1 && kind != 22 && !fire || !fire && !mined && own > 0.3 + 0.25 * uSeason.x || made.y > 4.5 && own > 0.1) return;
@@ -546,7 +637,7 @@ void main() {
 	at += vec2(0.92, 0.39) * 9.0 * pow(age, 1.4) + 0.5 * age * sin(vec2(1.7, 2.3) * uTime * 0.3 + 40.0 * own + 5.0 * aPosition.z);
 	float high = aGround.y + (size.z + (fire ? 0.3 : top.x + (old ? 0.0 : 0.9)) + (mined ? 9.0 : 5.5) * (1.0 - (1.0 - age) * (1.0 - age))) / uLift;
 	vCorner = aPosition.xy;
-	vThick = (mined ? 0.7 : 0.5) * smoothstep(0.0, 0.1, age) * pow(1.0 - age, 1.5);
+	vThick = (kind == 25 ? 0.3 : mined ? 0.7 : 0.5) * smoothstep(0.0, 0.1, age) * pow(1.0 - age, 1.5);
 	vec4 middle = place(at, high);
 	if (vMpp > 1.0) return;
 	gl_Position = lifted(middle, 1.0) + vec4(aPosition.xy * radius * vec2(projectionMatrix[0][0], projectionMatrix[1][1]), 0.0, 0.0);

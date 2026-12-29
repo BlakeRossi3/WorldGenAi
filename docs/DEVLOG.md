@@ -1433,3 +1433,21 @@ Seven more items of the list in [SIMULATION](SIMULATION.md) are in (121 of 139).
 **Next**: feasts and drying racks; charcoal burners, smelters and coppices; clay pits; vines and olives; family trees.
 
 ![A kingdom's card and its own chronicle, a young realm at war with the one it left, and the songs of the age of villages, in world 3](devlog/2026-12-29-money.jpg)
+
+## 2026-12-29 (session 7, continued) — Charcoal, furnaces, orchards, vines, fish racks and feasts
+
+TIME-020 and TIME-050 are done, from the list in [SIMULATION](SIMULATION.md) (127 of 139 items are in). Engine 0.62.0, schema unchanged, D-084.
+
+- **Work you can see**: charcoal burners in the woods, furnaces at mines, clay pits and brick kilns, orchards that suit the climate and blossom in spring, vines on sunny slopes, racks of fish on the shore.
+- **Feasts**: a fire with dancers at midsummer and midwinter, a pole in spring, tables after the harvest.
+- **Villages by the sea**: hardly any coastal village stood on the coast. In world 7 it is 131 of 466 now, 16 before.
+- **Coppice**: woods round a village are cut every 15 years and grow back, with some oaks left tall.
+- **In the history**: metal costs wood, 150 trees a tonne of copper or iron, and mines slow down where wood is short. Lords and faiths keep woods that no one fells.
+
+**Goldens**: every golden with the engine version in it changes; histories and tiles for the reasons above. **Checked** over 24 worlds against 0.61.0: wars, reigns, lives of realms and trees left are nearly as before.
+
+**Limits**: the woodcutters themselves are not drawn. Coppice is only a look, the history counts all trees alike. Vines and racks may stand on a ploughed field. Not tried on a phone.
+
+**Next**: the twelve items left in the list: families and children, coats of arms, pilgrims, legends, a yearly fair, coal, gems, clothes, stone from ruins, drowned villages, trees taken beside a house.
+
+![An orchard in blossom and charcoal burners in world 8, a fishing village in world 3, midsummer and harvest feasts in world 7, a mine's charcoal burners in world 42](devlog/2026-12-29-work.jpg)

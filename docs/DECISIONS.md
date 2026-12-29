@@ -598,3 +598,8 @@ asking the engine for the ground of each year. Schema 21 adds `deltas` and `silt
 A realm has a tax, a purse and hired soldiers, all in one unit: what a person lives on for a year. That is enough for a chain of causes no one sets: wars raise taxes, taxes and tolls fill purses, purses hire soldiers, soldiers no one pays
 plunder, and rich towns that feel the taxes most can pay to break free and stand together. Who is free is kept per cell and sent as a fourth field a frame, since it differs within a realm; taxes are kept per ruler. The chronicle's
 rough dates and its one-sided telling are made in the web app: the history itself only knows what happened. Schema 22, engine 0.61.0.
+
+## D-084: Work is part of a place's plan, and the wood it burns part of the history (2026-12-29)
+Kilns, racks, vines, pits and feasts are buildings of new kinds in a village's, town's or mine's plan, drawn from a random stream of their own, so no house moved. The web app knows from the kind when each comes and what a feast looks like
+in which season; fruit trees are drawn as trees. What a mine really burns is worked out in the history, per tonne of metal, and slows the mine where wood is short. Coastal parishes now look for a spot near the shore first, which did move their
+villages. Coppice is only a look: the history's trees are not split into tall and cut ones. Engine 0.62.0, schema unchanged.

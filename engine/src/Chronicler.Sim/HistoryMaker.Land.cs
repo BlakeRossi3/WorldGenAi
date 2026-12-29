@@ -13,7 +13,9 @@ public sealed partial class HistoryMaker
     private const double Regrowth = 0.04; // a year, of what stands, while there is room: at most 1% of a full wood
     private const double Deadfall = 0.005; // share of the trees that falls by itself each year
 
-    // By age: farmers a km² of the best land feeds; hectares of field and pasture each needs; wood each builds and smelts with, m³ a year.
+    private const double Fuel = 150; // m³ of wood, burnt to charcoal, to smelt a tonne of copper or iron: some 100 kg a kg
+
+    // By age: farmers a km² of the best land feeds; hectares of field and pasture each needs; wood each builds and works with, m³ a year.
     private static readonly double[] Farmers = [0, 2, 6, 14, 28, 50];
     private static readonly double[] Hectares = [0, 3, 2.2, 1.8, 1.5, 1.4];
     private static readonly double[] Timber = [0.02, 0.1, 0.3, 0.45, 0.6, 0.7];
@@ -24,6 +26,7 @@ public sealed partial class HistoryMaker
 
     private readonly double[] _wild, _soil, _rough, _wood, _cold; // per cell: foragers it feeds; how good its soil is, 0 to 1; how hard to cross, 0 to about 2; trees by nature; m³ of firewood a head a year
     private readonly double[] _trees; // per cell: how many stand
+    private readonly double[] _smelted; // per cell: m³ of wood its furnaces burn a year
     private readonly double[] _hungry, _bare; // per cell: the share of food, and of wood, that its people lack
     private readonly double[] _health, _graze, _supply; // per cell: what is left of its soil, 0 to 1; how good its grass is, 0 to 1; how many the rest of a realm feeds there
     private readonly bool[] _watered; // per cell: fields that live on a river's water in a dry land, and salt up
@@ -122,32 +125,36 @@ public sealed partial class HistoryMaker
     // The share of a cell that is field and pasture.
     private double Worked(int c) => Math.Min(0.95, _people[c] * ByAge(Hectares, _craft[c]) / 100 / Area);
 
+    // Holy groves, and forests that kings keep to hunt in, are left alone: how many of the trees.
+    private double Spared(int c) => _wood[c] * ((_belief[c] >= 0 && _faiths[_belief[c]].Reveres == Reveres.Forest ? 0.1 : 0) + (_ruler[c] >= 0 && _craft[c] >= 3 ? 0.05 : 0));
+
     // Woods: cleared for fields, felled for what fire, houses and smelting need beyond the wood that falls by itself, and grown back.
     private void Fell(int c)
     {
-        double fields = Worked(c), room = _wood[c] * (1 - fields);
+        double kept = Spared(c);
+        double fields = Worked(c), room = Math.Max(kept, _wood[c] * (1 - fields));
         if (_trees[c] < room)
         {
             _trees[c] += Step * Regrowth * Math.Max(_trees[c], 0.01 * room) * (1 - (_trees[c] / room));
         }
-        double cleared = Math.Max(0, _trees[c] - room), need = (Step * _people[c] * (_cold[c] + ByAge(Timber, _craft[c]))) - (Step * Deadfall * _trees[c]) - cleared + (Step * Math.Max(0, -_shipped[c]));
+        double cleared = Math.Max(0, _trees[c] - room), burnt = (_people[c] * (_cold[c] + ByAge(Timber, _craft[c]))) + _smelted[c], need = (Step * burnt) - (Step * Deadfall * _trees[c]) - cleared + (Step * Math.Max(0, -_shipped[c]));
         _trees[c] -= cleared;
         double lack = _lack[c] = 0;
         if (need > 0)
         {
-            double felled = Math.Min(need, 0.9 * _trees[c]);
+            double felled = Math.Min(need, Math.Max(0, Math.Min(0.9 * _trees[c], _trees[c] - kept)));
             _trees[c] -= felled;
             lack = need - felled;
             // What is missing comes from the best wood next door, if it is no one else's.
             if (lack > 0 && _beside[c].Where(n => _ruler[n] == _ruler[c] || _ruler[n] < 0).DefaultIfEmpty(-1).MaxBy(n => n < 0 ? 0 : _trees[n]) is int n and >= 0)
             {
-                double carted = Math.Min(lack, 0.1 * _trees[n]);
+                double carted = Math.Min(lack, 0.1 * Math.Max(0, _trees[n] - Spared(n)));
                 _trees[n] -= carted;
                 lack -= carted;
             }
             _lack[c] = lack / Step;
             lack = Math.Max(0, lack - (Step * Math.Max(0, _shipped[c])));
-            lack /= Step * Math.Max(1, _people[c]) * (_cold[c] + ByAge(Timber, _craft[c]));
+            lack /= Step * Math.Max(1, burnt);
         }
         _bare[c] += 0.5 * (lack - _bare[c]);
     }
@@ -199,6 +206,7 @@ public sealed partial class HistoryMaker
     // Mines open where people know the metal, yield more with better craft, and close when worked out or no one is left to dig.
     private void Dig()
     {
+        Array.Clear(_smelted);
         foreach (Lode lode in _lodes)
         {
             int c = lode.Cell;
@@ -209,7 +217,9 @@ public sealed partial class HistoryMaker
                 continue;
             }
             lode.Opened = lode.Opened < 0 ? SomeYear() : lode.Opened;
-            double yield = Math.Min(lode.Left, Step * _craft[c] * _craft[c] * (lode.Metal == Metal.Precious ? 0.05 : 1.5));
+            // Where wood is short, the furnaces stand cold.
+            double yield = Math.Min(lode.Left, Step * _craft[c] * _craft[c] * (lode.Metal == Metal.Precious ? 0.05 : 1.5) * (1 - _bare[c]));
+            _smelted[c] += yield / Step * (lode.Metal == Metal.Precious ? 20 * Fuel : Fuel); // the little silver there is in much lead
             (lode.Dug, lode.Left) = (lode.Dug + yield, lode.Left - yield);
             if (lode.Left <= 0)
             {

@@ -6,7 +6,7 @@ namespace Chronicler.Peoples;
 /// <summary>What people have made of the ground of a tile; per interior pixel, row-major.</summary>
 /// <param name="Use">How much of the land is used: 0 wild, up to <see cref="Tilled"/> the share under the plough, and from there to 1 the nearer the middle of a town (of a village or mine 0.9).</param>
 /// <param name="Road">Pixels to the edge of the nearest road, at most <see cref="Beyond"/>.</param>
-/// <param name="Rank">The <see cref="Settlement.Rank"/> of the place whose land or lane it is, or <see cref="Nobody"/>.</param>
+/// <param name="Rank">The <see cref="Settlement.Rank"/> of the place whose land, wood or lane it is, or <see cref="Nobody"/>.</param>
 /// <param name="Buildings">On the finest tiles, the buildings whose middle lies on it, that middle given as shares of the way across and down it.</param>
 public sealed record LandUse(float[] Use, float[] Road, byte[] Rank, IReadOnlyList<Building> Buildings)
 {
@@ -55,7 +55,8 @@ public sealed partial class Settlements
                 double stray = 1 + (0.5 * _wander.Sample(at.X / 1.6, at.Y / 1.6)) + (0.25 * _wander.Sample(at.X / 0.5, (at.Y / 0.5) + 9)); // good soil runs on here and ends there
                 double share = place.Kind == SettlementKind.Mine ? 0 : LandUse.Tilled * Ease(2.2 * (1 - (away * stray / fields))), size = place.Kind is SettlementKind.Village or SettlementKind.Mine ? 0.65 : 1, middle = size * Math.Clamp(1 - (away / built / 1.15), 0, 1), town = size * Ease((1.15 - (away / built)) / 0.25);
                 float used = (float)(town > 0 ? Math.Max(share, (LandUse.Tilled * Ease(3 * town)) + ((1 - LandUse.Tilled) * middle)) : share);
-                (use[n], rank[n]) = used > use[n] ? (used, place.Rank) : (use[n], rank[n]);
+                bool woods = place.Kind == SettlementKind.Village && rank[n] == LandUse.Nobody && away * stray < 1.4 * fields; // where its people cut their firewood
+                (use[n], rank[n]) = used > use[n] || woods ? (used, place.Rank) : (use[n], rank[n]);
             });
         }
         if (z < VillagesFrom)

@@ -502,7 +502,7 @@ export const COUPE = [90, 61] as const;
 function footprints({ buildings }: TerrainTile, size: number, pixel: number): Uint8Array {
 	const built = new Uint8Array(size * size);
 	for (const { x, y, way, width, depth, kind } of buildings) {
-		const beyond = kind === 15 ? 25 : kind === 19 ? 18 : 2;
+		const beyond = kind === 15 ? 25 : kind === 19 ? 18 : kind === 25 ? 12 : 2;
 		const reach = Math.ceil((Math.hypot(width, depth) / 2 + beyond) / pixel);
 		const [ci, cj] = [Math.floor(x * size), Math.floor(y * size)];
 		for (let j = Math.max(0, cj - reach); j <= Math.min(size - 1, cj + reach); j++)
@@ -528,9 +528,9 @@ function footprints({ buildings }: TerrainTile, size: number, pixel: number): Ui
  *
  * Returns TREE_STRIDE floats a tree, shortest first (so taller crowns draw over lower ones): x, y (metres from the
  * tile's corner), crown radius, height, shape, form seed (0–1), lean x, y (metres the crown stands off its trunk's
- * base), r, g, b (0–1), bloom (0 none, else 1–4 a flower colour), the ground's height (m) and its rise over run east and
- * south, for its shadow to lie on, the year's mean temperature and its swing (seasons.ts), 1 if it sheds its leaves, and when it stands (past.ts): the rank of the place
- * whose land it is on, how far that must have grown to clear the spot, and below which share of the woods left it is felled. Where rock and scree keep trees out, boulders lie instead.
+ * base), r, g, b (0–1), bloom (0 none, else 1–4 a flower colour, 5 that of fruit trees in spring), the ground's height (m) and its rise over run east and
+ * south, for its shadow to lie on, the year's mean temperature and its swing (seasons.ts), 1 if it sheds its leaves (2 to 3 if it is coppiced, by its stand), and when it stands (past.ts): the rank of the place
+ * whose land it is on, how far that must have grown to clear the spot, and below which share of the woods left it is felled (-2 for the trees of orchards, which come as the place grows). Where rock and scree keep trees out, boulders lie instead.
  */
 export function plantTrees(
 	tile: TerrainTile,
@@ -549,16 +549,61 @@ export function plantTrees(
 	const g = ground();
 	const weights = new Float64Array(species.length);
 	const trees: number[][] = [];
+	const u = (h: number, k: number) => ((h >>> (16 * k)) & 0xffff) / 65536;
 	const built = footprints(tile, size, pixel);
 	const at = (i: number, j: number) =>
 		tile.elevation[(j + BORDER) * (size + 2 * BORDER) + i + BORDER];
+	/** The ground at a spot between the four height samples around it. */
+	const footing = (x: number, y: number) => {
+		const [fi, fj] = [x / pixel - 0.5, y / pixel - 0.5];
+		const [ci, cj] = [Math.floor(fi), Math.floor(fj)];
+		const [ti, tj] = [fi - ci, fj - cj];
+		return (
+			(at(ci, cj) * (1 - ti) + at(ci + 1, cj) * ti) * (1 - tj) +
+			(at(ci, cj + 1) * (1 - ti) + at(ci + 1, cj + 1) * ti) * tj
+		);
+	};
+	/** By the hills around, as daylight() has it (space.ts), brightness on screen going by the square root or so. */
+	const shade = (p: number) =>
+		(0.7 * (1 - tile.shadow[p] / 255) + 0.3 * (tile.sky[p] / 255)) ** (1 / 2.2);
+	const tint = (colour: number, light: number, hue: number) =>
+		[16, 8, 0].map((shift, k) =>
+			clamp((((colour >> shift) & 255) / 255) * light * (1 + hue * [0.18, 0.1, -0.22][k]))
+		);
+	// Orchards: olives where it is warm and dry, dates in the desert, palms in the wet heat, else apples and pears.
+	tile.buildings.forEach(({ x, y, kind }, n) => {
+		const [h1, h2] = [hash(n, tile.buildings.length, seed), hash(n, Math.floor(x0 + y0), seed)];
+		if (kind !== 29 || (step > 1 && h1 % (step * step))) return;
+		const [i, j] = [Math.floor(x * size), Math.floor(y * size)];
+		const line = snowline[0] + ((snowline[1] - snowline[0]) * (j + 0.5)) / size;
+		readGround(tile, map, x0, y0, pixel, line, i, j, g);
+		const [warm, dry] = [g.t > 13.5, g.rain < 1.3 * dryLimit(g.t)];
+		// Crown radius, height, shape, colour, bloom and whether it sheds its leaves.
+		const [radius, height, shape, colour, bloom, sheds] =
+			g.t > 19 && dry
+				? [3, 11, Shape.datePalm, 0x6f7651, 0, 0]
+				: g.t > 20
+					? [2.4, 7, Shape.palm, 0x5d8a30, 0, 0]
+					: warm && g.rain < 950
+						? [2.3, 5, Shape.lacy, 0x7c8466, 0, 0]
+						: [2.3, 5, Shape.lobed, 0x5b7a34, 5, 1];
+		const grow = 0.75 + 0.5 * u(h1, 0);
+		const p = j * size + i;
+		if (g.road < 3) return;
+		trees.push([
+			...[x * width, y * width, radius * grow, height * grow, shape, u(h1, 1), 0.3 * u(h2, 0), 0],
+			...tint(colour, shade(p) * (0.85 + 0.3 * u(h2, 1)), 0),
+			...[bloom, footing(x * width, y * width)],
+			...[(at(i + 1, j) - at(i - 1, j)) / (2 * pixel), g.south, g.t, swing(line, g.rain)],
+			...[sheds, tile.rank[p], 0.4, -2]
+		]);
+	});
 	for (let r = Math.floor(y0 / row) - 1; r * row < y0 + width + row; r++) {
 		for (let q = Math.floor(x0 / SPACING) - 1; q * SPACING < x0 + width + SPACING; q++) {
 			const h1 = hash(q, r, seed);
 			if (step > 1 && hash(h1, 9, seed) % (step * step)) continue;
 			const h2 = hash(h1, 1, seed);
 			const h3 = hash(h1, 2, seed);
-			const u = (h: number, k: number) => ((h >>> (16 * k)) & 0xffff) / 65536;
 			const x = (q + (r & 1) * 0.5 + (u(h1, 0) - 0.5) * 0.7) * SPACING;
 			const y = (r + (u(h1, 1) - 0.5) * 0.7) * row;
 			const [i, j] = [Math.floor((x - x0) / pixel), Math.floor((y - y0) / pixel)];
@@ -588,16 +633,8 @@ export function plantTrees(
 			);
 			const since = [rank, clears, 0.02 + 0.97 * felled];
 			const [east, south] = [(at(i + 1, j) - at(i - 1, j)) / (2 * pixel), g.south];
-			// By the hills around, as daylight() has it (space.ts), brightness on screen going by the square root or so.
-			const p = j * size + i;
-			const shaded = (0.7 * (1 - tile.shadow[p] / 255) + 0.3 * (tile.sky[p] / 255)) ** (1 / 2.2);
-			// The ground under the trunk, between the four height samples around it.
-			const [fi, fj] = [(x - x0) / pixel - 0.5, (y - y0) / pixel - 0.5];
-			const [ci, cj] = [Math.floor(fi), Math.floor(fj)];
-			const [ti, tj] = [fi - ci, fj - cj];
-			const foot =
-				(at(ci, cj) * (1 - ti) + at(ci + 1, cj) * ti) * (1 - tj) +
-				(at(ci, cj + 1) * (1 - ti) + at(ci + 1, cj + 1) * ti) * tj;
+			const shaded = shade(j * size + i);
+			const foot = footing(x - x0, y - y0);
 			if (c <= 0 || u(h2, 0) >= c) {
 				const size = 0.3 + 2.2 * u(h3, 1) ** 4;
 				if (u(h3, 0) < boulders(g) && g.water === 0) {
@@ -643,11 +680,12 @@ export function plantTrees(
 			const h5 = hash(h1, 4, seed);
 			const light = shaded * (0.82 + 0.3 * u(h5, 0) + 0.16 * (noise(g.x / 60, g.y / 60, 4) - 0.5));
 			const hue = u(h5, 1) - 0.5;
-			const rgb = [16, 8, 0].map((shift, k) =>
-				clamp((((sp.colour >> shift) & 255) / 255) * light * (1 + hue * [0.18, 0.1, -0.22][k]))
-			);
+			const rgb = tint(sp.colour, light, hue);
 			const bloom =
 				sp.bloom && u(hash(h1, 5, seed), 0) < sp.bloom ? 1 + (hash(h1, 6, seed) % 4) : 0;
+			// Beside the fields they are coppiced, but for some left tall for beams.
+			const copse = rank > 1 && rank < 252 && use < 0.4 && g.t > 3 && u(h5, 0) < 0.9;
+			const stand = [x, y].map((v) => Math.floor((v + 25 * noise(x / 40, y / 40, 62)) / 85));
 			// Its shadow lies along the ground, down into a gorge if there is one: from the foot to where the top's shadow falls.
 			const cast = SHADOW * height;
 			const within = (k: number) => Math.min(size, Math.floor(k + cast / pixel));
@@ -670,7 +708,7 @@ export function plantTrees(
 				south + off / 2,
 				g.t,
 				swing(line, g.rain),
-				sp.sheds ? 1 : 0,
+				!sp.sheds ? 0 : copse ? 2 + u(hash(stand[0], stand[1], seed), 0) : 1,
 				...since
 			]);
 		}

@@ -28,7 +28,8 @@ The map is ~11,000 cells of ~228 km² each. One step is 10 years. Figures marked
 | A hut of poles and thatch | ~8 small ones (*ours*) |
 | A longhouse; a timber hall | ~40; ~50 (*ours*) |
 | A timber-framed house of six rooms | 72 small oaks (Cambridgeshire, about 1600); over 300 for a large one |
-| Building and smelting, a head a year | 0.02 as wanderers, 0.1, 0.3, 0.45, 0.6, 0.7 in the high age (*ours*) |
+| Building and working, a head a year | 0.02 as wanderers, 0.1, 0.3, 0.45, 0.6, 0.7 in the high age (*ours*) |
+| To smelt a tonne of copper or iron | 150, burnt to charcoal first (up to 94 kg of wood went into a kilogram of copper; for iron it is *ours*); of silver, 20 times that (*ours*) |
 | A person's fields and pasture | 3 ha for the first farmers, 2.2, 1.8, 1.5, 1.4 in the high age |
 
 ### When do the trees run out?
@@ -39,7 +40,7 @@ They pick up fallen wood and fell nothing.
 
 - Fields take 1.4 ha each, so 0.014·D of the land. Forest is left on 1 − 0.014·D.
 - That forest yields most when it is kept half grown: 250 trees a km² grown and 62 fallen, 312 a year.
-- People need 2 for fire and 0.7 for building and smelting: 2.7·D.
+- People need 2 for fire and 0.7 for building and working: 2.7·D.
 - It balances where 312 × (1 − 0.014·D) = 2.7·D, at **D = 44 people per km²**. In a hot climate, 51.
 
 Above that the woods shrink every year, faster and faster. England had roughly 46 people to a km² around 1300 (our estimate: 6 million people on
@@ -48,6 +49,13 @@ would last **76 years**.
 
 When wood runs short, people cart it from the cell next door, up to a tenth of what stands there. If that is not enough, the land feeds up to 20% fewer
 people, and the realm has a reason to go to war for timber.
+
+**Furnaces** eat woods near their mine. In the high age a copper mine burns 5,600 trees a year. That is 8% of what a full forest cell can grow at best, so one mine alone clears no forest; but where people already crowd the land and wood is
+short, the furnaces stand cold for part of the time.
+
+**Woods no one may fell**: a tenth of a cell's trees where the faith reveres the forest, a twentieth where a lord of a stronghold or more keeps his hunt (*ours*).
+
+**Coppice**: close up, nine in ten trees that shed their leaves near a village are cut to the stump every 15 years (*ours*) and grow again, a stand at a time. The tenth is left tall for beams.
 
 ### Food
 Farmers fed by a km² of the best fresh land: 2, 6, 14, 28 and 50 in the high age. Herders on good grass: 0.3, 1, 1.3, 1.6 and 1.8. Soil, slope, warmth, rain and rivers lower that. Wanderers live on game and
@@ -70,6 +78,14 @@ Of 100 people who farm (shown when you tap a place; *ours*, from the rule that m
 | Cut wood | 2 to 3 | 2 to 3 | 2 to 3 | 2 to 3 | 2 to 4 |
 | Build, weave, smith | 1 | 4 | 8 | 11 | 14 |
 | Trade, bear arms, pray, rule | 1 | 4 | 6 | 9 | 11 |
+
+### Work close up
+- **Charcoal burners** in the woods: at one village in three, at towns and at mines, where there is timber. Two heaps smoulder under turf, 6 to 9 m wide; a village's heap in a modern handbook is about 4 m. Black rings show where older ones stood.
+- **Furnaces** at every mine, 2.1 m high: a bloomery was 1 m or more.
+- **Brick kilns and clay pits** full of water, where people build with brick.
+- **Fruit trees** 7.5 m apart, as the Romans set olives on poor soil: apples and pears where it is mild, olives where it is warm and dry, dates in the desert, palms in the wet heat. **Vines** on slopes that face the sun, from 9.5 to 20 °C.
+- **Drying racks** on the shore, twice as many where it is cold, as stockfish hangs in Norway from February to May. Villages with a coast now stand by it: in world 7, 131 of the 466 coastal ones we looked at, 16 before.
+- **Feasts**, one for each season: a fire with dancers at midsummer and midwinter, a pole in spring, tables after the harvest. Which feasts there are is *ours*, after Europe's.
 
 ### Metal
 Copper, iron, silver and gold lie in hills and mountains, a little iron in bogs and woods. A deposit holds 50 to 60,000 tonnes; few are rich. A mine
@@ -147,19 +163,19 @@ A ruler is used to taking 5% of what people make, once there are officials who c
 From about the time of kingdoms coins make taxes easier to collect. A realm that has silver strikes its own; one that runs out of it in a war may put less in them, and for 50 years no one there forgets it.
 
 - **Soldiers for hire**: a realm at war hires up to 4 for every 1,000 of its people, and one for every ten who live off its trade, at the pay of two farmers each, as long as the money lasts. Each is worth 50 of its people in a battle (*ours*).
-- **When no one pays them** they often live off the land they last fought over, as the free companies did in France after the peace of 1360. That happened 1,429 times in 24 worlds.
-- **Towns that go free**: merchants feel taxes most, and have money for soldiers. A market town may rise alone, which no village can. In 24 worlds 132 city republics came about, most over the distance to the seat (36%), taxes (24%) or a
-  disputed throne (17%). Seven in ten were conquered in the end.
-- **Leagues**: a free town that others threaten swears with another within 250 units to stand by it, like the towns of Lombardy in 1167. There were 15 leagues; 15 of the 24 worlds never had one.
+- **When no one pays them** they often live off the land they last fought over, as the free companies did in France after the peace of 1360. That happened 1,492 times in 24 worlds.
+- **Towns that go free**: merchants feel taxes most, and have money for soldiers. A market town may rise alone, which no village can. In 24 worlds 125 city republics came about, most over the distance to the seat (30%), taxes (22%) or a
+  disputed throne (21%). Six in ten were conquered in the end.
+- **Leagues**: a free town that others threaten swears with another within 250 units to stand by it, like the towns of Lombardy in 1167. There were 20 leagues; 14 of the 24 worlds never had one.
 
 Laws once written make a poor ruler easier to bear.
 
 ### Who is free
-From the first villages on lords bind farmers: the more so the more land there is to every hand, and the conquered first. A town near by offers a way out, and in the high age rents in coin do. Over 24 worlds a quarter of all people are not free in the
-end (8 to 45%). About half of England's country people were not in 1300. Historians argue whether scarce hands make people less free or more; we follow Domar, who says less.
+From the first villages on lords bind farmers: the more so the more land there is to every hand, and the conquered first. A town near by offers a way out, and in the high age rents in coin do. Over 24 worlds a quarter or so of all people are not free in the
+end (8 to 36%). About half of England's country people were not in 1300. Historians argue whether scarce hands make people less free or more; we follow Domar, who says less.
 
 ### Risings
-Where a rising is too weak it is put down, and one in twenty dies. The median world has 670 with over 500 dead, against 470 regions that got away and 320 rulers overthrown. Half are over the distance to the seat, then faith, misrule and hunger; hardly any over serfdom alone.
+Where a rising is too weak it is put down, and one in twenty dies. The median world has 622 with over 500 dead, against 466 regions that got away and 318 rulers overthrown. Half are over the distance to the seat, then faith, misrule and hunger; hardly any over serfdom alone.
 
 ### Who wrote it down
 Before a people can write, the chronicle gives rough years and says that songs tell of it. A realm that writes has its own chronicle: its wars are just, its losses honourable, and it kills three times as many as really died.
@@ -194,34 +210,34 @@ Ploughed fields lose about 1 mm of soil a year, 10 to 100 times what land under 
 A tenth of the fields' silt reaches the sea (*ours*), if no lake lies on the way, on top of the little that wild land always sends. It does two things:
 - **Deltas grow.** At the first campfire each has a tenth of its silt and reaches 30% as far as at the end; its reach goes with the root of the silt. Nature brings most of it, ploughs hurry it on.
 - **Harbours silt up.** Once 150 million m³ of the fields' silt has come down a river, enough to move the coast some 3 km, ships must unload far out, and loading costs four times as much. So trade goes elsewhere, if there is an elsewhere.
-  That closed 21 harbours in 24 worlds, none of them in world 42; trade left most of them within 250 years. Ephesus and Miletus went the same way, and now lie kilometres inland.
+  That closed 18 harbours in 24 worlds, none of them in world 42; trade left most of them within 250 years. Ephesus and Miletus went the same way, and now lie kilometres inland.
 
 ## 2. What comes out
-24 worlds, engine 0.61.0, nothing re-rolled. Median, with lowest and highest:
+24 worlds, engine 0.62.0, nothing re-rolled. Median, with lowest and highest:
 
 | | |
 |---|---|
-| First strongholds; kingdoms; high age | year 7,350; 8,700 (5 worlds never); 9,550 (9 worlds never) |
-| Realms that ever were; still there in the end | 1,024 (283 to 1,610); 44 (12 to 113) |
-| **Realms that reach the high age and last** | **1 (0 to 7), under 1% of all; none in 9 of the 24 worlds** |
-| Conquered; inherited or merged; fell apart | 567; 159; 164 |
-| The largest realm ever, share of the land | 27% (9 to 49%) |
-| Life of a realm | 172 years |
+| First strongholds; kingdoms; high age | year 7,450; 8,700 (4 worlds never); 9,700 (10 worlds never) |
+| Realms that ever were; still there in the end | 993 (283 to 1,616); 46 (14 to 126) |
+| **Realms that reach the high age and last** | **1 or 2 (0 to 6), under 1% of all; none in 10 of the 24 worlds** |
+| Conquered; inherited or merged; fell apart | 571; 140; 166 |
+| The largest realm ever, share of the land | 33% (9 to 58%) |
+| Life of a realm | 167 years |
 | Reigns; rulers murdered | 15.1 years; 16% |
-| Wars; with allies; with soldiers for hire | 1,599; 34%; 9% |
-| Risings put down | 670 (8 to 1,623) |
-| City republics | 4 (0 to 19) |
-| Peoples with a tongue of their own, ever; in the end | 56; 17 |
-| Famines; cities sacked; plagues | 53; 156; 15 |
-| Raids that killed over 150; forts | 10 (0 to 258); 349 (1 to 1,084) |
-| Eruptions | 22 (none to 87) |
+| Wars; with allies; with soldiers for hire | 1,601; 34%; 8% |
+| Risings put down | 622 (8 to 1,795) |
+| City republics | 5 (0 to 17) |
+| Peoples with a tongue of their own, ever; in the end | 55; 17 |
+| Famines; cities sacked; plagues | 55; 134; 13 |
+| Raids that killed over 150; forts | 24 (0 to 193); 323 (1 to 1,012) |
+| Eruptions | 21 (none to 88) |
 | Valleys dammed | 118 |
-| Markets ever; open in the last year, of them ports; the first | 30 (1 to 141); 18 (0 to 57), 11; about the year 6,300 |
-| What the last year's markets live on | iron 32%, salt 15%, copper 13%, silver 10%, wine 10%, furs 9%, grain 7%, spices 4% |
-| The largest capital and its country | 39,000 people (3,500 to 70,000) |
-| People in the last year | 6.0 million (0.9 to 12.6) |
-| Trees left | 86% (76 to 96%) |
-| Why regions left | a disputed throne 26%, misrule 23%, hunger 21%, distance 20%, faith 9% |
+| Markets ever; open in the last year, of them ports; the first | 36 (1 to 121); 21 (0 to 57), 13; about the year 6,330 |
+| What the last year's markets live on | iron 28%, salt 17%, copper 16%, furs 11%, silver 10%, wine 9%, grain 7%, spices 3% |
+| The largest capital and its country | 42,000 people (3,500 to 80,000) |
+| People in the last year | 6.4 million (0.9 to 14.0) |
+| Trees left | 86% (75 to 96%) |
+| Why regions left | a disputed throne 26%, misrule 24%, hunger 20%, distance 20%, faith 9% |
 | Why wars began | land 56%, a disputed throne 21%, faith 10%, timber 5%, glory 3%, revenge 3%, metal 2%, freedom 1%, trade 1% |
 
 ## 3. The list
@@ -249,9 +265,9 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 16. Wood shortage: carting it in, fewer mouths fed, wars for timber. **In**
 17. Trees felled one by one, leaving a stump. **In**, close up
 18. Stumps that rot within 40 years, saplings that grow up where people left. **In**, close up
-19. Woodcutters, log piles, charcoal burners' smoke. Phase 6
-20. Coppiced woods near villages, tall timber kept for ships and halls. Phase 2
-21. Woods kept by a lord or a faith, which no one may fell. Phase 7
+19. Woodcutters, log piles, charcoal burners' smoke. **In**, close up; the woodcutters themselves are not drawn
+20. Coppiced woods near villages, tall timber kept for ships and halls. **In**, close up
+21. Woods kept by a lord or a faith, which no one may fell. **In**, in the history
 22. Forest fires in dry summers. **In**
 23. Bare slopes that wash away, and silt that fills the river mouth. **In**
 
@@ -263,9 +279,9 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 27. Wild animals you can see, gone where people settle. **In**, close up
 28. Flocks and herds on the pastures. **In**, close up
 29. Crops by climate: wheat, barley, rye, millet, rice. **In** as words; drawn in phase 3
-30. Vines, olives, orchards. Phase 3
+30. Vines, olives, orchards. **In**, close up
 31. Ploughs, then heavy ploughs, watermills and windmills. **In**, the mills close up
-32. Fishing boats and drying racks. Boats are there, with sails from the third age; racks in phase 6
+32. Fishing boats and drying racks. **In**, close up, with sails from the third age
 33. Granaries that carry a realm over bad years. **In**
 34. Rivers that water dry land, and salt that ruins it. **In**
 35. Tired soil, fallow years, manure. **In**
@@ -278,8 +294,8 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 39. Buying metal from whoever digs it, dearer the further it comes. **In**
 40. Wars for another's mines. **In**
 41. Mines you can see: shafts, sheds and heaps of spoil, once people there know the metal. **In**, close up
-42. Smelters and forges, and the woods they eat. Phase 3
-43. Quarries where towns build with stone, deeper as the town grows. **In**, close up; clay pits for brick in phase 3
+42. Smelters and forges, and the woods they eat. **In**
+43. Quarries where towns build with stone, deeper as the town grows. **In**, close up, with clay pits and kilns for brick
 44. Salt from brine springs and warm coasts, carried inland. **In**; the works to boil it in phase 6
 45. Coal, once wood is dear. Phase 3
 46. Gems, amber, and what they are traded for. Phase 7
@@ -335,7 +351,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 84. Faiths that split far from home. **In**
 85. Faith as a reason for war and for leaving. **In**
 86. Shrines, temples, places of pilgrimage. Temples **in**, built by what the faith reveres; the rest phase 3
-87. Feasts by season. Phase 6
+87. Feasts by season. **In**, close up
 88. Burial mounds. **In**, with stones round the foot
 89. Legends that grow out of real events. Phase 7
 90. Chronicles that tell it from their own side. **In**
@@ -413,6 +429,10 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
   road; and [some 600 towns](https://archives.history.ac.uk/cmh/gaz/fullintro.html) in England around 1300.
 - Mills: [the Domesday count](https://windmillworld.com/watermills/domesday.htm), [Langdon's 10,000](https://scholarworks.iu.edu/journals/index.php/tmr/article/view/15972) for 1300.
 - Horse peoples: [The Mongol military](https://www.cambridge.org/core/books/abs/mongols/mongol-military/489D4E337DB4CE09D8831DF401D78A6D).
+- Work: [wood for copper](https://ioc.tfbor.bg.ac.rs/public/2025/Dr_Miljana_Radivojevic_abstract.pdf); [charcoal heaps](https://www.fao.org/4/X5328E/x5328e07.htm); [bloomeries](https://eprints.whiterose.ac.uk/167178/1/Marks%20et%20al.%202020%20Experimental%20insights%20into%20the%20development%20of%20iron%20bloomery%20furnaces.pdf);
+  [olives](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/secondary/SMIGRA*/Olea.html); [stockfish](https://en.wikipedia.org/wiki/Stockfish); [clay pits by a tile kiln](https://her.northamptonshire.gov.uk/Monument/MNN26272);
+  [the feasts of the year](https://nottingham.ac.uk/manuscriptsandspecialcollections/learning/medievalwomen/theme12/holydays.aspx). No source found for how often coppice was cut.
+
 Read as search summaries, not in full.
 
 - Firewood: [Warde's survey](https://www.repository.cam.ac.uk/handle/1810/292463) (Sweden in the 19th century, about 3 m³ solid a head a year).

@@ -104,6 +104,23 @@ public class SettlementTests
     }
 
     [Fact]
+    public void People_work_at_what_their_land_offers()
+    {
+        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(3)));
+        var people = new Settlements(detail);
+        bool BySea(Vec2 at) => Enumerable.Range(0, 24).Any(k => detail.SiteAt(at.X + ((0.1 + (0.13 * (k / 8))) * Math.Cos(k * Math.PI / 4)), at.Y + ((0.1 + (0.13 * (k / 8))) * Math.Sin(k * Math.PI / 4))) is { Dry: false, Metres: < 0.5 });
+        Building[][] villages = [.. from row in Enumerable.Range(0, 16) from column in Enumerable.Range(0, 25) select people.Village(20 * column, 20 * row) into village where village is not null select people.PlanOf(village).Buildings.ToArray()];
+        Building[] all = [.. villages.SelectMany(b => b)];
+        Assert.All(all.Where(b => b.Kind == BuildingKind.Rack), rack => Assert.True(BySea(rack.At), $"{rack}"));
+        double Share(BuildingKind kind) => villages.Count(b => b.Any(x => x.Kind == kind)) / (double)villages.Length;
+        Assert.True(Share(BuildingKind.Feast) > 0.9);
+        Assert.InRange(Share(BuildingKind.Rack), 0.02, 0.5);
+        Assert.InRange(Share(BuildingKind.Fruit), 0.4, 1);
+        Assert.InRange(Share(BuildingKind.Vines), 0.05, 0.8);
+        Assert.InRange(Share(BuildingKind.Clamp), 0.05, 0.35);
+    }
+
+    [Fact]
     public void Every_ore_that_can_be_reached_has_a_mine()
     {
         Assert.InRange(People.Mines.Count, 0.9 * Ore.In(Detail.World).Count, Ore.In(Detail.World).Count);
@@ -111,6 +128,7 @@ public class SettlementTests
         {
             Assert.InRange(mine.Rank, 252, 254);
             Assert.Contains(People.PlanOf(mine).Buildings, b => b.Kind == BuildingKind.Heap);
+            Assert.Contains(People.PlanOf(mine).Buildings, b => b.Kind == BuildingKind.Furnace);
         }
     }
 

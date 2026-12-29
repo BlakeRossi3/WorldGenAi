@@ -3,5 +3,6 @@
   <ItemGroup>
     <ProjectReference Include="../Chronicler.Core/Chronicler.Core.csproj" />
     <ProjectReference Include="../Chronicler.Worldgen/Chronicler.Worldgen.csproj" />
+    <InternalsVisibleTo Include="Chronicler.Peoples.Tests" />
   </ItemGroup>
 </Project>

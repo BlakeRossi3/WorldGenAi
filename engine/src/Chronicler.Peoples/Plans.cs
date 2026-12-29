@@ -46,6 +46,22 @@ public enum BuildingKind : byte
     Rock,
     /// <summary>A quarry, its height that of the pit's floor below the ground.</summary>
     Pit,
+    /// <summary>A stack of wood that turns to charcoal under turf; what is left of an old one if it has no height.</summary>
+    Clamp = 25,
+    /// <summary>A furnace for ore; a wide one burns bricks.</summary>
+    Furnace,
+    /// <summary>A rack of poles for drying fish.</summary>
+    Rack,
+    /// <summary>Cut wood in a stack.</summary>
+    Logs,
+    /// <summary>A tree in an orchard.</summary>
+    Fruit,
+    /// <summary>A row of vines.</summary>
+    Vines,
+    /// <summary>A clay pit full of water.</summary>
+    Pond,
+    /// <summary>What a village puts up for its feasts: a fire or a pole, or, if narrow, a table.</summary>
+    Feast,
 }
 
 /// <summary>A building.</summary>
@@ -165,6 +181,7 @@ public sealed partial class Settlements
                 }
             }
             Mills(0.35 * place.Fields, 0.8 * place.Fields, 1);
+            Trades();
         }
 
         public void Mine()
@@ -195,6 +212,7 @@ public sealed partial class Settlements
             {
                 Build(At(way, _rng.NextDouble(-0.95, 0.95) * place.Radius, _rng.Chance(0.5) ? 9 : -9), way, _rng.NextDouble(6, 9), 5, 2.4, BuildingKind.Cottage);
             }
+            Smelters(way);
         }
 
         // Holdings along one side of a village street: a house, often a barn behind it, and a long fenced croft.
@@ -350,6 +368,7 @@ public sealed partial class Settlements
             {
                 Quarry();
             }
+            Trades();
         }
 
         private const int Main = 1, Market = 2, Castled = 3, Churchyard = 4; // what blocks are for; 0: houses

@@ -22,9 +22,9 @@ import { cover, dryLimit, ground, readGround, SHADOW } from './vegetation.ts';
 /** Floats a creature in populate's output. */
 export const LIFE_STRIDE = 12;
 
-/** What they are: people on their way and at work, boats, pack horses, carts, soldiers on foot and on horseback; from HERD on tame animals, from WILD on wild ones, both plus a place in SPECIES. */
-export const [WALKER, WORKER, BOAT, PACK, CART, SOLDIER, RIDER, HERD, WILD] = [
-	0, 1, 2, 3, 4, 5, 6, 10, 20
+/** What they are: people on their way and at work, boats, pack horses, carts, soldiers on foot and on horseback, those who keep a feast; from HERD on tame animals, from WILD on wild ones, both plus a place in SPECIES. */
+export const [WALKER, WORKER, BOAT, PACK, CART, SOLDIER, RIDER, DANCER, HERD, WILD] = [
+	0, 1, 2, 3, 4, 5, 6, 7, 10, 20
 ];
 
 /** Animals: how long and high they are, metres, and the darkest and the palest of them. */
@@ -124,6 +124,16 @@ export function populate(
 		const p = pixelAt(x * width, y * width);
 		add(a, b, WORKER, random(), tile.rank[p], builtFrom(tile.use[p] / 255, tile.rank[p]) + 0.05);
 	}
+	// Around the fire, the pole or the tables of a feast (buildings.ts).
+	for (const { x, y, depth, kind } of tile.buildings) {
+		if (kind !== 32 || depth < 1.5) continue;
+		const [a, p] = [[x * width, y * width], pixelAt(x * width, y * width)];
+		for (let n = 14 + Math.floor(10 * random()); n > 0; n--) {
+			const [far, turn] = [6 + 2.2 * random(), 2 * Math.PI * random()];
+			const b = [a[0] + far * Math.cos(turn), a[1] + far * Math.sin(turn)];
+			if (inside(b[0], b[1])) add(a, b, DANCER, random(), tile.rank[p], 0.42);
+		}
+	}
 	const g = ground();
 	for (let k = 0; k < 14; k++) {
 		const [x, y] = [random() * width, random() * width];
@@ -197,6 +207,7 @@ uniform vec2 uOrigin; // the same as shares of the map
 uniform vec2 uBounds; // width and height of the map, metres
 uniform float uTime;
 uniform float uNight;
+uniform vec2 uSeason; // see seasons.ts
 ${placeLibrary}
 ${pastLibrary}
 const vec2 SIZES[${SPECIES.length}] = vec2[](${SPECIES.map(([l, h]) => `vec2(${l.toFixed(2)}, ${h.toFixed(2)})`).join(', ')});
@@ -205,6 +216,7 @@ bool present(int kind, float own, vec4 past) {
 	if (aSince.y < 0.0) return aSince.y > -1.5;
 	if (kind >= ${WILD}) return past.r < 0.3 * aSince.y; // hunted, and driven off by the fields
 	if (kind == ${BOAT}) return past.r > 0.04 + 0.4 * own && craft > 0.9;
+	if (kind == ${DANCER}) return craft > 0.9 && grown(aSince.x, past) > aSince.y && (uSeason.y == 0.0 || uSeason.x > 0.5 ? uNight > 0.3 : uNight < 0.6);
 	if (kind < 2 && uNight > 0.35 + 0.5 * own) return false; // gone home
 	if (kind < 2 && aSince.y < 0.36 && camped(aSince.x, past)) return true;
 	return grown(aSince.x, past) > aSince.y && (kind != ${PACK} || craft > 2.4) && (kind != ${CART} || craft > 1.75);
@@ -236,6 +248,14 @@ vec3 body(out vec3 n, out float above) {
 	vec2 at = uCorner + mix(aWay.xy, aWay.zw, there);
 	float ground = mix(aWho.x, aWho.y, there);
 	if (aSince.y < 0.0) (way = aWay.zw, side = vec2(-way.y, way.x), at = uCorner + aWay.xy, ground = aWho.x, there = 1.0, far = aSince.x);
+	if (kind == ${DANCER}) {
+		// Round and round, but for those at the tables.
+		moving = uSeason.y > 0.5 && uSeason.x < 0.5 ? 0.0 : 1.0;
+		there = 1.1 * uTime / far;
+		float c = cos(moving * there), s = sin(moving * there);
+		vec2 out_ = mat2(c, s, -s, c) * (aWay.zw - aWay.xy);
+		(at = uCorner + aWay.xy + out_, ground = mix(aWho.x, aWho.y, c), way = moving > 0.5 ? vec2(-out_.y, out_.x) / far : -out_ / far, side = vec2(-way.y, way.x));
+	}
 	place(at, ground);
 	if (vMpp > 0.9) return vec3(0.0);
 	float swing = moving * sin(there * far * (animal ? 4.0 : 4.6)), left = part % 2 == 0 ? 1.0 : -1.0;

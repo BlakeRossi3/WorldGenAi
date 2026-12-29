@@ -196,20 +196,35 @@ public sealed partial class Settlements
         ulong key = StableHash.Combine(StableHash.Combine(_villages, (ulong)at.Item1), (ulong)at.Item2);
         var rng = new Pcg32(key, key ^ 1);
         double chance = rng.NextDouble();
-        (Vec2 best, double most, double settled) = (default, double.MinValue, 0);
+        (Vec2 best, double most, double settled, Vec2? land, Vec2? sea) = (default, double.MinValue, 0, null, null);
         for (int k = 0; k < 10; k++)
         {
             var spot = new Vec2((at.Item1 + rng.NextDouble(0.12, 0.88)) * Parish, (at.Item2 + rng.NextDouble(0.12, 0.88)) * Parish);
             Site site = _detail.SiteAt(spot.X, spot.Y);
             double score = Ease(1 - (Math.Abs(site.Brook - 12) / 40)) - (8 * site.Slope) + rng.NextDouble(0, 0.3);
-            if (score > most && site.Dry && !Drowns(site) && site.Bank > TerrainTile.BankReach && site.Metres > 3 && site.Brook > 2 && site.Slope < 0.16)
+            if (score > most && Fit(site) && !Drowns(site) && site.Brook > 2)
             {
                 (best, most, settled) = (spot, score, Settled(spot, site));
             }
+            (land, sea) = site.Dry ? (land ?? spot, sea) : (land, site.Metres < 0.5 ? spot : sea);
         }
         double size = rng.NextDouble() * rng.NextDouble();
+        if (land is { } from && sea is { } to && chance < Settled(from, _detail.SiteAt(from.X, from.Y)))
+        {
+            // On a coast people live off the sea: as near the shore as there is room for their houses.
+            const double Stride = 40 / Unit;
+            int steps = (int)(Math.Sqrt(to.DistanceSquaredTo(from)) / Stride);
+            Vec2 Along(int k) => new(from.X + ((to.X - from.X) * k / steps), from.Y + ((to.Y - from.Y) * k / steps));
+            Site There(int k) => _detail.SiteAt(Along(k).X, Along(k).Y, true);
+            int shore = Enumerable.Range(1, steps).FirstOrDefault(k => There(k) is { Dry: false, Metres: < 0.5 });
+            foreach (int k in Enumerable.Range(1, 12).Select(back => shore - 1 - (int)(2.5 * size) - back).Where(k => k >= 0 && Fit(There(k))).Take(1))
+            {
+                (best, settled) = (Along(k), 1);
+            }
+        }
         return chance >= settled ? null
             : new Settlement("", SettlementKind.Village, best, 60 + (130 * size), MostFields * (0.4 + (0.6 * Math.Sqrt(size))), key);
+        bool Fit(Site site) => site.Dry && site.Bank > TerrainTile.BankReach && site.Metres > 3 && site.Slope < 0.16;
     });
 
     /// <summary>The share of parishes around <paramref name="at"/> with a village: the more, the milder the climate and the nearer a town.</summary>

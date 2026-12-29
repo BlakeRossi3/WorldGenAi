@@ -45,6 +45,7 @@ public sealed partial class HistoryMaker
         _rivers = [.. _land.Where(River)];
         _stream = [.. Enumerable.Range(0, n).Select(c => Dry(c) && River(c))];
         (_people, _craft) = (new double[n], new double[n]);
+        _smelted = new double[n];
         (_wild, _soil, _rough, _wood, _cold) = (new double[n], new double[n], new double[n], new double[n], new double[n]);
         (_trees, _hungry, _bare, _health, _graze, _supply) = (new double[n], new double[n], new double[n], new double[n], new double[n], new double[n]);
         (_ruler, _belief, _folk) = (new Ledger(n), new Ledger(n), new Ledger(n));

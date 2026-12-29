@@ -143,8 +143,8 @@ in vec4 aTree;     // x, y (metres from the tile's corner), crown radius, height
 in vec4 aLook;     // shape, form seed, lean x, y (m)
 in vec4 aColour;   // sunlit foliage rgb, bloom
 in vec3 aGround;   // height of the ground, m; its rise over run east and south
-in vec3 aYear;     // the year's mean temperature, C, how far winter falls below it, and 1 if the tree sheds its leaves
-in vec3 aSince;    // the rank of the place whose land it is on, how far that must have grown to clear it, and the share of the woods left below which it is felled
+in vec3 aYear;     // the year's mean temperature, C, how far winter falls below it, and 1 if the tree sheds its leaves, or 2 and its stand's place in the round if it is coppiced
+in vec3 aSince;    // the rank of the place whose land it is on, how far that must have grown to clear it, and the share of the woods left below which it is felled; -2 there for a tree in an orchard, which comes with the place
 uniform float uTime;
 uniform vec2 uCorner; // the tile's corner, metres from the point looked at
 uniform vec2 uOrigin; // the same as shares of the map
@@ -164,7 +164,16 @@ flat out float vRadius;
 flat out float vHeight;
 
 // Whether it stands this year: 1 grown, 0.5 young, 0 not at all, -1 a stump.
-bool there(vec4 past) { return !(aSince.y < 0.32 && camped(aSince.x, past)) && grown(aSince.x, past) < aSince.y && past.b > aSince.z; }
+bool there(vec4 past) {
+	if (aSince.z < -1.5) return grown(aSince.x, past) > aSince.y && 5.0 * past.g > 1.8;
+	return !(aSince.y < 0.32 && camped(aSince.x, past)) && grown(aSince.x, past) < aSince.y && past.b > aSince.z * (aYear.z > 1.5 ? 0.3 : 1.0);
+}
+// The crown's radius and the height. The woods beside the fields are cut to the stool every 15 years, a stand at a time, and shoot again (TIME-050).
+vec2 sized() {
+	vec4 past = texture(uPast, uOrigin + aTree.xy / uBounds);
+	float age = fract(uYear / 15.0 + aYear.z);
+	return aYear.z < 1.5 || 5.0 * past.g < 1.8 || grown(aSince.x, past) < 0.3 ? aTree.zw : vec2(0.6 + 1.8 * age, 1.2 + 6.3 * age);
+}
 float standing() {
 	vec2 at = uOrigin + aTree.xy / uBounds;
 	bool stood = there(texture(uBefore, at));
@@ -210,11 +219,12 @@ void main() {
 	float stands = standing(), grown = grownHere() * abs(stands);
 	if (grown == 0.0) return;
 	float now = aYear.x - uSeason.x * aYear.y;
-	vLeafless = aYear.z * leafless(now);
+	vLeafless = min(aYear.z, 1.0) * leafless(now);
 	vSnow = snowed(now, 1000.0);
 	int shape = int(aLook.x + 0.5);
 	bool palm = shape == 7 || shape == 9;
-	float R = aTree.z, H = aTree.w, deep = H * crownDepth(shape, R, H), u = aPosition.z;
+	vec2 big = sized();
+	float R = big.x, H = big.y, deep = H * crownDepth(shape, R, H), u = aPosition.z;
 	vec2 dir = aPosition.xy;
 	vec3 at;
 	vTrunk = u > 1.5 ? 1.0 : 0.0;
@@ -292,7 +302,7 @@ void main() {
 	vRadius = R;
 	vHeight = H;
 	vColour = aYear.z > 0.5 ? turning(aColour.rgb, now, fract(aLook.y * 7.0)) : aColour.rgb;
-	vBloom = aColour.a;
+	vBloom = aColour.a < 4.5 || uSeason.y < 0.0 ? aColour.a : 0.0;
 }
 `;
 
@@ -400,7 +410,7 @@ void main() {
 		sun = smoothstep(0.1, 0.5, leaf.z) * (1.0 - 0.6 * low);
 		if (vBloom > 0.5) {
 			int b = int(vBloom + 0.5);
-			vec3 flower = b == 1 ? vec3(0.78, 0.16, 0.15) : b == 2 ? vec3(0.93, 0.52, 0.12) : b == 3 ? vec3(0.95, 0.83, 0.25) : vec3(0.62, 0.36, 0.72);
+			vec3 flower = b == 1 ? vec3(0.78, 0.16, 0.15) : b == 2 ? vec3(0.93, 0.52, 0.12) : b == 3 ? vec3(0.95, 0.83, 0.25) : b == 4 ? vec3(0.62, 0.36, 0.72) : vec3(0.95, 0.86, 0.86);
 			colour = mix(colour, flower, 0.8 * smoothstep(0.3, 0.55, leaf.z) * (1.0 - low));
 		}
 	} else {
@@ -437,17 +447,17 @@ void main() {
 	gl_Position = place(uCorner + aTree.xy, aGround.x);
 	float grown = grownHere() * max(standing(), 0.0);
 	if (grown == 0.0) return;
-	vec2 top = crownOffset() + SUN * aTree.w; // the crown's top, cast to the south-east
-	vec2 low = min(vec2(0.0), top) - aTree.z * 1.3;
-	vec2 high = max(vec2(0.0), top) + aTree.z * 1.3;
+	vec2 big = sized(), top = crownOffset() + SUN * big.y; // the crown's top, cast to the south-east
+	vec2 low = min(vec2(0.0), top) - big.x * 1.3;
+	vec2 high = max(vec2(0.0), top) + big.x * 1.3;
 	vQ = mix(low, high, aPosition.xy) * grown;
 	// Lying on the slope the tree stands on.
-	gl_Position = lifted(place(uCorner + aTree.xy + vQ, aGround.x + dot(aGround.yz, vQ)), 1.5 + 0.1 * aTree.w);
+	gl_Position = lifted(place(uCorner + aTree.xy + vQ, aGround.x + dot(aGround.yz, vQ)), 1.5 + 0.1 * big.y);
 	vLean = crownOffset();
 	vShape = aLook.x;
 	vSeed = aLook.y;
-	vRadius = aTree.z;
-	vHeight = aTree.w;
+	vRadius = big.x;
+	vHeight = big.y;
 }
 `;
 
