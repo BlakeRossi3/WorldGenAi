@@ -119,6 +119,13 @@ Of each war of the year, up to the eight that kill most, the attackers' army is 
 one in twenty rides once they have horses. England had 6,000 watermills in 1086, a mill to some 40 households, and perhaps 10,000 mills in 1300. A brook 1.8 m wide turns a wheel here (*ours*). World 42 has a watermill at 73 of its 155 towns
 and at 202 of 426 villages we looked at, and windmills at 70 towns.
 
+### Battles and sieges close up
+In the ten years after a battle that killed over 100, both sides stand on a field in its cell. A side draws up as many men as the dead allow, 50 to 400 of them drawn, five deep. The winners lose 5% and the losers 20%, most of them in the front ranks;
+one historian takes 3 to 5% and 15 to 25% for Greek battles. The history says who won: whoever holds the land after it. A mound rises over more than 1,000 dead.
+
+A siege shows in the ten years before a city is stormed, if the war was already on. In world 42 that holds for 73 of 180 stormings; the others fell in the first year of a war. The camp stands 210 m from the last houses.
+From the age of strongholds on it has stone throwers, which shoot every 14 seconds, as fast as those hauled by men did in a test. All but the shares of the dead is *ours*.
+
 ### Brooks
 A river on the map drains some 7,000 km². Close up, brooks begin where about 8 km² drain in fairly wet country, 1.2 m wide, and grow with the water: about 4 m from 230 km² and 15 m where the river begins (*ours*). World 42 has about 180,000 km of them, of which
 a tenth can't be seen: there the ground would have to be cut 30 m deep.
@@ -358,6 +365,8 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 135. A yearly fair that fills a town for a week. Phase 6
 136. Towns that league together to keep their ships safe. Phase 7
 137. Brooks that run where the ground lets them, with fords, footbridges and mills. **In**, close up
+138. Battles you can watch, and mounds over the dead. **In**, close up
+139. Sieges, with a camp and stone throwers. **In**, close up; nobody defends the walls yet
 
 ## 4. Sources
 - Rulers: [Eisner, "Killing kings"](https://www.cam.ac.uk/research/news/killing-kings), 1,513 monarchs in 45 European monarchies, AD 600 to 1800; [reigns](https://sites.exeter.ac.uk/exhistoria/wp-content/uploads/sites/123/2025/04/Morris_1-19.pdf).
@@ -380,3 +389,4 @@ Read as search summaries, not in full.
 - Foragers: [Marlowe](https://pmc.ncbi.nlm.nih.gov/articles/PMC2999363/table/T1), a median of 0.12 and a mean of 0.30 people to a km².
 - Fields: about 10.7 million acres ploughed for some 6 million people in England around 1300; pasture is added on top.
 - Cleared land falls per head as craft improves: [Kaplan and others](https://infoscience.epfl.ch/handle/20.500.14299/38057). Realms from warring cells: [Turchin and others](https://pmc.ncbi.nlm.nih.gov/articles/PMC3799307).
+- Battles: [a review of a book on Greek battles](https://bmcr.brynmawr.edu/?p=38855) for the dead on both sides. Stone throwers: [HistoryNet](https://historynet.com/weaponry-the-trebuchet/), four shots a minute in a test in Toronto. We read only summaries of both.

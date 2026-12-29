@@ -115,12 +115,8 @@ export class History {
 				const i = c * this.frames + frame;
 				return value(this.fields[k][i] * (1 - part) + this.fields[k][i + 1] * part);
 			});
-		const owner = ({ from, year: when, to }: Ledger) =>
-			Int16Array.from({ length: cells }, (_, c) => {
-				let i = from[c + 1] - 1;
-				while (i >= from[c] && when[i] * this.doc.step > year) i--;
-				return i >= from[c] ? to[i] : -1;
-			});
+		const owner = (ledger: Ledger) =>
+			Int16Array.from({ length: cells }, (_, c) => this.holder(ledger, c, year));
 		return {
 			year,
 			realm: owner(this.realms),
@@ -130,6 +126,34 @@ export class History {
 			craft: field(1, (b) => b / 25),
 			trees: field(2, (b) => (b * 20) ** 2)
 		};
+	}
+
+	private holder({ from, year: when, to }: Ledger, cell: number, year: number): number {
+		let i = from[cell + 1] - 1;
+		while (i >= from[cell] && when[i] * this.doc.step > year) i--;
+		return i >= from[cell] ? to[i] : -1;
+	}
+
+	/** Whose `cell` was before what happened there in `year`, and after it. */
+	owners(cell: number, year: number): [before: number, after: number] {
+		const now = year - (year % this.doc.step);
+		return [this.holder(this.realms, cell, now - 1), this.holder(this.realms, cell, now)];
+	}
+
+	/** Who won the deadliest battle of a war, and who lost it, of the two who fought the war: those who hold the field after it. */
+	victor({ attacker, defender, with: friends, battle }: WarInfo): [won: number, lost: number] {
+		const [before, after] = this.owners(battle[1], battle[0]);
+		const ours = before === attacker || friends.includes(before);
+		return ours === (before === after) ? [attacker, defender] : [defender, attacker];
+	}
+
+	/** Who stormed a city that year, from whom, and since when they were at war; null if it began no earlier. */
+	siege({ cell, year }: { cell: number; year: number }) {
+		const [lost, won] = this.owners(cell, year);
+		const war = this.wars(year - 1, won).find((w) =>
+			[w.attacker, w.defender, ...w.with, ...w.against].includes(lost)
+		);
+		return war && won !== lost ? { won, lost, from: war.from } : null;
 	}
 
 	/** The wars going on in `year`: all, or those of one realm. */

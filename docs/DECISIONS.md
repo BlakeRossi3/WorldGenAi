@@ -581,3 +581,9 @@ The relief (~700 m) knows which way water drains, but not the hills close up: fo
 that climbs least (a metre up is worth 60 m round), then the lowest spots across that way, and the ground is cut down to its water. Courses are worked out when someone looks, in pieces of some 8 km, so a tile stays quick to
 make. Turned down: rivers of the map made finer (all of them at once, 180,000 km); and water painted where a tile's own ground is lowest, which would break at every tile's edge. The price: a tenth of their length can't be
 seen, as it would need a cut of over 30 m; a first look at new country takes about half as long again; and brooks are the same in every year.
+
+## D-081: A battle is played, not simulated (2026-12-29)
+The history knows where, when, how many died and, by who holds the land afterwards, who won. So each man gets his place in the line and the second he falls when the lines are drawn up, and where he is at any moment follows from
+that. It begins when you come near and ends with the winners among the dead; it doesn't start over. Fields and camps are great works to the map (D-075), so they get their spots, their clearing in the woods and their buildings the
+same way. Turned down: men who each decide what to do, as the end must be the one that history tells; and besiegers for cities stormed in a war's first year. The price: every battle runs the same way, on level ground, and
+nobody stands on the walls of a besieged city.

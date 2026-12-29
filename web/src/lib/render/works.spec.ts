@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { History, Moment } from '#lib/data/history.ts';
-import { FORT, layout, MOUND, standing, STONES, TEMPLE } from './works.ts';
+import { CAMP, FIELD, FORT, layout, MOUND, standing, STONES, TEMPLE } from './works.ts';
 
 it('mans a fort for a while, leaves its walls when they are stone, and empties a temple with its country', () => {
 	const works = [FORT, TEMPLE, 3].map((what) => ({
@@ -11,7 +11,8 @@ it('mans a fort for a while, leaves its walls when they are stone, and empties a
 		ruler: 0
 	}));
 	const realms = [{ rulers: [{ faith: -1 }] }];
-	const history = { doc: { monuments: works, realms, faiths: [] } } as unknown as History;
+	const doc = { monuments: works, realms, faiths: [], wars: [], disasters: [] };
+	const history = { doc } as unknown as History;
 	const at = (year: number, craft: number, people: number) =>
 		standing(history, { year, craft: [craft], people: [people] } as unknown as Moment).map(
 			({ what, ruin }) => [what, ruin]
@@ -32,6 +33,32 @@ it('mans a fort for a while, leaves its walls when they are stone, and empties a
 	]);
 });
 
+it('shows a siege before a city is stormed, a battle for a while, and then the mound over its dead', () => {
+	const doc = {
+		step: 10,
+		monuments: [],
+		wars: [{ battle: [1005, 0, 5000] }, { battle: [1005, 0, 500] }, { battle: [] }],
+		disasters: [
+			{ blow: 5, cell: 0, year: 1005 },
+			{ blow: 0, cell: 0, year: 1005 }
+		]
+	};
+	const siege = () => ({ from: 990 });
+	const history = { doc, siege } as unknown as History;
+	const at = (year: number) =>
+		standing(history, { year, craft: [4] } as unknown as Moment).map(({ spot, what }) => [
+			spot,
+			what
+		]);
+	expect(at(990)).toEqual([]);
+	expect(at(1000)).toEqual([['camps/0', CAMP]]);
+	expect(at(1010)).toEqual([
+		['battles/0', FIELD],
+		['battles/1', FIELD]
+	]);
+	expect(at(1020)).toEqual([['battles/0', MOUND]]);
+});
+
 it('lays every kind of work out within the clearing it gets', () => {
 	for (const what of [STONES, MOUND, TEMPLE, FORT])
 		for (let reveres = 0; reveres < 8; reveres++)
@@ -40,4 +67,10 @@ it('lays every kind of work out within the clearing it gets', () => {
 					expect(Math.hypot(x, y) + size[0] / 2).toBeLessThan(35);
 					expect(up).toBeGreaterThanOrEqual(0);
 				}
+});
+
+it('keeps a camp clear of the woods, with its stone throwers on the side of the city', () => {
+	const camp = layout(CAMP, 2, true, 0, 17);
+	for (const { x, y, size } of camp) expect(Math.hypot(x, y) + size[0] / 2).toBeLessThan(75);
+	expect(camp.length).toBeGreaterThan(layout(CAMP, 2, false, 0, 17).length);
 });

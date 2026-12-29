@@ -83,7 +83,9 @@
 		)
 	);
 	const battles = $derived(
-		doc.wars.filter(({ battle }) => battle[1] === cell && battle[2] > 100 && battle[0] <= year)
+		doc.wars
+			.map((war, number) => ({ battle: war.battle, victor: history.victor(war), number }))
+			.filter(({ battle }) => battle[1] === cell && battle[2] > 100 && battle[0] <= year)
 	);
 	const mines = $derived(
 		doc.mines.filter((m) => m.cell === cell && m.opened <= year && m.closed >= year)
@@ -218,10 +220,13 @@
 				{doc.realms[realm].rulers[ruler].name} in {built}
 			</dd>
 		{/each}
-		{#each battles.slice(-2) as { attacker, defender, battle } (battle)}
+		{#each battles.slice(-2) as { battle, victor: [won, lost], number } (number)}
 			<dt>Battle</dt>
 			<dd>
-				{name(attacker)} against {name(defender)} in {battle[0]}: {count(battle[2])} dead
+				<button type="button" class="there" onclick={() => visit(`battles/${number}`)}>
+					{name(won)} defeats {name(lost)}
+				</button>
+				in {battle[0]}: {count(battle[2])} dead
 			</dd>
 		{/each}
 		{#if people > 0 && faith}

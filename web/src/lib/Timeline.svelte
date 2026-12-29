@@ -39,7 +39,7 @@
 	/** Goes to a cell, or right up to a `spot` there, as loadSpot takes it. */
 	async function go(cell: number, spot?: string) {
 		const [x, y] = spot ? await loadSpot(world.seed, spot) : [];
-		if (x) renderer.visit(x, y, spot!.startsWith('works') ? 0.15 : 4);
+		if (x) renderer.visit(x, y, spot!.startsWith('lakes') ? 4 : 0.2);
 		else renderer.visit(sites[2 * cell], sites[2 * cell + 1]);
 	}
 

@@ -174,7 +174,7 @@ float standing() {
 // How tall it stands now: nothing grows from afar, on lava or by a crater.
 float grownHere() {
 	float grown = uGrown * treesHere(vMpp);
-	for (int k = 0; k < 4; k++) if (length(uCorner + aTree.xy - uWorks[k].xy) < uWorks[k].z) return 0.0;
+	for (int k = 0; k < 4; k++) if (length(uCorner + aTree.xy - uWorks[k].xy) < uWorks[k].z * (0.85 + 0.3 * fract(aGround.x * 7.7))) return 0.0; // ragged at its edge
 	for (int k = 0; k < 2; k++) {
 		vec2 at = uCorner + aTree.xy;
 		if (aGround.x < uLakes[k].w && length(at - uLakes[k].xy) < uLakes[k].z && dot(at - uDams[k].xy, uDams[k].zw) > 0.0) return 0.0; // drowned

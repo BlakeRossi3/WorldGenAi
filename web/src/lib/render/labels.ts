@@ -229,7 +229,7 @@ export class MapLabels {
 	private realms: { name: Name; arc: Arc }[] = [];
 	private camps: { x: number; y: number; up: number; people: number; fires: boolean }[] = [];
 	private burning: { x: number; y: number; up: number }[] = [];
-	private fields: { x: number; y: number; up: number; year: number }[] = [];
+	private fields: { x: number; y: number; up: number; year: number; number: number }[] = [];
 	private markets: { x: number; y: number; up: number }[] = [];
 	private forts: { x: number; y: number; up: number; number: number }[] = [];
 	private now?: Moment;
@@ -246,7 +246,7 @@ export class MapLabels {
 		summits: Promise<number[][]>,
 		towns: Promise<Town[]>,
 		private readonly cells: Uint16Array,
-		private readonly sites: Map<number, number[]>,
+		private readonly sites: Map<string, number[]>,
 		private readonly armies: Armies
 	) {
 		const { mesh } = world;
@@ -331,11 +331,12 @@ export class MapLabels {
 			)
 			.map(({ cell }) => spot(cell));
 		this.fields = doc.wars
+			.map(({ battle }, number) => ({ battle, number }))
 			.filter(
 				({ battle: [year, , dead] }) => dead > GREAT && year <= now.year && year > now.year - TOLD
 			)
 			.sort((a, b) => b.battle[2] - a.battle[2])
-			.map(({ battle: [year, cell] }) => ({ ...spot(cell), year }));
+			.map(({ battle: [year, cell], number }) => ({ ...spot(cell), year, number }));
 		this.markets = doc.markets
 			.filter(({ from, to }) => from <= now.year && (now.year < to || to === doc.years))
 			.map(({ cell }) => spot(cell));
@@ -530,9 +531,11 @@ export class MapLabels {
 		}
 
 		// Battlefields, and forts that still guard the land.
-		if (mpp > 40 && mpp < 500) {
-			for (const { x, y, up, year } of this.fields) {
-				const at = project(x, y, up);
+		if (mpp > 1.2 && mpp < 500)
+			for (const { x, y, up, year, number } of this.fields) {
+				const [east, south] = this.sites.get(`battles/${number}`) ?? [];
+				if (!east && mpp < 40) continue;
+				const at = east ? project(east, south) : project(x, y, up);
 				if (!at || at[2] > 5) continue;
 				const away = (t: Town) => Math.hypot(t.x - x, t.y - y);
 				const near = this.towns.reduce(
@@ -547,14 +550,14 @@ export class MapLabels {
 				this.swords(at[0], at[1]);
 				this.write(name, at[0], at[1] + 15, 12, summit);
 			}
+		if (mpp > 40 && mpp < 500)
 			for (const { x, y, up, number } of this.forts) {
-				const [east, south] = this.sites.get(number) ?? [];
+				const [east, south] = this.sites.get(`works/${number}`) ?? [];
 				const at = project(east ?? x, south ?? y, up);
 				if (!at || at[2] > 5) continue;
 				const box = { left: at[0] - 5, top: at[1] - 6, right: at[0] + 5, bottom: at[1] + 6 };
 				if (free(4, box)) this.tower(at[0], at[1]);
 			}
-		}
 
 		// Armies: a banner, until they can be seen themselves.
 		if (mpp > 1.2 && mpp < 250)

@@ -1381,4 +1381,19 @@ HYD-014 (engine 0.59.0, D-080), from the list in [SIMULATION](SIMULATION.md) (11
 
 **Next**: battles and sieges you can see; deltas that grow; feasts and drying racks.
 
-![Brooks in a village and a town of world 42](devlog/2026-12-29-brooks.jpg)
+![A brook in a village and one in the mountains of world 42](devlog/2026-12-29-brooks.jpg)
+
+## 2026-12-29 (session 7, continued) — Battles and sieges you can watch
+
+TIME-030 is done, D-081, from the list in [SIMULATION](SIMULATION.md) (112 of 139 items are in). No world changes, so the engine stays 0.59.0.
+
+- **Battles**: go to a war's deadliest battle in its year, and two lines march at each other, fight, and one breaks and runs. The dead stay where they fell. Riders stand on the wings where people have horses.
+  Later a mound stands there, if over 1,000 died.
+- **Sieges**: before a city is stormed an army camps outside it, with tents, fires, a fence of stakes and its ranks drawn up; later also stone throwers with their crews, and a tower.
+- **Who won** is now told in the chronicle and on the card of a place, and the chronicle takes you to battles and sieges.
+
+**Limits**: every battle runs the same way. Nobody defends the walls. Stones fly but break nothing; the city burns only in the year it falls. Where no town stands in the map cell of a realm's seat, the army besieges a village. Not tried on a phone.
+
+**Next**: deltas that grow, harbours that silt up; feasts and drying racks; clay pits.
+
+![A battle, its end, and a siege in world 42](devlog/2026-12-29-battle.jpg)

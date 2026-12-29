@@ -17,12 +17,19 @@ import { dryLimit } from './vegetation.ts';
 
 /** What a work is, by the contract's numbers. */
 export const [STONES, MOUND, TEMPLE, FORT] = [0, 1, 2, 8];
+/** What isn't among them: a battlefield in the year of its battle (battle.ts), and the camp of an army before a city. */
+export const [FIELD, CAMP] = [100, 101];
+/** The dead a battle takes to be shown, and to have a mound raised over them. */
+const [FOUGHT, GREAT] = [100, 1000];
 /** Years a fort is manned; and those one of wood and earth can still be seen after that. */
 export const [MANNED, ROTS] = [300, 100];
 /** From this close they are drawn, metres a pixel; how many at most, and how many the woods make room for. */
 const [SEEN, MOST, CLEARED] = [9, 6, 4];
 /** From this close the engine is asked for their spots, so forts have their sign on the map where they stand. */
 const ASKED = 120;
+
+/** Where a camp's stone throwers stand, metres towards the city, and how far from each other. */
+export const [THROWERS, THROWN] = [48, 34];
 
 /** One building of a work: metres east and south of its middle before the work is turned, how high its foot stands above the ground, and as raise's output has it. */
 export interface Part {
@@ -37,8 +44,8 @@ export interface Part {
 	roof: number;
 }
 
-const [COTTAGE, HOUSE, HALL, WALL, TOWER, KEEP, SLAB, ROCK, TURF, FIRE] = [
-	0, 1, 2, 4, 5, 6, 8, 12, 14, 23
+const [COTTAGE, HOUSE, HALL, WALL, TOWER, KEEP, SLAB, ROCK, TURF, TENT, FIRE, ARM] = [
+	0, 1, 2, 4, 5, 6, 8, 12, 14, 21, 23, 24
 ];
 const [LOG, STONE] = [1, 2];
 const [THATCH, FLAT] = [0, 5];
@@ -125,6 +132,40 @@ export function layout(
 						: put([x, y, 0], turn, [1.6, 0.8, 1.9], ROCK)
 				);
 		}
+	} else if (what === FIELD) return parts;
+	else if (what === CAMP) {
+		// Tents in rows behind a fence of stakes, and the leaders' larger ones; the city lies to the east.
+		for (let k = 0; k < 42; k++) {
+			const [row, place] = [Math.floor(k / 14), k % 14];
+			const [x, y] = [-14 * row - 6 + 3 * random(k), 7.5 * (place - 6.5) + 3 * random(k + 50)];
+			if (Math.hypot(x + 20, y) < 11 || random(k + 100) < 0.12) continue;
+			if (random(k + 150) < 0.16) put([x, y, 0], 0, [1.1, 1.1, 0.12], FIRE);
+			else put([x, y, 0], random(k + 200), [4.4, 4, 0.12], TENT);
+		}
+		for (const s of [-1, 0, 1]) put([-20 - 3 * s * s, 7 * s, 0], 0.25, [7.5, 5.5, 0.9], TENT);
+		for (let k = 0; k < 13; k++)
+			if (k % 5 !== 2) put([14, 8.6 * (k - 6), 0], 0.25, [8, 0.4, 1.9], WALL, LOG);
+		// Stone throwers, and a tower on wheels.
+		if (stoneAge) {
+			for (const s of [-1, 0, 1]) {
+				for (const [x, y] of [
+					[-1.2, -1.1],
+					[1.2, -1.1],
+					[1.2, 1.1],
+					[-1.2, 1.1]
+				])
+					put([THROWERS + x, THROWN * s + y, 0], 0, [0.45, 0.4, 6.8], WALL, LOG);
+				put([THROWERS, THROWN * s, 0], 0, [11, 0.4, 0.4], ARM, LOG);
+				put([THROWERS - 9, THROWN * s + 5, 0], random(s + 300), [2.4, 1.8, 0.9], ROCK);
+			}
+			// On a broad foot, and higher than the walls.
+			for (const [side, high] of [
+				[6.4, 1.5],
+				[5, 8.5],
+				[4, 12]
+			])
+				put([THROWERS + 12, THROWN / 2, 0], 0, [side, side, high], TOWER, LOG, FLAT);
+		}
 	} else if (stoneAge) {
 		const half = 21;
 		for (const [sx, sy] of [
@@ -162,6 +203,8 @@ export function layout(
 
 /** A work as it is in the year told: `ruin` 0 kept up, 1 fallen in. */
 interface Standing {
+	/** Where the engine has it, as loadSpot takes it. */
+	spot: string;
 	number: number;
 	cell: number;
 	what: number;
@@ -171,8 +214,22 @@ interface Standing {
 }
 
 /** Those of a history's works out in the country that can be seen in one of its years. */
-export function standing({ doc }: History, now: Moment): Standing[] {
-	return doc.monuments.flatMap(({ what, year, cell, realm, ruler }, number) => {
+export function standing(history: History, now: Moment): Standing[] {
+	const { doc } = history;
+	const plain = { reveres: 0, ruin: 0 };
+	const battles = doc.wars.flatMap(({ battle: [year, cell, dead] }, number) => {
+		const [fought, old] = [dead > FOUGHT && year <= now.year, now.year >= year + doc.step];
+		if (!fought || (old && dead <= GREAT)) return [];
+		const what = old ? MOUND : FIELD;
+		return [{ ...plain, spot: `battles/${number}`, number, cell, what, stoneAge: false }];
+	});
+	const camps = doc.disasters.flatMap((d, number) => {
+		if (d.blow !== 5 || now.year >= d.year || now.year < d.year - doc.step) return [];
+		if (now.year < (history.siege(d)?.from ?? Infinity)) return [];
+		const stoneAge = now.craft[d.cell] >= 3; // they can throw them
+		return [{ ...plain, spot: `camps/${number}`, number, cell: d.cell, what: CAMP, stoneAge }];
+	});
+	const works = doc.monuments.flatMap(({ what, year, cell, realm, ruler }, number) => {
 		if (year > now.year || ![STONES, MOUND, TEMPLE, FORT].includes(what)) return [];
 		const stoneAge = now.craft[cell] >= 4;
 		const left =
@@ -180,14 +237,23 @@ export function standing({ doc }: History, now: Moment): Standing[] {
 		if (what === FORT && now.year - year >= MANNED + (stoneAge ? Infinity : ROTS)) return [];
 		const faith = doc.realms[realm].rulers[ruler].faith;
 		const reveres = doc.faiths[faith]?.reveres ?? 6;
-		return [{ number, cell, what, reveres, stoneAge, ruin: Number(left) }];
+		const spot = `works/${number}`;
+		return [{ spot, number, cell, what, reveres, stoneAge, ruin: Number(left) }];
 	});
+	return [...battles, ...camps, ...works];
+}
+
+/** The way a work faces, turns from east to south: an army's camp towards its city, the others anywhere. */
+export function turnOf([x, y, , , , east, south]: number[], number: number): number {
+	return east === undefined
+		? (0.618 * number) % 1
+		: (Math.atan2(south - y, east - x) / (2 * Math.PI) + 1) % 1;
 }
 
 export class Works {
 	readonly group = new Group();
-	/** Where the engine has found each to stand, by number: x, y, walls, warmth, rain; empty if it stands in town. */
-	readonly sites = new Map<number, number[]>();
+	/** Where the engine has found each to stand, by spot: x, y, walls, warmth, rain; empty if it stands in town. */
+	readonly sites = new Map<string, number[]>();
 	private asking = false;
 	private works: Standing[] = [];
 	private houses?: Houses;
@@ -216,41 +282,39 @@ export class Works {
 		const reach = (1.5 * camera.distance) / metres + 1;
 		const away = (x: number, y: number) => Math.hypot(x - camera.x, y - camera.y);
 		const near = this.works.filter(
-			({ cell }) => away(mesh.sites[2 * cell], mesh.sites[2 * cell + 1]) < reach + 7
+			({ cell }) => away(mesh.sites[2 * cell], mesh.sites[2 * cell + 1]) < reach + 10
 		);
 		// One at a time: the ground comes first.
 		const next = near
-			.filter(
-				({ number, what }) => !this.sites.has(number) && (what === FORT || camera.mpp < 4 * SEEN)
-			)
-			.map(({ number, cell }) => ({
-				number,
+			.filter(({ spot, what }) => !this.sites.has(spot) && (what === FORT || camera.mpp < 4 * SEEN))
+			.map(({ spot, cell }) => ({
+				spot,
 				far: away(mesh.sites[2 * cell], mesh.sites[2 * cell + 1])
 			}))
 			.sort((a, b) => a.far - b.far)[0];
 		if (next && !this.asking) {
 			this.asking = true;
-			void loadSpot(this.world.seed, `works/${next.number}`).then((site) => {
-				this.sites.set(next.number, site);
+			void loadSpot(this.world.seed, next.spot).then((site) => {
+				this.sites.set(next.spot, site);
 				this.asking = false;
 			});
 		}
 		if (!this.group.visible) return;
 		const seen = near
 			.flatMap((work) => {
-				const site = this.sites.get(work.number);
+				const site = this.sites.get(work.spot);
 				return site?.length && away(site[0], site[1]) < reach ? [{ ...work, site }] : [];
 			})
 			.sort((a, b) => away(a.site[0], a.site[1]) - away(b.site[0], b.site[1]))
 			.slice(0, MOST);
 		seen.slice(0, CLEARED).forEach(({ site: [x, y], ruin, what }, k) => {
 			// Woods close in on what no one keeps.
-			const clear = what === FORT && !ruin ? 75 : 45;
+			const clear = what >= FIELD ? 90 : what === FORT && !ruin ? 75 : 45;
 			room.splice(3 * k, 3, (x - camera.x) * metres, (y - camera.y) * metres, clear);
 		});
 		const key = seen
-			.map(({ number, site: [x, y], ruin, stoneAge }) =>
-				[number, ruin, stoneAge, Math.round(5 * this.heightAt(x, y))].join()
+			.map(({ spot, what, site: [x, y], ruin, stoneAge }) =>
+				[spot, what, ruin, stoneAge, Math.round(5 * this.heightAt(x, y))].join()
 			)
 			.sort()
 			.join(';');
@@ -280,7 +344,7 @@ export class Works {
 	): number[] {
 		const [x, y, walls, celsius, rain] = site;
 		const line = snowline(this.world.map, y);
-		const turned = (0.618 * number) % 1;
+		const turned = turnOf(site, number);
 		const way = (turn: number) => {
 			const a = 2 * Math.PI * (turned + turn);
 			return [Math.cos(a), Math.sin(a)];

@@ -191,7 +191,7 @@ in vec3 aPosition; // corner of a box, -1 to 1
 in vec4 aNormal;   // its side's, and which of the ten boxes it is
 in vec4 aWay;      // from one spot to the other, metres from the tile's corner; in an army (army.ts), where they are and which way they go
 in vec4 aWho;      // height of the ground there and there; what they are, look
-in vec4 aSince;    // rank of their place and how far that must have grown (in an army, metres walked, and -1, or -2 if not there); shares of the sun and the sky
+in vec4 aSince;    // rank of their place and how far that must have grown (in an army, metres walked, and -1; -1.1 if they fight, -1.2 to -1.4 as they fall, -2 if not there); shares of the sun and the sky
 uniform vec2 uCorner; // the tile's corner, metres from the point looked at
 uniform vec2 uOrigin; // the same as shares of the map
 uniform vec2 uBounds; // width and height of the map, metres
@@ -297,10 +297,18 @@ vec3 body(out vec3 n, out float above) {
 		if (part == 4) p = aPosition * vec3(0.025, 0.025, 1.15 + 0.5 * bears) + vec3(0.12, 0.3, 1.35 + 0.5 * bears + up);
 		else if (part == 5 && bears > 0.0) p = aPosition * vec3(0.75, 0.02, 0.5) + vec3(-0.65, 0.3 + 0.18 * (1.0 - aPosition.x) * sin(4.0 * uTime + 1.3 * aPosition.z), 2.8 + up);
 		else if (part == 5) p = aPosition * vec3(aPosition.z > 0.0 ? 0.22 : 0.1, 0.03, 0.32) + vec3(0.05, -0.32, 1.1 + 0.7 * up);
+		if (part == 4 && bears == 0.0 && abs(aSince.y + 1.1) < 0.05) p = vec3(1.15 * aPosition.z + 0.6 + 0.4 * sin(7.0 * uTime + 50.0 * look), 0.025 * aPosition.x + 0.3, 0.025 * aPosition.y + 1.3 + up); // thrusts it
 		p *= clamp(2.4 * vMpp, 1.0, 1.6);
 	}
+	n = aNormal.xyz;
+	if (aSince.y < -1.2 && aSince.y > -1.5) {
+		// Down on one side or the other.
+		float turn = (own < 0.5 ? -1.0 : 1.0) * min(1.0, (-1.2 - aSince.y) / 0.2) * 1.5, c = cos(turn), s = sin(turn);
+		p = vec3(p.x, p.y * c + p.z * s, p.z * c - p.y * s + 0.2 * abs(s));
+		n = vec3(n.x, n.y * c + n.z * s, n.z * c - n.y * s);
+	}
 	above = p.z;
-	n = vec3(aNormal.x * way + aNormal.y * side, aNormal.z);
+	n = vec3(n.x * way + n.y * side, n.z);
 	return vec3(at + p.x * way + p.y * side, ground + p.z / uLift);
 }
 `;

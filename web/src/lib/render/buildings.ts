@@ -171,7 +171,7 @@ vec2 roof(int kind) {
 	if (ruin > 0) return vec2(0.0, 1.0);
 	if (kind == 9 || kind == 10) return kind == 9 ? vec2(0.3 * size.y, 1.0) : vec2(0.75 * size.y, 0.0);
 	if (kind == 15) return made.x < 1.5 ? vec2(0.55 * size.y, 1.0) : vec2(0.4 * size.y, 0.0);
-	if (kind > 15 && kind < 19) return vec2(0.0, 1.0);
+	if (kind > 15 && kind < 19 || kind == 24) return vec2(0.0, 1.0);
 	if (kind > 11) return vec2(kind == 21 ? 3.0 : (kind == 12 ? 0.4 : kind == 13 ? 0.5 : 0.62) * size.y, 0.0);
 	if (covered == 5 || kind == 4 || kind > 5) return vec2(0.0, 1.0);
 	if (kind == 3 || kind == 5) return vec2((kind == 3 ? 2.4 : 0.8) * size.y, 0.0);
@@ -240,6 +240,20 @@ void main() {
 		if (chimney || kind == 16 && (paddle || aNormal.y < 0.0)) at = vec3(0.0);
 		vRoof = 0.0;
 	}
+	if (kind == 24) {
+		// The arm of a stone thrower: its long end is hauled down behind it and let go, and a stone flies off to the east.
+		float own = fract(aGround.x * 17.3), since = 14.0 * fract(uTime / 14.0 + own), turn = mix(0.65, -1.4, smoothstep(0.0, 0.7, since) * smoothstep(12.0, 4.0, since)), c = cos(turn), s = sin(turn);
+		if (chimney) {
+			vec2 flight = since < 0.7 || since > 5.2 ? vec2(-8.0 * c, 6.5 - 8.0 * s) : vec2(-1.3 + 38.0 * (since - 0.7), 14.0 + (19.8 - 4.9 * (since - 0.7)) * (since - 0.7));
+			at = vec3(flight.x + 0.35 * aPosition.x, 0.35 * aPosition.y, flight.y + 0.7 * (aPosition.z - 3.5) + 0.5);
+			if (since > 5.2 && since < 12.0) at = vec3(0.0);
+		} else {
+			float thick = aPosition.x > 0.0 ? 4.0 : 1.0;
+			at = vec3(half_.x * aPosition.x - 2.5, half_.y * thick * aPosition.y, size.z * thick * (aPosition.z < 0.5 ? -0.5 : 0.5));
+			at = vec3(at.x * c - at.z * s, at.y, at.x * s + at.z * c + 6.5);
+			n = vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c);
+		}
+	}
 	vSize = vec4(aNormal.x != 0.0 ? size.y : size.x, size.z, size.w, aGround.x);
 	vFace = kind == 14 ? at.xy : vec2(aNormal.x != 0.0 ? at.y : at.x, at.z);
 	if (vRoof > 0.5) {
@@ -247,7 +261,7 @@ void main() {
 		else vSize.x = size.z + top.x; // height of the ridge
 	}
 	if (turns) (vFace = blade, vSize.x = paddle ? 0.0 : half_.x);
-	if (chimney) vSize.z = post ? 13.0 : 20.0;
+	if (chimney) vSize.z = post ? 13.0 : kind == 24 ? 18.0 : 20.0;
 	vMade = made;
 	vNormal = vec3(n.x * along + n.y * across, n.z);
 	vLight = aLight.xy;
@@ -306,6 +320,7 @@ void main() {
 		c = mix(vec3(0.16, 0.11, 0.08), vec3(1.0, 0.55, 0.16), 0.75 * glow);
 		lamps = glow * vec3(1.6, 0.8, 0.25);
 	} else if (kind == 21) c = mix(vec3(0.6, 0.47, 0.33), vec3(0.42, 0.31, 0.22), own) * (1.0 - 0.3 * lines(vFace.x, 1.1, 0.07, pixel)); // hides sewn together
+	else if (kind == 24) c = vec3(0.36, 0.27, 0.18);
 	else if (kind == 8) {
 		// Dry stone, mud, or pales on rails.
 		c = walls == 2 ? stone * courses(vFace, 0.22, 0.4, 0.05, pixel) : walls == 4 ? earth : mix(vec3(0.44, 0.35, 0.25), vec3(0.5, 0.46, 0.4), own);

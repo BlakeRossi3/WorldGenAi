@@ -15,6 +15,7 @@ import type { WorldDocument } from '#lib/data/contract.ts';
 import type { History, Moment } from '#lib/data/history.ts';
 import { loadLava, loadSummits, loadTowns } from '#lib/data/world.ts';
 import { Armies } from './army.ts';
+import { Battles } from './battle.ts';
 import { Camera } from './camera.ts';
 import { cellEdges } from './cells.ts';
 import { Controls } from './controls.ts';
@@ -69,6 +70,7 @@ export class MapRenderer {
 	private volcanoes?: Volcanoes;
 	private works?: Works;
 	private armies?: Armies;
+	private battles?: Battles;
 	private lakes?: Lakes;
 	private trade?: Trade;
 	private uniforms?: Shared;
@@ -155,6 +157,9 @@ export class MapRenderer {
 		));
 		const works = (this.works = new Works(world, shared, (x, y) => tiles.heightAt(x, y)));
 		const armies = (this.armies = new Armies(world, shared, (x, y) => tiles.heightAt(x, y)));
+		const battles = (this.battles = new Battles(world, shared, works.sites, (x, y) =>
+			tiles.heightAt(x, y)
+		));
 		const lakes = (this.lakes = new Lakes(world, shared));
 		const trade = (this.trade = new Trade(world, shared, dpr));
 		const snowfall = new Snowfall(shared);
@@ -164,6 +169,7 @@ export class MapRenderer {
 			tiles.group,
 			works.group,
 			armies.group,
+			battles.group,
 			lakes.group,
 			trade.group,
 			volcanoes.group,
@@ -202,6 +208,7 @@ export class MapRenderer {
 			volcanoes.destroy();
 			works.destroy();
 			armies.destroy();
+			battles.destroy();
 			lakes.destroy();
 			trade.destroy();
 			glow.destroy();
@@ -282,6 +289,7 @@ export class MapRenderer {
 			volcanoes.update(camera);
 			works.update(camera);
 			armies.update(camera);
+			battles.update(camera);
 			lakes.update(camera);
 			trade.update(camera, dt);
 			snowfall.update(
@@ -330,6 +338,7 @@ export class MapRenderer {
 	/** Shows whose land it was, who lived there and what woods stood, at one moment of `history`. */
 	tell(history: History, now: Moment): void {
 		this.armies?.tell(history, now);
+		this.battles?.tell(history, now);
 		this.labels?.tell(history, now);
 		this.volcanoes?.tell(history, now.year);
 		this.works?.tell(history, now);

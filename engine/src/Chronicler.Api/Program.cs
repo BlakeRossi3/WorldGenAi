@@ -155,6 +155,43 @@ app.MapGet("/api/worlds/{seed}/works/{number:int}", (string seed, int number, Ht
             : Array.Empty<double>());
 });
 
+// Where the deadliest battle of one of its wars was fought, by the war's place in the history's list: as for a work.
+app.MapGet("/api/worlds/{seed}/battles/{number:int}", (string seed, int number, HttpContext http) =>
+{
+    if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed))
+    {
+        return BadSeed();
+    }
+    (_, Lazy<GeneratedWorld> world, _, Lazy<Settlements> people, Lazy<History> history) = Recall(worldSeed);
+    if (number < 0 || number >= history.Value.Wars.Count)
+    {
+        return Results.NotFound();
+    }
+    Cacheable(http, $"{worldSeed}-battle-{number}");
+    return Results.Ok(history.Value.Wars[number].Greatest is Battle battle
+        && people.Value.SiteFor(-1 - number, world.Value.Mesh.RegionPosition(world.Value.RegionOfCell(battle.Cell)), height: false) is WorkSite site
+            ? [site.At.X, site.At.Y, (int)site.Walls, site.Celsius, site.Rain]
+            : Array.Empty<double>());
+});
+
+// Where those camped who stormed a city, by the disaster's place in the history's list: as for a work, then x, y of the city.
+app.MapGet("/api/worlds/{seed}/camps/{number:int}", (string seed, int number, HttpContext http) =>
+{
+    if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed))
+    {
+        return BadSeed();
+    }
+    (_, Lazy<GeneratedWorld> world, _, Lazy<Settlements> people, Lazy<History> history) = Recall(worldSeed);
+    if (number < 0 || number >= history.Value.Disasters.Count)
+    {
+        return Results.NotFound();
+    }
+    Cacheable(http, $"{worldSeed}-camp-{number}");
+    return Results.Ok(people.Value.CampFor(world.Value.Mesh.RegionPosition(world.Value.RegionOfCell(history.Value.Disasters[number].Cell))) is (WorkSite camp, Vec2 town)
+        ? [camp.At.X, camp.At.Y, (int)camp.Walls, camp.Celsius, camp.Rain, town.X, town.Y]
+        : Array.Empty<double>());
+});
+
 // A stretch of the road between towns nearest to a point of the map, for an army to march along: x, y of its points (map units). Empty if none is near by.
 app.MapGet("/api/worlds/{seed}/roads/{x:int}/{y:int}", (string seed, int x, int y, HttpContext http) =>
 {

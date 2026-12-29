@@ -46,6 +46,26 @@ public sealed partial class Settlements
         return null;
     }
 
+    /// <summary>Where an army that besieges the town nearest to <paramref name="cell"/>, or its middlemost village, camps: on the most level ground out of bowshot of it; and that place. Null if there is none.</summary>
+    public (WorkSite Camp, Vec2 Town)? CampFor(Vec2 cell)
+    {
+        (int column, int row) = ((int)(cell.X / Parish), (int)(cell.Y / Parish));
+        const int Parishes = (int)(Around / Parish);
+        Settlement? town = Towns.Where(t => t.At.DistanceSquaredTo(cell) < 4 * Around * Around)
+            .Concat(Enumerable.Range(-Parishes, (2 * Parishes) + 1).SelectMany(j => Enumerable.Range(-Parishes, (2 * Parishes) + 1).Select(i => Village(column + i, row + j))).OfType<Settlement>())
+            .OrderByDescending(t => Towns.Contains(t)).ThenBy(t => t.At.DistanceSquaredTo(cell)).FirstOrDefault();
+        if (town is null)
+        {
+            return null;
+        }
+        var spots = Enumerable.Range(0, 16).Select(k => Plot.Round(k / 16.0))
+            .Select(way => (Way: way, Far: (town.Reach(way) + 210) / Unit))
+            .Select(to => new Vec2(town.At.X + (to.Way.X * to.Far), town.At.Y + (to.Way.Y * to.Far)))
+            .Select(at => (At: at, Site: _detail.SiteAt(at.X, at.Y, true))).Where(spot => spot.Site.Dry && spot.Site.Bank > 25 && spot.Site.Slope < 0.2).ToList();
+        return spots.Count == 0 ? null : spots.MinBy(spot => spot.Site.Slope) is var (camp, site)
+            ? (new WorkSite(camp, MaterialsOf(town).Great, Celsius(camp, site), site.Rain), town.At) : null;
+    }
+
     private static bool Clear(Site site) => site.Dry && site.Metres > 5 && site.Brook > 3 && site.Bank > 25;
 
     private bool Peopled(Vec2 at)

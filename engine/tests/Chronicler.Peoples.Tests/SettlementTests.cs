@@ -140,6 +140,24 @@ public class SettlementTests
     }
 
     [Fact]
+    public void Besiegers_camp_on_dry_level_ground_out_of_bowshot()
+    {
+        int found = 0;
+        foreach (Settlement town in People.Towns.Take(8))
+        {
+            if (People.CampFor(town.At) is (WorkSite camp, Vec2 city))
+            {
+                found++;
+                Assert.Equal(town.At, city);
+                Assert.True(Detail.SiteAt(camp.At.X, camp.At.Y, close: true) is { Dry: true, Slope: < 0.2 });
+                Assert.InRange(Math.Sqrt(camp.At.DistanceSquaredTo(city)) * Unit, town.Radius * 0.7, (town.Radius * 1.5) + 220);
+            }
+        }
+        Assert.True(found > 4, $"{found} camps");
+        Assert.Null(People.CampFor(new Vec2(-500, -500)));
+    }
+
+    [Fact]
     public void Landslides_dam_valleys_that_hold_their_water_and_drown_no_village()
     {
         GeneratedWorld world = Detail.World;

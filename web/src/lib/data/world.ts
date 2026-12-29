@@ -58,7 +58,7 @@ const spots = new Map<string, Promise<number[]>>();
 
 /**
  * Fetches where one thing of the history is, by its place in the history's list; empty if nowhere in particular. `works/3`: x, y (map units), what it is built of,
- * warmth (C) and rain (mm). `lakes/3`: see unpack (lakes.ts). `roads/x/y`: the points of the road nearest to a point of the map.
+ * warmth (C) and rain (mm). `battles/3`, of a war: the same. `camps/3`, of a disaster, a city stormed: the same, then x, y of the city. `lakes/3`: see unpack (lakes.ts). `roads/x/y`: the points of the road nearest to a point of the map.
  */
 export function loadSpot(seed: number, spot: string): Promise<number[]> {
 	const key = `${seed}/${spot}`;

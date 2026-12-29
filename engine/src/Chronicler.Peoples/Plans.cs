@@ -720,7 +720,7 @@ public sealed partial class Settlements
         private static double Length(Vec2 v) => Math.Sqrt((v.X * v.X) + (v.Y * v.Y));
 
         // The way at a share of a full turn, near enough evenly.
-        private static Vec2 Round(double turn)
+        public static Vec2 Round(double turn)
         {
             int quarter = (int)Math.Floor(4 * turn);
             double u = (4 * turn) - quarter, s = u * (0.7854 + (0.2146 * u * u)), x = (1 - (s * s)) / (1 + (s * s)), y = 2 * s / (1 + (s * s));

@@ -74,6 +74,17 @@ describe('History', () => {
 		expect(h.ages).toEqual([0, 100]);
 	});
 
+	it('knows who won a battle by who holds the field after it', () => {
+		const h = history();
+		const war = (attacker: number, defender: number, year: number) => ({
+			...h.doc.wars[0],
+			...{ attacker, defender, battle: [year, 1, 500] }
+		});
+		expect(h.owners(1, 155)).toEqual([-1, 0]);
+		expect(h.victor(war(0, 7, 155))).toEqual([0, 7]); // taken
+		expect(h.victor(war(7, 0, 165))).toEqual([0, 7]); // held
+	});
+
 	it('names who began a war, and why', () => {
 		const h = history();
 		const all = happenings(h, h.first);

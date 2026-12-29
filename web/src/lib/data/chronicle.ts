@@ -64,7 +64,8 @@ const BLOWS = [
 ];
 
 /** All that is worth telling of a world, in order. */
-export function happenings({ doc }: History, first: Moment): Happening[] {
+export function happenings(history: History, first: Moment): Happening[] {
+	const { doc } = history;
 	const { realms } = doc;
 	const name = (realm: number) => realms[realm].name;
 	const greatness = (realm: number) => 200 * realms[realm].rulers.length;
@@ -117,15 +118,31 @@ export function happenings({ doc }: History, first: Moment): Happening[] {
 					: ''),
 			realms: [w.attacker, w.defender, ...w.with, ...w.against]
 		})),
-		...doc.wars
-			.filter((w) => w.battle[2] > 1000)
-			.map(({ attacker, defender, battle: [year, cell, dead] }) => ({
+		...doc.wars.flatMap((war, number) => {
+			const [year, cell, dead] = war.battle;
+			if (!(dead > 1000)) return [];
+			const [won, lost] = history.victor(war);
+			return {
+				spot: `battles/${number}`,
 				year,
 				cell,
 				weight: dead,
-				text: `${name(attacker)} and ${name(defender)} meet in battle: ${count(dead)} dead`,
-				realms: [attacker, defender]
-			})),
+				text: `${name(won)} defeats ${name(lost)} in battle: ${count(dead)} dead`,
+				realms: [won, lost]
+			};
+		}),
+		...doc.disasters.flatMap(({ year, cell, blow, dead }, number) => {
+			const siege = blow === 5 && history.siege({ year, cell });
+			if (!siege) return [];
+			return {
+				spot: `camps/${number}`,
+				year: year - 1,
+				cell,
+				weight: dead,
+				text: `An army of ${name(siege.won)} camps before a city of ${name(siege.lost)}`,
+				realms: [siege.won, siege.lost]
+			};
+		}),
 		...doc.bonds.map(({ vassal, lord, from }) => ({
 			year: from,
 			cell: realms[vassal].seat,
