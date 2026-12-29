@@ -78,7 +78,7 @@ public sealed partial class HistoryMaker
         {
             fighting[realm] = true;
         }
-        bool sails = _unknown.TrueForAll(u => u.What != Invention.Sail), compass = _unknown.TrueForAll(u => u.What != Invention.Compass);
+        bool sails = Known(Invention.Sail), compass = Known(Invention.Compass);
         double[] pace = [.. Enumerable.Range(0, n).Select(c => Dry(c)
             ? ByLand * (1 + _rough[c]) * (_road[c] ? 0.6 : 1) * (_people[c] > 0 ? 1 : 2) * (_ruler[c] >= 0 && fighting[_ruler[c]] ? 3 : 1)
             : (sails ? 1 : 5) * (_beside[c].Length > 0 || compass ? 1 : sails ? 3 : 100))];

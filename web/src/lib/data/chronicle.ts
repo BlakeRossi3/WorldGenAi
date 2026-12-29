@@ -22,6 +22,10 @@ export interface Happening {
 	cell: number;
 	/** The realms it happened to. */
 	realms: number[];
+	/** How the realms it happened to tell it, where that is not the plain truth. */
+	sides?: Record<number, string>;
+	/** Whether no one there could write yet, so that songs tell of it. */
+	song: boolean;
 	/** What there is to see of it, as loadSpot takes it. */
 	spot?: string;
 }
@@ -60,7 +64,27 @@ const BLOWS = [
 	'A river floods',
 	'A city is stormed and burnt',
 	'Raiders come over the border',
-	'Ash dims the sun, and summers are cold for years'
+	'Ash dims the sun, and summers are cold for years',
+	'Hired soldiers no one pays plunder the land'
+];
+
+/** How a realm tells of its reasons for a war, and of those of others. */
+const CLAIMS: Record<number, [ours: string, theirs: string]> = {
+	1: ['to take back what was always ours', 'out of greed for our fields'],
+	2: ['for woods that were promised to us', 'to strip our woods'],
+	3: ['for the metal it keeps from us', 'to steal our mines'],
+	4: ['to bring it the true faith', 'to break our temples'],
+	5: ['and all the world speaks of it', 'out of vanity'],
+	6: ['to avenge our dead', 'for a quarrel long settled'],
+	11: ['for a throne that is ours by blood', 'with a false claim to the throne'],
+	13: ['to be free', 'breaking a sworn oath'],
+	14: ['for safe roads and fair tolls', 'to rob our merchants']
+};
+
+const DECREES = [
+	'has the laws written down',
+	'strikes the first coins of the realm',
+	'puts less silver in the coins to pay for a war'
 ];
 
 /** All that is worth telling of a world, in order. */
@@ -70,7 +94,7 @@ export function happenings(history: History, first: Moment): Happening[] {
 	const name = (realm: number) => realms[realm].name;
 	const greatness = (realm: number) => 200 * realms[realm].rulers.length;
 	const lands = first.people.length;
-	const out: Happening[] = [
+	const out: Omit<Happening, 'song'>[] = [
 		...doc.discoveries.map(({ what, year, cell, realm }) => ({
 			year,
 			cell,
@@ -120,11 +144,16 @@ export function happenings(history: History, first: Moment): Happening[] {
 			to: w.to,
 			cell: realms[w.defender].seat,
 			weight: 3 * w.dead,
+			sides: {
+				[w.attacker]: `${rulerOf(realms[w.attacker], w.from).name} leads us against ${name(w.defender)}, ${CLAIMS[w.reason][0]}`,
+				[w.defender]: `${name(w.attacker)} falls upon us, ${CLAIMS[w.reason][1]}`
+			},
 			text:
 				`${rulerOf(realms[w.attacker], w.from).name} of ${name(w.attacker)} attacks ${name(w.defender)} for ${w.reason === 11 ? 'its throne' : REASONS[w.reason]}` +
 				(w.against.length
 					? `, and ${listed(w.against.map(name))} help${w.against.length > 1 ? '' : 's'} defend it`
-					: ''),
+					: '') +
+				(w.hired > 500 ? `; ${count(w.hired)} hired soldiers fight in it` : ''),
 			realms: [w.attacker, w.defender, ...w.with, ...w.against]
 		})),
 		...doc.wars.flatMap((war, number) => {
@@ -137,6 +166,11 @@ export function happenings(history: History, first: Moment): Happening[] {
 				cell,
 				weight: dead,
 				text: `${name(won)} defeats ${name(lost)} in battle: ${count(dead)} dead`,
+				// Winners count the dead high, losers the enemy.
+				sides: {
+					[won]: `We scatter the host of ${name(lost)} and kill ${count(3 * dead)}`,
+					[lost]: `${name(won)} comes with ten times our number, and we give ground with honour`
+				},
 				realms: [won, lost]
 			};
 		}),
@@ -158,6 +192,31 @@ export function happenings(history: History, first: Moment): Happening[] {
 			weight: greatness(vassal),
 			text: `${name(vassal)} pays tribute to ${name(lord)}`,
 			realms: [vassal, lord]
+		})),
+		...doc.revolts.map(({ year, cell, realm, reason, dead }) => ({
+			year,
+			cell,
+			weight: dead,
+			text: `The people of ${name(realm)} rise over ${REASONS[reason]} and are put down: ${count(dead)} dead`,
+			sides: {
+				[realm]: 'Robbers and fools trouble the country, and are punished'
+			},
+			realms: [realm]
+		})),
+		...doc.leagues.map(({ from, realms: towns }) => ({
+			year: from,
+			cell: realms[towns[1]].seat,
+			weight: 3000,
+			text: `The free towns ${listed(towns.slice(0, 2).map(name))} swear to stand together`,
+			realms: towns
+		})),
+		...doc.decrees.map(({ what, year, realm, ruler }) => ({
+			year,
+			cell: realms[realm].seat,
+			weight: [600, 300, 400][what],
+			text: `${realms[realm].rulers[ruler].name} of ${name(realm)} ${DECREES[what]}`,
+			sides: what === 2 ? { [realm]: 'Prices rise, and no one knows why' } : undefined,
+			realms: [realm]
 		})),
 		...doc.monuments.map(({ what, year, cell, realm, ruler }, number) => ({
 			spot: `works/${number}`,
@@ -196,7 +255,7 @@ export function happenings(history: History, first: Moment): Happening[] {
 			text:
 				r.parent < 0
 					? `${r.rulers[0].name} founds ${r.name}`
-					: `${r.name} breaks away from ${name(r.parent)} over ${REASONS[r.reason]}`,
+					: `${r.name}${r.order === 1 ? ', a free town,' : ''} breaks away from ${name(r.parent)} over ${REASONS[r.reason]}`,
 			realms: r.parent < 0 ? [id] : [id, r.parent]
 		});
 		if (r.fate)
@@ -225,7 +284,9 @@ export function happenings(history: History, first: Moment): Happening[] {
 				});
 		});
 	});
-	return out.sort((a, b) => a.year - b.year);
+	return out
+		.map((h) => ({ ...h, song: !history.writes(h.cell, h.year) }))
+		.sort((a, b) => a.year - b.year);
 }
 
 const listed = (names: string[]) =>

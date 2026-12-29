@@ -29,6 +29,9 @@ const history = () => {
 			}
 		],
 		bonds: [],
+		revolts: [],
+		leagues: [],
+		decrees: [],
 		faiths: [],
 		folks: [],
 		discoveries: [],
@@ -44,6 +47,7 @@ const history = () => {
 	const people = [0, 0, 0, 8, 8, 240]; // 0 0 0, 8 16 0
 	const craft = [0, 0, 0, 0, 25, 0];
 	const trees = [100, 0, 0, 100, 206, 0]; // the second: 100 50 50
+	const bound = [0, 0, 0, 0, 0, 40];
 	const rules = [0, 1, 0, 0, 15, 0, 1, 0];
 	const [beliefs, tongues] = [
 		[0, 0, 0, 0],
@@ -56,6 +60,7 @@ const history = () => {
 		...people,
 		...craft,
 		...trees,
+		...bound,
 		...rules,
 		...beliefs,
 		...tongues
@@ -70,6 +75,7 @@ describe('History', () => {
 		expect([...h.at(100).people]).toEqual([0, 400]);
 		expect([...h.at(50).craft]).toEqual([0, 0.5]);
 		expect([...h.at(200).trees]).toEqual([4e6, 1e6]);
+		expect(h.at(200).bound[1]).toBeCloseTo(0.4);
 		expect([...h.at(140).realm]).toEqual([-1, -1]);
 		expect([...h.at(150).realm]).toEqual([-1, 0]);
 		expect(h.ages).toEqual([0, 100]);

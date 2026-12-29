@@ -174,6 +174,24 @@ public class HistoryTests
         Assert.Contains(Histories.SelectMany(h => h.Markets), m => m.Silted > 0);
     }
 
+    [Fact]
+    public void Soldiers_for_hire_come_with_money_and_leagues_join_free_towns()
+    {
+        foreach (History history in Histories)
+        {
+            int coins = history.Discoveries.Where(d => d.What == Invention.Coins).Select(d => d.Year).DefaultIfEmpty(History.Years).Min();
+            Assert.All(history.Wars.Where(w => w.Hired > 0), w => Assert.True(w.To + History.Step > coins, $"{w}, coins in {coins}"));
+            Assert.All(history.Disasters.Where(d => d.Blow == Blow.Company), d => Assert.True(d.Year > coins, $"{d}"));
+            Assert.All(history.Realms.SelectMany(r => r.Rulers), r => Assert.InRange(r.Tax, 0, 15));
+            Assert.All(history.Leagues, l => Assert.True(l.From <= l.To && l.Realms.Count > 1 && l.Realms.All(r => history.Realms[r].Order == Order.Republic), $"{l}"));
+            // No one owns another before there are villages.
+            Assert.All(history.Bound[0], share => Assert.Equal(0, share));
+            Assert.InRange(history.Bound[^1].Max(), (byte)20, (byte)95);
+        }
+        Assert.Contains(Histories.SelectMany(h => h.Disasters), d => d.Blow == Blow.Company);
+        Assert.Contains(Histories.SelectMany(h => h.Realms), r => r.Order == Order.Republic);
+    }
+
     private static int[] Rulers(History history)
     {
         int[] rulers = new int[history.People[0].Length];

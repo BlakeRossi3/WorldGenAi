@@ -30,8 +30,11 @@ public sealed partial class HistoryMaker
     // The larger a realm, the smaller the share of its people that can gather in one place.
     private static double Muster(double people, int cells, double craft) => people / Math.Sqrt(Math.Sqrt(Math.Max(1, cells))) * (1 + (0.4 * craft));
 
+    // With what it pays others to bring: a soldier by trade is worth some 50 of its people; and with the other towns of its league.
+    private double Power(State s) => Own(s) + (0.3 * (s.League?.Towns.Where(t => t != s.Number && _realms[t].Size > 0).Sum(t => Own(_realms[t])) ?? 0));
+
     // On grass every man rides: herders are few but all of them fight.
-    private double Power(State s) => Muster(s.Might, s.Size, _craft[s.Seat]) * (s.Has(Metal.Iron) ? 1.3 : 1) * (0.7 + (0.6 * s.Valour)) * (_craft[s.Seat] >= 2.5 ? 1 + (1.5 * s.Horse) : 1) * (_year < s.Contested ? 0.7 : 1);
+    private double Own(State s) => Muster(s.Might + (50 * s.Hired), s.Size, _craft[s.Seat]) * (s.Has(Metal.Iron) ? 1.3 : 1) * (0.7 + (0.6 * s.Valour)) * (_craft[s.Seat] >= 2.5 ? 1 + (1.5 * s.Horse) : 1) * (_year < s.Contested ? 0.7 : 1);
 
     private void Fight()
     {
@@ -151,7 +154,7 @@ public sealed partial class HistoryMaker
         foreach (State other in _realms.Where(o => o.Size > 0 && o != s && o != foe && !AtWar(o.Number, s.Number) && !AtWar(o.Number, foe.Number)))
         {
             bool nearS = s.Neighbours.Contains(other.Number), nearFoe = foe.Neighbours.Contains(other.Number);
-            if (other.Bond?.Lord == foe.Number || foe.Bond?.Lord == other.Number || (nearS && Power(other) < Power(s) && Since(_wed, s.Number, other.Number) > 40 && _rng.Chance(s.Conquests > 10 ? 0.35 : 0.1)))
+            if (other.Bond?.Lord == foe.Number || foe.Bond?.Lord == other.Number || (foe.League is not null && other.League == foe.League) || (nearS && Power(other) < Power(s) && Since(_wed, s.Number, other.Number) > 40 && _rng.Chance(s.Conquests > 10 ? 0.35 : 0.1)))
             {
                 war.Foes.Add(other.Number);
             }
@@ -187,6 +190,7 @@ public sealed partial class HistoryMaker
             s.Conquests++;
             war.Won += Side(war, s.Number);
             _losses[(foe.Number, s.Number)] = _year;
+            _bound[to] = Math.Min(0.9, _bound[to] + (_craft[to] >= 2 ? 0.1 : 0)); // captives
             if (foe.Seat == to)
             {
                 double lost = _craft[to] >= 2 ? 0.3 * _people[to] : 0;
@@ -197,6 +201,7 @@ public sealed partial class HistoryMaker
                 _people[to] -= lost;
                 dead += lost;
                 (_walled[to], _supply[to]) = (false, 0);
+                (s.Purse, foe.Purse) = (s.Purse + foe.Purse, 0);
                 int[] rest = [.. _land.Where(other => _ruler[other] == foe.Number)];
                 // Without its seat a realm goes on from its next greatest town, unless the victor is far stronger.
                 if (rest.Length > 0 && Power(s) < 2 * Power(foe))

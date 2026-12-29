@@ -87,6 +87,10 @@
 			.map((war, number) => ({ battle: war.battle, victor: history.victor(war), number }))
 			.filter(({ battle }) => battle[1] === cell && battle[2] > 100 && battle[0] <= year)
 	);
+	const league = $derived(
+		doc.leagues.find((l) => l.realms.includes(id) && l.from <= year && l.to >= year)
+	);
+	const decrees = $derived(doc.decrees.filter((d) => d.realm === id && d.year <= year));
 	const mines = $derived(
 		doc.mines.filter((m) => m.cell === cell && m.opened <= year && m.closed >= year)
 	);
@@ -103,11 +107,13 @@
 		const kin = ['', 'child', 'sibling', 'cousin'][ruler.kin];
 		return `${kin} of ${realm.rulers[at - 1].name}, of the house of ${realm.rulers.findLast((r, i) => i <= at && !r.kin)!.name}`;
 	});
-	const kind = $derived(
-		realm && now.craft[realm.seat] < 3
-			? 'A chiefdom'
-			: ['A kingdom', 'A city republic', 'A temple state'][realm?.order ?? 0]
-	);
+	const kind = $derived.by(() => {
+		if (!realm || now.craft[realm.seat] < 3) return 'A chiefdom';
+		// Its order is the one it ended with; it was a kingdom while rulers followed their kin.
+		const next = realm.rulers[realm.rulers.indexOf(ruler) + 1];
+		const chosen = ruler.kin === 4 || !next || next.kin === 4;
+		return ['A kingdom', 'A city republic', 'A temple state'][chosen ? realm.order : 0];
+	});
 </script>
 
 <Card
@@ -128,7 +134,23 @@
 				: 'under one'}, since {ruler.from}{#if ruler.rose}, who rose against {REASONS[
 					ruler.rose
 				]}{/if}.
+			{#if ruler.tax}Takes up to {ruler.tax} of every 100 sacks in tax.{/if}
 		</p>
+		{#if decrees.length}
+			<p>
+				{decrees
+					.map((d) => `${['Laws written', 'Coins since', 'Coins debased'][d.what]} ${d.year}`)
+					.join('. ')}.
+			</p>
+		{/if}
+		{#if league}
+			<p>
+				In league with {league.realms
+					.filter((r) => r !== id && doc.realms[r].founded <= year && doc.realms[r].ended > year)
+					.map(name)
+					.join(', ')} since {league.from}.
+			</p>
+		{/if}
 		{#if lord}<p>Pays tribute to {name(lord.lord)}.</p>{/if}
 		{#if bonds.length > (lord ? 1 : 0)}
 			<p>
@@ -172,7 +194,11 @@
 				{realm?.seat === cell ? 'in and around its first seat' : 'in 228 km²'}
 			</dd>
 			<dt>Of 100</dt>
-			<dd>{work.map(([what, n]) => `${n} ${what}`).join(', ')}</dd>
+			<dd>
+				{work.map(([what, n]) => `${n} ${what}`).join(', ')}{#if now.bound[cell] > 0.02}; {Math.round(
+						100 * now.bound[cell]
+					)} are not free{/if}
+			</dd>
 			{#if age}
 				<dt>Food</dt>
 				<dd>

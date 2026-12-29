@@ -34,10 +34,19 @@
 	label="Chronicle"
 	{close}
 >
+	{#if realm >= 0 && lines.some((line) => !line.song)}
+		<p>As its own scribes tell it.</p>
+	{/if}
+	{#if lines[0]?.song}
+		<p class="song">Before anyone here could write, only songs and ruins tell what happened.</p>
+	{/if}
 	<ol>
 		{#each lines as line (line)}
 			<li class:past={line.year <= year}>
-				<button type="button" onclick={() => visit(line)}><b>{line.year}</b> {line.text}</button>
+				<button type="button" class:song={line.song} onclick={() => visit(line)}>
+					<b>{line.song ? `about ${Math.round(line.year / 50) * 50}` : line.year}</b>
+					{(!line.song && line.sides?.[realm]) || line.text}
+				</button>
 			</li>
 		{/each}
 	</ol>
@@ -51,6 +60,13 @@
 	}
 	li {
 		opacity: 0.6;
+	}
+	p {
+		margin: 0 0 0.4rem;
+		color: var(--ink-faded);
+	}
+	.song {
+		font-style: italic;
 	}
 	.past {
 		opacity: 1;

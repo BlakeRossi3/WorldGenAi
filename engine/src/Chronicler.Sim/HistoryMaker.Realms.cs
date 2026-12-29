@@ -9,7 +9,7 @@ public sealed partial class HistoryMaker
     private const double RealmCraft = 1.8; // craft from which realms rise
     private const double Restless = 0.55, Risen = 0.8; // unrest at which a cell joins a rising, and at which it begins one
 
-    private static readonly Reason[] Grievances = [Reason.Hunger, Reason.Timber, Reason.Distance, Reason.Faith, Reason.Tongue, Reason.Conquest, Reason.Throne, Reason.Misrule];
+    private static readonly Reason[] Grievances = [Reason.Hunger, Reason.Timber, Reason.Distance, Reason.Faith, Reason.Tongue, Reason.Conquest, Reason.Throne, Reason.Misrule, Reason.Taxes, Reason.Bondage];
 
     private readonly Ledger _ruler;
     private readonly double[] _loyal, _unrest; // per cell: how far its people feel part of their realm, how far they want to leave it, 0 to 1
@@ -18,6 +18,7 @@ public sealed partial class HistoryMaker
     private readonly List<State> _realms = [];
     private readonly List<Bond> _bonds = [];
     private readonly List<Monument> _monuments = [];
+    private readonly List<Revolt> _revolts = [];
     private readonly Dictionary<(int, int), int> _wed = []; // when two houses last married, the lower number first; only looked up
 
     // A realm as it stands.
@@ -36,7 +37,10 @@ public sealed partial class HistoryMaker
         public int Mined, Metals; // a bit for each metal it digs; and can buy, too
         public int Contested = -1, Hungry = -1000; // until when its throne is in dispute; when it last starved
         public int Built = -1, Roads; // the last of its rulers who had something built; its great roads
-        public bool Library;
+        public bool Library, Laws, Coins; // whether it has them; coins of its own
+        public double Tax, Purse, Hired; // the share it takes of what its people make; what it has saved, in livings; its soldiers for hire
+        public int Debased; // until when its people remember what was done to their coins
+        public League? League;
         public Bond? Bond; // the tribute it pays
 
         public bool Has(Metal metal) => ((Metals >> (int)metal) & 1) == 1;
@@ -200,6 +204,10 @@ public sealed partial class HistoryMaker
             {
                 Reign(s);
             }
+            if (s.Size > 0)
+            {
+                Levy(s);
+            }
         }
         // The most restless cell of each realm, if it has had enough.
         int[] worst = new int[count];
@@ -250,6 +258,10 @@ public sealed partial class HistoryMaker
             _disasters.Add(new Disaster(SomeYear(), seat, Blow.Famine, (int)s.Starved));
         }
         s.Starved = 0;
+        if (s.Realm.Order == Order.Republic)
+        {
+            Ally(s);
+        }
         // Houses marry their neighbours', and do not fight them for a generation.
         if (s.Realm.Order == Order.Crown && s.Neighbours.Count > 0 && _rng.Chance(0.15))
         {
@@ -334,7 +346,10 @@ public sealed partial class HistoryMaker
         Reason.Tongue => _folk[c] != s.Realm.Folk ? 0.2 : 0,
         Reason.Conquest => 0.4 * (1 - _loyal[c]),
         Reason.Throne => _year < s.Contested ? 0.3 : 0,
-        Reason.Misrule => (s.Realm.Order == Order.Republic ? 0.4 : 0.8) * (0.5 - s.Wisdom),
+        Reason.Misrule => (s.Realm.Order == Order.Republic ? 0.4 : 0.8) * (0.5 - s.Wisdom) * (s.Laws ? 0.6 : 1),
+        // Merchants have the most to lose, and some to pay soldiers with.
+        Reason.Taxes => (4 * (s.Tax - Custom)) + (_year < s.Debased ? 0.15 : 0) + (_open.ContainsKey(c) ? 5 * s.Tax : 0),
+        Reason.Bondage => 1.2 * Math.Max(0, _bound[c] - 0.45),
         _ => 0,
     };
 
@@ -351,6 +366,7 @@ public sealed partial class HistoryMaker
             rebels.AddRange(_beside[rebels[k]].Where(n => _ruler[n] == s.Number && _unrest[n] > Restless && seen.Add(n)));
         }
         Reason reason = Grievances.MaxBy(g => rebels.Sum(cell => Grievance(cell, s, g)));
+        bool town = _open.ContainsKey(c) && _craft[c] >= 3;
         if (seen.Contains(s.Seat))
         {
             if (reason == Reason.Hunger && rebels.Count * 2 > s.Size)
@@ -367,14 +383,25 @@ public sealed partial class HistoryMaker
             s.Contested = -1;
             rebels.ForEach(cell => _unrest[cell] *= 0.4);
         }
-        else if (rebels.Count < 4 || Muster(rebels.Sum(cell => _people[cell]), rebels.Count, _craft[c]) < Strength(s, c))
+        else if ((rebels.Count < 4 && !town) || Muster(rebels.Sum(cell => _people[cell] + (20 * _market[cell])), rebels.Count, _craft[c]) < Strength(s, c))
         {
-            rebels.ForEach(cell => (_unrest[cell], _people[cell]) = (0.2, 0.95 * _people[cell])); // too weak: put down
+            // Too weak: put down, as most are.
+            double dead = 0.05 * rebels.Sum(cell => _people[cell]);
+            rebels.ForEach(cell => (_unrest[cell], _people[cell]) = (0.2, 0.95 * _people[cell]));
+            if (dead > 500)
+            {
+                _revolts.Add(new Revolt(SomeYear(), c, s.Number, reason, (int)dead));
+            }
         }
         else
         {
-            State born = Found(rebels.MaxBy(cell => _people[cell]), s.Number, reason);
-            rebels.ForEach(cell => Give(cell, born.Number, 0.9));
+            State born = Found(town ? c : rebels.MaxBy(cell => _people[cell]), s.Number, reason);
+            born.Realm.Order = town && rebels.Count < 10 ? Order.Republic : Order.Crown;
+            foreach (int cell in rebels)
+            {
+                Give(cell, born.Number, 0.9);
+                _bound[cell] *= 0.5;
+            }
             born.Size = rebels.Count;
             s.Size -= rebels.Count;
         }
@@ -386,6 +413,7 @@ public sealed partial class HistoryMaker
         (gone.Ended, gone.Fate, gone.By, gone.Why) = (Math.Max(gone.Line[^1].From, SomeYear()), fate, by, why);
         s.Size = 0;
         _supply[s.Seat] = 0;
+        Leave(s);
         if (s.Bond is not null)
         {
             Free(s);

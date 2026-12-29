@@ -593,3 +593,8 @@ The ground of a tile is that of the last year. One more byte a pixel (almost alw
 an earlier year the web app puts the sea back beyond the delta's reach before it plants trees and houses, so shores, surf and shallows come out right by themselves. The history gives the reach, by the silt that came down.
 Only tiles with a delta are made anew, in 64 steps over all of history, from the browser's cache and off the main thread. Turned down: a sheet of water over the delta, as for dammed lakes (D-076), which has no shore or shallows; and
 asking the engine for the ground of each year. Schema 21 adds `deltas` and `silted`; the engine is 0.60.0.
+
+## D-083: Money is counted in livings, and buys soldiers (2026-12-29)
+A realm has a tax, a purse and hired soldiers, all in one unit: what a person lives on for a year. That is enough for a chain of causes no one sets: wars raise taxes, taxes and tolls fill purses, purses hire soldiers, soldiers no one pays
+plunder, and rich towns that feel the taxes most can pay to break free and stand together. Who is free is kept per cell and sent as a fourth field a frame, since it differs within a realm; taxes are kept per ruler. The chronicle's
+rough dates and its one-sided telling are made in the web app: the history itself only knows what happened. Schema 22, engine 0.61.0.

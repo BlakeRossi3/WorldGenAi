@@ -142,6 +142,28 @@ When one realm attacks another, the other's lord and those who pay it tribute mu
 Those the victim once robbed may join the attack. Houses joined by marriage go to war half as often. After a war there is peace for 20 years. A realm beaten by one much stronger may
 pay tribute instead of being swallowed. It stops when it is strong enough, fights for that, or in time becomes part of its lord's realm.
 
+### Taxes, coins and soldiers for hire
+A ruler is used to taking 5% of what people make, once there are officials who can write; a war adds 4 points and a poor ruler up to 3. Rome took some 5 to 7%. A court eats 3 points of it, and what is left, with the tolls, is saved for war.
+From about the time of kingdoms coins make taxes easier to collect. A realm that has silver strikes its own; one that runs out of it in a war may put less in them, and for 50 years no one there forgets it.
+
+- **Soldiers for hire**: a realm at war hires up to 4 for every 1,000 of its people, and one for every ten who live off its trade, at the pay of two farmers each, as long as the money lasts. Each is worth 50 of its people in a battle (*ours*).
+- **When no one pays them** they often live off the land they last fought over, as the free companies did in France after the peace of 1360. That happened 1,429 times in 24 worlds.
+- **Towns that go free**: merchants feel taxes most, and have money for soldiers. A market town may rise alone, which no village can. In 24 worlds 132 city republics came about, most over the distance to the seat (36%), taxes (24%) or a
+  disputed throne (17%). Seven in ten were conquered in the end.
+- **Leagues**: a free town that others threaten swears with another within 250 units to stand by it, like the towns of Lombardy in 1167. There were 15 leagues; 15 of the 24 worlds never had one.
+
+Laws once written make a poor ruler easier to bear.
+
+### Who is free
+From the first villages on lords bind farmers: the more so the more land there is to every hand, and the conquered first. A town near by offers a way out, and in the high age rents in coin do. Over 24 worlds a quarter of all people are not free in the
+end (8 to 45%). About half of England's country people were not in 1300. Historians argue whether scarce hands make people less free or more; we follow Domar, who says less.
+
+### Risings
+Where a rising is too weak it is put down, and one in twenty dies. The median world has 670 with over 500 dead, against 470 regions that got away and 320 rulers overthrown. Half are over the distance to the seat, then faith, misrule and hunger; hardly any over serfdom alone.
+
+### Who wrote it down
+Before a people can write, the chronicle gives rough years and says that songs tell of it. A realm that writes has its own chronicle: its wars are just, its losses honourable, and it kills three times as many as really died.
+
 ### Why a region leaves
 Each region adds up what it holds against its ruler: hunger, no wood, distance from the seat, another faith (worse under a pious ruler), another tongue, the memory of
 conquest, a disputed throne, and misrule. It rises when that stays high for decades, and wins only if it is stronger than what the seat can send. Otherwise it is
@@ -175,30 +197,32 @@ A tenth of the fields' silt reaches the sea (*ours*), if no lake lies on the way
   That closed 21 harbours in 24 worlds, none of them in world 42; trade left most of them within 250 years. Ephesus and Miletus went the same way, and now lie kilometres inland.
 
 ## 2. What comes out
-24 worlds, engine 0.57.0, nothing re-rolled. Median, with lowest and highest:
+24 worlds, engine 0.61.0, nothing re-rolled. Median, with lowest and highest:
 
 | | |
 |---|---|
-| First strongholds; kingdoms; high age | year 7,450; 8,800 (2 worlds never); 9,600 (8 worlds never) |
-| Realms that ever were; still there in the end | 976 (346 to 1,539); 26 (8 to 80) |
-| **Realms that reach the high age and last** | **2 (0 to 11), under 1% of all; none in 8 of the 24 worlds** |
-| Conquered; inherited or merged; fell apart | 576; 145; 184 |
-| The largest realm ever, share of the land | 34% (6 to 69%) |
-| Life of a realm | 176 years |
-| Reigns; rulers murdered | 15.4 years; 16% |
-| Wars; with allies | 1,569; 31% |
-| Peoples with a tongue of their own, ever; in the end | 48; 18 |
-| Famines; cities sacked; plagues | 50; 153; 16 |
-| Raids that killed over 150; forts | 62 (0 to 208); 363 (5 to 1,117) |
-| Eruptions | 20 (none to 97) |
-| Valleys dammed; lakes that held for years; still there in the end; most drowned at once | 118; 41 (29 to 60); 2 (0 to 4); 166 (19 to 701) |
-| Markets ever; open in the last year, of them ports; the first | 40 (1 to 113); 22 (0 to 55), 17; about the year 6,250 |
-| What the last year's markets live on | iron 32%, salt 18%, copper 12%, wine 11%, furs 11%, grain 8%, silver 7%, spices 2% |
-| The largest capital and its country | 48,000 people (4,400 to 89,000) |
-| People in the last year | 8.0 million (1.0 to 16.5) |
-| Trees left | 80% (65 to 95%) |
-| Why regions left | a disputed throne 26%, misrule 26%, hunger 22%, distance 19%, faith 8% |
-| Why wars began | land 55%, a disputed throne 21%, faith 9%, timber 5%, glory 3%, revenge 3%, metal 2%, freedom 1%, trade 1% |
+| First strongholds; kingdoms; high age | year 7,350; 8,700 (5 worlds never); 9,550 (9 worlds never) |
+| Realms that ever were; still there in the end | 1,024 (283 to 1,610); 44 (12 to 113) |
+| **Realms that reach the high age and last** | **1 (0 to 7), under 1% of all; none in 9 of the 24 worlds** |
+| Conquered; inherited or merged; fell apart | 567; 159; 164 |
+| The largest realm ever, share of the land | 27% (9 to 49%) |
+| Life of a realm | 172 years |
+| Reigns; rulers murdered | 15.1 years; 16% |
+| Wars; with allies; with soldiers for hire | 1,599; 34%; 9% |
+| Risings put down | 670 (8 to 1,623) |
+| City republics | 4 (0 to 19) |
+| Peoples with a tongue of their own, ever; in the end | 56; 17 |
+| Famines; cities sacked; plagues | 53; 156; 15 |
+| Raids that killed over 150; forts | 10 (0 to 258); 349 (1 to 1,084) |
+| Eruptions | 22 (none to 87) |
+| Valleys dammed | 118 |
+| Markets ever; open in the last year, of them ports; the first | 30 (1 to 141); 18 (0 to 57), 11; about the year 6,300 |
+| What the last year's markets live on | iron 32%, salt 15%, copper 13%, silver 10%, wine 10%, furs 9%, grain 7%, spices 4% |
+| The largest capital and its country | 39,000 people (3,500 to 70,000) |
+| People in the last year | 6.0 million (0.9 to 12.6) |
+| Trees left | 86% (76 to 96%) |
+| Why regions left | a disputed throne 26%, misrule 23%, hunger 21%, distance 20%, faith 9% |
+| Why wars began | land 56%, a disputed throne 21%, faith 10%, timber 5%, glory 3%, revenge 3%, metal 2%, freedom 1%, trade 1% |
 
 ## 3. The list
 Blake's list had about 14 things. **In** means simulated and shown today, on the whole map. The rest name the phase of PLAN-time they belong to.
@@ -269,7 +293,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 51. Towns that grow outwards, and shrink. **In**, close up
 52. Great works a realm is known for: walls, temples, roads, canals, harbours, libraries. **In**; drawn in phase 3
 53. Clothes, pots and patterns of each people. Phase 7
-54. Writing, and what is only known once someone writes it down. Phase 7
+54. Writing, and what is only known once someone writes it down. **In**, in the chronicle
 55. Discoveries with a year and a place, from the plough to the blast furnace. **In**
 
 **Realms and rulers**
@@ -284,7 +308,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 63. Unrest from distance, hunger, faith, conquest and misrule. **In**
 64. What each realm is known for. **In**
 65. Heirs, houses, disputed thrones, marriages that join realms. **In**
-66. Laws and taxes: how much a ruler takes, and what it costs them. Phase 7
+66. Laws and taxes: how much a ruler takes, and what it costs them. **In**
 67. Chiefs, kings, city republics, temple states. **In**
 68. Realms that pay tribute to another. **In**
 69. Capitals that move. **In** only when the seat falls
@@ -314,13 +338,13 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 87. Feasts by season. Phase 6
 88. Burial mounds. **In**, with stones round the foot
 89. Legends that grow out of real events. Phase 7
-90. Chronicles that tell it from their own side. Phase 7
+90. Chronicles that tell it from their own side. **In**
 
 **Trade**
 
 91. Roads that follow trade. **In** on the whole map; close up they still run from village to village
 92. Markets and ports that open where trade passes, and close when it goes elsewhere. **In**
-93. Coins, once there is silver. Phase 7
+93. Coins, once there is silver. **In**
 94. Goods that travel, and towns that live on them. **In**
 95. Ideas, faiths and plagues that travel with them. **In**
 
@@ -355,8 +379,8 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 116. Wars for a disputed crown. **In**
 117. Regions of another tongue that never quite belong. **In**
 118. Plagues that take ship. **In**
-119. Slaves, serfs and free farmers. Phase 7
-120. Mercenaries, and what they do when no one pays. Phase 7
+119. Slaves, serfs and free farmers. **In**
+120. Mercenaries, and what they do when no one pays. **In**
 121. Villages burnt where land is won in war, and rebuilt in a generation. **In**, close up
 122. Places people left: walls without roofs, and woods growing through them. **In**, close up
 123. Great eruptions that dim the sun and spoil harvests everywhere. **In**
@@ -372,7 +396,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 133. Merchants who throw out their lord. **In**
 134. Raiders who know which harbour is rich. **In**
 135. A yearly fair that fills a town for a week. Phase 6
-136. Towns that league together to keep their ships safe. Phase 7
+136. Towns that league together to keep their ships safe. **In**
 137. Brooks that run where the ground lets them, with fords, footbridges and mills. **In**, close up
 138. Battles you can watch, and mounds over the dead. **In**, close up
 139. Sieges, with a camp and stone throwers. **In**, close up; nobody defends the walls yet
@@ -401,3 +425,7 @@ Read as search summaries, not in full.
 - Battles: [a review of a book on Greek battles](https://bmcr.brynmawr.edu/?p=38855) for the dead on both sides. Stone throwers: [HistoryNet](https://historynet.com/weaponry-the-trebuchet/), four shots a minute in a test in Toronto. We read only summaries of both.
 - Soil and silt: [Montgomery](https://pmc.ncbi.nlm.nih.gov/articles/PMC1948917) on ploughed fields. [Man made deltas](https://www.nature.com/articles/srep01926): Europe's southern ones grew fastest when Romans, and later others, cleared the
   land. [Brückner](https://ancientportsantiques.com/wp-content/uploads/Documents/PLACES/Turkey/Miletos&Ephesos-Brueckner2017.pdf) on Ephesus and Miletus. We read only summaries of all three.
+- Money: [the size of the Roman economy](https://cambridge.org/core/services/aop-cambridge-core/content/view/ADBB8C20D8DFDB7F5A8B209718AF7942/S0075435800000071a.pdf/size_of_the_economy_and_the_distribution_of_income_in_the_roman_empire.pdf),
+  [free companies](https://en.wikipedia.org/wiki/Free_company), [the Lombard League](https://en.wikipedia.org/wiki/Lombard_League). We read only summaries.
+- Serfs: [England in 1300](https://cambridge.org/core/books/decline-of-serfdom-in-late-medieval-england/decline-of-serfdom-and-its-historical-significance/FB4D148DF9E699F853C7132BD145EA95) and
+  [Domar's idea](https://cepr.org/voxeu/columns/labour-scarcity-and-labour-coercion-serfdom-bohemia), with what others say against it. We read only summaries.

@@ -1415,3 +1415,21 @@ TIME-040 is done, engine 0.60.0, D-082, from the list in [SIMULATION](SIMULATION
 **Next**: feasts and drying racks; clay pits; then how people live together: taxes, coins, serfs, hired soldiers, leagues of towns.
 
 ![A delta of world 42 in the years 30, 2000, 5000 and 10000](devlog/2026-12-29-delta.jpg)
+
+## 2026-12-29 (session 7, continued) — Taxes, coins, soldiers for hire, serfs, free towns and chronicles that flatter
+
+Seven more items of the list in [SIMULATION](SIMULATION.md) are in (121 of 139). Engine 0.61.0, schema 22, D-083.
+
+- **Money**: rulers tax, save, strike coins, and cheapen them when a war goes on too long. Realms at war hire soldiers, who plunder the land when the pay stops.
+- **Free towns**: rich market towns may rise alone, mostly over distance and taxes. There are 132 city republics in 24 worlds now, 25 before, and some form leagues.
+- **Who is free**: lords bind farmers where hands are scarce, and the conquered first; towns and money set them free.
+- **Risings that fail** are told too. There are more of them than of those that succeed.
+- **The chronicle**: before writing come songs with rough dates; after it, each realm's own scribes, who are never at fault.
+
+**Goldens**: every history changes, the land does not. **Checked** over 24 worlds against 0.60.0: wars and lives of realms are as before; 153 instead of 166 million people in all, but single worlds go up or down by far more than that.
+
+**Limits**: serfdom adds to unrest but is hardly ever its main cause. A realm shows its last form of rule, so the web app tells from who follows whom since when a town chose its rulers. None of it can be seen on the ground yet.
+
+**Next**: feasts and drying racks; charcoal burners, smelters and coppices; clay pits; vines and olives; family trees.
+
+![A kingdom's card and its own chronicle, a young realm at war with the one it left, and the songs of the age of villages, in world 3](devlog/2026-12-29-money.jpg)

@@ -35,6 +35,10 @@ public enum Reason : byte
     Freedom,
     /// <summary>The other's markets and the tolls they bring.</summary>
     Trade,
+    /// <summary>Taxes, or coins that were not worth what they said.</summary>
+    Taxes,
+    /// <summary>Too many of them were not free.</summary>
+    Bondage,
 }
 
 /// <summary>What a realm came to.</summary>
@@ -164,6 +168,9 @@ public sealed record Ruler(string Name, int From, int Born, Kin Kin, Gift Gift, 
 {
     /// <summary>How their time ended.</summary>
     public Death Death { get; internal set; } = Death.None;
+
+    /// <summary>How many parts in a hundred of what their people made they took, at most.</summary>
+    public int Tax { get; internal set; }
 }
 
 /// <summary>A people that has come to rule itself.</summary>
@@ -224,6 +231,9 @@ public sealed record War(int Attacker, int Defender, int From, Reason Reason)
     /// <summary>How many died of it.</summary>
     public int Dead { get; internal set; }
 
+    /// <summary>The most soldiers for hire that one side paid.</summary>
+    public int Hired { get; internal set; }
+
     /// <summary>Its deadliest battle, if any was fought.</summary>
     public Battle? Greatest { get; internal set; }
 }
@@ -269,6 +279,8 @@ public enum Blow : byte
     Raid,
     /// <summary>A volcano's ash dimmed the sun for years.</summary>
     Winter,
+    /// <summary>Soldiers for hire plundered the land when no one paid them any more.</summary>
+    Company,
 }
 
 /// <summary>A disaster that killed many.</summary>
@@ -353,6 +365,44 @@ public sealed record Bond(int Vassal, int Lord, int From)
     /// <summary>The year it ended.</summary>
     public int To { get; internal set; } = History.Years;
 }
+
+/// <summary>A rising that was put down.</summary>
+/// <param name="Year">When.</param>
+/// <param name="Cell">Where it began.</param>
+/// <param name="Realm">Against whose ruler.</param>
+/// <param name="Reason">Why.</param>
+/// <param name="Dead">How many died.</param>
+public sealed record Revolt(int Year, int Cell, int Realm, Reason Reason, int Dead);
+
+/// <summary>Free towns that stand together from the year <paramref name="From"/> on.</summary>
+public sealed record League(int From)
+{
+    /// <summary>The realms in it, in the order they joined.</summary>
+    public IReadOnlyList<int> Realms => Towns;
+
+    internal List<int> Towns { get; } = [];
+
+    /// <summary>The year fewer than two were left.</summary>
+    public int To { get; internal set; } = History.Years;
+}
+
+/// <summary>What a ruler set down for their realm.</summary>
+public enum Edict : byte
+{
+    /// <summary>Laws, in writing.</summary>
+    Laws,
+    /// <summary>Its first coins.</summary>
+    Coins,
+    /// <summary>Less silver in its coins, to pay for a war.</summary>
+    Debased,
+}
+
+/// <summary>What a ruler set down.</summary>
+/// <param name="What">What.</param>
+/// <param name="Year">When.</param>
+/// <param name="Realm">For which realm.</param>
+/// <param name="Ruler">Which of its rulers.</param>
+public sealed record Decree(Edict What, int Year, int Realm, int Ruler);
 
 /// <summary>What people found out, in the order they mostly do.</summary>
 public enum Invention : byte
@@ -474,6 +524,9 @@ public sealed class History
     /// <summary>Full-grown trees in each cell, by frame: 0.05 times the square root of their number.</summary>
     public required IReadOnlyList<byte[]> Trees { get; init; }
 
+    /// <summary>How many in a hundred of each cell's people were not free, by frame.</summary>
+    public required IReadOnlyList<byte[]> Bound { get; init; }
+
     /// <summary>How much warmer than usual it was, by frame, °C.</summary>
     public required IReadOnlyList<double> Warmth { get; init; }
 
@@ -494,6 +547,15 @@ public sealed class History
 
     /// <summary>Who paid tribute to whom, in order.</summary>
     public required IReadOnlyList<Bond> Bonds { get; init; }
+
+    /// <summary>The great risings that were put down, in order.</summary>
+    public required IReadOnlyList<Revolt> Revolts { get; init; }
+
+    /// <summary>The leagues of free towns, in order.</summary>
+    public required IReadOnlyList<League> Leagues { get; init; }
+
+    /// <summary>What rulers set down, in order.</summary>
+    public required IReadOnlyList<Decree> Decrees { get; init; }
 
     /// <summary>The faiths, in order.</summary>
     public required IReadOnlyList<Faith> Faiths { get; init; }

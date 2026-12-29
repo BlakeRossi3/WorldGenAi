@@ -13,6 +13,8 @@ export interface Moment {
 	craft: Float32Array;
 	/** Full-grown trees. */
 	trees: Float32Array;
+	/** The share of its people who are not free. */
+	bound: Float32Array;
 	/** How far each delta reaches, as a share of what it does at the end. */
 	deltas: number[];
 }
@@ -65,6 +67,8 @@ export class History {
 	readonly first: Moment;
 	/** Which of REALMS' colours each realm is drawn in. */
 	readonly hues: number[];
+	/** The year the first of them wrote. */
+	private readonly writing: number;
 	private readonly frames: number;
 	private readonly fields: Uint8Array[];
 	private readonly realms: Ledger;
@@ -80,11 +84,12 @@ export class History {
 		this.doc = JSON.parse(
 			new TextDecoder().decode(bytes.subarray(4, 4 + length))
 		) as HistoryDocument;
+		this.writing = this.doc.discoveries.find((d) => d.what === 7)?.year ?? Infinity;
 		const cells = mesh.cellCount;
 		this.frames = this.doc.years / this.doc.frame + 1;
 		let at = 4 + length;
 		const take = (n: number) => bytes.subarray(at, (at += n));
-		this.fields = [0, 1, 2].map(() => {
+		this.fields = [0, 1, 2, 3].map(() => {
 			const field = take(cells * this.frames).slice();
 			for (let i = 0; i < field.length; i++) if (i % this.frames) field[i] += field[i - 1];
 			return field;
@@ -127,6 +132,7 @@ export class History {
 			people: field(0, (b) => (b / 0.8) ** 2),
 			craft: field(1, (b) => b / 25),
 			trees: field(2, (b) => (b * 20) ** 2),
+			bound: field(3, (b) => b / 100),
 			deltas: this.doc.deltas[frame].map(
 				(reach, k) => reach + (this.doc.deltas[frame + 1][k] - reach) * part
 			)
@@ -159,6 +165,12 @@ export class History {
 			[w.attacker, w.defender, ...w.with, ...w.against].includes(lost)
 		);
 		return war && won !== lost ? { won, lost, from: war.from } : null;
+	}
+
+	/** Whether anyone in `cell` could write in `year`: what happened before is known from songs and ruins. */
+	writes(cell: number, year: number): boolean {
+		const frame = Math.min(this.frames - 1, Math.ceil(year / this.doc.frame));
+		return year >= this.writing && this.fields[1][cell * this.frames + frame] >= 60;
 	}
 
 	/** The wars going on in `year`: all, or those of one realm. */
@@ -198,7 +210,9 @@ export const REASONS = [
 	'a disputed throne',
 	'their own tongue',
 	'freedom from tribute',
-	'its markets'
+	'its markets',
+	'taxes',
+	'serfdom'
 ];
 export const RENOWN = [
 	'its grain',
