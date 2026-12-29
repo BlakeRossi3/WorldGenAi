@@ -20,6 +20,7 @@ function flat(t: number, rain: number, metres = 100, hand = 255, size = map.tile
 		road: new Uint8Array(size * size).fill(255),
 		ice: new Uint8Array(size * size),
 		rank: new Uint8Array(size * size).fill(255),
+		brooks: [],
 		buildings: [] as Building[]
 	};
 	const line = ((t + 6) / 6.5) * 1000 + metres; // the snowline that makes it t °C here (D-020)

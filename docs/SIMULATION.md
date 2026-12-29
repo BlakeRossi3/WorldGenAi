@@ -116,8 +116,12 @@ On grass every man rides, so herders fight like up to 2.5 times as many (*ours*;
 
 ### Armies and mills close up
 Of each war of the year, up to the eight that kill most, the attackers' army is on the road between towns that is nearest to where the arrow points. One in a hundred of the realm's people marches (*ours*), of whom 40 to 600 are drawn;
-one in twenty rides once they have horses. England had 6,000 watermills in 1086, a mill to some 40 households, and perhaps 10,000 mills in 1300. We have far fewer: world 42 has windmills outside 83 of its 155 towns, and only 3 towns
-near a river that is drawn wide enough to turn a wheel.
+one in twenty rides once they have horses. England had 6,000 watermills in 1086, a mill to some 40 households, and perhaps 10,000 mills in 1300. A brook 1.8 m wide turns a wheel here (*ours*). World 42 has a watermill at 73 of its 155 towns
+and at 202 of 426 villages we looked at, and windmills at 70 towns.
+
+### Brooks
+A river on the map drains some 7,000 km². Close up, brooks begin where about 8 km² drain in fairly wet country, 1.2 m wide, and grow with the water: about 4 m from 230 km² and 15 m where the river begins (*ours*). World 42 has about 180,000 km of them, of which
+a tenth can't be seen: there the ground would have to be cut 30 m deep.
 
 ### Rulers
 Each year a ruler has a 1% chance of being murdered and 2.5% of dying of a fever or a fall; else they die at 24 to 84, mostly around 54. More die at the head of their army. That
@@ -353,6 +357,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 134. Raiders who know which harbour is rich. **In**
 135. A yearly fair that fills a town for a week. Phase 6
 136. Towns that league together to keep their ships safe. Phase 7
+137. Brooks that run where the ground lets them, with fords, footbridges and mills. **In**, close up
 
 ## 4. Sources
 - Rulers: [Eisner, "Killing kings"](https://www.cam.ac.uk/research/news/killing-kings), 1,513 monarchs in 45 European monarchies, AD 600 to 1800; [reigns](https://sites.exeter.ac.uk/exhistoria/wp-content/uploads/sites/123/2025/04/Morris_1-19.pdf).

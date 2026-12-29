@@ -258,6 +258,8 @@ void main() {
 	vec2 off = at.x * along + at.y * across;
 	float ground = aGround.y + (kind == 8 || kind == 11 || kind == 12 ? dot(aGround.zw, off) : 0.0); // fences, gardens and heaps lie along a slope
 	gl_Position = place(uCorner + aPlace.xy + off, ground + uGrown * stands * at.z / uLift);
+	// Over the water, itself lifted off its bed (water.ts); nothing of it may reach into the ground, or that would show.
+	if (kind == 7) gl_Position = lifted(place(uCorner + aPlace.xy + off, ground + uGrown * stands * max(at.z, 0.0) / uLift), 8.0);
 }
 `;
 
@@ -442,7 +444,7 @@ void main() {
 		} else if (kind == 7) {
 			// Arches: the river runs under them.
 			float span = vSize.x / max(1.0, floor(vSize.x / 14.0 + 0.5)), x = (fract((vFace.x - 0.5 * vSize.x) / span) - 0.5) * span;
-			if (length(vec2(x / (0.42 * span), max(vFace.y, 0.0) / (vSize.y - 0.8))) < 1.0) discard;
+			if (length(vec2(x / (0.42 * span), max(vFace.y, 0.0) / (vSize.y - min(0.8, 0.35 * vSize.y)))) < 1.0) discard;
 		} else if (kind == 15) {
 			// Weathered boards, or limewash; and a door.
 			c = walls == 1 ? mix(c, vec3(0.6, 0.56, 0.48), 0.5) : mix(c, vec3(0.88, 0.84, 0.75), 0.55);

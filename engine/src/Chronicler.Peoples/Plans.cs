@@ -670,7 +670,8 @@ public sealed partial class Settlements
                 double most = place.Reach(way);
                 for (double far = 60; far <= most && far - good < 110; far += 12) // but over a river
                 {
-                    good = Buildable(At(way, far, 0), 1, out _) ? far : good;
+                    Vec2 at = Map(At(way, far, 0));
+                    good = detail.SiteAt(at.X, at.Y, true) is { Dry: true, Metres: >= 1.5, Slope: <= Steepest } ? far : good; // a brook may run through it
                 }
                 _far[k] = most - good < 24 ? most : good;
             }
@@ -688,12 +689,14 @@ public sealed partial class Settlements
         private readonly double[] _far = new double[48]; // how far the town reaches, by direction, and the points there
         private readonly Vec2[] _edge = new Vec2[48];
 
+        private const double Steepest = 0.45; // ground that is built on
+
         // Whether a building with this much ground around its middle can stand there.
         private bool Buildable(Vec2 at, double half, out Vec2 map)
         {
             map = Map(at);
             Site site = detail.SiteAt(map.X, map.Y, true);
-            return site.Dry && site.Bank >= 4 + half && site.Metres >= 1.5 && site.Slope <= 0.45;
+            return site.Dry && site.Bank >= 4 + half && site.Metres >= 1.5 && site.Slope <= Steepest;
         }
 
         private bool Inside(Vec2 at, double margin)

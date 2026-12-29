@@ -24,6 +24,7 @@ export interface Prepared {
 	near: Uint8Array<ArrayBuffer>;
 	/** Per pixel: how much the land is used, how far a road is, how deep the ice, whose land it is. */
 	used: Uint8Array<ArrayBuffer>;
+	brooks: TerrainTile['brooks'];
 	/** Any sea or lake on the tile. */
 	water: boolean;
 	/** Any ground above water. */
@@ -76,6 +77,7 @@ export function prepare(
 		wet,
 		near,
 		used,
+		brooks: tile.brooks,
 		water: tile.cover.some((c) => c !== 0),
 		land: tile.cover.includes(0),
 		trees: pixel < TREE_PIXEL ? plantTrees(...fine) : null,

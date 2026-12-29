@@ -132,12 +132,38 @@ public sealed partial class Settlements
                 {
                     continue;
                 }
+                if (z >= BuildingsFrom && line.Points[0] != line.Points[^1]) // not those that only pave a square
+                {
+                    buildings.AddRange(Footbridges(a, b, line.Width).Where(bridge => !buildings.Exists(other => other.Kind == BuildingKind.Bridge && other.At.DistanceSquaredTo(bridge.At) < 64 / Unit / Unit)));
+                }
                 Box(new Vec2(Math.Min(a.X, b.X) - reach, Math.Min(a.Y, b.Y) - reach), new Vec2(Math.Max(a.X, b.X) + reach, Math.Max(a.Y, b.Y) + reach),
                     (n, at) =>
                     {
                         road[n] = Math.Min(road[n], (float)(Math.Max(0, Away(at, a, b) - half) / pixel));
                         rank[n] = rank[n] == 0 && whose == LandUse.Main && road[n] < 2 ? whose : road[n] < LandUse.Beyond ? Math.Min(rank[n], whose) : rank[n];
                     });
+            }
+        }
+        // Where the way from a to b meets a brook too wide to step over: of planks, or of stone under a road.
+        IEnumerable<Building> Footbridges(Vec2 a, Vec2 b, double width)
+        {
+            const int Stride = TerrainDetail.BrookStride;
+            const double Ford = 1.8; // metres wide
+            (Vec2 way, double length) = (new Vec2(b.X - a.X, b.Y - a.Y), Math.Sqrt(a.DistanceSquaredTo(b)));
+            foreach (float[] run in tile.Brooks)
+            {
+                for (int k = Stride; k < run.Length; k += Stride)
+                {
+                    var from = new Vec2(left + (run[k - Stride] * size) - a.X, top + (run[k - Stride + 1] * size) - a.Y);
+                    var to = new Vec2(left + (run[k] * size) - a.X - from.X, top + (run[k + 1] * size) - a.Y - from.Y);
+                    double cross = (way.X * to.Y) - (way.Y * to.X), t = ((from.X * to.Y) - (from.Y * to.X)) / cross, u = ((from.X * way.Y) - (from.Y * way.X)) / cross;
+                    if (t is >= 0 and < 1 && u is >= 0 and < 1 && run[k + 2] > Ford)
+                    {
+                        double span = run[k + 2] * length * Math.Sqrt((to.X * to.X) + (to.Y * to.Y)) / Math.Max(Math.Abs(cross), 1e-12);
+                        yield return new Building(new Vec2(a.X + (t * way.X), a.Y + (t * way.Y)), new Vec2(way.X / length, way.Y / length),
+                            Math.Max(Math.Min(span, 25) + 3, width + 1), width + 0.5, 0.8, BuildingKind.Bridge, 0, width > 3 ? Walls.Stone : Walls.Log, Roof.Flat);
+                    }
+                }
             }
         }
         void Each(Vec2 middle, double reach, Action<int, Vec2> pixels) => Box(new Vec2(middle.X - reach, middle.Y - reach), new Vec2(middle.X + reach, middle.Y + reach), pixels);

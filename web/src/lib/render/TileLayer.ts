@@ -23,7 +23,7 @@ import { CELLS, rangeAt, snowline, TREE_PIXEL, type Prepared, type Square } from
 import type { Shared } from './space.ts';
 import type { TileRequest } from './tile.worker.ts';
 import { treeMeshes, type Trees } from './trees.ts';
-import { riverMaterial, Rivers, STEPS, wrapped } from './water.ts';
+import { brookGeometry, riverMaterial, Rivers, STEPS, wrapped } from './water.ts';
 
 interface Tile {
 	square: Square;
@@ -33,6 +33,7 @@ interface Tile {
 	land: boolean;
 	textures: TileTextures;
 	rivers: BufferGeometry | null;
+	brooks: BufferGeometry | null;
 	trees: Trees | null;
 	houses: Houses | null;
 	/** Its quarries, as raise has them, but for where they are: map units. */
@@ -52,6 +53,7 @@ interface Patch {
 	uniforms: ReturnType<typeof patchUniforms>;
 	land: Mesh;
 	river: Mesh;
+	brook: Mesh;
 	sea: Mesh;
 }
 
@@ -281,7 +283,7 @@ export class TileLayer {
 		};
 		for (const s of wanted) show(s, 2);
 		this.patches.forEach((p, k) => {
-			if (k >= used) p.land.visible = p.river.visible = p.sea.visible = false;
+			if (k >= used) p.land.visible = p.river.visible = p.brook.visible = p.sea.visible = false;
 		});
 		this.water = this.patches.some((p) => p.sea.visible);
 		this.dig(camera);
@@ -336,7 +338,8 @@ export class TileLayer {
 		this.pending.clear();
 		for (const [k, t] of [...this.tiles]) this.remove(k, t);
 		for (const p of this.patches)
-			for (const m of [p.land, p.river, p.sea]) (m.material as RawShaderMaterial).dispose();
+			for (const m of [p.land, p.river, p.brook, p.sea])
+				(m.material as RawShaderMaterial).dispose();
 		this.grid.dispose();
 		this.fineGrid.dispose();
 		this.waterGrid.dispose();
@@ -413,6 +416,8 @@ export class TileLayer {
 		patch.sea.visible = tile.water;
 		patch.river.visible = tile.rivers !== null;
 		if (tile.rivers) patch.river.geometry = tile.rivers;
+		patch.brook.visible = tile.brooks !== null;
+		if (tile.brooks) patch.brook.geometry = tile.brooks;
 		tile.shown = now;
 		const corner = [east(tx * tileSize), south(ty * tileSize)];
 		const origin = [(tx * tileSize) / this.map.width, (ty * tileSize) / this.map.height];
@@ -445,6 +450,7 @@ export class TileLayer {
 	private patch(): Patch {
 		const uniforms = patchUniforms(this.shared);
 		const [land, sea] = patchMaterials(uniforms);
+		const river = riverMaterial(uniforms);
 		const mesh = (material: RawShaderMaterial, order: number) => {
 			const m = new Mesh(this.grid, material);
 			m.frustumCulled = false; // select did
@@ -455,7 +461,8 @@ export class TileLayer {
 		return {
 			uniforms,
 			land: mesh(land, 0),
-			river: mesh(riverMaterial(uniforms), 1),
+			river: mesh(river, 1),
+			brook: mesh(river, 1),
 			sea: mesh(sea, 2)
 		};
 	}
@@ -527,6 +534,7 @@ export class TileLayer {
 			land: tile.land,
 			textures: tileTextures(tile, map.tileSize),
 			rivers: this.rivers[z <= FAR ? 0 : 1].within(x * size, y * size, size, reach),
+			brooks: brookGeometry(tile.brooks, x * size, y * size, size, metres),
 			trees,
 			houses,
 			pits,
@@ -545,6 +553,7 @@ export class TileLayer {
 			for (const name of Object.keys(tile.rivers.attributes)) tile.rivers.deleteAttribute(name);
 			tile.rivers.dispose();
 		}
+		tile.brooks?.dispose();
 		for (const things of [tile.trees, tile.houses, tile.life])
 			if (things) {
 				this.group.remove(things.group);

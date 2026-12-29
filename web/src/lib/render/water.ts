@@ -1,3 +1,4 @@
+import { BROOK } from '#lib/data/tiles.ts';
 import { BufferAttribute, BufferGeometry, GLSL3, RawShaderMaterial } from 'three';
 import { mistLibrary } from './mist.ts';
 import { iceLibrary } from './seasons.ts';
@@ -312,6 +313,8 @@ void main() {
 	water *= 1.0 - smoothstep(50.0, 52.0, 255.0 * texture(uUsed, vUV).b); // glaciers bury it
 	water *= 1.0 - fall * smoothstep(0.75, 1.0, a + 0.3 * strands); // frayed at the sides
 	colour = misty(colour, vUV, uWave + vUV * 256.0 * uPatch.w, texture(uWet, vUV).a, 0.0);
+	// What is too narrow to see from here fades out.
+	water *= mix(smoothstep(0.1, 1.5, width / mpp), 1.0, smoothstep(12.0, 15.0, width));
 	outColour = vec4(air(shown(colour), uMpp), 1.0) * water * mouth();
 }
 `;
@@ -371,31 +374,95 @@ export function riverStrips(
 			lengths.push(
 				(along += Math.hypot(p[k * 3] - p[k * 3 - 3], p[k * 3 + 1] - p[k * 3 - 2]) * metresPerUnit)
 			);
-		const first = out.position.length / 4;
-		for (let k = 0; k < n; k++) {
-			const [a, b] = [Math.max(0, k - 1), Math.min(n - 1, k + 1)];
-			const dx = p[b * 3] - p[a * 3];
-			const dy = p[b * 3 + 1] - p[a * 3 + 1];
-			const length = Math.hypot(dx, dy) || 1;
-			const [tx, ty] = [dx / length, dy / length];
-			const width = Math.min(400, 15 * p[k * 3 + 2] ** 1.5);
-			const [ux, uy] = [p[k * 3] - p[a * 3], p[k * 3 + 1] - p[a * 3 + 1]];
-			const turn = (ux * dy - uy * dx) / (Math.hypot(ux, uy) * length || 1); // the sine of half the turn
-			const bend = (4 * turn * width) / (length * metresPerUnit);
-			for (const side of [1, -1]) {
-				const [ix, iy] = [Math.floor(p[k * 3]), Math.floor(p[k * 3 + 1])];
-				out.position.push(ix, iy, p[k * 3] - ix, p[k * 3 + 1] - iy);
-				out.flow.push(lengths[k], side, width, bend);
-				out.tangent.push(tx, ty);
-				out.mouth.push(Math.min(lengths[k], along - lengths[k]));
-			}
-			if (k > 0) {
-				const v = first + 2 * k;
-				out.index.push(v - 2, v - 1, v, v - 1, v + 1, v);
-			}
-		}
+		strip(
+			out,
+			lengths.map((from, k) => ({
+				x: p[k * 3],
+				y: p[k * 3 + 1],
+				width: Math.min(400, 15 * p[k * 3 + 2] ** 1.5),
+				along: from,
+				mouth: Math.min(from, along - from)
+			})),
+			metresPerUnit
+		);
 	}
 	return out;
+}
+
+/** Adds the strip through the points of one course to `out`: x and y in map units, the rest metres. */
+function strip(
+	out: RiverStrips,
+	points: { x: number; y: number; width: number; along: number; mouth: number }[],
+	metresPerUnit: number
+): void {
+	const first = out.position.length / 4;
+	points.forEach(({ x, y, width, along, mouth }, k) => {
+		const [a, b] = [points[Math.max(0, k - 1)], points[Math.min(points.length - 1, k + 1)]];
+		const [dx, dy] = [b.x - a.x, b.y - a.y];
+		const length = Math.hypot(dx, dy) || 1;
+		const [ux, uy] = [x - a.x, y - a.y];
+		const turn = (ux * dy - uy * dx) / (Math.hypot(ux, uy) * length || 1); // the sine of half the turn
+		const bend = (4 * turn * width) / (length * metresPerUnit);
+		for (const side of [1, -1]) {
+			const [ix, iy] = [Math.floor(x), Math.floor(y)];
+			out.position.push(ix, iy, x - ix, y - iy);
+			out.flow.push(along, side, width, bend);
+			out.tangent.push(dx / length, dy / length);
+			out.mouth.push(mouth);
+		}
+		if (k > 0) {
+			const v = first + 2 * k;
+			out.index.push(v - 2, v - 1, v, v - 1, v + 1, v);
+		}
+	});
+}
+
+/** The strips' vertices, with how high the water stands and how much it foams (metres, 0 to 1), as riverVertex reads them. */
+const attributes = (strips: RiverStrips, water: number[]): Record<string, BufferAttribute> => {
+	const attribute = (values: number[], size: number) =>
+		new BufferAttribute(new Float32Array(values), size);
+	return {
+		aPosition: attribute(strips.position, 4),
+		aFlow: attribute(strips.flow, 4),
+		aTangent: attribute(strips.tangent, 2),
+		aMouth: attribute(strips.mouth, 1),
+		aWater: attribute(water, 2)
+	};
+};
+
+/** The brooks of the tile whose corner lies at (x, y) and which is `size` wide, map units; null if it has none. */
+export function brookGeometry(
+	brooks: Float32Array[],
+	x: number,
+	y: number,
+	size: number,
+	metresPerUnit: number
+): BufferGeometry | null {
+	if (!brooks.length) return null;
+	const strips: RiverStrips = { position: [], flow: [], tangent: [], mouth: [], index: [] };
+	const water: number[] = [];
+	for (const run of brooks) {
+		// A point more between any two, on the curve through them.
+		const points = Array.from({ length: (2 * run.length) / BROOK - 1 }, (_, n) => {
+			const at = (k: number, v: number) =>
+				run[Math.min(Math.max(k * BROOK, 0), run.length - BROOK) + v];
+			const k = n >> 1;
+			const [across, down, width, height, along] = [0, 1, 2, 3, 4].map((v) =>
+				n % 2 ? (9 * (at(k, v) + at(k + 1, v)) - at(k - 1, v) - at(k + 2, v)) / 16 : at(k, v)
+			);
+			return { x: x + across * size, y: y + down * size, width, height, along, mouth: along };
+		});
+		strip(strips, points, metresPerUnit);
+		points.forEach(({ height, along }, k) => {
+			const next = points[k + 1] ?? points[k];
+			const foam = Math.min(1, (4 * (height - next.height)) / (next.along - along || 1));
+			water.push(height, foam, height, foam);
+		});
+	}
+	const geometry = new BufferGeometry();
+	for (const [name, a] of Object.entries(attributes(strips, water))) geometry.setAttribute(name, a);
+	geometry.setIndex(strips.index);
+	return geometry;
 }
 
 /** Side of the squares riverIndex sorts river stretches into, map units: a zoom-5 tile. */
@@ -414,18 +481,10 @@ export class Rivers {
 		private readonly steps: readonly number[]
 	) {
 		const strips = (this.strips = riverStrips(rivers, metresPerUnit, steps));
-		const attribute = (values: number[], size: number) =>
-			new BufferAttribute(new Float32Array(values), size);
-		this.attributes = {
-			aPosition: attribute(strips.position, 4),
-			aFlow: attribute(strips.flow, 4),
-			aTangent: attribute(strips.tangent, 2),
-			aMouth: attribute(strips.mouth, 1),
-			aWater: attribute(
-				strips.tangent.map(() => 0),
-				2
-			)
-		};
+		this.attributes = attributes(
+			strips,
+			strips.tangent.map(() => 0)
+		);
 		for (let q = 0; q < strips.index.length; q += 6) {
 			const { left, top, right, bottom } = this.box(q, 0);
 			for (let j = Math.floor(top / SQUARE); j <= Math.floor(bottom / SQUARE); j++)

@@ -6,7 +6,7 @@ namespace Chronicler.Worldgen;
 /// <param name="East">Rise over run towards the east.</param>
 /// <param name="South">Rise over run towards the south.</param>
 /// <param name="Brook">Metres above the nearest brook, river or lake.</param>
-/// <param name="Bank">Metres from a river's water, infinite beyond <see cref="TerrainTile.BankReach"/>.</param>
+/// <param name="Bank">Metres from a river's water, or a brook's where looked at close up, infinite beyond some 25 to 60.</param>
 /// <param name="Rain">Annual rainfall, mm.</param>
 /// <param name="Worn">Whether brooks have cut the ground into spurs and hollows, which only a close look shows.</param>
 public readonly record struct Site(bool Dry, double Metres, double East, double South, double Brook, double Bank, double Rain, bool Worn)

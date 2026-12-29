@@ -12,7 +12,7 @@ public sealed partial class Settlements
         private readonly Pcg32 _works = new(place.Key, 11);
 
         // Sails and wheels are told where their mill stands, so that they come and go with it; the map hangs them on its front.
-        // A water mill if a river runs no further off than `along`, windmills on the heights within `reach`.
+        // A water mill if a river or a brook that can turn a wheel runs no further off than `along`, windmills on the heights within `reach`.
         private void Mills(double reach, double along, int wind)
         {
             bool water = Watermill(along);
@@ -27,8 +27,9 @@ public sealed partial class Settlements
 
         private bool Watermill(double reach)
         {
-            // From each bend of the river near by, the nearest first, up on the bank towards the houses.
-            var bends = new List<Vec2>();
+            // From each bend of the water near by, the nearest first, up on the bank towards the houses.
+            const double Least = 1.8; // metres wide
+            List<Vec2> bends = [.. detail.BrooksNear(place.At.X, place.At.Y, (place.Radius + reach) / Unit, Least).Select(at => new Vec2((at.X - place.At.X) * Unit, (at.Y - place.At.Y) * Unit))];
             foreach (double[] p in detail.World.Rivers.Select(river => river.Points))
             {
                 for (int k = 0; k < p.Length; k += Rivers.Stride)

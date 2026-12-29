@@ -13,7 +13,7 @@ of [DEVLOG](DEVLOG.md).
 - Blake prefers short answers: what to do, the commands, the result. He is often on his phone.
 
 ## Where things stand
-Engine **0.58.0**. The map is one 3D scene from the whole continent down to single trees (`#mapX,mapY,mpp,pitch,bearing`).
+Engine **0.59.0**. The map is one 3D scene from the whole continent down to single trees (`#mapX,mapY,mpp,pitch,bearing`).
 - **Land**: plates and uplift → coarse mesh; `TerrainDetail` adds the relief water leaves, at ~2 km, ~700 m and ~140 m (WG-035,
   D-051), then small noise close up. `.Drainage.cs` wears the land, `.Ground.cs` gives height and slope at a point, `.Tiles.cs`
   makes tiles.
@@ -26,7 +26,7 @@ Engine **0.58.0**. The map is one 3D scene from the whole continent down to sing
   and what the year makes of the land close up: `past.ts` turns that into fields, houses, trees and stumps (D-068), `raised()` in `buildings.ts` into the homes of each age (D-069), the years before it into ruins (D-072), and `life.ts` puts people, herds, wild animals and boats there (D-071). Tiles hold for every year.
 - **Hour and season**: one button each. `hour()` in `space.ts` turns the finished colour to dusk or night (D-059); `seasons.ts` works out
   snow, leaves and ice from the climate (D-062) and the tiles are painted anew; `snowfall.ts` lets it snow close up.
-- **Ice and falls**: `.Glaciers.cs` (D-060), falls in `.Rivers.cs` (D-061); the web takes river levels from `/api/worlds/{seed}/rivers`.
+- **Ice and falls**: `.Glaciers.cs` (D-060), falls in `.Rivers.cs` (D-061); brooks in `.Brooks.cs` (D-080), drawn by `brookGeometry` in `water.ts`; the web takes river levels from `/api/worlds/{seed}/rivers`.
 - Never measured on a real phone or graphics card since the 3D map came (PERF-004): Blake's `?fps` readings decide what to speed up.
 
 ## Open decisions for Blake (ask, don't assume)

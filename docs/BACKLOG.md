@@ -96,6 +96,7 @@ Look:
 - [x] WG-041 Towns out of the water, and no false shade — AC: no town's middle under water close up; no level ground in shade without a hill to cast it. *Done 2026-12-27 (engine 0.47.0).*
 - [x] WG-042 No slabs of ice on high plains — AC: worlds 8, 99 and 123456 show mountains and valley glaciers, no straight edges. *Done 2026-12-27 (engine 0.48.0).*
 - [x] HYD-013 Rivers begin as brooks, or at the lake they drain — AC: no blunt end at a source; the river leaves its lake level with it. *Done 2026-12-27 (engine 0.47.0).*
+- [x] HYD-014 Brooks you can see — AC: close up, water runs in the valleys the relief drains by, never uphill, in a bed cut to it; they join each other and the rivers; mills, fords and footbridges stand on them; a tile in new country in under half a second. *Done 2026-12-29 (D-080, engine 0.59.0).*
 - [x] RENDER-031 Mist in the valleys — AC: thin mist lies low in valleys, clearest in the tilted view; peaks stand clear of it; no visible cost. *Done 2026-12-26.*
 
 ### Mesh
@@ -172,9 +173,9 @@ Phase 1, the slider:
 
 Later phases, one item each until their turn comes:
 - [x] TIME-008 A past closer to ours — tired and salted soil, herders, cold centuries, granaries, heirs, marriages, tribute, allies, peoples with tongues, discoveries, great works; and a chronicle that takes you
-  there. [SIMULATION](SIMULATION.md): 109 of 136 items in.
+  there. [SIMULATION](SIMULATION.md): 110 of 137 items in.
 - [x] TIME-010 Places live — houses, fields, roads and trees close up come and go with the year; felled trees leave stumps (D-068).
-- [ ] TIME-020 Homes through the ages. AC: phase 3. Done: tents, huts, longhouses, halls, palisades (D-069), mines (D-070), forts, temples, burial mounds, stone rings (D-075), windmills, water mills, quarries (D-078). Left: clay pits; visible brooks, so that more villages have a water mill.
+- [ ] TIME-020 Homes through the ages. AC: phase 3. Done: tents, huts, longhouses, halls, palisades (D-069), mines (D-070), forts, temples, burial mounds, stone rings (D-075), windmills, water mills, quarries (D-078). Left: clay pits.
 - [ ] TIME-030 War and ruin. AC: phase 4. Done: burnt towns and villages, ruins, arrows of war, neighbours in different colours (D-072), raiders, forts, named battlefields (D-074), forts close up (D-075), armies on the march (D-079). Left: battles and sieges you can see.
 - [ ] TIME-040 The land changes. AC: phase 5. Done: eruptions with lava that cools and greens over (D-073), volcanic soil, cold years after great ones (D-074). Lakes behind landslides, and floods when they burst (D-076). Left: deltas that grow, silted lakes and harbours.
 - [ ] TIME-050 The look of time. Done: people, pack horses, herds, wild animals, boats, smoke, camp fires (D-071), carts, ships and pack trains on the wide map (D-077). Left: feasts, drying racks.

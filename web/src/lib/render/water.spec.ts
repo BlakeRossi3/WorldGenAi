@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Rivers, riverStrips, STEPS, subdivide } from './water.ts';
+import { brookGeometry, Rivers, riverStrips, STEPS, subdivide } from './water.ts';
 
 describe('riverStrips', () => {
 	// A straight river running east, 2 units (2.5 km) long, widening downstream.
@@ -33,6 +33,18 @@ describe('Rivers', () => {
 		expect(quads(15, 0, 10)).toBe(1);
 		expect(quads(15, 5.05, 10)).toBe(1); // just outside, within the margin
 		expect(quads(15, 6, 10)).toBe(0);
+	});
+});
+
+describe('brookGeometry', () => {
+	it('puts a point more between any two, and foams where the water falls', () => {
+		const brook = new Float32Array([0, 0.5, 2, 100, 50, 0.5, 0.5, 4, 90, 100]);
+		const { aPosition, aFlow, aWater } = brookGeometry([brook], 10, 20, 2, 1250)!.attributes;
+		expect(aPosition.count).toBe(6);
+		expect([aPosition.getX(4), aPosition.getY(4)]).toEqual([11, 21]);
+		expect([aFlow.getX(2), aFlow.getZ(2)]).toEqual([75, 3]); // metres from the spring, width
+		expect([aWater.getX(2), aWater.getY(0)].map((v) => +v.toFixed(1))).toEqual([95, 0.8]);
+		expect(brookGeometry([], 10, 20, 2, 1250)).toBeNull();
 	});
 });
 

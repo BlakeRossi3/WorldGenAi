@@ -31,6 +31,7 @@ const meadow = () => ({
 	road: new Uint8Array(SIZE * SIZE).fill(255),
 	ice: new Uint8Array(SIZE * SIZE),
 	rank: new Uint8Array(SIZE * SIZE).fill(255),
+	brooks: [],
 	buildings: [] as Building[]
 });
 const kinds = (life: number[][]) => new Set(life.map((one) => one[6]));

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { MapInfo } from './contract.ts';
-import { BORDER, decodeTile } from './tiles.ts';
+import { BORDER, BROOK, decodeTile } from './tiles.ts';
 
 describe('decodeTile', () => {
 	it('undoes the elevation prediction, scales levels over the tile range to metres above the sea, then reads the planes and the buildings', () => {
 		const map = { tileSize: 2, seaLevel: 0.25, metresPerElevation: 1000 } as MapInfo;
 		const side = 2 + 2 * BORDER;
 		const n = side * side;
-		const bytes = new Uint8Array(8 + n * 2 + 11 * 4 + 14);
+		const bytes = new Uint8Array(8 + n * 2 + 11 * 4 + 4 + 4 * BROOK + 14);
 		const view = new DataView(bytes.buffer);
 		view.setFloat32(0, 0.25, true);
 		view.setFloat32(4, 0.75, true);
@@ -61,6 +61,8 @@ describe('decodeTile', () => {
 				60,
 				0,
 				...[0, 7, 254, 255],
+				...[1, 0, 1, 0], // one brook of one point
+				...new Uint8Array(new Float32Array([0.5, 1, 3, 100, 250]).buffer),
 				...[0, 128, 0, 64, 127, 0, 95, 0, 44, 1, 17, 2, 51, 26]
 			],
 			8 + n * 2
@@ -83,6 +85,7 @@ describe('decodeTile', () => {
 		expect([...tile.road]).toEqual([8, 32, 255, 0]);
 		expect([...tile.ice]).toEqual([0, 50, 60, 0]);
 		expect([...tile.rank]).toEqual([0, 7, 254, 255]);
+		expect(tile.brooks.map((run) => [...run])).toEqual([[0.5, 1, 3, 100, 250]]);
 		expect(tile.buildings).toEqual([
 			{
 				x: 0.5,

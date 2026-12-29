@@ -1,3 +1,4 @@
+using Chronicler.Geometry;
 namespace Chronicler.Worldgen;
 
 // Hills, valleys and fjords as running water leaves them (WG-031 to WG-033): worked out once for the whole world.
@@ -98,7 +99,7 @@ public sealed partial class TerrainDetail
                 (Math.Clamp((above - 0.1) / 0.5, 0, 1) * Level(coarse)) - 0.03, Math.Max(hills, 0.3 * Iced(x, y)))));
             h[n] = (float)(coarse.H + (0.012 * _noise.Fractal((x / 14) - 47.3, (y / 14) + 12.9, 4)));
         }
-        Wear(h, rise, columns, rows, step, 10, GatherArea, Courses(columns, rows, step));
+        Wear(h, rise, columns, rows, step, 10, GatherArea, Courses(columns, rows, step).Select(at => at.Node), out _);
 
         float[] fine = new float[_reliefColumns * _reliefRows], steep = new float[fine.Length], smooth = new float[_reliefColumns], slope = new float[_reliefColumns];
         int[] nodes = new int[h.Length];
@@ -118,11 +119,14 @@ public sealed partial class TerrainDetail
                 fine[n] = (float)(smooth[n % _reliefColumns] + (0.0015 * _noise.Sample((x / 1.7) - 47.3, (y / 1.7) + 12.9)));
             }
         }
-        foreach (int n in Courses(_reliefColumns, _reliefRows, _reliefStep))
+        var courses = new Dictionary<int, Vec2>();
+        foreach ((int n, Vec2 at) in Courses(_reliefColumns, _reliefRows, _reliefStep))
         {
+            courses.TryAdd(n, at);
             fine[n] = Math.Min(fine[n], (float)Smooth(_coarse, ((n % _reliefColumns) - 2) * _reliefStep, ((n / _reliefColumns) - 2) * _reliefStep).H);
         }
-        float[] brook = Wear(fine, steep, _reliefColumns, _reliefRows, _reliefStep, 2, GatherArea, Courses(_reliefColumns, _reliefRows, _reliefStep));
+        float[] brook = Wear(fine, steep, _reliefColumns, _reliefRows, _reliefStep, 2, GatherArea, courses.Keys, out Spot[] spots);
+        Gather(spots, _reliefColumns, _reliefStep, courses);
         Troughs(fine, brook, _reliefColumns, _reliefStep, -2);
         for (int n = 0; n < fine.Length; n++)
         {
@@ -157,7 +161,7 @@ public sealed partial class TerrainDetail
             }
             relief[n] = (float)(departs * begun);
         }
-        foreach (int n in Courses(_reliefColumns, _reliefRows, _reliefStep))
+        foreach (int n in courses.Keys)
         {
             // A river carves its own valley, but the lowest reaches of one that ice dug drown with it.
             double x = ((n % _reliefColumns) - 2) * _reliefStep, y = ((n / _reliefColumns) - 2) * _reliefStep;
@@ -215,7 +219,7 @@ public sealed partial class TerrainDetail
         {
             return null;
         }
-        float[] brook = Wear(h, rise, SpurSide, SpurSide, step, 8, SpurArea, [], (top * 40000) + left, 40000 - SpurSide);
+        float[] brook = Wear(h, rise, SpurSide, SpurSide, step, 8, SpurArea, [], out _, (top * 40000) + left, 40000 - SpurSide);
         Troughs(h, brook, SpurSide, step, top);
         for (int n = 0; n < h.Length; n++)
         {
@@ -239,8 +243,8 @@ public sealed partial class TerrainDetail
     // Whether node n has neighbours all round.
     private static bool Inside(int n, int columns, int rows) => n % columns > 0 && n % columns < columns - 1 && n >= columns && n < (rows - 1) * columns;
 
-    // The nodes of a grid along the rivers' courses.
-    private IEnumerable<int> Courses(int columns, int rows, double step)
+    // The nodes of a grid along the rivers' courses, and where on it.
+    private IEnumerable<(int Node, Vec2 At)> Courses(int columns, int rows, double step)
     {
         foreach (River river in World.Rivers)
         {
@@ -252,8 +256,9 @@ public sealed partial class TerrainDetail
                 for (int piece = 0; piece <= pieces; piece++)
                 {
                     // Clamped: a river can end a little past the grid where it runs off the map edge.
-                    int i = (int)Math.Round(((p[k] + (dx * piece / pieces)) / step) + 2), j = (int)Math.Round(((p[k + 1] + (dy * piece / pieces)) / step) + 2);
-                    yield return (Math.Clamp(j, 0, rows - 1) * columns) + Math.Clamp(i, 0, columns - 1);
+                    var at = new Vec2(p[k] + (dx * piece / pieces), p[k + 1] + (dy * piece / pieces));
+                    int i = (int)Math.Round((at.X / step) + 2), j = (int)Math.Round((at.Y / step) + 2);
+                    yield return ((Math.Clamp(j, 0, rows - 1) * columns) + Math.Clamp(i, 0, columns - 1), at);
                 }
             }
         }
@@ -263,9 +268,9 @@ public sealed partial class TerrainDetail
     // pass routes the water over it, then builds it anew from the rivers and the ranges' foot, whose heights stay. Returns how
     // high each node stands above the brook or river it drains to, metres, at most NoBrook. The nodes lie scattered, each off
     // its place in the grid, so no valley or ridge follows the grid's lines; the heights returned are read at the places.
-    private float[] Wear(float[] h, float[] rise, int columns, int rows, double step, int passes, double gather, IEnumerable<int> brooks, int first = 0, int stride = 0)
+    private float[] Wear(float[] h, float[] rise, int columns, int rows, double step, int passes, double gather, IEnumerable<int> brooks, out Spot[] nodes, int first = 0, int stride = 0)
     {
-        var spots = new Spot[h.Length]; // what a visit needs, side by side in memory
+        Spot[] spots = nodes = new Spot[h.Length]; // what a visit needs, side by side in memory
         for (int n = 0; n < h.Length; n++)
         {
             uint hash = unchecked(((uint)(first + n + (n / columns * stride)) * 0x9e3779b1u) ^ _scatter);
@@ -338,7 +343,7 @@ public sealed partial class TerrainDetail
                 // Once the land is built, each node learns the level of the brook it drains to.
                 if (pass == passes && !spot.Still)
                 {
-                    spot.Water = spot.Brook ? spot.H : spots[Below(n)].Water;
+                    spot.Water = spot.Brook ? spot.H : spots[Below(spots, n, columns)].Water;
                 }
             }
             // The area each node drains is summed along the water's way, from every top down to where streams still to come join it.
@@ -354,14 +359,14 @@ public sealed partial class TerrainDetail
                         float fall = (spot.H - next.H) / Apart(next, spot, d);
                         (steepest, spot.Down) = fall > steepest ? (fall, (byte)d) : (steepest, spot.Down);
                     }
-                    spots[Below(n)].Joining++;
+                    spots[Below(spots, n, columns)].Joining++;
                 }
             }
             for (int top = 0; top < spots.Length && pass < passes; top++)
             {
                 for (int n = top; !spots[n].Still && spots[n].Joining == 0;)
                 {
-                    int below = Below(n);
+                    int below = Below(spots, n, columns);
                     spots[below].Water += spots[n].Water + 1;
                     spots[below].Joining--;
                     spots[n].Joining = 255; // done
@@ -410,10 +415,10 @@ public sealed partial class TerrainDetail
             float dx = Neighbours[2 * k] + ((to.X - from.X) / 256f), dy = Neighbours[(2 * k) + 1] + ((to.Y - from.Y) / 256f);
             return MathF.Sqrt((dx * dx) + (dy * dy));
         }
-
-        // The node that node n drains to.
-        int Below(int n) => n - Neighbours[2 * spots[n].Down] - (Neighbours[(2 * spots[n].Down) + 1] * columns);
     }
+
+    // The node that node n drains to.
+    private static int Below(Spot[] spots, int n, int columns) => n - Neighbours[2 * spots[n].Down] - (Neighbours[(2 * spots[n].Down) + 1] * columns);
 
     // A node of the grid that Wear works on: its height, what it was before, how far a face there climbs a step, the nodes it
     // drains or, in the end, the level of its brook; how far it lies off its place, 1/256 steps; the direction water came from it.

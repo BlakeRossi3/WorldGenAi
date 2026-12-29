@@ -32,6 +32,7 @@ describe('prepare', () => {
 		road: plane(6, 7, 8),
 		ice: plane(9, 0, 1),
 		rank: plane(0, 7, 255),
+		brooks: [],
 		buildings: []
 	};
 	const ready = prepare(tile, map, [4, 0, 0], 1);

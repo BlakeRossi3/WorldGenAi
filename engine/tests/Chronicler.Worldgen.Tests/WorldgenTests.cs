@@ -404,6 +404,33 @@ public class TerrainDetailTests
     }
 
     [Fact]
+    public void Brooks_run_downhill_in_beds_cut_to_their_water()
+    {
+        const int Z = 11;
+        double wide = Detail.World.Settings.Width / (1 << Z);
+        (int points, int level) = (0, 0);
+        foreach (Vec2 at in new[] { new Vec2(544.7, 471.1), new Vec2(634.3, 484.1), new Vec2(815.5, 322.4), new Vec2(801.7, 570.1) })
+        {
+            TerrainTile tile = Detail.Tile(Z, (int)(at.X / wide), (int)(at.Y / wide));
+            foreach (float[] run in tile.Brooks)
+            {
+                for (int k = 0; k < run.Length; k += TerrainDetail.BrookStride)
+                {
+                    Assert.True(k == 0 || run[k + 3] <= run[k + 3 - TerrainDetail.BrookStride], "a brook runs uphill");
+                    Assert.True(k == 0 || run[k + 4] > run[k + 4 - TerrainDetail.BrookStride], "a brook turns back");
+                    if (run[k + 2] > 0)
+                    {
+                        points++;
+                        double x = ((int)(at.X / wide) + run[k]) * wide, y = ((int)(at.Y / wide) + run[k + 1]) * wide;
+                        level += Math.Abs(Detail.SiteAt(x, y, close: true).Metres - run[k + 3]) < 0.2 ? 1 : 0; // but where one drops into another
+                    }
+                }
+            }
+        }
+        Assert.True(level > 200 && level > 0.95 * points, $"{level} of {points} points of brook lie in their bed");
+    }
+
+    [Fact]
     public void Neighbouring_tiles_share_their_border()
     {
         TerrainTile left = Detail.Tile(5, 12, 9), right = Detail.Tile(5, 13, 9);
@@ -452,7 +479,7 @@ public class TerrainDetailTests
     [Theory]
     [InlineData(5)] // hills shade this tile from tiles far off here...
     [InlineData(8)] // ...and from three scales of steps here
-    public void Hills_hide_the_sun_and_sky_withoffseams_between_tiles(int z)
+    public void Hills_hide_the_sun_and_sky_without_seams_between_tiles(int z)
     {
         var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(3)));
         double size = detail.World.Settings.Width / (1 << z);

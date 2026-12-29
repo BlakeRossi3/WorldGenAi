@@ -9,6 +9,7 @@ public sealed partial class TerrainDetail
     private const double SunSlope = 0.5 * MetresPerUnit / MetresPerElevation; // fall of a shadow away from its hill, elevation per map unit: the sun 27° up
     private const int ShadowSteps = 16, ShadowScale = 8; // steps towards the sun at each scale; how much longer the next scale's are
     private const double DamHeight = 40 / MetresPerElevation; // how far the ground rises past the edge of a lake's basin
+    private const int BrooksFrom = 8; // zoom, ~30 m to a pixel
     private const double DeltaHeight = 1.1; // metres above the sea
 
     /// <summary>Number of tile rows at zoom <paramref name="z"/> (the map is wider than tall).</summary>
@@ -42,6 +43,7 @@ public sealed partial class TerrainDetail
         int first = (((x * TileSize) - ShadowSteps) / Lattice) - 1, firstRow = (((y * TileSize) - ShadowSteps) / Lattice) - 1;
         Func<int, int, double>? salt = null; // only tiles with low country need it
         bool iced = Lattice * pixel > _reliefStep; // whether there may be glaciers about
+        bool brooks = pixel < 0.5 * BrookReach;
         double[] surface = new double[Wide * Wide], low = new double[Nodes * Nodes * Values], line = new double[Nodes * Values];
         for (int n = 0; n < Nodes * Nodes; n++)
         {
@@ -73,6 +75,8 @@ public sealed partial class TerrainDetail
                 {
                     (e, d, w, drain, edge) = ((float)level, 0, Water.Land, -1, double.PositiveInfinity);
                 }
+                (double bed, double brook, double beyond) = brooks && w == Water.Land && above <= 0 ? Beside(px, py, e) : (e, -1, 0);
+                e = (float)bed;
                 surface[((j + ShadowSteps) * Wide) + i + ShadowSteps] = e + d;
                 if (i < -TerrainTile.Border || j < -TerrainTile.Border)
                 {
@@ -84,7 +88,7 @@ public sealed partial class TerrainDetail
                 {
                     int p = (j * TileSize) + i;
                     (cover[p], rain[p], ice[p]) = (w, (float)Math.Max(0, r), (float)(above * MetresPerElevation));
-                    // Brooks are too narrow to draw, but keep the ground beside them wet, the less of it the drier the country; not
+                    // Brooks keep the ground beside them wet, the less of it the drier the country; not
                     // the sand they run out over at the shore. So does the sea the low plains behind the shore.
                     double metres = (e - Heightmap.SeaLevel) * MetresPerElevation, wet = double.PositiveInfinity;
                     if (w == Water.Land && above <= 0)
@@ -92,6 +96,8 @@ public sealed partial class TerrainDetail
                         wet = ground.Brook < 255 ? 1 + Math.Max(0, ground.Brook) + Math.Max(0, 12 - metres) : wet;
                         wet = metres < 30 ? Math.Min(wet, 2.4 + (3 * Math.Max(0, metres - 7)) + (50 * Math.Max(0, (salt ??= Salt(x, y, pixel))(i, j) - 0.2))) : wet;
                         wet += Math.Max(0, (500 - r) / 20);
+                        wet = brook < 0 ? wet : Math.Min(wet, ((e - brook) * MetresPerElevation) + (beyond * MetresPerUnit / 6));
+                        edge = brook < 0 ? edge : Math.Min(edge, 2 * beyond); // its shingle is narrower than a river's
                     }
                     hand[p] = (float)Math.Min(wet, drain < 0 ? double.PositiveInfinity : Math.Max(0, e - drain) * MetresPerElevation);
                     bank[p] = (float)(edge * MetresPerUnit);
@@ -100,7 +106,12 @@ public sealed partial class TerrainDetail
             }
         }
         (float[] shadow, float[] sky) = Daylight(surface, Wide, x, y, pixel);
-        return new TerrainTile(elevation, depth, cover, rain, hand, bank, shadow, sky, sand, ice);
+        float[][] courses = z < BrooksFrom ? [] : [.. BrooksWithin(x * size, y * size, size, 2 * pixel, 0.1 * pixel).Select(run => run.SelectMany(at => new[]
+        {
+            (float)((at.X / size) - x), (float)((at.Y / size) - y), (float)(2 * at.Half * MetresPerUnit),
+            (float)((at.Level - Heightmap.SeaLevel) * MetresPerElevation), (float)at.Along
+        }).ToArray())];
+        return new TerrainTile(elevation, depth, cover, rain, hand, bank, shadow, sky, sand, ice, courses);
     }
 
     // Whether nodes so far apart show the spurs of the hills.

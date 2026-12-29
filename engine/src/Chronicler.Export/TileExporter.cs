@@ -14,7 +14,8 @@ namespace Chronicler.Export;
 /// steps, height above the nearest drainage in metres, distance from a river's water in decimetres (255 beyond
 /// 25 m), each capped at 255 (D-022), the shares of the sun that hills hide and of the sky seen × 255 (D-040, D-044), and
 /// <see cref="LandUse"/>'s use × 255 and distance from a road in 32nds of a pixel (D-058), and how deep a glacier lies there in 2 m
-/// steps, 50 where its ice begins (D-060), and <see cref="LandUse"/>'s rank (D-068). What follows are buildings, 14 bytes
+/// steps, 50 where its ice begins (D-060), and <see cref="LandUse"/>'s rank (D-068). Then come its brooks (HYD-014): how many stretches there are (uint16), and for each how
+/// many points (uint16) and their <see cref="TerrainDetail.BrookStride"/> values (float32). What follows are buildings, 14 bytes
 /// each: across and down the tile in 65,536ths (uint16), the way its front runs × 127 (two int8), width and depth in
 /// decimetres (uint16), height in quarter metres, kind, look, walls + 8 × roof. Scaling per tile keeps steps far below a pixel: close up a tile spans metres,
 /// not the whole 5 km relief; 14 bits keep the light on smooth snow free of steps, and the predicted differences
@@ -35,7 +36,7 @@ public static class TileExporter
         int n = tile.Elevation.Length, side = (int)Math.Sqrt(n), size = side - (2 * TerrainTile.Border), plane = tile.Cover.Length;
         float[] surface = [.. tile.Elevation.Zip(tile.Depth, (ground, depth) => ground + depth)];
         float low = surface.Min(), high = surface.Max();
-        byte[] bytes = new byte[8 + (n * 2) + (11 * plane) + (BuildingBytes * people.Buildings.Count)];
+        byte[] bytes = new byte[8 + (n * 2) + (11 * plane) + 2 + tile.Brooks.Sum(run => 2 + (4 * run.Length)) + (BuildingBytes * people.Buildings.Count)];
         BinaryPrimitives.WriteSingleLittleEndian(bytes, low);
         BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), high);
         int[] level = new int[n];
@@ -68,6 +69,17 @@ public static class TileExporter
             bytes[offset + (10 * plane) + i] = people.Rank[i];
         }
         Span<byte> rest = bytes.AsSpan(offset + (11 * plane));
+        BinaryPrimitives.WriteUInt16LittleEndian(rest, (ushort)tile.Brooks.Count);
+        rest = rest[2..];
+        foreach (float[] run in tile.Brooks)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(rest, (ushort)(run.Length / TerrainDetail.BrookStride));
+            for (int k = 0; k < run.Length; k++)
+            {
+                BinaryPrimitives.WriteSingleLittleEndian(rest[(2 + (4 * k))..], run[k]);
+            }
+            rest = rest[(2 + (4 * run.Length))..];
+        }
         foreach (Building b in people.Buildings)
         {
             BinaryPrimitives.WriteUInt16LittleEndian(rest, (ushort)(b.At.X * 65536));

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Chronicler.Geometry;
 
 namespace Chronicler.Worldgen;
@@ -25,15 +26,11 @@ public sealed partial class TerrainDetail
         {
             double step = _reliefStep / SpurFiner, u = x / (SpurBlock * _reliefStep), v = y / (SpurBlock * _reliefStep);
             double brook = 0, shares = 0;
-            if (_spurs.Count > SpursKept)
-            {
-                _spurs.Clear();
-            }
             for (int row = (int)Math.Floor(v - SpurFade); row <= v + SpurFade; row++)
             {
                 for (int column = (int)Math.Floor(u - SpurFade); column <= u + SpurFade; column++)
                 {
-                    if (_spurs.GetOrAdd((column, row), at => new Lazy<(float[], float[])?>(() => Spurs(at.Column, at.Row))).Value is (float[] h, float[] above))
+                    if (Recall(_spurs, SpursKept, (Column: column, Row: row), at => Spurs(at.Column, at.Row)) is (float[] h, float[] above))
                     {
                         double weight = Within(u - column) * Within(v - row), start = (SpurMargin * SpurFiner) - 2;
                         Relief spur = Bicubic(h, SpurSide, SpurSide, step, (((u - column) * SpurBlock * SpurFiner) + start) * step, (((v - row) * SpurBlock * SpurFiner) + start) * step, above);
@@ -45,6 +42,21 @@ public sealed partial class TerrainDetail
             drainage = drainage with { Brook = brook + ((1 - shares) * drainage.Brook) };
         }
         return Volcanic(x, y, new Relief(coarse.H + drainage.H, coarse.X + drainage.X, coarse.Y + drainage.Y, Level(coarse), drainage.Brook));
+    }
+
+    // What `make` gives for a key, kept until there are `most` of them.
+    private static T Recall<TKey, T>(ConcurrentDictionary<TKey, Lazy<T>> kept, int most, TKey key, Func<TKey, T> make)
+        where TKey : notnull
+    {
+        if (!kept.TryGetValue(key, out Lazy<T>? value))
+        {
+            if (kept.Count >= most) // counting takes long, so only now
+            {
+                kept.Clear();
+            }
+            value = kept.GetOrAdd(key, at => new Lazy<T>(() => make(at)));
+        }
+        return value.Value;
     }
 
     /// <summary>The highest ground within ~10 km of (<paramref name="x"/>, <paramref name="y"/>): where it lies, and metres above the sea.</summary>
@@ -67,15 +79,20 @@ public sealed partial class TerrainDetail
     }
 
     /// <summary>What the ground is like at (<paramref name="x"/>, <paramref name="y"/>); <paramref name="close"/> up, with every
-    /// spur and hollow of its hills, which takes far longer over a wide country.</summary>
+    /// spur and hollow of its hills and its brooks, which takes far longer over a wide country.</summary>
     public Site SiteAt(double x, double y, bool close = false)
     {
         Country country = CountryAt(x, y);
         Relief ground = Base(x, y, close), detail = Detail(x, y, ground, country, default, 0, Octaves(close ? 0.02 : 0.2));
         (float e, float depth, Water cover, double drain, double bank) = Sample(x, y, ground.H + detail.H);
         const double Fall = MetresPerElevation / MetresPerUnit;
+        bool dry = cover == Water.Land && bank > 0 && IceLevel(x, y) < Math.Max(e, ground.H);
+        if (close && cover == Water.Land && Beside(x, y, e) is ( >= 0 and double bed, >= 0 and double level, double beyond))
+        {
+            (e, drain, bank) = ((float)bed, drain < 0 ? level : Math.Min(drain, level), Math.Min(bank, beyond));
+        }
         double brook = Math.Max(0, drain < 0 ? ground.Brook : Math.Min(ground.Brook, (e - drain) * MetresPerElevation));
-        return new Site(cover == Water.Land && bank > 0 && IceLevel(x, y) < Math.Max(e, ground.H), (e + depth - Heightmap.SeaLevel) * MetresPerElevation, (ground.X + detail.X) * Fall, (ground.Y + detail.Y) * Fall,
+        return new Site(dry, (e + depth - Heightmap.SeaLevel) * MetresPerElevation, (ground.X + detail.X) * Fall, (ground.Y + detail.Y) * Fall,
             brook, bank * MetresPerUnit, Smooth(_rain, x, y).H, Worn(x, y));
     }
 

@@ -17,7 +17,9 @@ namespace Chronicler.Worldgen;
 /// <param name="Sand">How deep the land lies under blown sand, or a glacier under rubble, 0 to 1; interior pixels (WG-034).</param>
 /// <param name="Ice">How deep a glacier lies over the ground, metres; below 0 how far the ground stands above the ice beside it,
 /// at least where that is not much; interior pixels (WG-040).</param>
-public sealed record TerrainTile(float[] Elevation, float[] Depth, Water[] Cover, float[] Rain, float[] Hand, float[] Bank, float[] Shadow, float[] Sky, float[] Sand, float[] Ice)
+/// <param name="Brooks">The stretches of brook that cross it (HYD-014), <see cref="TerrainDetail.BrookStride"/> values a point down the
+/// stream: across and down the tile (0 to 1), width, height of the water and distance from the spring in metres.</param>
+public sealed record TerrainTile(float[] Elevation, float[] Depth, Water[] Cover, float[] Rain, float[] Hand, float[] Bank, float[] Shadow, float[] Sky, float[] Sand, float[] Ice, IReadOnlyList<float[]> Brooks)
 {
     /// <summary>Pixels of <see cref="Elevation"/> beyond each edge of the tile.</summary>
     public const int Border = 8;

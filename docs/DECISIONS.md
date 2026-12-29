@@ -575,3 +575,9 @@ Mills are buildings like others, with a stream of random numbers of their own, s
 People walk to and fro inside a tile (D-071). An army crosses many, so its men are one mesh, placed anew each frame along a road the engine gives on request (`/roads/{x}/{y}`). Only the army nearest to the middle of the view
 exists; the others are a banner on the map. It walks 3 to 4 km of road and then begins again. Turned down: armies in the history file, which knows years, not days; and a march over open country, where they would wade rivers.
 The price: a war with no road within 30 km shows no army, and no one ever arrives or fights.
+
+## D-080: A brook finds its own way down the fine ground (2026-12-29)
+The relief (~700 m) knows which way water drains, but not the hills close up: following it, three in ten small streams needed a gorge or a bank 40 m high. So it only says which valley. Within 1.5 km of it each brook takes the way
+that climbs least (a metre up is worth 60 m round), then the lowest spots across that way, and the ground is cut down to its water. Courses are worked out when someone looks, in pieces of some 8 km, so a tile stays quick to
+make. Turned down: rivers of the map made finer (all of them at once, 180,000 km); and water painted where a tile's own ground is lowest, which would break at every tile's edge. The price: a tenth of their length can't be
+seen, as it would need a cut of over 30 m; a first look at new country takes about half as long again; and brooks are the same in every year.

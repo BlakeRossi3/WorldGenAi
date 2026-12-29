@@ -1365,3 +1365,20 @@ TIME-020 and TIME-030, from the list in [SIMULATION](SIMULATION.md) (109 of 136 
 **Next**: brooks you can see, with mills on them; deltas that grow; battles and sieges.
 
 ![A quarry, a windmill, a water mill and an army in world 42](devlog/2026-12-29-work.jpg)
+
+## 2026-12-29 (session 7, continued) — Brooks you can see, and mills on them
+
+HYD-014 (engine 0.59.0, D-080), from the list in [SIMULATION](SIMULATION.md) (110 of 137 items are in).
+
+- **Brooks**: close up, water now runs in the small valleys, from 1.2 m wide where about 8 km² drain. They grow, join and end in the rivers, white where they fall. They never run uphill, and the ground is cut to them.
+- **Mills**: a wheel stands on any brook wide enough, so 73 of world 42's 155 towns have a watermill (it was 3), and about half its villages.
+- **Roads** cross the larger brooks on footbridges, of stone where the road is wide, and the small ones by a ford.
+- A bug found on the way: a course could leave the squares it was listed in, and there the water ran inside the hill. A new test checks that brooks lie in their beds.
+
+**Cost**: a tile in country no one has looked at yet takes 0.32 s instead of 0.23 s (the middle one of 40, world 42); after that about 4 ms more than before.
+
+**Limits**: a tenth of their length can't be seen, where they would need a cut of over 30 m. From afar a brook is only a line of trees. They are the same in every year. We haven't looked at one that is frozen, and tried nothing on a phone.
+
+**Next**: battles and sieges you can see; deltas that grow; feasts and drying racks.
+
+![Brooks in a village and a town of world 42](devlog/2026-12-29-brooks.jpg)
