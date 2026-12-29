@@ -73,8 +73,8 @@ float seenNoise(vec2 m, float wavelength) {
 // a Beckmann lobe whose width ('roughness', slope variance) also holds the waves too small to draw.
 vec3 shadeWater(vec3 body, vec3 n, float roughness) {
 	// Diffuse light and sky reflection use the slopes tripled: from above, a real sea shows its waves mostly through
-	// the sky they mirror.
-	vec3 s = normalize(vec3(n.xy * 3.0, n.z));
+	// the sky they mirror. Less so close by, where that would tip the mirrored sky over the horizon in crossing lines.
+	vec3 s = normalize(vec3(n.xy * mix(1.5, 3.0, smoothstep(0.3, 3.0, mpp)), n.z));
 	body *= 0.77 + 0.4 * dot(s, SUN);
 	vec3 mirrored = reflect(-view, s);
 	// A wave seen edge on turns towards the eye, and mirrors the horizon and never the sea: no flat patches.

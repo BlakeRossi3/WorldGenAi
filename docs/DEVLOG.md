@@ -1255,6 +1255,7 @@ TIME-030, most of it. The web only; the engine and its histories are as they wer
 - **Places people leave**: walls without roofs for some 120 years, soon under trees.
 - **Colours**: Ucon and Kase, at war in world 42, had the same colour. Neighbours now differ where the 13 colours allow.
 - **Cost**: working out a year for the close-up takes some 11 to 31 ms here, only when the year changes.
+- **The sea close up** had faint crossing lines where it mirrors the low sky. Its waves are tripled in that mirror to show from high up; close by they now are not.
 
 **Limits**: people still walk about in a burnt village. A stormed capital burns where the history has it, which need not be where the map shows its largest town (D-068). Not tried on a phone.
 
