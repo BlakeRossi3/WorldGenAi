@@ -24,6 +24,7 @@ export type Shared = Record<
 		uYear: IUniform<number>;
 		uPast: IUniform<Texture | null>;
 		uBefore: IUniform<Texture | null>;
+		uOnce: IUniform<Texture | null>;
 		uBounds: IUniform<number[]>;
 	};
 

@@ -9,19 +9,16 @@ import {
 	WebGLRenderTarget
 } from 'three';
 import type { WorldDocument } from '#lib/data/contract.ts';
-import type { Moment } from '#lib/data/history.ts';
+import type { History, Moment } from '#lib/data/history.ts';
 import { cellEdges } from './cells.ts';
 import { picture, type Easel } from './easel.ts';
 import { REALMS } from './palette.ts';
-import { traces } from './past.ts';
+import { burnt, SCARS, traces } from './past.ts';
 import { VILLAGES } from './ground.ts';
 import type { Square } from './prepare.ts';
 
 /** Cells to a row of the texture that says what goes on in each. */
 const ROW = 128;
-
-/** The colour realm `id` is drawn in. */
-export const realmColour = (id: number): number => REALMS[id % REALMS.length];
 
 /** Which cell each map unit lies in: its nearest site, found by walking from the unit before it, neighbour by neighbour. */
 export function cellMap({ map, mesh }: Pick<WorldDocument, 'map' | 'mesh'>): Uint16Array {
@@ -66,9 +63,9 @@ export class Realms {
 		minFilter: LinearMipmapLinearFilter,
 		anisotropy: 4
 	});
-	/** What this year, and 40 years before it, made of the land close up (past.ts). */
+	/** What this year, that 40 years before and that 120 years before made of the land close up (past.ts); the last with the share of the houses burnt in place of the woods. */
 	readonly past = new WebGLRenderTarget(400, 250, {
-		count: 2,
+		count: 3,
 		depthBuffer: false,
 		type: HalfFloatType,
 		magFilter: LinearFilter,
@@ -113,11 +110,12 @@ export class Realms {
 		this.where = texture(pixels, width, height);
 		const rows = Math.ceil(world.mesh.cellCount / ROW);
 		this.state = texture(new Uint8Array(4 * ROW * rows), ROW, rows);
-		this.traces = [0, 1].map(() => texture(new Float32Array(4 * ROW * rows), ROW, rows));
+		this.traces = [0, 1, 2].map(() => texture(new Float32Array(4 * ROW * rows), ROW, rows));
 		this.soil = picture(pastFragment, {
 			uWhere: { value: this.where },
 			uNow: { value: this.traces[0] },
 			uThen: { value: this.traces[1] },
+			uOnce: { value: this.traces[2] },
 			uSize: { value: [width, height] }
 		});
 		this.brush = picture(fragment, {
@@ -128,11 +126,16 @@ export class Realms {
 		});
 	}
 
-	/** Paints `now`; `before` is 40 years earlier, `first` the world before anyone felled a tree. */
-	show(now: Moment, before: Moment, first: Moment): void {
-		[now, before].forEach((moment, k) => {
+	/** Shows `now`, a moment of `history`. */
+	show(history: History, now: Moment): void {
+		const { first } = history;
+		const [before, once] = [SCARS, 3 * SCARS].map((ago) => history.at(Math.max(0, now.year - ago)));
+		[now, before, once].forEach((moment, k) => {
 			(this.traces[k].image.data as Float32Array).set(traces(moment, first));
 			this.traces[k].needsUpdate = true;
+		});
+		burnt(history, now, before).forEach((share, c) => {
+			(this.traces[2].image.data as Float32Array)[4 * c + 2] = share;
 		});
 		this.easel.paint(this.soil, this.past);
 		this.shown++;
@@ -140,7 +143,10 @@ export class Realms {
 		now.realm.forEach((realm, c) => {
 			// Bare where dense woods stood shows most.
 			const gone = Math.max(0, first.trees[c] - now.trees[c]) / 5.7e6;
-			data.set([(realm + 1) & 255, (realm + 1) >> 8, 255 * Math.min(1, gone)], 4 * c);
+			data.set(
+				[(realm + 1) & 255, (realm + 1) >> 8, 255 * Math.min(1, gone), history.hues[realm] ?? 0],
+				4 * c
+			);
 		});
 		this.state.needsUpdate = true;
 		this.easel.paint(this.brush, this.texture);
@@ -173,7 +179,7 @@ precision highp int;
 in vec2 vUV;
 out vec4 outColour; // multiplied by its own strength
 uniform sampler2D uWhere; // the cell each map unit lies in, and whether it is land
-uniform sampler2D uState; // of each cell: its realm plus one, and how much of its woods is gone
+uniform sampler2D uState; // of each cell: its realm plus one, how much of its woods is gone, and the realm's colour
 uniform vec2 uSize;
 uniform vec3 uRealms[${REALMS.length}];
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
@@ -185,7 +191,7 @@ float noise(vec2 p) {
 void main() {
 	vec2 at = vUV * uSize, wander = vec2(noise(at / 5.0) + 0.5 * noise(at / 2.0), noise(at / 5.0 + 40.0) + 0.5 * noise(at / 2.0 + 40.0));
 	vec2 p = at + 4.0 * wander - 0.5, i = floor(p), f = p - i;
-	int ids[16];
+	int ids[16], hues[16];
 	float shares[16];
 	float land = 0.0, gone = 0.0;
 	for (int k = 0; k < 16; k++) {
@@ -194,26 +200,27 @@ void main() {
 		int cell = int(here.r + 256.0 * here.g + 0.5);
 		vec4 state = texelFetch(uState, ivec2(cell % ${ROW}, cell / ${ROW}), 0) * 255.0;
 		ids[k] = int(state.r + 256.0 * state.g + 0.5);
+		hues[k] = int(state.a + 0.5);
 		vec2 away = step - f;
 		shares[k] = here.b > 0.0 ? max(0.0, 1.0 - dot(away, away) / 4.0) : 0.0;
 		land += shares[k];
 		gone += shares[k] * state.b / 255.0;
 	}
 	if (land <= 0.0) { outColour = vec4(0.0); return; }
-	int mine = 0;
+	int mine = 0, hue = 0;
 	float most = 0.0;
 	for (int m = 0; m < 4; m++) { // it is one of the four nearest
 		int k = 5 + m % 2 + 4 * (m / 2);
 		float share = 0.0;
 		for (int j = 0; j < 16; j++) if (ids[j] == ids[k]) share += shares[j];
-		if (share > most) { most = share; mine = ids[k]; }
+		if (share > most) { most = share; mine = ids[k]; hue = hues[k]; }
 	}
 	// Fields and pasture where woods stood, then the realm over them.
 	float bare = 0.75 * smoothstep(0.05, 0.9, gone / land);
 	vec4 c = vec4(0.69, 0.64, 0.4, 1.0) * bare;
 	if (mine > 0) {
 		float edge = 1.0 - smoothstep(0.55, 0.95, most / land);
-		vec3 colour = uRealms[(mine - 1) % ${REALMS.length}] * mix(1.0, 0.45, edge);
+		vec3 colour = uRealms[hue] * mix(1.0, 0.45, edge);
 		float a = mix(0.42, 0.95, edge);
 		c = vec4(colour, 1.0) * a + c * (1.0 - a);
 	}
@@ -227,13 +234,15 @@ precision highp int;
 in vec2 vUV;
 layout(location = 0) out vec4 outNow;
 layout(location = 1) out vec4 outThen;
+layout(location = 2) out vec4 outOnce;
 uniform sampler2D uWhere;
 uniform sampler2D uNow; // of each cell: past.ts traces
 uniform sampler2D uThen;
+uniform sampler2D uOnce;
 uniform vec2 uSize;
 void main() {
 	// Cells run into each other over some 15 km; the sea has no say.
-	outNow = outThen = vec4(0.0);
+	outNow = outThen = outOnce = vec4(0.0);
 	float land = 0.0;
 	for (int k = 0; k < 25; k++) {
 		vec2 step = vec2(k % 5, k / 5) - 2.0;
@@ -243,9 +252,11 @@ void main() {
 		ivec2 at = ivec2(cell % ${ROW}, cell / ${ROW});
 		outNow += share * texelFetch(uNow, at, 0);
 		outThen += share * texelFetch(uThen, at, 0);
+		outOnce += share * texelFetch(uOnce, at, 0);
 		land += share;
 	}
 	outNow /= land;
 	outThen /= land;
+	outOnce /= land;
 }
 `;

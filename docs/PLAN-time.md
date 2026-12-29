@@ -174,7 +174,7 @@ Each ends with a push that can be tried on the phone.
 2. **Places live.** *(built, engine 0.53.0, D-068; towns keep their places and take their size from the history)* Ranks for houses, fields, roads and trees; towns come from the history. AC: year 0 is wilderness everywhere; any year needs no new tiles; tiles
    grow by at most 30%; the last year looks as good as today's map.
 3. **Homes through the ages.** Camps, huts, longhouses, halls, towns: plans and models per age. AC: six pictures of one place, each clearly its age.
-4. **War and ruin.** Burnt towns, ruins, abandoned fields, walls that follow danger; a list of events that takes you to the place and year, with the cause.
+4. **War and ruin.** *(mostly built, D-072)* Burnt towns, ruins, abandoned fields, walls that follow danger; a list of events that takes you to the place and year, with the cause.
 5. **The land changes.** Eruptions with fresh lava that weathers and greens over; rivers dammed into lakes, which drain or silt up; deltas that grow. AC: only touched tiles load again.
 6. **The look of it.** Smoke by day, herds, boats, camp fires at night, transitions while time runs.
 7. **Named people.** Houses, rulers, feuds and marriages in the last ~500 years, by the season (the old M4 and M5), and chronicles (M7).

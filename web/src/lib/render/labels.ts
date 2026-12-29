@@ -2,8 +2,7 @@ import type { WorldDocument } from '#lib/data/contract.ts';
 import type { History, Moment } from '#lib/data/history.ts';
 import type { Town } from '#lib/data/world.ts';
 import type { Camera } from './camera.ts';
-import { atlas } from './palette.ts';
-import { realmColour } from './realms.ts';
+import { atlas, REALMS } from './palette.ts';
 
 /**
  * The line a feature's name follows: a parabola u = k·(t² − t2) across the feature's principal axis (dx, dy), through
@@ -36,6 +35,8 @@ const TOWNS = [
 
 /** Realms are named from this many cells up, and only the greatest. */
 const [REALM_CELLS, REALM_NAMES] = [40, 8];
+/** How far behind the border a march begins at most, map units; how many wars are drawn, and years a burnt city glows. */
+const [MARCH, MARCHES, EMBERS] = [70, 8, 8];
 /** People at `VILLAGERS` ages or beyond live in houses, not round campfires. */
 const VILLAGERS = 2;
 
@@ -174,6 +175,33 @@ class Name {
 	}
 }
 
+/** A campaign as atlases draw it: from the attacker's land over the border at the defender's, map units. */
+export interface March {
+	from: [number, number];
+	to: [number, number];
+	colour: number;
+}
+
+/** The march of a war between lands (flat [x, y, ...]): out of the middle of `ours`, over the nearest of `theirs`, and further towards their middle as the war goes on (`done` 0 to 1). */
+export function march(ours: number[], theirs: number[], done: number, colour: number): March {
+	const middle = (at: number[]) => {
+		const { cx, cy } = fitArc(at);
+		return [cx, cy] as const;
+	};
+	const [a, b] = [middle(ours), middle(theirs)];
+	let front: [number, number] = [theirs[0], theirs[1]];
+	const away = ([x, y]: readonly [number, number]) => Math.hypot(x - a[0], y - a[1]);
+	for (let i = 2; i < theirs.length; i += 2)
+		if (away([theirs[i], theirs[i + 1]]) < away(front)) front = [theirs[i], theirs[i + 1]];
+	const back = Math.min(1, MARCH / away(front));
+	const on = 0.2 + 0.5 * done;
+	return {
+		from: [front[0] + (a[0] - front[0]) * back, front[1] + (a[1] - front[1]) * back],
+		to: [front[0] + (b[0] - front[0]) * on, front[1] + (b[1] - front[1]) * on],
+		colour
+	};
+}
+
 function lampPicture(): HTMLCanvasElement {
 	const canvas = document.createElement('canvas');
 	canvas.width = canvas.height = 64;
@@ -223,6 +251,8 @@ export class MapLabels {
 	/** At the moment told: names of realms, and who lives where no realm rules, with the height of the ground there. */
 	private realms: { name: Name; arc: Arc }[] = [];
 	private camps: { x: number; y: number; up: number; people: number; fires: boolean }[] = [];
+	private marches: March[] = [];
+	private burning: { x: number; y: number; up: number }[] = [];
 	private now?: Moment;
 	private last = true;
 	/** What the last drawing showed; the same view needs no new one. */
@@ -286,8 +316,11 @@ export class MapLabels {
 	}
 
 	/** Shows the realms and peoples of one moment of `history` from now on, and only the towns already lived in. */
-	tell({ doc }: History, now: Moment): void {
+	tell(history: History, now: Moment): void {
+		const { doc } = history;
 		const { map, mesh } = this.world;
+		const heightOf = (c: number) =>
+			Math.max(0, mesh.elevation[c] - map.seaLevel) * map.metresPerElevation;
 		[this.now, this.last, this.drawn] = [now, now.year === doc.years, ''];
 		const lands = new Map<number, number[]>();
 		this.camps = [];
@@ -300,11 +333,27 @@ export class MapLabels {
 				this.camps.push({
 					x,
 					y,
-					up: Math.max(0, mesh.elevation[c] - map.seaLevel) * map.metresPerElevation,
+					up: heightOf(c),
 					people: now.people[c],
 					fires: now.craft[c] < VILLAGERS
 				});
 		});
+		this.marches = history
+			.wars(now.year)
+			.sort((a, b) => b.dead - a.dead)
+			.flatMap(({ attacker, defender, from, to }) => {
+				const [ours, theirs] = [lands.get(attacker), lands.get(defender)];
+				const done = (now.year - from) / Math.max(1, to - from);
+				return ours && theirs ? [march(ours, theirs, done, REALMS[history.hues[attacker]])] : [];
+			})
+			.slice(0, MARCHES);
+		this.burning = doc.disasters
+			.filter((d) => d.blow === 5 && d.year <= now.year && d.year > now.year - EMBERS)
+			.map(({ cell }) => ({
+				x: mesh.sites[2 * cell],
+				y: mesh.sites[2 * cell + 1],
+				up: heightOf(cell)
+			}));
 		this.realms = [...lands]
 			.filter(([, at]) => at.length >= 2 * REALM_CELLS)
 			.sort((a, b) => b[1].length - a[1].length)
@@ -312,7 +361,7 @@ export class MapLabels {
 			.map(([realm, at]) => ({
 				name: new Name(doc.realms[realm].name.toUpperCase(), at.length > 400 ? 20 : 15, {
 					...land,
-					ink: darker(realmColour(realm))
+					ink: darker(REALMS[history.hues[realm]])
 				}),
 				arc: within(fitArc(at), map.width, map.height)
 			}));
@@ -407,6 +456,18 @@ export class MapLabels {
 				}
 			}
 
+		// Wars, and cities they have just burnt.
+		if (mpp > 250) {
+			for (const { from, to, colour } of this.marches) {
+				const [a, b] = [project(...from), project(...to)];
+				if (a && b && Math.max(a[2], b[2]) < 5) this.arrow(a, b, colour);
+			}
+			for (const { x, y, up } of this.burning) {
+				const at = project(x, y, up);
+				if (at && at[2] < 5) this.pen.drawImage(this.lamp, at[0] - 17, at[1] - 17, 34, 34);
+			}
+		}
+
 		for (const { name, arc: ground } of mpp > 60 ? [...this.realms, ...this.areas] : this.areas) {
 			const arc = onScreen(ground, project);
 			if (!arc) continue;
@@ -500,6 +561,34 @@ export class MapLabels {
 		return this.night > 0.6 && style.halo === atlas.parchment
 			? { ...style, ink: atlas.parchment, halo: atlas.nightDeep }
 			: style;
+	}
+
+	/** A bent arrow that widens towards its head, from `a` to `b` on the screen. */
+	private arrow(a: number[], b: number[], colour: number): void {
+		const { pen } = this;
+		const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+		const long = Math.hypot(dx, dy);
+		if (long < 12) return;
+		const [ux, uy] = [dx / long, dy / long];
+		const wide = Math.min(7, 2 + long / 16);
+		// At t of the way, `off` pixels to the side of a line that bows out by a sixth of its length.
+		const at = (t: number, off: number) => {
+			const bow = off + (long / 1.5) * t * (1 - t);
+			return [a[0] + dx * t - uy * bow, a[1] + dy * t + ux * bow] as const;
+		};
+		const neck = 1 - Math.min(0.5, (2.6 * wide) / long);
+		pen.beginPath();
+		for (let k = 0; k <= 8; k++) pen.lineTo(...at((neck * k) / 8, wide * (0.15 + 0.045 * k)));
+		pen.lineTo(...at(neck - 0.02, 1.25 * wide));
+		pen.lineTo(...at(1, 0));
+		pen.lineTo(...at(neck - 0.02, -1.25 * wide));
+		for (let k = 8; k >= 0; k--) pen.lineTo(...at((neck * k) / 8, -wide * (0.15 + 0.045 * k)));
+		pen.closePath();
+		pen.strokeStyle = css(this.lettering(land).halo, 0.9);
+		pen.lineWidth = 3;
+		pen.stroke();
+		pen.fillStyle = css(darker(colour), 0.95);
+		pen.fill();
 	}
 
 	/** Marks a town: a dot, in a ring if it is a city, in two if it is the capital. */

@@ -1,4 +1,5 @@
 import type { CellMesh, HistoryDocument, RealmInfo, WarInfo } from './contract.ts';
+import { REALMS } from '#lib/render/palette.ts';
 
 /** The world in one year: arrays by cell. */
 export interface Moment {
@@ -24,6 +25,28 @@ export const AGES = [
 	{ people: 'Castle builders', age: 'High age' }
 ];
 
+/** A colour for each realm: the one least used so far near its seat and in its time. */
+export function hues(
+	realms: Pick<RealmInfo, 'seat' | 'founded' | 'ended'>[],
+	sites: number[]
+): number[] {
+	const out: number[] = [];
+	for (const { seat, founded, ended } of realms) {
+		const used = new Float64Array(REALMS.length);
+		out.forEach((hue, i) => {
+			const other = realms[i];
+			const years = Math.min(ended, other.ended) - Math.max(founded, other.founded);
+			if (years <= 0) return;
+			const [dx, dy] = [0, 1].map((k) => sites[2 * seat + k] - sites[2 * other.seat + k]);
+			used[hue] += years / (dx * dx + dy * dy + 100);
+		});
+		// Of those equally free, the next in turn.
+		const turn = Array.from(used, (_, k) => (k + out.length) % REALMS.length);
+		out.push(turn.reduce((best, k) => (used[k] < used[best] ? k : best)));
+	}
+	return out;
+}
+
 /** Changes of owner, cell by cell: those of cell c are from[c] to from[c + 1]. */
 interface Ledger {
 	from: Uint32Array;
@@ -38,6 +61,8 @@ export class History {
 	readonly ages: number[] = [];
 	/** The first year. */
 	readonly first: Moment;
+	/** Which of REALMS' colours each realm is drawn in. */
+	readonly hues: number[];
 	private readonly frames: number;
 	private readonly fields: Uint8Array[];
 	private readonly realms: Ledger;
@@ -78,6 +103,7 @@ export class History {
 				while (this.fields[1][c * this.frames + frame] >= 25 * this.ages.length)
 					this.ages.push(frame * this.doc.frame);
 		this.first = this.at(0);
+		this.hues = hues(this.doc.realms, mesh.sites);
 	}
 
 	at(year: number): Moment {

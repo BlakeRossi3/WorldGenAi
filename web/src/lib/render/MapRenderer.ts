@@ -110,6 +110,7 @@ export class MapRenderer {
 			uYear: uniform(0),
 			uPast: { value: whole },
 			uBefore: { value: whole },
+			uOnce: { value: null },
 			uBounds: { value: [map.width * metres, map.height * metres] }
 		};
 		this.uniforms = shared;
@@ -284,8 +285,9 @@ export class MapRenderer {
 	tell(history: History, now: Moment): void {
 		this.labels?.tell(history, now);
 		if (!this.realms || !this.uniforms) return;
-		this.realms.show(now, history.at(Math.max(0, now.year - 40)), history.first);
-		[this.uniforms.uPast.value, this.uniforms.uBefore.value] = this.realms.past.textures;
+		this.realms.show(history, now);
+		const { uPast, uBefore, uOnce } = this.uniforms;
+		[uPast.value, uBefore.value, uOnce.value] = this.realms.past.textures;
 		this.uniforms.uYear.value = now.year;
 		this.uniforms.uHistory.value = 1;
 	}

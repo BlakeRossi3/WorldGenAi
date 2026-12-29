@@ -103,11 +103,12 @@ ${pastLibrary}
 // This year's building: as it is at its best, or what stood there before (TIME-020); and whether that is so.
 vec4 size, made;
 bool old = false;
-// Works them out, and returns how much of it stands, 0 to 1.
-float raised() {
-	(size = aSize, made = aMade);
+int ruin = 0; // 1 fallen in since people left, 2 burnt
+uniform sampler2D uOnce; // uPast 120 years ago; the share of the houses burnt in the last 40 years in place of the woods
+// Works them out from the state of the land in 'past', and returns how much of it stands, 0 to 1.
+float raised(vec4 past) {
+	(size = aSize, made = aMade, old = false);
 	int kind = int(size.w + 0.5), walls = int(made.x + 0.5), covered = int(made.y + 0.5);
-	vec4 past = texture(uPast, uOrigin + aPlace.xy / uBounds);
 	float own = fract(aGround.x * 13.7), craft = 5.0 * past.g;
 	if (kind < 2 && aSince.y < 0.32 && camped(aSince.x, past)) {
 		size = own < 0.18 ? vec4(1.1, 1.1, 0.12, 23.0) : vec4(4.4, 4.0, 0.12, 21.0); // a fire, or a tent of hides
@@ -141,10 +142,28 @@ float raised() {
 	}
 	return craft < (kind == 3 || kind == 5 || kind == 6 ? 3.9 : kind == 9 || kind == 7 ? 2.8 : 0.9) ? 0.0 : stands;
 }
+// The same for this year, or what is left of one that stood here (TIME-030).
+float raised() {
+	vec2 at = uOrigin + aPlace.xy / uBounds;
+	vec4 once = texture(uOnce, at);
+	float stands = raised(texture(uPast, at)), luck = fract(aGround.x * 41.9);
+	if (aSize.w > 6.5 || size.w > 20.5 && size.w < 21.5 || size.w > 22.5) return stands;
+	if (stands > 0.0) {
+		// Raiders burn some villages and leave others; a city burns house by house.
+		if (aSince.x < 1.5 ? luck < min(once.b, 0.8) : luck < 0.85 && fract(aSince.x * 0.618) < once.b) ruin = 2;
+	} else {
+		stands = once.r > 0.0 ? raised(once) : 0.0;
+		ruin = 1;
+	}
+	// Stone outlasts wood and mud.
+	if (ruin > 0) size.z = max(0.5, size.z * (made.x > 1.5 && made.x < 3.5 ? 0.35 + 0.4 * luck : ruin == 2 ? 0.6 : 0.12 + 0.2 * luck));
+	return stands;
+}
 // Height of the roof above the eaves, and the length of its ridge as a share of the building's. Thatch must be steep to shed the
 // rain, turf flat enough to stay; tiles lie flatter in the south.
 vec2 roof(int kind) {
 	int covered = int(made.y + 0.5);
+	if (ruin > 0) return vec2(0.0, 1.0);
 	if (kind == 9 || kind == 10) return kind == 9 ? vec2(0.3 * size.y, 1.0) : vec2(0.75 * size.y, 0.0);
 	if (kind > 11) return vec2(kind == 21 ? 3.0 : (kind == 12 ? 0.4 : kind == 13 ? 0.5 : 0.62) * size.y, 0.0);
 	if (covered == 5 || kind == 4 || kind > 5) return vec2(0.0, 1.0);
@@ -163,6 +182,7 @@ out vec3 vNormal;      // east, south, up
 flat out vec4 vSize;   // the face's length, height of the eaves; kind, look
 flat out vec2 vLight;
 flat out float vRoof;
+flat out int vRuin;
 void main() {
 	float stands = raised();
 	int kind = int(size.w + 0.5);
@@ -196,6 +216,8 @@ void main() {
 	vLight = aLight.xy;
 	vSnow = snowed(aLight.z - uSeason.x * aLight.w, 1000.0);
 	if (aNormal.x * vRoof != 0.0 && top.y == 1.0) at = vec3(0.0); // no hipped end over a gable
+	vRuin = ruin;
+	if (ruin > 0 && vRoof > 0.5) at = vec3(0.0); // open to the sky
 	vec2 off = at.x * along + at.y * across;
 	float ground = aGround.y + (kind == 8 || kind == 11 || kind == 12 ? dot(aGround.zw, off) : 0.0); // fences, gardens and heaps lie along a slope
 	gl_Position = place(uCorner + aPlace.xy + off, ground + uGrown * stands * at.z / uLift);
@@ -210,6 +232,7 @@ in vec3 vNormal;
 flat in vec4 vSize;
 flat in vec2 vLight;
 flat in float vRoof;
+flat in int vRuin;
 flat in float vSnow;
 flat in vec4 vMade;
 out vec4 outColour;
@@ -233,6 +256,8 @@ float courses(vec2 at, float high, float long_, float joint, float pixel) {
 void main() {
 	int kind = int(vSize.z + 0.5), walls = int(vMade.x + 0.5), roof = int(vMade.y + 0.5);
 	float look = vSize.w, own = hash(look), pixel = vMpp;
+	// Walls of a ruin end where they broke off.
+	if (vRuin > 0 && vFace.y > vSize.y * (0.35 + 0.65 * mix(hash(floor(vFace.x / 1.3) + look), hash(floor(vFace.x / 0.35) + look), 0.35))) discard;
 	vec3 c, stone = mix(countryStone(vMade.z, vMade.w), vec3(0.72, 0.68, 0.6), 0.35), earth = mix(vec3(0.63, 0.53, 0.4), vec3(0.72, 0.52, 0.36), vMade.w);
 	float sky = 1.0;
 	if (kind == 20) c = (walls == 2 ? 0.85 * stone : vec3(0.5, 0.31, 0.24)) * (1.0 - 0.15 * lines(vFace.y, 0.3, 0.06, pixel)); // a chimney
@@ -363,6 +388,12 @@ void main() {
 			if (length(vec2(x / (0.42 * span), max(vFace.y, 0.0) / (vSize.y - 0.8))) < 1.0) discard;
 		} else if (pixel < 0.6 && (walls == 1 ? up > vSize.y - abs(fract(at.x / 0.28) - 0.5) : up > vSize.y - 0.9 && lines(at.x, 1.8, 0.8, pixel) > 0.5)) discard; // battlements, or the points of a palisade
 	}
+	if (vRuin > 0) {
+		// Soot, or moss.
+		float patch_ = hash(floor(vFace.x / 0.5) + 9.0 * floor(vFace.y / 0.4) + look);
+		c = vRuin == 2 ? mix(0.55 * c, vec3(0.05, 0.045, 0.04), (walls == 2 || walls == 3 ? 0.0 : 0.35) + 0.6 * patch_) : mix(0.8 * c, vec3(0.3, 0.34, 0.2), 0.2 + 0.5 * patch_);
+		lamps = vec3(0.0);
+	}
 	vec3 n = normalize(kind == 12 ? vNormal + vec3(0.0, 0.0, 0.7) : vNormal); // heaps are rounder than they are drawn
 	// Snow slides off here and there, sooner on the sunny side.
 	if (vRoof > 0.5) c = mix(c, vec3(0.88, 0.91, 0.95), vSnow * (0.65 + 0.3 * own) * (1.0 - 0.35 * max(0.0, dot(n.xy, SUN.xy))));
@@ -375,6 +406,7 @@ const shadowVertex = /* glsl */ `${vertexHead}
 out vec2 vQ;           // metres from the building's middle, east and south
 flat out vec4 vBox;    // the way of the longer side, half its length and half its breadth
 flat out vec2 vCast;   // where the top's shadow falls
+flat out float vDark;
 void main() {
 	float stands = raised();
 	int kind = int(size.w + 0.5);
@@ -382,6 +414,7 @@ void main() {
 	if (stands == 0.0) return;
 	vCast = vec2(0.495) * (size.z + 0.6 * roof(kind).x);
 	if (kind == 7) vCast *= 0.4;
+	vDark = ruin == 2 ? clamp(texture(uOnce, uOrigin + aPlace.xy / uBounds).b, 0.3, 0.65) : ruin == 1 ? 0.25 : 0.45; // ashes that wash away, or grass growing in
 	vBox = vec4(aPlace.zw, 0.5 * size.xy + 0.2);
 	if (kind == 12) vBox.zw *= 0.5; // a heap is low at its edge
 	float reach = length(vBox.zw) + 1.5;
@@ -397,6 +430,7 @@ in float vMpp;
 in float vAway;
 flat in vec4 vBox;
 flat in vec2 vCast;
+flat in float vDark;
 out vec4 outColour;
 // How far q lies beyond the box swept along the cast, seen along one axis.
 float beyond(vec2 axis, float half_) {
@@ -408,7 +442,7 @@ void main() {
 	float d = max(max(beyond(u, vBox.z), beyond(v, vBox.w)), beyond(w, abs(dot(u, w)) * vBox.z + abs(dot(v, w)) * vBox.w));
 	float soft = max(vMpp, 0.3), a = 1.0 - smoothstep(-soft, soft, d);
 	if (a <= 0.002) discard;
-	outColour = vec4(0.02, 0.03, 0.06, 1.0) * (0.45 * a * exp(-0.1 * max(0.0, vAway - 1.6)));
+	outColour = vec4(0.02, 0.03, 0.06, 1.0) * (vDark * a * exp(-0.1 * max(0.0, vAway - 1.6)));
 }
 `;
 
@@ -426,7 +460,9 @@ void main() {
 	float stands = raised(), own = fract(aGround.x * 91.3);
 	int kind = int(size.w + 0.5);
 	bool mined = aSince.x > 251.5 && aSince.x < 254.5, fire = kind == 23;
-	if (stands < 1.0 || kind > 1 && kind != 22 && !fire || !fire && !mined && own > 0.3 + 0.25 * uSeason.x || made.y > 4.5 && own > 0.1) return;
+	bool burns = ruin == 2 && texture(uOnce, uOrigin + aPlace.xy / uBounds).b > 0.95 && own < 0.4;
+	if (burns) (mined = true, stands = 1.0, kind = 0, old = true);
+	else if (ruin > 0 || stands < 1.0 || kind > 1 && kind != 22 && !fire || !fire && !mined && own > 0.3 + 0.25 * uSeason.x || made.y > 4.5 && own > 0.1) return;
 	float age = fract(uTime * 0.09 + aPosition.z / ${PUFFS}.0 + own), radius = (0.5 + 2.6 * age) * (mined ? 1.8 : 1.0);
 	vec2 top = roof(kind), at = uCorner + aPlace.xy + aPlace.zw * (fract(aGround.x * 57.3) - 0.5) * (old || fire ? 0.0 : 0.75) * size.x;
 	at += vec2(0.92, 0.39) * 9.0 * pow(age, 1.4) + 0.5 * age * sin(vec2(1.7, 2.3) * uTime * 0.3 + 40.0 * own + 5.0 * aPosition.z);

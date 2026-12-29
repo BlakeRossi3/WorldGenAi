@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import type { Moment } from '#lib/data/history.ts';
-import { builtFrom, traces } from './past.ts';
+import type { History, Moment } from '#lib/data/history.ts';
+import { builtFrom, burnt, traces } from './past.ts';
 
 const moment = (people: number, craft: number, trees: number) =>
 	({
@@ -30,4 +30,19 @@ it('builds a place from its middle outwards', () => {
 	expect(builtFrom(1, 0)).toBe(0);
 	expect(builtFrom(0.7, 0)).toBe(1);
 	expect(builtFrom(0.7 + 0.3 * 0.65, 9)).toBeCloseTo(0);
+});
+
+it('leaves a stormed city in ruins until it is rebuilt, and burns villages where land was won in war', () => {
+	const history = {
+		doc: {
+			wars: [{ attacker: 1, defender: 0, with: [], against: [], from: 990, to: 1000 }],
+			disasters: [{ blow: 5, cell: 0, year: 1000 }]
+		}
+	} as unknown as History;
+	const at = (year: number, ...realm: number[]) =>
+		({ year, realm: Int16Array.from(realm) }) as Moment;
+	const [city, won, kept, joined] = burnt(history, at(1005, 1, 1, 1, 2), at(965, 0, 0, 1, 0));
+	expect(city).toBeGreaterThan(0.5);
+	expect([won, kept, joined]).toEqual([expect.closeTo(0.15), 0, 0]);
+	expect([...burnt(history, at(1041, 1, 1), at(1001, 1, 1))]).toEqual([0, 0]);
 });

@@ -23,7 +23,7 @@ Engine **0.54.0**. The map is one 3D scene from the whole continent down to sing
   `fields` and `town` in `ground.ts` the ground around them.
 - **Time** (D-066, D-067): `engine/src/Chronicler.Sim` plays out 10,000 years once, `HistoryExporter.cs` sends them as one file, and on the web `data/history.ts` reads it, `Timeline.svelte`
   is the bar, `Card.svelte` what a tap shows, `Chronicle.svelte` the list of events (`data/chronicle.ts` words them), `render/realms.ts` paints realms over the wide map,
-  and what the year makes of the land close up: `past.ts` turns that into fields, houses, trees and stumps (D-068), `raised()` in `buildings.ts` into the homes of each age (D-069), and `life.ts` puts people, herds, wild animals and boats there (D-071). Tiles hold for every year.
+  and what the year makes of the land close up: `past.ts` turns that into fields, houses, trees and stumps (D-068), `raised()` in `buildings.ts` into the homes of each age (D-069), the years before it into ruins (D-072), and `life.ts` puts people, herds, wild animals and boats there (D-071). Tiles hold for every year.
 - **Hour and season**: one button each. `hour()` in `space.ts` turns the finished colour to dusk or night (D-059); `seasons.ts` works out
   snow, leaves and ice from the climate (D-062) and the tiles are painted anew; `snowfall.ts` lets it snow close up.
 - **Ice and falls**: `.Glaciers.cs` (D-060), falls in `.Rivers.cs` (D-061); the web takes river levels from `/api/worlds/{seed}/rivers`.

@@ -217,8 +217,8 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 73. Land won and lost, and how many died. **In**
 74. Mountains that protect. **In**
 75. Alliances, and neighbours who gang up on the strongest. **In**
-76. Armies you can see marching. Phase 6
-77. Capitals stormed and burnt. **In**; ruins in phase 4
+76. Armies you can see marching. Arrows on the whole map show who attacks whom; soldiers close up in phase 6
+77. Capitals stormed and burnt. **In**, with the ruins close up
 78. Walls round a capital. **In**; forts in phase 4
 79. Truces and tribute. **In**
 80. Pirates and raiders from beyond the border. Phase 4
@@ -277,6 +277,8 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 118. Plagues that take ship. **In**
 119. Slaves, serfs and free farmers. Phase 7
 120. Mercenaries, and what they do when no one pays. Phase 7
+121. Villages burnt where land is won in war, and rebuilt in a generation. **In**, close up
+122. Places people left: walls without roofs, and woods growing through them. **In**, close up
 
 ## 4. Sources
 - Rulers: [Eisner, "Killing kings"](https://www.cam.ac.uk/research/news/killing-kings), 1,513 monarchs in 45 European monarchies, AD 600 to 1800; [reigns](https://sites.exeter.ac.uk/exhistoria/wp-content/uploads/sites/123/2025/04/Morris_1-19.pdf).

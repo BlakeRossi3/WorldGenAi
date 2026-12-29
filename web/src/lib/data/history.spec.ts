@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CellMesh, HistoryDocument } from './contract.ts';
 import { happenings, news, told } from './chronicle.ts';
-import { count, History, placeOf, trades, yearAt } from './history.ts';
+import { count, History, hues, placeOf, trades, yearAt } from './history.ts';
 
 /** A world of two cells over 200 years: the second is settled, comes to farm, and is ruled from year 150. */
 const history = () => {
@@ -96,4 +96,18 @@ it('writes numbers as people say them', () => {
 		'1.23 million',
 		'7.23 billion'
 	]);
+});
+
+it('gives neighbours of the same time different colours, and may use one again far away or later', () => {
+	const sites = [0, 0, 10, 0, 1000, 0];
+	const realms = Array.from({ length: 14 }, (_, k) => ({ seat: k % 2, founded: 0, ended: 500 }));
+	expect(new Set(hues(realms.slice(0, 13), sites)).size).toBe(13);
+	const far = hues([...realms.slice(0, 13), { seat: 2, founded: 0, ended: 500 }], sites);
+	expect(far[13]).toBeLessThan(13);
+	const [a, b, c] = hues(
+		[realms[0], realms[1], { seat: 1, founded: 600, ended: 700 }].map((r) => r),
+		sites
+	);
+	expect(a).not.toBe(b);
+	expect(c).toBe(2);
 });

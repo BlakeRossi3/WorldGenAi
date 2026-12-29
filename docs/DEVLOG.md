@@ -1246,3 +1246,20 @@ More of the list in [SIMULATION](SIMULATION.md): 84 of 120 are in. More of TIME-
 **Next**: war and ruin (TIME-030).
 
 ![A camp in 2480; streets of Tankidir; an iron mine; sheep; a boat; a village (world 42)](devlog/2026-12-29-life.jpg)
+
+## 2026-12-29 (session 6) — War and ruin
+
+TIME-030, most of it. The web only; the engine and its histories are as they were.
+- **War on the whole map**: an arrow from the attacker over the border, further in as the war goes on, for the eight deadliest wars of the year. A city just burnt glows for eight years.
+- **War close up**: a stormed city and villages around it burn. For two years they smoke, then ash washes off, and within 40 years all is rebuilt. Where land was won, some villages burn and others are left alone.
+- **Places people leave**: walls without roofs for some 120 years, soon under trees.
+- **Colours**: Ucon and Kase, at war in world 42, had the same colour. Neighbours now differ where the 13 colours allow.
+- **Cost**: working out a year for the close-up takes some 11 to 31 ms here, only when the year changes.
+
+**Limits**: people still walk about in a burnt village. A stormed capital burns where the history has it, which need not be where the map shows its largest town (D-068). Not tried on a phone.
+
+**Goldens**: unchanged.
+
+**Next**: TIME-040, lava that flows and greens over, and rivers dammed into lakes; or TIME-020's quarries, mills and burial mounds.
+
+![World 42 in 9,500 and 9,597; a village in 9,595, 9,597 and 9,625; one left to the woods](devlog/2026-12-29-war.jpg)

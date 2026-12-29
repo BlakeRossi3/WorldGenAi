@@ -533,3 +533,9 @@ out still has its sheds, and one no one got round to opening may stand there too
 When a tile of the finest zoom loads, the worker picks spots on its roads, beside its houses, in its fields, pastures and wilds, and on its water, each with a second spot to go to and fro between. A creature is one
 instance of twelve numbers and six boxes; the shader places it, bends its legs and asks the past whether its village stands. So nothing is worked out per frame in JavaScript. Turned down: paths
 over the road network and people with errands, which would need the processor for every one of them. The price: they turn round after at most 45 m, and no one arrives anywhere.
+
+## D-072: What war and flight leave is worked out from three moments (2026-12-29)
+The browser keeps a third small picture of the map, the year 120 years ago, beside those of now and 40 years ago (D-068). A house that stood then and does not now is a ruin; stone keeps more of its walls than wood. The picture's
+spare number says how many houses war has burnt: most of a stormed city (the engine sends those), and 15% where land changed hands in a war of the last 40 years. That 15% and the 40 years are *ours*. Turned down: years of
+ruin per house, which the tiles would have to carry for every history. The price: a place that rose and fell within 120 years may leave no ruin.
+Realms used to take their colours in turn, so neighbours could share one. Now each takes the one least used near its seat in its time.
