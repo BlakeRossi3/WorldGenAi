@@ -37,6 +37,8 @@ const TOWNS = [
 const [REALM_CELLS, REALM_NAMES] = [40, 8];
 /** How far behind the border a march begins at most, map units; how many wars are drawn, and years a burnt city glows. */
 const [MARCH, MARCHES, EMBERS] = [70, 8, 8];
+/** Years a battlefield keeps its name and a fort its garrison, and the dead a battle takes to be remembered. */
+const [TOLD, MANNED, GREAT] = [250, 300, 1000];
 /** People at `VILLAGERS` ages or beyond live in houses, not round campfires. */
 const VILLAGERS = 2;
 
@@ -253,6 +255,8 @@ export class MapLabels {
 	private camps: { x: number; y: number; up: number; people: number; fires: boolean }[] = [];
 	private marches: March[] = [];
 	private burning: { x: number; y: number; up: number }[] = [];
+	private fields: { x: number; y: number; up: number; year: number }[] = [];
+	private forts: { x: number; y: number; up: number }[] = [];
 	private now?: Moment;
 	private last = true;
 	/** What the last drawing showed; the same view needs no new one. */
@@ -321,6 +325,11 @@ export class MapLabels {
 		const { map, mesh } = this.world;
 		const heightOf = (c: number) =>
 			Math.max(0, mesh.elevation[c] - map.seaLevel) * map.metresPerElevation;
+		const spot = (c: number) => ({
+			x: mesh.sites[2 * c],
+			y: mesh.sites[2 * c + 1],
+			up: heightOf(c)
+		});
 		[this.now, this.last, this.drawn] = [now, now.year === doc.years, ''];
 		const lands = new Map<number, number[]>();
 		this.camps = [];
@@ -352,11 +361,19 @@ export class MapLabels {
 				({ blow, year }) =>
 					(blow === 5 || blow === 1) && year <= now.year && year > now.year - EMBERS
 			)
-			.map(({ cell }) => ({
-				x: mesh.sites[2 * cell],
-				y: mesh.sites[2 * cell + 1],
-				up: heightOf(cell)
-			}));
+			.map(({ cell }) => spot(cell));
+		this.fields = doc.wars
+			.filter(
+				({ battle: [year, , dead] }) => dead > GREAT && year <= now.year && year > now.year - TOLD
+			)
+			.sort((a, b) => b.battle[2] - a.battle[2])
+			.map(({ battle: [year, cell] }) => ({ ...spot(cell), year }));
+		this.forts = doc.monuments
+			.filter(
+				({ what, year, cell }) =>
+					what === 8 && year <= now.year && year > now.year - MANNED && now.realm[cell] >= 0
+			)
+			.map(({ cell }) => spot(cell));
 		this.realms = [...lands]
 			.filter(([, at]) => at.length >= 2 * REALM_CELLS)
 			.sort((a, b) => b[1].length - a[1].length)
@@ -538,6 +555,32 @@ export class MapLabels {
 			);
 		}
 
+		// Battlefields, and forts that still guard the land.
+		if (mpp > 40 && mpp < 500) {
+			for (const { x, y, up, year } of this.fields) {
+				const at = project(x, y, up);
+				if (!at || at[2] > 5) continue;
+				const away = (t: Town) => Math.hypot(t.x - x, t.y - y);
+				const near = this.towns.reduce(
+					(best, t) => (away(t) < away(best) ? t : best),
+					this.towns[0]
+				);
+				const name = `Battle of ${near ? `${near.name}, ` : ''}${year}`;
+				this.pen.font = font(12, true);
+				const half = this.pen.measureText(name).width / 2;
+				const box = { left: at[0] - half, top: at[1] - 7, right: at[0] + half, bottom: at[1] + 22 };
+				if (!free(APART.summit, box)) continue;
+				this.swords(at[0], at[1]);
+				this.write(name, at[0], at[1] + 15, 12, summit);
+			}
+			for (const { x, y, up } of this.forts) {
+				const at = project(x, y, up);
+				if (!at || at[2] > 5) continue;
+				const box = { left: at[0] - 5, top: at[1] - 6, right: at[0] + 5, bottom: at[1] + 6 };
+				if (free(4, box)) this.tower(at[0], at[1]);
+			}
+		}
+
 		// Summits and volcanoes: named in the clearing in front of the peak, or over it in a tilted view, else beside it.
 		for (const { x, y, name, height, wide } of this.points) {
 			const at = project(x, y);
@@ -591,6 +634,56 @@ export class MapLabels {
 		pen.lineWidth = 3;
 		pen.stroke();
 		pen.fillStyle = css(darker(colour), 0.95);
+		pen.fill();
+	}
+
+	/** Two crossed swords, where a battle was fought. */
+	private swords(x: number, y: number): void {
+		const { pen } = this;
+		const { ink, halo } = this.lettering(land);
+		pen.beginPath();
+		for (const s of [-1, 1]) {
+			pen.moveTo(x - 6 * s, y - 6);
+			pen.lineTo(x + 6 * s, y + 6);
+			pen.moveTo(x + 1.5 * s, y + 5.5);
+			pen.lineTo(x + 5.5 * s, y + 1.5);
+		}
+		for (const [wide, colour] of [
+			[4, css(halo, 0.85)],
+			[1.4, css(ink)]
+		] as const) {
+			[pen.lineWidth, pen.strokeStyle] = [wide, colour];
+			pen.stroke();
+		}
+	}
+
+	/** A small tower with battlements: a fort. */
+	private tower(x: number, y: number): void {
+		const { pen } = this;
+		const { ink, halo } = this.lettering(land);
+		pen.beginPath();
+		for (const [dx, dy] of [
+			[-3, 5],
+			[-3, -2],
+			[-4, -2],
+			[-4, -5],
+			[-2, -5],
+			[-2, -3.5],
+			[-1, -3.5],
+			[-1, -5],
+			[1, -5],
+			[1, -3.5],
+			[2, -3.5],
+			[2, -5],
+			[4, -5],
+			[4, -2],
+			[3, -2],
+			[3, 5]
+		])
+			pen.lineTo(x + dx, y + dy);
+		pen.closePath();
+		[pen.lineWidth, pen.strokeStyle, pen.fillStyle] = [2.5, css(halo, 0.85), css(ink, 0.9)];
+		pen.stroke();
 		pen.fill();
 	}
 

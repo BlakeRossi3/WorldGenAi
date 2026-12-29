@@ -219,7 +219,16 @@ public sealed record War(int Attacker, int Defender, int From, Reason Reason)
 
     /// <summary>How many died of it.</summary>
     public int Dead { get; internal set; }
+
+    /// <summary>Its deadliest battle, if any was fought.</summary>
+    public Battle? Greatest { get; internal set; }
 }
+
+/// <summary>A battle.</summary>
+/// <param name="Year">When.</param>
+/// <param name="Cell">Where.</param>
+/// <param name="Dead">How many died.</param>
+public sealed record Battle(int Year, int Cell, int Dead);
 
 /// <summary>A faith.</summary>
 /// <param name="Name">The name it gives what it reveres.</param>
@@ -252,6 +261,10 @@ public enum Blow : byte
     Flood,
     /// <summary>A realm's seat was stormed and burnt.</summary>
     Sack,
+    /// <summary>Raiders came over the border or the sea.</summary>
+    Raid,
+    /// <summary>A volcano's ash dimmed the sun for years.</summary>
+    Winter,
 }
 
 /// <summary>A disaster that killed many.</summary>
@@ -350,6 +363,8 @@ public enum Work : byte
     Harbour,
     /// <summary>A library.</summary>
     Library,
+    /// <summary>A fort where raiders or armies come through.</summary>
+    Fort,
 }
 
 /// <summary>A great work.</summary>

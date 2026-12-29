@@ -22,7 +22,7 @@ public sealed partial class HistoryMaker
     private readonly double[] _people, _craft; // per cell: how many live there; the ages behind them
     private readonly Vec2[] _at;
     private int _year;
-    private double _warmth; // how much warmer than usual, °C
+    private double _warmth, _veil; // how much warmer than usual, °C, and how much of that a volcano's ash takes away
 
     private HistoryMaker(GeneratedWorld world)
     {
@@ -46,12 +46,20 @@ public sealed partial class HistoryMaker
         (_wild, _soil, _rough, _wood, _cold) = (new double[n], new double[n], new double[n], new double[n], new double[n]);
         (_trees, _hungry, _bare, _health, _graze, _supply) = (new double[n], new double[n], new double[n], new double[n], new double[n], new double[n]);
         (_ruler, _belief, _folk) = (new Ledger(n), new Ledger(n), new Ledger(n));
-        (_watered, _walled) = (new bool[n], new bool[n]);
+        (_watered, _walled, _danger) = (new bool[n], new bool[n], new double[n]);
         (_loyal, _unrest) = (new double[n], new double[n]);
         _weather = new SimplexNoise(WorldRng.Derive(world.Seed.Key, "weather"));
         foreach (int c in _land)
         {
             Survey(c);
+        }
+        // Old ash makes the best soil.
+        foreach (Volcano volcano in world.Volcanoes)
+        {
+            foreach (int c in _land.Where(c => Away(c, volcano.Region - world.Mesh.BoundaryRegionCount) < 30))
+            {
+                _soil[c] = Math.Min(1, 1.3 * _soil[c]);
+            }
         }
         _lodes = [.. Ore.In(world).Select(ore => new Lode(ore.Cell, ore.Metal, ore.Tonnes))];
     }
@@ -70,7 +78,8 @@ public sealed partial class HistoryMaker
         for (_year = 0; ; _year += Step)
         {
             // Cold and warm centuries, up to about a degree either way.
-            _warmth = (0.9 * _weather.Sample(_year * 0.0012, 50)) + (0.3 * _weather.Sample(_year * 0.005, 90));
+            _warmth = (0.9 * _weather.Sample(_year * 0.0012, 50)) + (0.3 * _weather.Sample(_year * 0.005, 90)) - _veil;
+            _veil *= 0.4;
             if (_year % History.Frame == 0)
             {
                 people.Add(Frame(c => _people[c] > 0 ? Math.Max(1, 0.8 * Math.Sqrt(_people[c])) : 0));
@@ -110,6 +119,7 @@ public sealed partial class HistoryMaker
             Drift();
             Govern();
             Fight();
+            Raid();
             Suffer();
         }
     }

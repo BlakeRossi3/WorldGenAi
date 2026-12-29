@@ -58,6 +58,7 @@ public sealed record WarInfo(
     [property: Description("Why it was begun.")] int Reason,
     [property: Description("Cells the attacker won, less those it lost.")] int Won,
     [property: Description("How many died of it.")] int Dead,
+    [property: Description("Its deadliest battle: the year, the cell and how many died; empty if none was fought.")] int[] Battle,
     [property: Description("Realms beside the attacker.")] int[] With,
     [property: Description("Realms beside the defender.")] int[] Against);
 
@@ -97,7 +98,7 @@ public sealed record DiscoveryInfo(
 /// <summary>A great work.</summary>
 [Description("A great work a ruler had built.")]
 public sealed record MonumentInfo(
-    [property: Description("What: 0 standing stones, 1 a grave mound, 2 a temple, 3 walls, 4 a canal, 5 a road, 6 a harbour, 7 a library.")] int What,
+    [property: Description("What: 0 standing stones, 1 a grave mound, 2 a temple, 3 walls, 4 a canal, 5 a road, 6 a harbour, 7 a library, 8 a fort.")] int What,
     [property: Description("When.")] int Year,
     [property: Description("Its cell.")] int Cell,
     [property: Description("The realm.")] int Realm,
@@ -117,5 +118,5 @@ public sealed record MineInfo(
 public sealed record DisasterInfo(
     [property: Description("When.")] int Year,
     [property: Description("The cell it began in.")] int Cell,
-    [property: Description("What it was: 0 plague, 1 eruption, 2 famine, 3 earthquake, 4 flood, 5 a seat sacked in war.")] int Blow,
+    [property: Description("What it was: 0 plague, 1 eruption, 2 famine, 3 earthquake, 4 flood, 5 a seat sacked in war, 6 raiders, 7 a volcano's ash dimmed the sun.")] int Blow,
     [property: Description("How many died.")] int Dead);

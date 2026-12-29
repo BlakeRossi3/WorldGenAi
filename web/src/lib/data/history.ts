@@ -217,7 +217,8 @@ export const WORKS = [
 	'canals for the fields',
 	'a paved road',
 	'a harbour with a light',
-	'a library'
+	'a library',
+	'a fort where trouble comes through'
 ];
 
 /** What the fields grow, where a year is `celsius` warm on average and brings `rain` mm. */

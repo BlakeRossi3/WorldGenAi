@@ -1278,3 +1278,21 @@ TIME-040, first part. The web only.
 **Next**: the history's side of it (volcanic soil), raiders and battlefields; then rivers dammed into lakes.
 
 ![Mount Nirdilun, world 42, in 9,630, 9,640, 9,665 and 9,850](devlog/2026-12-29-eruption.jpg)
+
+## 2026-12-29 (session 7, continued) — Raiders, forts, battlefields and ash
+
+TIME-030 and TIME-040, the history's side.
+- **Raiders** come over the border and the sea when they go hungry (D-074).
+- **Forts** go up where attacks keep coming. They gather at passes and borders by themselves, and show as small towers on the map for 300 years.
+- **Battlefields**: crossed swords with a name and a year, for 250 years. The card of a place tells who fought there, and the chronicle lists the great battles.
+- **Volcanoes**: small eruptions are common, large ones rare, and the rarest bring cold years to the whole world. Ash ruins fields, then makes the best soil.
+
+**Checked** over 24 worlds against engine 0.54.0: as many realms and wars, the same reigns and lifespans, still two realms that reach the high age. One world was 94% one realm's for a time; the most before was 52%. Nothing forbids it, so it stands.
+
+**Goldens**: engine **0.55.0** (every history), contract **v18** (`battle` in a war; forts; two more kinds of disaster).
+
+**Limits**: close up there is no fort yet where the map shows one. A battle is named after the nearest town of today, which may not have stood then.
+
+**Next**: forts you can see, then rivers dammed into lakes.
+
+![World 42 in 9,200 and 9,600](devlog/2026-12-29-forts.jpg)

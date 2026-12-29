@@ -55,7 +55,9 @@ const BLOWS = [
 	'Famine',
 	'An earthquake',
 	'A river floods',
-	'A city is stormed and burnt'
+	'A city is stormed and burnt',
+	'Raiders come over the border',
+	'Ash dims the sun, and summers are cold for years'
 ];
 
 /** All that is worth telling of a world, in order. */
@@ -75,7 +77,7 @@ export function happenings({ doc }: History, first: Moment): Happening[] {
 		...doc.disasters.map(({ year, cell, blow, dead }) => ({
 			year,
 			cell,
-			weight: dead,
+			weight: blow === 7 ? 20_000 : dead,
 			text: `${BLOWS[blow]}${dead ? `: ${count(dead)} dead` : ''}`,
 			realms: []
 		})),
@@ -91,6 +93,15 @@ export function happenings({ doc }: History, first: Moment): Happening[] {
 					: ''),
 			realms: [w.attacker, w.defender, ...w.with, ...w.against]
 		})),
+		...doc.wars
+			.filter((w) => w.battle[2] > 1000)
+			.map(({ attacker, defender, battle: [year, cell, dead] }) => ({
+				year,
+				cell,
+				weight: dead,
+				text: `${name(attacker)} and ${name(defender)} meet in battle: ${count(dead)} dead`,
+				realms: [attacker, defender]
+			})),
 		...doc.bonds.map(({ vassal, lord, from }) => ({
 			year: from,
 			cell: realms[vassal].seat,
@@ -101,7 +112,7 @@ export function happenings({ doc }: History, first: Moment): Happening[] {
 		...doc.monuments.map(({ what, year, cell, realm, ruler }) => ({
 			year,
 			cell,
-			weight: [500, 300, 2000, 1000, 1500, 1500, 1500, 2500][what],
+			weight: [500, 300, 2000, 1000, 1500, 1500, 1500, 2500, 200][what],
 			text:
 				what === 1
 					? `${name(realm)} buries ${realms[realm].rulers[ruler].name} under a mound`

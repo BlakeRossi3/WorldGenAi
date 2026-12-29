@@ -64,6 +64,9 @@
 	);
 	const lord = $derived(bonds.find((b) => b.vassal === id));
 	const works = $derived(doc.monuments.filter((m) => m.cell === cell && m.year <= year));
+	const battles = $derived(
+		doc.wars.filter(({ battle }) => battle[1] === cell && battle[2] > 100 && battle[0] <= year)
+	);
 	const mines = $derived(
 		doc.mines.filter((m) => m.cell === cell && m.opened <= year && m.closed >= year)
 	);
@@ -178,6 +181,12 @@
 		{#each works as { what, year: built, realm, ruler } (built)}
 			<dt>Work</dt>
 			<dd>{WORKS[what]}, by {doc.realms[realm].rulers[ruler].name} in {built}</dd>
+		{/each}
+		{#each battles.slice(-2) as { attacker, defender, battle } (battle)}
+			<dt>Battle</dt>
+			<dd>
+				{name(attacker)} against {name(defender)} in {battle[0]}: {count(battle[2])} dead
+			</dd>
 		{/each}
 		{#if people > 0 && faith}
 			<dt>Faith</dt>

@@ -101,6 +101,21 @@ public class HistoryTests
         }
     }
 
+    [Fact]
+    public void Battles_are_fought_in_their_wars_and_forts_go_up_only_once_people_can_build_them()
+    {
+        foreach (History history in Histories)
+        {
+            Assert.All(history.Wars.Where(w => w.Greatest is not null), war =>
+            {
+                Assert.InRange(war.Greatest!.Year, war.From, war.To);
+                Assert.True(war.Greatest.Dead <= war.Dead, $"{war}");
+            });
+            Assert.All(history.Monuments.Where(m => m.What == Work.Fort), fort => Assert.True(fort.Year >= history.Realms[fort.Realm].Founded && history.Craft[(fort.Year + History.Frame - 1) / History.Frame][fort.Cell] > 0, $"{fort}"));
+            Assert.Contains(history.Disasters, d => d.Blow == Blow.Raid);
+        }
+    }
+
     private static int[] Rulers(History history)
     {
         int[] rulers = new int[history.People[0].Length];

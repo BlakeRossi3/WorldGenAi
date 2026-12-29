@@ -99,26 +99,40 @@ Each region adds up what it holds against its ruler: hunger, no wood, distance f
 conquest, a disputed throne, and misrule. It rises when that stays high for decades, and wins only if it is stronger than what the seat can send. Otherwise it is
 put down. If the seat rises too, the ruler falls, or over hunger the whole realm.
 
+### Raiders, battles and forts
+Those who lack food take it from a neighbour who lacks less, over the border or, from strongholds on, over the sea: most often people no one rules, seafarers, and herders, who come on horseback and count for up to
+2.5 times as many. They kill or carry off 4.5% of the smaller side's number (*ours*). People raided trust their ruler less. In China, dry years brought more nomad attacks, though how much weather explains is disputed.
+
+Where a place has been attacked more than twice or so in a few decades, a wise ruler builds a fort; then an army needs 1.6 times the strength it did, and raiders 2.5 times the men. No one places them: they gather at borders and passes.
+Each war remembers its deadliest battle. One that killed over 1,000 keeps its name on the map for 250 years.
+
+### Volcanoes
+An active volcano erupts about every 330 years, a quiet one every 1,250 (*ours*). Seven in ten eruptions reach only the land around the crater and kill a fifth of those there; the others reach every cell next to it and kill
+70%. Ash ruins the fields, which take some two centuries to recover. One in 14 dims the sun: 1.5 °C colder for a decade, then 0.6. The years from 536 to 545 were such a decade.
+Old ash is among the best soil there is: within some 35 km of a volcano land is 30% better (*ours*). Volcanic soils cover about 1% of the land and feed about 10% of all people. So people come back, and the next one finds them there.
+
 ## 2. What comes out
-24 worlds, engine 0.52.0, nothing re-rolled. Median, with lowest and highest:
+24 worlds, engine 0.55.0, nothing re-rolled. Median, with lowest and highest:
 
 | | |
 |---|---|
-| First strongholds; kingdoms; high age | year 7,400; 8,300; 8,400 (some worlds never) |
-| Realms that ever were; still there in the end | 826 (280 to 1,717); 31 (7 to 85) |
-| **Realms that reach the high age and last** | **2 (0 to 24), under 1% of all; none in 7 of the 24 worlds** |
-| Conquered; inherited or merged; fell apart | 506; 110; 218 |
-| The largest realm ever, share of the land | 32% (6 to 52%) |
+| First strongholds; kingdoms; high age | year 7,100; 8,000; 8,600 (some worlds never) |
+| Realms that ever were; still there in the end | 826 (321 to 1,461); 24 (7 to 89) |
+| **Realms that reach the high age and last** | **2 (0 to 12), under 1% of all; none in 6 of the 24 worlds** |
+| Conquered; inherited or merged; fell apart | 498; 116; 225 |
+| The largest realm ever, share of the land | 39% (7 to 94%) |
 | Life of a realm | 180 years |
 | Reigns; rulers murdered | 15.3 years; 16% |
 | Wars; with allies | 1,301; 32% |
-| Peoples with a tongue of their own, ever; in the end | 54; 16 |
-| Famines; cities sacked; plagues | 65; 140; 18 |
-| The largest capital and its country | 45,000 people (2,800 to 96,000) |
-| People in the last year | 8.2 million (0.8 to 27.8) |
-| Trees left | 77% (51 to 96%) |
-| Why regions left | hunger 26%, misrule 26%, a disputed throne 25%, distance 17%, faith 6% |
-| Why wars began | land 51%, a disputed throne 24%, timber 11%, faith 7%, glory 3%, revenge 2%, metal 2%, freedom 1% |
+| Peoples with a tongue of their own, ever; in the end | 54; 20 |
+| Famines; cities sacked; plagues | 51; 110; 22 |
+| Raids that killed over 150; forts | 32 (0 to 357); 296 (0 to 1,220) |
+| Eruptions | 28 (none to 105) |
+| The largest capital and its country | 51,000 people (7,400 to 102,000) |
+| People in the last year | 9.4 million (1.1 to 26.4) |
+| Trees left | 76% (50 to 96%) |
+| Why regions left | hunger 27%, misrule 25%, a disputed throne 25%, distance 16%, faith 6% |
+| Why wars began | land 51%, a disputed throne 24%, timber 10%, faith 7%, glory 3%, revenge 2%, metal 2%, freedom 1% |
 
 ## 3. The list
 Blake's list had about 14 things. **In** means simulated and shown today, on the whole map. The rest name the phase of PLAN-time they belong to.
@@ -219,10 +233,10 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 75. Alliances, and neighbours who gang up on the strongest. **In**
 76. Armies you can see marching. Arrows on the whole map show who attacks whom; soldiers close up in phase 6
 77. Capitals stormed and burnt. **In**, with the ruins close up
-78. Walls round a capital. **In**; forts in phase 4
+78. Walls round a capital, and forts where trouble keeps coming. **In**; the forts only as signs on the map
 79. Truces and tribute. **In**
-80. Pirates and raiders from beyond the border. Phase 4
-81. Battlefields that keep their name. Phase 4
+80. Pirates and raiders from beyond the border. **In**
+81. Battlefields that keep their name. **In**
 
 **Faith and memory**
 
@@ -248,7 +262,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 
 96. Plagues that run through crowded land. **In**
 97. Eruptions that kill near a volcano. **In**, with lava, ash and burnt villages close up
-98. Lava that cools and greens over. **In**, close up; that it turns to the best soil comes later in phase 5
+98. Lava that cools and greens over. **In**
 99. Rivers dammed into lakes. Phase 5
 100. Floods that kill, and leave good silt. **In**
 101. Droughts that last a lifetime. **In** through harvests
@@ -279,12 +293,15 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 120. Mercenaries, and what they do when no one pays. Phase 7
 121. Villages burnt where land is won in war, and rebuilt in a generation. **In**, close up
 122. Places people left: walls without roofs, and woods growing through them. **In**, close up
+123. Great eruptions that dim the sun and spoil harvests everywhere. **In**
 
 ## 4. Sources
 - Rulers: [Eisner, "Killing kings"](https://www.cam.ac.uk/research/news/killing-kings), 1,513 monarchs in 45 European monarchies, AD 600 to 1800; [reigns](https://sites.exeter.ac.uk/exhistoria/wp-content/uploads/sites/123/2025/04/Morris_1-19.pdf).
 - First farmers' boom and bust: [Shennan and others](https://pmc.ncbi.nlm.nih.gov/articles/PMC3806351), with [the press figure](https://sciencenews.org/?p=14838) for its size.
 - Salt: [a review](https://core.ac.uk/download/18456728.pdf) of Jacobsen and Adams's figures, which others dispute. Soil without dung: [Broadbalk](https://repository.rothamsted.ac.uk/id/eprint/24705).
 - Cold: [Kelly and Ó Gráda](https://cepr.org/publications/dp7816), wheat in England. Kinship and war: [a study of Europe's royal houses](https://www.aeaweb.org/doi/10.1257/app.20180521).
+- Volcanic soils: [an encyclopedia chapter](https://edepot.wur.nl/484591); the 10% goes back to one estimate. The cold after 536: [tree rings from the Alps and the Altai](https://www.nature.com/articles/ngeo2652).
+- Raids and weather: [a study of China](https://blog.oup.com/2014/12/climate-shocks-dynastic-cycles/); [another](https://cp.copernicus.org/articles/12/137/2016/cp-12-137-2016.pdf) finds more war in warm times.
 - Horse peoples: [The Mongol military](https://www.cambridge.org/core/books/abs/mongols/mongol-military/489D4E337DB4CE09D8831DF401D78A6D).
 Read as search summaries, not in full.
 

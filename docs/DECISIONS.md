@@ -544,3 +544,7 @@ Realms used to take their colours in turn, so neighbours could share one. Now ea
 Every volcano already had its flows worked out; only the "active" ones showed them. Now each shows them after an eruption in its history: melt that cools over 45 years, then black rock that plants cover between 200 and 700
 years on. Three numbers tell the shader, so no tile loads again. Volcanoes marked active never go out. The times are *ours*: in life they run from decades in the wet tropics to thousands of years in the dry.
 Turned down: new flows for each eruption, which would need the engine to send them all. The price: every eruption of a volcano takes the same way down.
+
+## D-074: Raids are small and many, so only their marks are kept (2026-12-29)
+A history has thousands of raids. Each moves people and trust and adds to how dangerous a place is; only those that killed over 150 are listed. Danger fades by a tenth a decade, and forts follow it. So no rule says where forts
+belong. Of each war only the deadliest battle is kept: one more record a war, and enough to name a field after. Turned down: a map of danger in the file, which would make it larger for something no one sees.

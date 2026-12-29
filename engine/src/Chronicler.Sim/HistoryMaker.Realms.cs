@@ -14,6 +14,7 @@ public sealed partial class HistoryMaker
     private readonly Ledger _ruler;
     private readonly double[] _loyal, _unrest; // per cell: how far its people feel part of their realm, how far they want to leave it, 0 to 1
     private readonly bool[] _walled; // per cell: whether a ruler had walls built there
+    private readonly double[] _danger; // per cell: how often it was attacked of late
     private readonly List<State> _realms = [];
     private readonly List<Bond> _bonds = [];
     private readonly List<Monument> _monuments = [];
@@ -218,6 +219,12 @@ public sealed partial class HistoryMaker
             {
                 worst[s.Number] = c;
             }
+            // Forts go up where trouble keeps coming.
+            if (_danger[c] > 2 && !_walled[c] && _craft[c] >= 2.5 && _rng.Chance(0.15 * s.Wisdom))
+            {
+                _walled[c] = true;
+                _monuments.Add(new Monument(Work.Fort, Math.Max(s.Realm.Line[^1].From, SomeYear()), c, s.Number, s.Realm.Line.Count - 1));
+            }
         }
         for (int k = 0; k < count; k++)
         {
@@ -391,7 +398,7 @@ public sealed partial class HistoryMaker
             war.Foes.Remove(s.Number);
             if (war.Attacker == s.Number || war.Defender == s.Number)
             {
-                war.To = Math.Max(war.From, gone.Ended);
+                Finish(war, gone.Ended);
             }
         }
         _raging.RemoveAll(w => w.To < History.Years);

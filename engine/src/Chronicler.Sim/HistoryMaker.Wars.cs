@@ -93,7 +93,7 @@ public sealed partial class HistoryMaker
             double attack = Power(a) + (0.5 * war.Friends.Sum(r => Power(_realms[r]))), defence = Power(d) + (0.5 * war.Foes.Sum(r => Power(_realms[r])));
             if (attack < 0.9 * defence || _rng.Chance(0.3))
             {
-                war.To = SomeYear();
+                Finish(war, SomeYear());
                 _peace[(Math.Min(a.Number, d.Number), Math.Max(a.Number, d.Number))] = _year;
                 // Beaten by one far stronger, it buys what is left of its land with tribute.
                 if (war.Won > 0 && d.Bond is null && a.Bond?.Lord != d.Number && Power(a) > 1.8 * Power(d) && _rng.Chance(0.6))
@@ -105,6 +105,8 @@ public sealed partial class HistoryMaker
         }
         _raging.RemoveAll(w => w.To < History.Years);
     }
+
+    private static void Finish(War war, int year) => war.To = Math.Max(war.From, Math.Max(year, war.Greatest?.Year ?? 0));
 
     private static IEnumerable<int> Everyone(War w) => [w.Attacker, w.Defender, .. w.Friends, .. w.Foes];
 
@@ -165,6 +167,8 @@ public sealed partial class HistoryMaker
     private void Battle(War war, State s, State foe, int c, int to)
     {
         double dead = 0.02 * (_people[c] + _people[to]);
+        int year = Math.Max(war.From, SomeYear());
+        _danger[to]++;
         (_people[c], _people[to]) = (0.98 * _people[c], 0.98 * _people[to]);
         if (Strength(s, c) * _rng.NextDouble(0.7, 1.4) >= 1.2 * Strength(foe, to) * (1 + (0.5 * _rough[to]) + (_walled[to] ? 0.6 : 0)))
         {
@@ -187,7 +191,7 @@ public sealed partial class HistoryMaker
                 double lost = _craft[to] >= 2 ? 0.3 * _people[to] : 0;
                 if (lost > 500)
                 {
-                    _disasters.Add(new Disaster(Math.Max(war.From, SomeYear()), to, Blow.Sack, (int)lost));
+                    _disasters.Add(new Disaster(year, to, Blow.Sack, (int)lost));
                 }
                 _people[to] -= lost;
                 dead += lost;
@@ -211,6 +215,45 @@ public sealed partial class HistoryMaker
             }
         }
         war.Dead += (int)dead;
+        if (dead > (war.Greatest?.Dead ?? 0))
+        {
+            war.Greatest = new Battle(Math.Min(year, war.To), to, (int)dead);
+        }
+    }
+
+    // The hungry take what they lack from those who have it, and go home: most of all riders, seafarers and people no one rules.
+    private void Raid()
+    {
+        foreach (int c in _land)
+        {
+            _danger[c] *= 0.9;
+            if (_people[c] < 200 || _craft[c] < 1)
+            {
+                continue;
+            }
+            bool sails = _craft[c] >= 3 && _beside[c].Length < _near[c].Length;
+            double riders = _craft[c] >= 2.5 ? _graze[c] : 0;
+            if (!_rng.Chance(Math.Min(1, 2 * _hungry[c]) * (_ruler[c] < 0 || sails ? 0.7 : 0.1 + (0.6 * riders))))
+            {
+                continue;
+            }
+            int to = sails && _rng.Chance(0.5) ? Sail(c) : _rng.Pick(_near[c]);
+            if (to < 0 || _people[to] < 200 || _hungry[to] >= _hungry[c] || (_ruler[c] >= 0 && _ruler[to] == _ruler[c])
+                || _people[c] * (1 + (1.5 * riders)) * _rng.NextDouble(0.5, 1.5) < (_walled[to] ? 1 : 0.4) * _people[to])
+            {
+                continue;
+            }
+            double dead = 0.03 * Math.Min(_people[c], _people[to]);
+            _people[to] -= 1.5 * dead;
+            _people[c] += 0.5 * dead; // carried off
+            _hungry[c] *= 0.6;
+            _loyal[to] = Math.Max(0, _loyal[to] - 0.15); // to rulers who did not keep them safe
+            _danger[to]++;
+            if (dead > 150)
+            {
+                _disasters.Add(new Disaster(SomeYear(), to, Blow.Raid, (int)dead));
+            }
+        }
     }
 
     // Plagues begin where people crowd, run through crowded land and take ship; volcanoes bury what is near.
@@ -235,10 +278,19 @@ public sealed partial class HistoryMaker
         }
         foreach (Volcano volcano in _world.Volcanoes)
         {
-            if (_rng.Chance(0.02))
+            if (_rng.Chance(volcano.Active ? 0.03 : 0.008))
             {
+                // Most bury a village or two; a few, all around; the rarest dim the sun.
                 int c = volcano.Region - _world.Mesh.BoundaryRegionCount;
-                Strike(c, Blow.Eruption, [c, .. _beside[c]], 0.3);
+                double size = _rng.NextDouble();
+                List<int> reached = size < 0.7 ? [c] : [c, .. _beside[c]];
+                Strike(c, Blow.Eruption, reached, size < 0.7 ? 0.8 : 0.3);
+                reached.ForEach(at => _health[at] *= size < 0.7 ? 0.7 : 0.3); // fields under ash
+                if (size > 0.93)
+                {
+                    _veil = 1.5;
+                    _disasters.Add(new Disaster(_disasters[^1].Year, c, Blow.Winter, 0));
+                }
             }
         }
         // Mud and stone kill where a tent would not.

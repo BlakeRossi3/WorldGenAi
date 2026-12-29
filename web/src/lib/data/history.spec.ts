@@ -15,7 +15,16 @@ const history = () => {
 		],
 		wars: [
 			{
-				...{ attacker: 0, defender: 0, from: 160, to: 170, reason: 2, won: 0, dead: 900 },
+				...{
+					attacker: 0,
+					defender: 0,
+					from: 160,
+					to: 170,
+					reason: 2,
+					won: 0,
+					dead: 900,
+					battle: []
+				},
 				...{ with: [], against: [] }
 			}
 		],
