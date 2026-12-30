@@ -524,14 +524,11 @@ const boulders = (g: Ground) =>
 	(1 - g.sand) *
 	(1 - clamp(3 * g.use));
 
-/** How far east, and south, a tree's shadow reaches, in heights of the tree (trees.ts). */
-export const SHADOW = 0.495;
-
 /** Metres between neighbouring points of the lattice trees grow on. */
 const SPACING = 3.2;
 
 /** Floats per tree in plantTrees' output. */
-export const TREE_STRIDE = 21;
+export const TREE_STRIDE = 19;
 
 /** The stretches of wood that are felled together, large and small with ragged edges: metres across, weight, salt. */
 export const COUPES = [
@@ -577,8 +574,7 @@ function footprints({ buildings }: TerrainTile, size: number, pixel: number): Ui
  *
  * Returns TREE_STRIDE floats a tree, shortest first (so taller crowns draw over lower ones): x, y (metres from the
  * tile's corner), crown radius, height, shape, form seed (0–1), lean x, y (metres the crown stands off its trunk's
- * base), r, g, b (0–1), bloom (0 none, else 1–4 a flower colour, 5 that of fruit trees in spring), the ground's height (m) and its rise over run east and
- * south, for its shadow to lie on, the year's mean temperature and its swing (seasons.ts), 1 if it sheds its leaves (2 to 3 if it is coppiced, by its stand), and when it stands (past.ts): the rank of the place
+ * base), r, g, b (0–1), bloom (0 none, else 1–4 a flower colour, 5 that of fruit trees in spring), the ground's height (m), the year's mean temperature and its swing (seasons.ts), 1 if it sheds its leaves (2 to 3 if it is coppiced, by its stand), and when it stands (past.ts): the rank of the place
  * whose land it is on, how far that must have grown to clear the spot, and below which share of the woods left it is felled (-2 for the trees of orchards and hedges, which come as the place grows). Where rock and scree keep trees out, boulders lie instead.
  */
 export function plantTrees(
@@ -643,7 +639,7 @@ export function plantTrees(
 			...[x * width, y * width, radius * grow, height * grow, shape, u(h1, 1), 0.3 * u(h2, 0), 0],
 			...tint(colour, shade(p) * (0.85 + 0.3 * u(h2, 1)), 0),
 			...[bloom, footing(x * width, y * width)],
-			...[(at(i + 1, j) - at(i - 1, j)) / (2 * pixel), g.south, g.t, swing(line, g.rain)],
+			...[g.t, swing(line, g.rain)],
 			...[sheds, tile.rank[p], 0.4, -2]
 		]);
 	});
@@ -685,7 +681,6 @@ export function plantTrees(
 				!house && road > 5 && g.bank < 9 && luck < 0.4
 					? [rank, 2, 0.02]
 					: [rank, clears, hedge ? -2 : 0.02 + 0.97 * felled];
-			const [east, south] = [(at(i + 1, j) - at(i - 1, j)) / (2 * pixel), g.south];
 			const shaded = shade(j * size + i);
 			const foot = footing(x - x0, y - y0);
 			if (!hedge && (c <= 0 || u(h2, 0) >= c)) {
@@ -694,7 +689,7 @@ export function plantTrees(
 					const grey = shaded * (0.55 + 0.17 * u(h2, 1));
 					trees.push([
 						...[x - x0, y - y0, size, size * (0.6 + 0.5 * u(h2, 0)), Shape.boulder, u(h1, 0), 0, 0],
-						...[grey, grey * 0.97, grey * 0.92, 0, foot - 0.1 * size, east, south],
+						...[grey, grey * 0.97, grey * 0.92, 0, foot - 0.1 * size],
 						...[g.t, swing(line, g.rain), 0, rank, clears, -1]
 					]);
 				}
@@ -739,10 +734,6 @@ export function plantTrees(
 			// Beside the fields they are coppiced, but for some left tall for beams.
 			const copse = rank > 1 && rank < 251 && use < 0.4 && g.t > 3 && u(h5, 0) < 0.9;
 			const stand = [x, y].map((v) => Math.floor((v + 25 * noise(x / 40, y / 40, 62)) / 85));
-			// Its shadow lies along the ground, down into a gorge if there is one: from the foot to where the top's shadow falls.
-			const cast = SHADOW * height;
-			const within = (k: number) => Math.min(size, Math.floor(k + cast / pixel));
-			const off = (at(within(i), within(j)) - foot) / cast - east - south;
 			trees.push([
 				x - x0,
 				y - y0,
@@ -757,8 +748,6 @@ export function plantTrees(
 				rgb[2],
 				bloom,
 				foot,
-				east + off / 2,
-				south + off / 2,
 				g.t,
 				swing(line, g.rain),
 				!sp.sheds ? 0 : copse ? 2 + u(hash(stand[0], stand[1], seed), 0) : 1,

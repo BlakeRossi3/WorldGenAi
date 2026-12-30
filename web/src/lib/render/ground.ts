@@ -84,6 +84,7 @@ precision highp int;
 in vec2 vUV;
 layout(location = 0) out vec4 outColour;
 layout(location = 1) out vec4 outMatter;
+layout(location = 2) out vec4 outSward; // what grows on it: rg across its rows, b its height / 1.6 m, a whether it stands in rows
 uniform sampler2D uElev; // heights, metres, border included; over water, its surface
 uniform sampler2D uWet;  // r ocean, g lake (0 or 1), b sqrt(depth / 1250 m) (on land: blown sand), a rain / 16 mm
 uniform sampler2D uNear; // r metres above drainage, g decimetres from a river's water (255: far), b shadow of the hills, a sky seen
@@ -337,7 +338,7 @@ vec3 grazed(vec3 c, Ground g) {
 
 // Fields (ZOOM-005): the land of a village lies in a few great fields, each cut its own way into furlongs of long strips; a
 // furlong is sown with one crop, ripe or green, or lies fallow, or is grazed, with tracks and hedges between (furlong() in vegetation.ts).
-vec3 fields(Ground g, out float hedge, out float ditch, out float pool) {
+vec3 fields(Ground g, out float hedge, out float ditch, out float pool, out vec4 sward) {
 	const float GREAT = 850.0, DEEP = 190.0;
 	vec2 at = g.m / GREAT + 0.05 * vec2(vnoise(g.m / 256.0, 58), vnoise(g.m / 256.0, 59)), i = floor(at), best, here;
 	float d1 = 9.0, d2 = 9.0;
@@ -361,6 +362,8 @@ vec3 fields(Ground g, out float hedge, out float ditch, out float pool) {
 		green = uSeason.y > 0.0 && uSeason.x < 1.0 ? vec3(0.62, 0.55, 0.39) : plough;
 	}
 	vec3 crop = pick < 0.38 ? wheat : pick < 0.62 ? green : pick < 0.76 ? plough : graze;
+	float stands = pick < 0.38 ? (uSeason.y == 0.0 ? 0.95 : uSeason.y < 0.0 ? 0.4 : 0.12) : pick < 0.62 ? (uSeason.y == 0.0 ? 0.55 : 0.12) : pick < 0.76 ? 0.0 : 0.15;
+	sward = vec4(0.5 + 0.5 * vec2(cos(turn), sin(turn)), stands * (0.85 + 0.3 * hash(id + int(column), int(row), 57)), step(pick, 0.76));
 	float strip = hash(int(floor(p.x / 14.0)), int(row) + id, 52) - 0.5;
 	crop *= 1.0 + 0.2 * strip * resolved(14.0) + (pick < 0.76 ? 0.07 : 0.0) * sin(0.8976 * p.x) * resolved(7.0);
 	float edge = min(min(min(in_.x, wide - in_.x), min(in_.y, DEEP - in_.y)), brink), rough = 2.0 * noiseAt(g.w, 16.0) + 1.2 * noiseAt(g.w, 4.0);
@@ -393,6 +396,7 @@ vec3 fields(Ground g, out float hedge, out float ditch, out float pool) {
 		paddy = mix(vec3(0.48, 0.46, 0.29), paddy, smoothstep(0.4, 1.3, bank));
 		pool = own < flooded ? (1.0 - 0.6 * own / flooded) * smoothstep(1.0, 1.6, bank) * resolved(9.0) : 0.0;
 		crop = mix(crop, mix(mix(afar, grown_, 0.6), paddy, resolved(9.0)), rice);
+		sward.b = own < flooded ? 0.2 * own / flooded : ripe ? 0.8 : 0.3 + 0.5 * own;
 		hedge *= 1.0 - rice;
 	}
 	return crop;
@@ -484,7 +488,7 @@ vec3 glacier(Ground g, inout float shade, out float snow) {
 }
 
 // Land colour, unlit; what it is made of (rock, stones and sand, snow; b its share of the sun) for the close-up; its texture's shading.
-vec3 landColour(Ground g, out vec4 matter, out float shade) {
+vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 	float mangal = mangrove(g);
 	float over = g.metres - 2.5 - 4.0 * vnoise(g.m / 90.0, 18);
 	bool beach = g.metres > -1.0 && over < 0.0 && g.hand > 4.0 && mangal < 0.5 && uPixel < 200.0;
@@ -525,10 +529,16 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 
 	shade = 1.0;
 	float farmed = 0.0, pool = 0.0, built = sm((g.use - 0.72 + 0.12 * mosaic(g.m, 200.0, 57)) / 0.2);
+	// Grass is as tall as the rain lets it grow, in patches.
+	sward = vec4(0.5, 0.5, (0.3 + 0.7 * sat(g.rain / grassLimit(g.t) - 0.4)) * (0.2 + 0.7 * sat(0.5 + 1.2 * mosaic(g.m, 45.0, 59))) * (1.0 - g.sand) * (1.0 - g.arid) * (1.0 - sat(bare)), 0.0);
 	if (g.use > 0.0) {
 		farmed = tilled(g);
 		float hedge, ditch;
-		vec3 crop = fields(g, hedge, ditch, pool);
+		vec4 sown;
+		vec3 crop = fields(g, hedge, ditch, pool, sown);
+		sown.b = mix(sown.b, 1.5, hedge);
+		if (farmed > 0.5) sward = sown;
+		sward.ba *= 1.0 - max(built, sm(2.0 * farmed) * ditch);
 		c = mix(c, mix(crop, grazed(crop, g), 0.45) * (1.0 + 0.12 * patchy), 0.9 * farmed);
 		c = mix(c, canopyColour(g), 0.8 * farmed * hedge);
 		c = mix(c, vec3(0.27, 0.38, 0.39), 0.9 * sm(2.0 * farmed) * ditch);
@@ -589,6 +599,9 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	}
 	float loose = max(max(beach ? 1.0 : bare, 0.5 * max(road, built)), max(scree, gravel));
 	float under = max(max(g.snow, g.white), iced);
+	sward.ba *= (1.0 - road) * (1.0 - under);
+	sward.a *= 1.0 - pool;
+	sward.b *= (1.0 - 0.6 * wood) * (1.0 - sat(1.5 * loose)) * (1.0 - rock) / 1.6;
 	matter = vec4(mix(vec2(rock, loose), vec2(1.0), pool * farmed * (1.0 - road)) * (1.0 - under), 1.0 - g.shadow, under); // rock and stones at once: water
 	return c;
 }
@@ -598,12 +611,13 @@ vec3 bedColour(Ground g, float weed) {
 	float d = g.depth;
 	vec3 c = d < 8.0 ? mix(BED0, BED8, d / 8.0) : d < 40.0 ? mix(BED8, BED40, (d - 8.0) / 32.0)
 		: mix(BED40, BED200, sat((d - 40.0) / 160.0));
-	// Coral heads and sand channels in warm shallow seas.
-	float reef = sat((-6.0 + 6.5 * g.line / 1000.0 - 21.0) / 2.0) * (1.0 - sat((d - 20.0) / 20.0));
+	// Coral heads and sand channels in warm shallow seas, on reefs with clean sand between; none in the surf.
+	float reef = sat((-6.0 + 6.5 * g.line / 1000.0 - 21.0) / 2.0) * (1.0 - sat((d - 20.0) / 20.0)) * sat(d - 0.8);
+	reef *= smoothstep(0.42, 0.62, vnoise(g.m / 420.0, 21) + 0.35 * (vnoise(g.m / 90.0, 22) - 0.5));
 	if (reef > 0.0) {
 		float fine = 1.0 - sat((mpp - 2.0) / 10.0);
 		float spots = sat((0.6 * vnoise(vec2(g.m.x + 0.6 * g.m.y, g.m.y - 0.6 * g.m.x) / 16.0, 5)
-			+ 0.4 * vnoise(g.m / 5.3, 13) - 0.42) / 0.2) * fine + 0.5 * (1.0 - fine);
+			+ 0.4 * vnoise(g.m / 5.3, 13) - 0.38) / 0.35) * fine + 0.5 * (1.0 - fine);
 		vec3 coral = mix(mix(CORAL0, CORAL1, vnoise(g.m / 40.0, 6)), CORAL2, vnoise(g.m / 9.0, 8) * 0.5);
 		c = mix(c, coral, reef * spots * 0.8);
 	}
@@ -661,12 +675,13 @@ void main() {
 	Ground g = ground();
 	float shade = 1.0;
 	outMatter = vec4(0.0, 1.0, 1.0, 0.0);
+	outSward = vec4(0.5, 0.5, 0.0, 0.0);
 	vec3 c = vec3(0.0);
 	if (g.water < 0.999) {
 		// On wide views, low hills are drawn less steep than mountains, or they would drown the ranges.
 		float steeper = exaggeration() * mix(1.0, mix(0.45, 1.1, sm(g.metres / 1500.0)), smoothstep(60.0, 600.0, mpp));
 		vec3 n = normalize(vec3(-g.grad * steeper, 1.0));
-		c = lit(landColour(g, outMatter, shade) * shade, daylight(dot(n, SUN), n.z, 1.0 - g.shadow, g.sky), vec3(0.0));
+		c = lit(landColour(g, outMatter, outSward, shade) * shade, daylight(dot(n, SUN), n.z, 1.0 - g.shadow, g.sky), vec3(0.0));
 	}
 	if (g.water > 0.001) c = mix(c, waterColour(g) * (1.0 - 0.3 * g.shadow), g.water);
 	outColour = vec4(shown(c), 1.0 - silty(g) - g.sand); // the alpha: at sea its surf, on land its share free of sand

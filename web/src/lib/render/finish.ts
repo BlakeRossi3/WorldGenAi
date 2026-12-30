@@ -1,0 +1,285 @@
+import {
+	DepthTexture,
+	Matrix4,
+	RedFormat,
+	Vector2,
+	WebGLRenderTarget,
+	type IUniform,
+	type Scene,
+	type WebGLRenderer
+} from 'three';
+import type { Camera } from './camera.ts';
+import { cloudFragment, cloudiness } from './clouds.ts';
+import { picture, type Easel } from './easel.ts';
+import { lightLibrary, type Shared } from './space.ts';
+import { wrapped } from './water.ts';
+
+/** The glow is worked out this many times coarser than the picture, the shade in corners and the clouds this many. */
+const [GLOW, SHADE, CLOUD] = [4, 2, 3];
+/** What of its light a tree keeps in the shadow of others: they write no alpha of their own (alpha to coverage). */
+const TREES = 0.5;
+
+const header = /* glsl */ `
+precision highp float;
+precision highp int;
+in vec2 vUV;
+out vec4 outColour;
+uniform sampler2D uFrom;
+`;
+
+/** Where things are in the eye's space, by the depth of the picture: x right, y up, z towards the eye, metres. */
+const depthLibrary = /* glsl */ `
+uniform highp sampler2D uDepth;
+uniform vec4 uLens; // half the view's width and height a metre off; the nearest and farthest it reaches
+float away(vec2 uv) { return uLens.z * uLens.w / (uLens.w - textureLod(uDepth, uv, 0.0).r * (uLens.w - uLens.z)); }
+vec3 spot(vec2 uv) { return vec3((2.0 * uv - 1.0) * uLens.xy, -1.0) * away(uv); }
+// Noise that a blur of 4 x 4 pixels evens out.
+float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+`;
+
+/** How much of the sky corners see: less between houses, under trees, at the foot of a wall. */
+const shadeFragment = /* glsl */ `${header}
+${depthLibrary}
+uniform float uPixel; // metres a pixel of the picture covers a metre off
+void main() {
+	vec3 p = spot(vUV);
+	if (-p.z > 0.9 * uLens.w) { outColour = vec4(1.0); return; }
+	vec2 d = 1.0 / vec2(textureSize(uDepth, 0));
+	// The way the surface faces, from the nearer neighbour on either side, so that edges don't bend it.
+	vec3 e = spot(vUV + vec2(d.x, 0.0)) - p, w = p - spot(vUV - vec2(d.x, 0.0)), n = spot(vUV + vec2(0.0, d.y)) - p, s = p - spot(vUV - vec2(0.0, d.y));
+	vec3 facing = normalize(cross(abs(e.z) < abs(w.z) ? e : w, abs(n.z) < abs(s.z) ? n : s));
+	float reach = 34.0, around = reach * uPixel * -p.z, turn = 6.2832 * grain(gl_FragCoord.xy), hidden = 0.0;
+	const int SAMPLES = 12;
+	for (int k = 0; k < SAMPLES; k++) {
+		float t = (float(k) + 0.5) / float(SAMPLES), a = turn + 2.39996 * float(k);
+		vec3 way = spot(vUV + (1.5 + reach * t * t) * vec2(cos(a), sin(a)) * d) - p;
+		float far = length(way);
+		hidden += max(0.0, dot(way, facing) / (far + 1e-4) - 0.12) * clamp(1.6 - far / around, 0.0, 1.0);
+	}
+	outColour = vec4(max(0.0, 1.0 - 1.9 * hidden / float(SAMPLES)));
+}
+`;
+
+/** Evens out the shade's grain, but not across an edge. */
+const evenFragment = /* glsl */ `${header}
+${depthLibrary}
+void main() {
+	vec2 d = 1.0 / vec2(textureSize(uFrom, 0));
+	float here = away(vUV), sum = 0.0, all = 0.0;
+	for (int j = -2; j < 2; j++)
+		for (int i = -2; i < 2; i++) {
+			vec2 at = vUV + d * (vec2(i, j) + 0.5);
+			float w = max(0.02, 1.0 - 40.0 * abs(away(at) / here - 1.0));
+			sum += w * texture(uFrom, at).r;
+			all += w;
+		}
+	outColour = vec4(sum / all);
+}
+`;
+
+/** The same for clouds; it moves them half a pixel. */
+const boxFragment = /* glsl */ `${header}
+void main() {
+	vec2 d = 1.0 / vec2(textureSize(uFrom, 0));
+	outColour = vec4(0.0);
+	for (int k = 0; k < 4; k++) outColour += 0.25 * texture(uFrom, vUV + d * (vec2(k % 2, k / 2) * 2.0 - 1.5));
+}
+`;
+
+/** What is brighter than white, of 4 x 4 pixels. */
+const brightFragment = /* glsl */ `${header}
+${lightLibrary}
+void main() {
+	vec2 d = 1.0 / vec2(textureSize(uFrom, 0));
+	vec3 sum = vec3(0.0);
+	for (int k = 0; k < 4; k++) {
+		vec3 c = beyond(texture(uFrom, vUV + d * vec2(k % 2 * 2 - 1, k / 2 * 2 - 1)).rgb);
+		sum += c * smoothstep(1.05, 1.4, max(c.r, max(c.g, c.b)));
+	}
+	outColour = vec4(0.25 * sum, 1.0);
+}
+`;
+
+/** A blur along uStep: thirteen texels in seven reads. */
+const blurFragment = /* glsl */ `${header}
+uniform vec2 uStep;
+void main() {
+	vec2 d = uStep / vec2(textureSize(uFrom, 0));
+	vec3 sum = 0.2 * texture(uFrom, vUV).rgb;
+	for (int k = -1; k <= 1; k += 2) {
+		float s = float(k);
+		sum += 0.24 * texture(uFrom, vUV + 1.45 * s * d).rgb + 0.12 * texture(uFrom, vUV + 3.4 * s * d).rgb + 0.04 * texture(uFrom, vUV + 5.3 * s * d).rgb;
+	}
+	outColour = vec4(sum, 1.0);
+}
+`;
+
+/** Puts it all together. */
+const finishFragment = /* glsl */ `${header}
+${lightLibrary}
+${depthLibrary}
+uniform sampler2D uShade, uGlow, uClouds;
+uniform float uShare, uDist, uCloudy;
+uniform highp sampler2DShadow uSunMap;
+uniform mat4 uSunAt[2];
+uniform vec2 uSunTexel;
+
+// How much of the sun reaches p.
+float sunlit(vec3 p) {
+	for (int k = 0; k < 2; k++) {
+		float texel = k == 0 ? uSunTexel.x : uSunTexel.y;
+		if (texel <= 0.0) break;
+		vec3 q = (uSunAt[k] * vec4(p, 1.0)).xyz * 0.5 + 0.5;
+		vec2 edge = min(q.xy, 1.0 - q.xy);
+		if (min(edge.x, edge.y) < 0.004) continue;
+		q.z -= length(vec3(uSunAt[k][0].z, uSunAt[k][1].z, uSunAt[k][2].z)) * 0.5 * (2.0 * texel + 0.1);
+		float turn = 6.2832 * grain(gl_FragCoord.xy), sum = 0.0;
+		for (int i = 0; i < 6; i++) {
+			float a = turn + 2.39996 * float(i);
+			vec2 at = q.xy + 1.7 * sqrt((float(i) + 0.5) / 6.0) * vec2(cos(a), sin(a)) / 2048.0;
+			sum += texture(uSunMap, vec3((clamp(at.x, 0.001, 0.999) + float(k)) * 0.5, at.y, q.z));
+		}
+		return sum / 6.0;
+	}
+	return 1.0;
+}
+
+void main() {
+	vec4 from = texture(uFrom, vUV);
+	vec2 d = 1.0 / vec2(textureSize(uFrom, 0));
+	vec3 p = spot(vUV), c = from.rgb;
+	// Edges a little crisper, as a lens and a printer make them.
+	vec3 around = 0.25 * (texture(uFrom, vUV + vec2(d.x, 0.0)).rgb + texture(uFrom, vUV - vec2(d.x, 0.0)).rgb + texture(uFrom, vUV + vec2(0.0, d.y)).rgb + texture(uFrom, vUV - vec2(0.0, d.y)).rgb);
+	c = max(c + clamp(0.45 * (c - around), -0.06, 0.06), 0.0);
+	vec3 l = beyond(c);
+	l *= l;
+	if (-p.z < 0.9 * uLens.w) {
+		// Seen through less and less air the nearer it is.
+		float clear = exp(-0.22 * max(0.0, -p.z / uDist - 1.1));
+		vec3 kept = mix(vec3(from.a) * vec3(0.94, 1.0, 1.1), vec3(1.0), sunlit(p));
+		float sky = mix(1.0, texture(uShade, vUV).r, uShare);
+		kept *= mix(vec3(sky), pow(vec3(sky), vec3(0.85, 1.0, 1.05)), 0.7);
+		l *= mix(vec3(1.0), kept, clear * (1.0 - 0.8 * uNight * smoothstep(0.2, 0.7, max(l.r, l.g))));
+	}
+	if (uCloudy > 0.0) {
+		vec4 cloud = texture(uClouds, vUV + 0.5 / vec2(textureSize(uClouds, 0)));
+		l = l * cloud.a + 2.0 * cloud.rgb * cloud.rgb;
+	}
+	l += uShare * 0.6 * texture(uGlow, vUV).rgb;
+	// Film: deep shadows, rolled off lights.
+	float grey = dot(l, vec3(0.2, 0.7, 0.1));
+	l = max(mix(vec3(grey), l, 1.04), 0.0);
+	c = sqrt(l);
+	c = mix(c, c * c * (3.0 - 2.0 * min(c, 1.0)), 0.35 * abs(1.0 - 2.0 * uNight)); // dusk is soft
+	c += (grain(gl_FragCoord.xy + 31.0) - 0.5) / 255.0;
+	outColour = vec4(c, 1.0);
+}
+`;
+
+/**
+ * The finish of the picture (RENDER-038), as games do it: the scene is drawn aside with its depth; from that come the
+ * shadows (sun.ts), the shade in corners and the light spilling from what is brighter than white (RENDER-030); then all of
+ * it goes on the canvas at full sharpness, however coarsely the scene was drawn.
+ *
+ * What is drawn leaves in the alpha which share of its light stays where the sun is hidden, 1 if that is all the same.
+ */
+export class Finish {
+	private readonly size = new Vector2();
+	private readonly scene = new WebGLRenderTarget(1, 1, {
+		samples: 4,
+		depthTexture: new DepthTexture(1, 1)
+	});
+	private readonly shades = [1, 2].map(
+		() => new WebGLRenderTarget(1, 1, { depthBuffer: false, format: RedFormat })
+	);
+	private readonly glows = [1, 2].map(() => new WebGLRenderTarget(1, 1, { depthBuffer: false }));
+	private readonly clouds = [1, 2].map(() => new WebGLRenderTarget(1, 1, { depthBuffer: false }));
+	private readonly uniforms;
+	private readonly passes;
+
+	constructor(
+		private readonly easel: Easel,
+		private readonly renderer: WebGLRenderer,
+		shared: Shared,
+		sun: Record<string, IUniform>
+	) {
+		this.uniforms = {
+			...shared,
+			...sun,
+			uFrom: { value: null as unknown },
+			uDepth: { value: this.scene.depthTexture },
+			uLens: { value: [1, 1, 1, 1] },
+			uPixel: { value: 1 },
+			uStep: { value: [1, 0] },
+			uShade: { value: this.shades[0].texture },
+			uGlow: { value: this.glows[0].texture },
+			uShare: { value: 0 },
+			uClouds: { value: this.clouds[0].texture },
+			uCloudy: { value: 0 },
+			uEye: { value: new Matrix4() },
+			uAt: { value: [0, 0] }
+		};
+		this.passes = {
+			shade: picture(shadeFragment, this.uniforms),
+			even: picture(evenFragment, this.uniforms),
+			bright: picture(brightFragment, this.uniforms),
+			blur: picture(blurFragment, this.uniforms),
+			clouds: picture(cloudFragment(header, depthLibrary, lightLibrary), this.uniforms),
+			box: picture(boxFragment, this.uniforms),
+			finish: picture(finishFragment, this.uniforms)
+		};
+		renderer.setClearColor(0, TREES);
+	}
+
+	/** Draws `scene` at `scale` of the canvas's sharpness; `share` 0 to 1 of the shade and the glow. */
+	draw(scene: Scene, camera: Camera, scale: number, share: number): void {
+		const { renderer, uniforms, easel, size, passes } = this;
+		const { view, x, y, metresPerUnit } = camera;
+		renderer.getDrawingBufferSize(size).multiplyScalar(scale).round();
+		if (this.scene.width !== size.x || this.scene.height !== size.y) {
+			this.scene.setSize(size.x, size.y);
+			for (const [targets, coarser] of [
+				[this.shades, SHADE],
+				[this.glows, GLOW],
+				[this.clouds, CLOUD]
+			] as const)
+				for (const t of targets)
+					t.setSize(Math.ceil(size.x / coarser), Math.ceil(size.y / coarser));
+		}
+		renderer.setRenderTarget(this.scene);
+		renderer.render(scene, view);
+		renderer.setRenderTarget(null);
+		uniforms.uLens.value = [view.aspect / 3, 1 / 3, view.near, view.far];
+		uniforms.uPixel.value = 2 / 3 / size.y;
+		if (share > 0.02) {
+			easel.paint(passes.shade, this.shades[1]);
+			uniforms.uFrom.value = this.shades[1].texture;
+			easel.paint(passes.even, this.shades[0]);
+			const [a, b] = this.glows;
+			uniforms.uFrom.value = this.scene.texture;
+			easel.paint(passes.bright, a);
+			for (const step of [1, 2.5]) {
+				[uniforms.uFrom.value, uniforms.uStep.value] = [a.texture, [step, 0]];
+				easel.paint(passes.blur, b);
+				[uniforms.uFrom.value, uniforms.uStep.value] = [b.texture, [0, step]];
+				easel.paint(passes.blur, a);
+			}
+		}
+		uniforms.uCloudy.value = cloudiness(camera);
+		if (uniforms.uCloudy.value > 0) {
+			uniforms.uEye.value.copy(view.matrixWorld);
+			uniforms.uAt.value = wrapped(x * metresPerUnit, y * metresPerUnit);
+			easel.paint(passes.clouds, this.clouds[1]);
+			uniforms.uFrom.value = this.clouds[1].texture;
+			easel.paint(passes.box, this.clouds[0]);
+		}
+		[uniforms.uFrom.value, uniforms.uShare.value] = [this.scene.texture, share > 0.02 ? share : 0];
+		easel.paint(passes.finish, null);
+	}
+
+	destroy(): void {
+		this.scene.depthTexture!.dispose();
+		for (const each of [this.scene, ...this.shades, ...this.glows, ...this.clouds]) each.dispose();
+		for (const pass of Object.values(this.passes)) pass.dispose();
+	}
+}

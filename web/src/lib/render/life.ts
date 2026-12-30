@@ -15,7 +15,7 @@ import { hash } from './cells.ts';
 import { material } from './easel.ts';
 import { builtFrom, pastLibrary } from './past.ts';
 import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
-import { cover, dryLimit, ground, readGround, SHADOW, TREE_STRIDE } from './vegetation.ts';
+import { cover, dryLimit, ground, readGround, TREE_STRIDE } from './vegetation.ts';
 
 /*
  * People, their herds and boats, and wild animals (TIME-050, D-071): one instance each, ten boxes that the shader makes into a
@@ -184,7 +184,7 @@ export function populate(
 	}
 	// By the trees that fall next (trees.ts), those who fell them.
 	for (let k = 0; k < trees.length; k += TREE_STRIDE) {
-		const [rank, clears, felled] = trees.subarray(k + 18, k + 21);
+		const [rank, clears, felled] = trees.subarray(k + 16, k + 19);
 		if (clears < 1.5 || felled < 0 || rank > 250 || trees[k + 4] > 7 || random() > 0.15) continue;
 		const [turn, at] = [2 * Math.PI * random(), [trees[k], trees[k + 1]]];
 		const by = [at[0] + 1.5 * Math.cos(turn), at[1] + 1.5 * Math.sin(turn)];
@@ -479,7 +479,7 @@ void main() {
 		float run = abs(fract(2.0 * vCloth.x) - 0.5) * 2.0, up = vCloth.y + 1.0;
 		if (up < 1.0 && (uMotif == 0 ? abs(up - 0.5) < 0.25 : uMotif % 2 == 1 ? abs(up - run) < 0.3 : length(vec2(run, 2.0 * up - 1.0)) < 0.65)) c = mix(uDyes[1], vec3(0.85, 0.8, 0.68), 0.35);
 	}
-	outColour = vec4(air(shown(lit(c, daylight(dot(n, SUN), n.z, vLight.x, vLight.y), vec3(0.0))), uMpp), 1.0);
+	outColour = vec4(air(shown(lit(c, daylight(dot(n, SUN), n.z, vLight.x, vLight.y), vec3(0.0))), uMpp), unsunned(dot(n, SUN), n.z, vLight.x, vLight.y));
 }
 `;
 
@@ -489,7 +489,7 @@ void main() {
 	float above;
 	vec3 at = body(n, above);
 	if (above == -1.0 || int(aWho.z + 0.5) == ${BOAT}) { gl_Position = vec4(0.0); return; }
-	gl_Position = lifted(place(at.xy + ${SHADOW} * above, at.z - (above - 0.05) / uLift), 1.0);
+	gl_Position = lifted(place(at.xy + 1.01 * above, at.z - (above - 0.05) / uLift), 1.0);
 }
 `;
 

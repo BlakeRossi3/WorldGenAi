@@ -102,7 +102,7 @@ describe('plantTrees', () => {
 		wood.tile.buildings = [{ ...house, way: [0, 1] }];
 		const near = planted(wood).filter(([x, y]) => Math.abs(x - 32) < 5 && Math.abs(y - 32) < 10);
 		expect(near.length).toBeGreaterThan(0);
-		expect(near.every((t) => t[19] < 1)).toBe(true);
+		expect(near.every((t) => t[17] < 1)).toBe(true);
 	});
 
 	it('plants orchards that suit the climate, clear of the road', () => {
@@ -112,7 +112,7 @@ describe('plantTrees', () => {
 			land.tile.use.fill(255);
 			land.tile.road.fill(road);
 			land.tile.buildings = [0.2, 0.5, 0.8].map((x) => ({ ...tree, x, y: 0.5, way: [1, 0] }));
-			return planted(land).filter((p) => p[20] === -2);
+			return planted(land).filter((p) => p[18] === -2);
 		};
 		expect(orchard(10, 900).map((p) => p[4])).toEqual(Array(3).fill(Shape.lobed));
 		expect(orchard(16, 700).map((p) => p[4])).toEqual(Array(3).fill(Shape.lacy));
@@ -125,14 +125,14 @@ describe('plantTrees', () => {
 		land.tile.use.fill(170);
 		land.tile.rank.fill(9);
 		const trees = Array.from({ length: 30 }, (_, k) => k).flatMap((k) =>
-			planted(land, 64 * k).map((p) => ({ x: p[0] + 64 * k, y: p[1], since: p[20] }))
+			planted(land, 64 * k).map((p) => ({ x: p[0] + 64 * k, y: p[1], since: p[18] }))
 		);
 		const hedged = trees.filter((t) => t.since === -2);
 		expect(hedged.length).toBeGreaterThan(5);
 		expect(hedged.every(({ x, y }) => furlong(x, y)[1] && furlong(x, y)[0] < 3)).toBe(true);
 		land.tile.bank.fill(50);
 		expect(
-			planted(land).filter((p) => p[19] === 2 && p[4] !== Shape.boulder).length
+			planted(land).filter((p) => p[17] === 2 && p[4] !== Shape.boulder).length
 		).toBeGreaterThan(20);
 	});
 
@@ -140,8 +140,8 @@ describe('plantTrees', () => {
 		const coppiced = (rank: number) => {
 			const wood = flat(10, 1500);
 			wood.tile.rank.fill(rank);
-			const sheds = planted(wood).filter((p) => p[4] !== Shape.boulder && p[17] > 0);
-			return sheds.filter((p) => p[17] >= 2).length / sheds.length;
+			const sheds = planted(wood).filter((p) => p[4] !== Shape.boulder && p[15] > 0);
+			return sheds.filter((p) => p[15] >= 2).length / sheds.length;
 		};
 		expect(coppiced(9)).toBeGreaterThan(0.8);
 		expect(coppiced(9)).toBeLessThan(1);
@@ -185,9 +185,8 @@ describe('plantTrees', () => {
 		scree.tile.elevation.forEach((_, i, e) => (e[i] = 100 + 0.75 * ((i % side) - BORDER + 0.5))); // rising east
 		const boulders = planted(scree).filter((p) => p[4] === Shape.boulder);
 		expect(boulders.length).toBeGreaterThan(20);
-		for (const [x, , size, , , , , , , , , , foot, east, south] of boulders) {
+		for (const [x, , size, , , , , , , , , , foot] of boulders) {
 			expect(foot).toBeCloseTo(100 + 0.75 * x - 0.1 * size, 2);
-			expect([east, south]).toEqual([expect.closeTo(0.75), expect.closeTo(0)]);
 		}
 	});
 

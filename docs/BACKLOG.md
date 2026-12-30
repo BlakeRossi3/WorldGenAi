@@ -93,6 +93,9 @@ Look:
 - [x] RENDER-036 Houses worth a close look (Blake, 2026-12-27) — AC: chimneys, doors, shopfronts, shade under eaves; fences, gardens, haystacks and stalls; paved streets in towns; nothing drawn that is too small to see. *Done 2026-12-27.*
 - [x] PERF-006 Trees and houses before the ground — AC: same picture, less ground shaded behind it. *Done 2026-12-27: 10 to 13% off a frame close up.*
 - [x] RENDER-037 Farmland that looks farmed — AC: at every height from 0.1 to 12 m a pixel the fields read as fields; trees in hedges and along rivers; cleared woods without smudges or camouflage; each great field wheat or rice, not both; roofs of a slate town differ. *Done 2026-12-30 (engine 0.68.0, D-091).*
+- [x] RENDER-038 The look of a modern game (Blake, 2026-12-30) — AC: trees and houses cast real shadows on whatever is there; corners and the foot of walls are darker; leaves have grain; steps down when frames are slow. *Done 2026-12-30 (D-093).*
+- [x] RENDER-039 Standing grass and corn — AC: close up, grass, corn in its rows and hedges stand up from the ground in its own colour, thin out with distance, and sway. *Done 2026-12-30.*
+- [x] RENDER-040 Clouds you can fly through — AC: in a tilted view heaps of cloud stand over their shadows, never before what you look at; none over the flat map. *Done 2026-12-30.*
 - [x] TIME-061 Towns where the history has them — AC: nine in ten places that were a seat or market of people in villages or better have a town in their cell; its size follows the most people it had; names follow the year. *Done 2026-12-30 (D-092, engine 0.69.0).*
 - [ ] PERF-007 Cheaper ground close up — AC: seed 1 at `738,492,0.6,62,20` takes a quarter less time a frame; three quarters of it is the ground's shader.
 - [x] WG-041 Towns out of the water, and no false shade — AC: no town's middle under water close up; no level ground in shade without a hill to cast it. *Done 2026-12-27 (engine 0.47.0).*

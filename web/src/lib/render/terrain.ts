@@ -12,6 +12,7 @@ import {
 } from 'three';
 import { BORDER } from '#lib/data/tiles.ts';
 import { material } from './easel.ts';
+import { ROW, TURF } from './grass.ts';
 import { lavaLibrary } from './lava.ts';
 import { mistLibrary } from './mist.ts';
 import type { Prepared } from './prepare.ts';
@@ -20,7 +21,7 @@ import { pastLibrary } from './past.ts';
 import { quarryLibrary, rockLibrary, stoneLibrary } from './rock.ts';
 import { seaFragment } from './sea.ts';
 import { airLibrary, heightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
-import { library } from './water.ts';
+import { library, onWater } from './water.ts';
 
 /** Width of a tile's painted texture, pixels: two to a height sample. */
 const PAINT = 512;
@@ -66,6 +67,7 @@ out vec4 outColour;
 uniform sampler2D uPaint;
 uniform sampler2D uPaintOld;
 uniform sampler2D uMatter;
+uniform sampler2D uSward;
 uniform sampler2D uWet;
 uniform sampler2D uUsed;
 uniform vec3 uRectOld;
@@ -75,6 +77,7 @@ uniform float uClose; // 1 on the finest tiles, which carry what the ground is m
 uniform vec2 uWave;
 uniform vec4 uPatch;
 uniform sampler2D uFoliage;
+uniform sampler2D uTurf;
 uniform vec3 uRect;
 uniform vec4 uTile; // the tile: its corner and width, map units; metres in one
 uniform sampler2D uRealms;
@@ -94,6 +97,9 @@ ${quarryLibrary}
 // The ground's grain from about a metre a pixel inwards (RENDER-015): its colour, and how it tilts the
 // surface. k: stones, turf, snow.
 vec3 closeUp(vec3 c, vec3 k, vec2 w, inout vec3 tilt) {
+	vec4 sward = texture(uSward, vUV);
+	float sown = sward.a * smoothstep(0.02, 0.1, max(k.y, k.x));
+	k.y *= 1.0 - 0.75 * sown;
 	vec2 bump = vec2(0.0);
 	float tone = 1.0;
 	if (k.x > 0.02) {
@@ -110,19 +116,31 @@ vec3 closeUp(vec3 c, vec3 k, vec2 w, inout vec3 tilt) {
 		tone *= 1.0 + k.x * 0.3 * (seenNoise(w, 0.25) + seenNoise(w, 1.0));
 	}
 	if (k.y > 0.02) {
-		// Turf: tussocks and tufts, dry and yellow in patches, and flowers in the green.
-		vec2 bend = vec2(noiseAt(w, 8.0), noiseAt(w + 31.0, 8.0)); // the texture's rows would show
-		vec4 tuft = texture(uFoliage, w / 7.0 + 0.25 * bend), clump = texture(uFoliage, mat2(0.8, 0.6, -0.6, 0.8) * w / 23.0 + 0.12 * bend);
-		vec2 lean = mat2(0.8, -0.6, 0.6, 0.8) * (clump.xy - 0.5);
-		bump += k.y * (0.7 * (tuft.xy - 0.5) + 1.1 * lean);
-		tone *= 1.0 + k.y * (0.5 * (tuft.z - 0.5) + 0.35 * (clump.z - 0.5) + 0.3 * bend.x);
+		// Turf: tussocks and tufts, dry and yellow in patches, and flowers in the green. Each picture of it goes before it is
+		// small enough to be seen repeating.
+		vec2 bend = vec2(noiseAt(w, 8.0), noiseAt(w + 31.0, 8.0));
+		vec4 blades = texture(uTurf, w / ${TURF}.0 + 0.3 * bend, -0.5) - vec4(0.5, 0.5, 0.35, 0.5);
+		vec4 tuft = texture(uTurf, mat2(0.6, -0.8, 0.8, 0.6) * w / ${3 * TURF}.0 + 0.3 * bend, -0.5) - vec4(0.5, 0.5, 0.35, 0.5);
+		vec4 clump = texture(uFoliage, mat2(0.8, 0.6, -0.6, 0.8) * w / 23.0 + 0.12 * bend) - 0.5;
+		blades *= k.y * smoothstep(0.2, 0.06, mpp);
+		tuft *= k.y * smoothstep(0.5, 0.15, mpp);
+		bump += 1.1 * blades.xy + 0.9 * tuft.xy + 0.8 * k.y * (mat2(0.8, -0.6, 0.6, 0.8) * clump.xy);
+		tone *= 1.0 + 1.1 * blades.z + 0.8 * tuft.z + k.y * (0.35 * clump.z + 0.3 * bend.x);
+		c = mix(c, c * vec3(1.12, 1.03, 0.85), clamp(1.5 * (blades.w + tuft.w), 0.0, 1.0));
 		float green = smoothstep(0.02, 0.09, c.g - c.r);
-		c = mix(c, c * vec3(1.1, 1.03, 0.9), k.y * smoothstep(0.0, 0.35, noiseAt(w, 24.0) + 0.35 * (clump.z - 0.5)));
+		c = mix(c, c * vec3(1.1, 1.03, 0.9), k.y * smoothstep(0.0, 0.35, noiseAt(w, 24.0) + 0.35 * clump.z));
 		vec2 i = floor(w / 0.8);
 		vec2 h = hash22(i);
 		float bloom = green * k.y * step(0.55, h.x) * smoothstep(0.1, 0.35, noiseAt(w, 16.0)) * resolved(0.4);
 		float petal = smoothstep(0.1, 0.05, length(w / 0.8 - i - 0.5 - 0.35 * h.yx));
 		c = mix(c, h.y > 0.3 ? vec3(0.92, 0.88, 0.7) : h.y > -0.3 ? vec3(0.9, 0.75, 0.22) : vec3(0.62, 0.45, 0.75), bloom * petal);
+	}
+	if (sown > 0.02) {
+		// The plough's furrows, and what stands on their ridges.
+		vec2 across = normalize(2.0 * sward.rg - 1.0 + 1e-4);
+		float x = dot(w, across) + 0.12 * noiseAt(w, 4.0), row = 6.2832 * x / ${ROW};
+		bump += sown * across * (0.5 * resolved(${ROW}) * cos(row) + 0.13 * resolved(7.0) * cos(0.8976 * x));
+		tone *= 1.0 + sown * 0.3 * resolved(${ROW}) * sin(row);
 	}
 	if (k.z > 0.02) {
 		// Snow: wind-packed ripples and drifts.
@@ -167,7 +185,7 @@ void main() {
 	vec3 c = paint.rgb;
 	vec4 wet = texture(uWet, vUV);
 	if (wet.r + wet.g > 0.75) { // under water, which hides it; opaque, for a tree may hang over it
-		outColour = vec4(0.0, 0.0, 0.0, 1.0);
+		outColour = vec4(0.0, 0.0, 0.0, 0.6);
 		return;
 	}
 	// Beyond the drawn trees, the coarser tile's painted woods.
@@ -234,7 +252,8 @@ void main() {
 		c = c * (1.0 - realm.a) + realm.rgb * (0.45 + 1.1 * dot(c, vec3(0.3, 0.5, 0.2)));
 	}
 	c = misty(c, vUV, w, wet.a, length(vRise)) * clouds(w);
-	outColour = vec4(air(shown(c), uMpp), 1.0);
+	vec3 lie = normalize(vec3(-vRise, 1.0));
+	outColour = vec4(air(shown(c), uMpp), unsunned(dot(lie, SUN), lie.z, sun, 1.0));
 }
 `;
 
@@ -249,12 +268,14 @@ export const patchUniforms = (shared: Shared) => ({
 	uPaint: { value: null as unknown },
 	uPaintOld: { value: null as unknown },
 	uMatter: { value: null as unknown },
+	uSward: { value: null as unknown },
 	uPatch: { value: [0, 0, 0, 0] },
 	uRect: { value: [0, 0, 1] },
 	uRectOld: { value: [0, 0, 1] },
 	uFade: { value: 1 },
 	uFoot: { value: 1 },
 	uClose: { value: 0 },
+	uThin: { value: 1 },
 	uWave: { value: [0, 0] },
 	uTile: { value: [0, 0, 1, 1] },
 	uLine: { value: [0, 0] }
@@ -267,8 +288,7 @@ export const patchMaterials = (uniforms: ReturnType<typeof patchUniforms>) =>
 		material(patchVertex, seaFragment, uniforms, {
 			defines: { SEA: '' },
 			transparent: true,
-			premultipliedAlpha: true,
-			blending: 1
+			...onWater
 		})
 	] as const;
 
@@ -278,7 +298,7 @@ export interface TileTextures {
 	wet: DataTexture;
 	near: DataTexture;
 	used: DataTexture;
-	/** Colour, and on the finest tiles what the ground is made of (rock, stones, snow) and its share of the sun. */
+	/** Colour, and on the finest tiles what the ground is made of (rock, stones, snow) with its share of the sun, and what grows on it (ground.ts). */
 	paint: WebGLRenderTarget;
 }
 
@@ -297,7 +317,7 @@ function data(
 /** A tile's textures; its picture is still to be painted. */
 export function tileTextures(tile: Prepared, size: number): TileTextures {
 	const paint = new WebGLRenderTarget(PAINT, PAINT, {
-		count: tile.trees ? 2 : 1,
+		count: tile.trees ? 3 : 1,
 		depthBuffer: false,
 		generateMipmaps: true,
 		minFilter: LinearMipmapLinearFilter,

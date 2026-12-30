@@ -148,10 +148,9 @@ uniform sampler2D uChop;
 // turned and at another size, so that its repeating doesn't show.
 vec2 waveSlope(vec2 m, float depth, float lake, float gust, out float hidden, out float crest) {
 	crest = 0.0;
-	if (mpp > 104.0) { // even the longest swell is under 3 pixels
-		hidden = (1.0 - lake) * ${SWELL.variance} + 0.5 * ${CHOP.variance};
-		return vec2(0.0);
-	}
+	hidden = (1.0 - lake) * ${SWELL.variance} + 0.5 * ${CHOP.variance};
+	float seen = smoothstep(104.0, 50.0, mpp); // from there on even the longest swell is under 3 pixels
+	if (seen == 0.0) return vec2(0.0);
 	vec2 bent = m + 40.0 * vec2(noiseAt(m, 512.0), noiseAt(m + 77.0, 512.0));
 	float swell = (1.0 - lake) * (0.4 + 0.6 * smoothstep(0.0, 20.0, depth)) * (0.5 + 0.6 * gust);
 	float chop = mix(0.8, 1.1, lake) * gust;
@@ -160,9 +159,9 @@ vec2 waveSlope(vec2 m, float depth, float lake, float gust, out float hidden, ou
 	vec4 b = texture(uSwell, TURN * bent * 13.0 / 8192.0);
 	vec4 c = texture(uChop, CHOP_TURN * bent * 5.0 / 512.0);
 	vec4 d = texture(uChop, CHOP_TURN * TURN * bent * 65.0 / 4096.0);
-	hidden = 0.5 * (swell * swell * (a.b + b.b - dot(a.rg, a.rg) - dot(b.rg, b.rg)) + chop * chop * (c.b + d.b - dot(c.rg, c.rg) - dot(d.rg, d.rg)));
+	hidden = mix(hidden, 0.5 * (swell * swell * (a.b + b.b - dot(a.rg, a.rg) - dot(b.rg, b.rg)) + chop * chop * (c.b + d.b - dot(c.rg, c.rg) - dot(d.rg, d.rg))), seen);
 	crest = 0.7 * (swell * (a.a + b.a) + chop * (c.a + d.a));
-	return 0.7 * (swell * (a.rg + b.rg * TURN) + chop * (c.rg + d.rg * TURN) * CHOP_TURN);
+	return 0.7 * seen * (swell * (a.rg + b.rg * TURN) + chop * (c.rg + d.rg * TURN) * CHOP_TURN);
 }
 
 void main() {
@@ -177,7 +176,7 @@ void main() {
 
 	// Wind: drifting slicks on the sea, gusts (cat's paws) sweeping across lakes.
 	float slick = (1.0 - lake) * (2.0 * weather(m + WIND * uDrift).b - 1.0);
-	float gust = mpp > 104.0 ? 0.8 : 0.3 + 1.1 * clamp(2.0 * weather(m - WIND * uTime * 6.0).a - 0.5, 0.0, 1.0);
+	float gust = mix(0.8, 0.3 + 1.1 * clamp(2.0 * weather(m - WIND * uTime * 6.0).a - 0.5, 0.0, 1.0), smoothstep(104.0, 50.0, mpp));
 	float hidden, crest;
 	vec2 slope = waveSlope(m, depth, lake, gust, hidden, crest);
 	vec3 n = normalize(vec3(-slope, 1.0));

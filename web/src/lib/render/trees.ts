@@ -20,15 +20,16 @@ import { cellLibrary } from './cellular.ts';
 import { library } from './water.ts';
 import { seasonLibrary } from './seasons.ts';
 import { pastLibrary } from './past.ts';
-import { SHADOW, TREE_STRIDE } from './vegetation.ts';
+import { TREE_STRIDE } from './vegetation.ts';
 import { lavaMapLibrary } from './lava.ts';
 import { airLibrary, lightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
+import { CASTS } from './sun.ts';
 
 /*
  * Trees (D-022, D-035, D-050): one instance a tree. Its crown is a round, lumpy volume by its shape, wrapped from above and
  * from the sides in one texture of foliage: boughs of twigs of leaves, bumpy to the light and ragged at the outline, all of
- * which averages out by itself with distance. Palms are a picture of fronds, drawn from above over a drooping disc. A second
- * pass casts each tree's silhouette to the south-east, the way the hills' sun would, so a shadow is as long as its tree is tall.
+ * which averages out by itself with distance. Palms are a picture of fronds, drawn from above over a drooping disc. The
+ * sun sees them too, for their shadows (sun.ts).
  */
 
 /** Metres the texture of foliage spans. */
@@ -129,20 +130,15 @@ float crownDepth(int shape, float radius, float height) {
 }
 `;
 
-// Shadows fall south-east, 0.7 of a tree's height long (the sun 55° up: higher than the hills' 35°, so
-// long shadows don't hide the forest).
-const sun = `const vec2 SUN = vec2(${SHADOW});`;
-
 const vertexHead = /* glsl */ `
 precision highp float;
 precision highp int;
-${sun}
 in vec3 aPosition; // the way out from the trunk, and how far down the crown, 0 to 1; on the trunk 2 at its foot, 3 on top
 in vec3 aBough;    // on a bough: its corner across and up, -1 to 1, and its half width in crown radii, else 0
 in vec4 aTree;     // x, y (metres from the tile's corner), crown radius, height (m)
 in vec4 aLook;     // shape, form seed, lean x, y (m)
 in vec4 aColour;   // sunlit foliage rgb, bloom
-in vec3 aGround;   // height of the ground, m; its rise over run east and south
+in float aGround;  // height of the ground, m
 in vec3 aYear;     // the year's mean temperature, C, how far winter falls below it, and 1 if the tree sheds its leaves, or 2 and its stand's place in the round if it is coppiced
 in vec3 aSince;    // the rank of the place whose land it is on, how far that must have grown to clear it, and the share of the woods left below which it is felled; -2 there for a tree in an orchard or a hedge, which comes with the place
 uniform float uTime;
@@ -188,10 +184,10 @@ float standing() {
 // How tall it stands now: nothing grows from afar, on lava or by a crater.
 float grownHere() {
 	float grown = uGrown * treesHere(vMpp);
-	for (int k = 0; k < 4; k++) if (length(uCorner + aTree.xy - uWorks[k].xy) < uWorks[k].z * (0.85 + 0.3 * fract(aGround.x * 7.7))) return 0.0; // ragged at its edge
+	for (int k = 0; k < 4; k++) if (length(uCorner + aTree.xy - uWorks[k].xy) < uWorks[k].z * (0.85 + 0.3 * fract(aGround * 7.7))) return 0.0; // ragged at its edge
 	for (int k = 0; k < 2; k++) {
 		vec2 at = uCorner + aTree.xy;
-		if (aGround.x < uLakes[k].w && length(at - uLakes[k].xy) < uLakes[k].z && dot(at - uDams[k].xy, uDams[k].zw) > 0.0) return 0.0; // drowned
+		if (aGround < uLakes[k].w && length(at - uLakes[k].xy) < uLakes[k].z && dot(at - uDams[k].xy, uDams[k].zw) > 0.0) return 0.0; // drowned
 	}
 	vec2 fire = uCorner + aTree.xy - uFire.xy;
 	if (grown == 0.0 || !nearFire(fire) || fract(aLook.y * 7.7) > uFlame.y) return grown;
@@ -220,7 +216,7 @@ flat out float vBloom;
 flat out float vTrunk;
 
 void main() {
-	gl_Position = place(uCorner + aTree.xy, aGround.x);
+	gl_Position = place(uCorner + aTree.xy, aGround);
 	float stands = standing(), grown = grownHere() * abs(stands);
 	if (grown == 0.0) return;
 	float now = aYear.x - uSeason.x * aYear.y;
@@ -230,7 +226,9 @@ void main() {
 	bool palm = shape == 7 || shape == 9;
 	vec2 big = sized();
 	float R = big.x, H = big.y, deep = H * crownDepth(shape, R, H), u = aPosition.z;
-	vec2 dir = aPosition.xy;
+	// No two trees have their boughs in the same places.
+	float spin = 6.2832 * fract(aLook.y * 13.7), own = fract(sin(dot(aPosition, vec3(12.99, 78.23, 37.7)) + aLook.y * 90.0) * 4375.85);
+	vec2 dir = mat2(cos(spin), sin(spin), -sin(spin), cos(spin)) * aPosition.xy;
 	vec3 at;
 	vTrunk = u > 1.5 ? 1.0 : 0.0;
 	vNormal = vec3(dir, 0.0);
@@ -274,7 +272,7 @@ void main() {
 			if (!leafy) return;
 			vec3 across = vec3(viewMatrix[0][0], -viewMatrix[1][0], viewMatrix[2][0]);
 			vec3 along = vec3(viewMatrix[0][1], -viewMatrix[1][1], viewMatrix[2][1]);
-			vWide = aBough.z * R;
+			vWide = aBough.z * R * (0.8 + 0.4 * own);
 			vec2 size = vec2(vWide);
 			if (shape == 0) {
 				vWide = (0.15 + 0.6 * wide) * R;
@@ -287,18 +285,18 @@ void main() {
 				at.xy *= 0.5;
 			} else {
 				size *= shape == 5 ? 0.8 : 1.0;
-				at = mix(vec3(0.0, 0.0, H - 0.5 * deep), at, 0.85);
+				at = mix(vec3(0.0, 0.0, H - 0.5 * deep), at, (shape == 5 ? 0.8 : 0.72) + 0.3 * fract(own * 7.3));
 			}
 			// However tall and slim the tree, its boughs leave no gaps.
 			if (shape == 0 || shape == 5) size.y = max(size.y, 0.2 * deep * aBough.z * aBough.z);
 			at += aBough.x * size.x * across + aBough.y * size.y * along;
 		} else if (leafy) {
-			float core = (shape == 1 || shape == 3 ? 0.4 : shape == 0 ? 0.4 : 0.76) * (1.0 - 0.7 * vLeafless);
+			float core = (shape == 1 || shape == 3 ? 0.4 : shape == 0 ? 0.4 : 0.66) * (1.0 - 0.7 * vLeafless);
 			at = mix(vec3(0.0, 0.0, H - 0.5 * deep), at, vec3(core, core, shape == 0 ? 0.97 : core));
 		}
 		at.xy += crownOffset();
 	}
-	gl_Position = place(uCorner + aTree.xy + grown * at.xy, aGround.x + grown * at.z / uLift);
+	gl_Position = place(uCorner + aTree.xy + grown * at.xy, aGround + grown * at.z / uLift);
 	vAt = vec3(at.xy - (vTrunk > 0.5 ? vec2(0.0) : crownOffset()), at.z);
 	vCorner = aBough.xy;
 	vDown = u;
@@ -325,6 +323,7 @@ flat in float vLeafless;
 flat in float vSnow;
 uniform sampler2D uFoliage;
 uniform mat4 viewMatrix;
+uniform vec4 uCast;
 out vec4 outColour;
 ${airLibrary.replace(/^in .*$/gm, '')}
 
@@ -406,16 +405,23 @@ void main() {
 		float r = dot(vCorner, vCorner);
 		if (r > 1.0) discard;
 		vec2 at = vCorner * vWide / ${FOLIAGE}.0 * (shape == 0 ? vec2(2.0, 1.4) : vec2(1.0));
-		vec4 leaf = texture(uFoliage, at + 7.0 * vNormal.xy + vSeed * vec2(37.0, 53.0));
+		vec4 leaf = texture(uFoliage, at + 7.0 * vNormal.xy + vSeed * vec2(37.0, 53.0), -1.2);
+		// Close up, sprays of single leaves.
+		float fine = smoothstep(0.4, 0.15, vMpp);
+		if (fine > 0.0) {
+			vec4 spray = texture(uFoliage, 3.7 * at + 5.0 * vNormal.yz, -1.0);
+			leaf.xyz += fine * vec3(0.6 * (spray.xy - 0.5), 0.55 * (spray.z - 0.38));
+		}
 		alpha = smoothstep(-0.05, 0.05, leaf.z - mix(shape == 1 || shape == 3 || shape == 6 ? 0.3 : 0.1, 0.85, r) - 0.3 * vLeafless);
 		vec3 across = vec3(viewMatrix[0][0], -viewMatrix[1][0], viewMatrix[2][0]);
 		vec3 along = vec3(viewMatrix[0][1], -viewMatrix[1][1], viewMatrix[2][1]);
-		vec2 bulge = 0.7 * vCorner - 2.0 * (leaf.xy - 0.5);
+		vec2 bulge = 0.5 * vCorner - 3.2 * (leaf.xy - 0.5);
 		n = normalize(n + bulge.x * across + bulge.y * along);
 		float low = smoothstep(0.3, 1.0, vDown);
-		tone = (0.8 + 0.4 * fract(7.3 * dot(vNormal, vec3(3.1, 5.7, 1.9)) + vSeed * 9.0)) * (0.9 + 0.2 * leaf.w);
+		tone = (0.9 + 0.2 * fract(7.3 * dot(vNormal, vec3(3.1, 5.7, 1.9)) + vSeed * 9.0)) * (0.9 + 0.2 * leaf.w);
 		sky = (0.3 + leaf.z) * (1.0 - 0.6 * low);
-		sun = smoothstep(0.1, 0.5, leaf.z) * (1.0 - 0.6 * low);
+		sun = smoothstep(0.05, 0.45, leaf.z) * (1.0 - 0.45 * low);
+		colour *= mix(vec3(0.8, 0.88, 0.95), vec3(1.2, 1.16, 0.9), smoothstep(0.15, 0.65, leaf.z)); // young leaves at the tips are lighter and yellower
 		if (vBloom > 0.5) {
 			int b = int(vBloom + 0.5);
 			vec3 flower = b == 1 ? vec3(0.78, 0.16, 0.15) : b == 2 ? vec3(0.93, 0.52, 0.12) : b == 3 ? vec3(0.95, 0.83, 0.25) : b == 4 ? vec3(0.62, 0.36, 0.72) : vec3(0.95, 0.86, 0.86);
@@ -433,104 +439,23 @@ void main() {
 		} else {
 			// The heart of the crown, in the shade of its boughs; a spire's shows between them.
 			bool spire = shape == 0 || shape == 5;
-			sun = (spire ? 0.9 : 0.1) * smoothstep(0.2, 0.6, leaf.z);
-			sky = 0.05 + (spire ? 1.1 : 0.6) * leaf.z * leaf.z;
+			sun = (spire ? 0.9 : 0.35) * smoothstep(0.2, 0.6, leaf.z);
+			sky = 0.2 + (spire ? 1.0 : 0.8) * leaf.z * leaf.z;
 		}
+	}
+	if (uCast.w > 0.0) {
+		if (alpha * GROW < 0.5) discard;
+		outColour = vec4(0.0);
+		return;
 	}
 	tone *= 1.0 + 0.25 * vLeafless; // light falls through bare boughs
 	colour = mix(colour, vec3(0.88, 0.91, 0.95), vSnow * 0.9 * smoothstep(shape == 10 ? 0.35 : 0.1, 0.8, n.z + 0.3 * (tone - 1.0)));
 	alpha *= GROW;
 	if (alpha < 0.12) discard;
 	// Leaves let some light through, so a crown's far side isn't black.
-	float face = shape == 10 ? dot(n, SUN) : (dot(n, SUN) + 0.25) / 1.25;
+	float face = shape == 10 ? dot(n, SUN) : (dot(n, SUN) + 0.45) / 1.45;
 	// Alpha becomes the share of the pixel's samples covered, so crowns need no sorting.
 	outColour = vec4(air(shown(lit(colour * tone, daylight(face, n.z, sun, sky), vec3(0.0))), vMpp), alpha);
-}
-`;
-
-const shadowVertex = /* glsl */ `${vertexHead}
-out vec2 vQ;
-flat out vec2 vLean;
-void main() {
-	gl_Position = place(uCorner + aTree.xy, aGround.x);
-	float grown = grownHere() * max(standing(), 0.0);
-	if (grown == 0.0) return;
-	vec2 big = sized(), top = crownOffset() + SUN * big.y; // the crown's top, cast to the south-east
-	vec2 low = min(vec2(0.0), top) - big.x * 1.3;
-	vec2 high = max(vec2(0.0), top) + big.x * 1.3;
-	vQ = mix(low, high, aPosition.xy) * grown;
-	// Lying on the slope the tree stands on.
-	gl_Position = lifted(place(uCorner + aTree.xy + vQ, aGround.x + dot(aGround.yz, vQ)), 1.5 + 0.1 * big.y);
-	vLean = crownOffset();
-	vShape = aLook.x;
-	vSeed = aLook.y;
-	vRadius = big.x;
-	vHeight = big.y;
-}
-`;
-
-const shadowFragment = /* glsl */ `${common}
-${sun}
-in vec2 vQ;
-flat in vec2 vLean;
-out vec4 outColour;
-${depthLibrary}
-float cross2(vec2 a, vec2 b) { return a.x * b.y - a.y * b.x; }
-
-// Distance to a capsule from pa (radius ra) to pb (radius rb): a stretch of the tree's silhouette.
-float capsule(vec2 p, vec2 pa, vec2 pb, float ra, float rb) {
-	p -= pa;
-	pb -= pa;
-	float h = dot(pb, pb);
-	float b = ra - rb;
-	if (h <= b * b + 1e-4) return min(length(p) - ra, length(p - pb) - rb);
-	vec2 q = vec2(dot(p, vec2(pb.y, -pb.x)), dot(p, pb)) / h;
-	q.x = abs(q.x);
-	vec2 c = vec2(sqrt(h - b * b), b);
-	float k = cross2(c, q);
-	float m = dot(c, q);
-	float n = dot(q, q);
-	if (k < 0.0) return sqrt(h * n) - ra;
-	if (k > c.x) return sqrt(h * (n + 1.0 - 2.0 * q.y)) - rb;
-	return m - ra;
-}
-
-// Where height s (0 at the ground, 1 at the top) of the tree casts its shadow; trunks curve into their lean.
-vec2 castAt(float s) {
-	return vLean * s * s + SUN * vHeight * s;
-}
-
-void main() {
-	int shape = int(vShape + 0.5);
-	// The crown's profile: from height lo to hi, widest at mid; spires taper to their tops.
-	float lo = shape == 7 || shape == 9 ? 0.9 : 1.0 - crownDepth(shape, vRadius, vHeight);
-	const float hi = 1.0;
-	float crown = 1e3;
-	for (int i = 0; i < 6; i++) {
-		float s0 = mix(lo, hi, float(i) / 6.0);
-		float s1 = mix(lo, hi, float(i + 1) / 6.0);
-		float x0 = (s0 - lo) / (hi - lo) * 2.0 - 1.0;
-		float x1 = (s1 - lo) / (hi - lo) * 2.0 - 1.0;
-		float r0 = shape == 0 ? 0.5 * (1.0 - x0) : sqrt(max(0.0, 1.0 - x0 * x0));
-		float r1 = shape == 0 ? 0.5 * (1.0 - x1) : sqrt(max(0.0, 1.0 - x1 * x1));
-		crown = min(crown, capsule(vQ, castAt(s0), castAt(s1), r0 * vRadius * 0.95, r1 * vRadius * 0.95));
-	}
-	float trunk = capsule(vQ, vec2(0.0), castAt(max(lo, 0.05)), 0.12 + vHeight / 90.0, 0.08 + vHeight / 140.0);
-	// The penumbra widens with the height the light passes; crowns let some light through.
-	float soft = max(vMpp, 0.06 * vRadius + 0.01 * vHeight);
-	float pattern = 1.0;
-	vec2 c = vQ - castAt(0.95);
-	if (shape == 7 || shape == 9) {
-		float count = shape == 9 ? 14.0 + floor(rnd(1.0) * 5.0) : 7.0 + floor(rnd(1.0) * 4.0);
-		pattern = max(smoothstep(0.35, 0.2, length(c) / vRadius), smoothstep(0.45, 0.75, 0.5 + 0.5 * cos(count * atan(c.y, c.x) + rnd(2.0) * TAU)));
-	} else {
-		float open = shape == 3 ? 0.6 : shape == 6 ? 0.5 : shape == 1 ? 0.45 : 0.15;
-		pattern = mix(1.0, smoothstep(0.2, 0.5, vnoise(vQ * 0.8 + vSeed * 77.0)), open * smoothstep(0.5, 2.0, 1.0 / vMpp));
-	}
-	float a = max((1.0 - smoothstep(-soft, soft, crown)) * pattern, 1.0 - smoothstep(-vMpp, vMpp, trunk));
-	a *= GROW;
-	if (a <= 0.002) discard;
-	outColour = vec4(0.02, 0.03, 0.06, 1.0) * (0.34 * a * exp(-0.1 * max(0.0, vAway - 1.6)));
 }
 `;
 
@@ -591,17 +516,10 @@ const FORMS: [least: number, Form][] = [
 	[0, tree([0.2, 0.45, 0.7, 1], 8, 36)]
 ];
 
-/** What a shadow is drawn on: a square, 0 to 1. */
-const SQUARE: Form = {
-	position: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],
-	bough: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-	index: [0, 1, 2, 0, 2, 3]
-};
-
 /** The trees of a tile. */
 export type Trees = ReturnType<typeof treeMeshes>;
 
-/** A tile's trees and their shadows, from plantTrees' output. */
+/** A tile's trees, from plantTrees' output. */
 export function treeMeshes(shared: Shared, trees: Float32Array) {
 	const buffer = new InstancedInterleavedBuffer(trees, TREE_STRIDE);
 	const instanced = ({ position, bough, index }: Form) => {
@@ -613,62 +531,40 @@ export function treeMeshes(shared: Shared, trees: Float32Array) {
 			['aTree', 4, 0],
 			['aLook', 4, 4],
 			['aColour', 4, 8],
-			['aGround', 3, 12],
-			['aYear', 3, 15],
-			['aSince', 3, 18]
+			['aGround', 1, 12],
+			['aYear', 3, 13],
+			['aSince', 3, 16]
 		] as const)
 			geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, size, offset));
 		geometry.setIndex(index);
 		return geometry;
 	};
 	const forms = FORMS.map(([, form]) => instanced(form));
-	const square = instanced(SQUARE);
 	const uniforms = {
 		...shared,
 		uCorner: { value: [0, 0] },
 		uOrigin: { value: [0, 0] },
 		uGrown: { value: 0 }
 	};
-	const group = new Group();
-	const add = (
-		geometry: InstancedBufferGeometry,
-		vertexShader: string,
-		fragmentShader: string,
-		order: number,
-		options: object
-	) => {
-		const mesh = new Mesh(
-			geometry,
-			new RawShaderMaterial({
-				glslVersion: GLSL3,
-				vertexShader,
-				fragmentShader,
-				uniforms,
-				...options
-			})
-		);
-		mesh.renderOrder = order;
-		mesh.frustumCulled = false;
-		group.add(mesh);
-		return mesh;
-	};
-	// Before the ground, so that it isn't shaded where trees hide it (PERF-006); so are houses.
-	const crowns = add(forms[0], crownVertex, crownFragment, -1, {
+	const material = new RawShaderMaterial({
+		glslVersion: GLSL3,
+		vertexShader: crownVertex,
+		fragmentShader: crownFragment,
+		uniforms,
 		alphaToCoverage: true,
 		side: DoubleSide,
-		// The alpha is for coverage alone: written to the canvas it would let the page show through.
+		// The alpha is for coverage alone, and leaves what finish.ts takes it for as it is.
 		blending: CustomBlending,
 		blendSrc: OneFactor,
 		blendDst: ZeroFactor,
 		blendSrcAlpha: ZeroFactor,
 		blendDstAlpha: OneFactor
 	});
-	const shadows = add(square, shadowVertex, shadowFragment, 3, {
-		transparent: true,
-		premultipliedAlpha: true,
-		depthWrite: false,
-		side: DoubleSide
-	});
+	const crowns = new Mesh(forms[0], material);
+	crowns.renderOrder = -1; // before the ground, so that it isn't shaded where trees hide it (PERF-006); so are houses
+	crowns.frustumCulled = false;
+	crowns.layers.enable(CASTS);
+	const group = new Group().add(crowns);
 	return {
 		group,
 		uniforms,
@@ -677,8 +573,8 @@ export function treeMeshes(shared: Shared, trees: Float32Array) {
 			crowns.geometry = forms[FORMS.findIndex(([least]) => mpp >= least)];
 		},
 		destroy: () => {
-			for (const g of [...forms, square]) g.dispose();
-			for (const m of [crowns, shadows]) m.material.dispose();
+			for (const form of forms) form.dispose();
+			material.dispose();
 		}
 	};
 }

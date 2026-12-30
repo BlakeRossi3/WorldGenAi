@@ -19,11 +19,13 @@ import { Armies } from './army.ts';
 import { Battles } from './battle.ts';
 import { Camera } from './camera.ts';
 import { cellEdges } from './cells.ts';
+import { puffTexture } from './clouds.ts';
 import { Controls } from './controls.ts';
 import { MapLabels } from './labels.ts';
 import { colour } from './life.ts';
 import { Easel } from './easel.ts';
-import { Glow } from './glow.ts';
+import { turfTexture } from './grass.ts';
+import { Finish } from './finish.ts';
 import { Pace } from './pace.ts';
 import { atlas } from './palette.ts';
 import { snowline } from './prepare.ts';
@@ -33,6 +35,7 @@ import { Waves } from './sea.ts';
 import { SEASONS, type Season } from './seasons.ts';
 import { Snowfall } from './snowfall.ts';
 import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
+import { Sun } from './sun.ts';
 import { TileLayer } from './TileLayer.ts';
 import { foliageTexture } from './trees.ts';
 import { Trade } from './trade.ts';
@@ -84,6 +87,8 @@ export class MapRenderer {
 	private trade?: Trade;
 	private uniforms?: Shared;
 	private told?: [History, Moment];
+	/** Whether the year has moved since shadows were drawn. */
+	private moved = false;
 	private stop = () => {};
 	private destroyed = false;
 	/** The hour it is, or is becoming: 0 day, 0.5 dusk, 1 night. */
@@ -101,8 +106,9 @@ export class MapRenderer {
 		const { map } = world;
 		const metres = map.kilometresPerUnit * 1000;
 		const dpr = Math.min(window.devicePixelRatio || 1, 2);
-		const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+		const renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 		renderer.setPixelRatio(dpr);
+		renderer.info.autoReset = false; // a frame is drawn in many goes
 		const camera = (this.camera = new Camera(metres));
 		const uniform = (value: number) => ({ value });
 		// Until its history is there, the land is full.
@@ -119,7 +125,9 @@ export class MapRenderer {
 			uSharp: uniform(1),
 			uRock: { value: null },
 			uFoliage: { value: null },
+			uTurf: { value: null },
 			uWeather: { value: null },
+			uPuffs: { value: null },
 			uSwell: { value: null },
 			uChop: { value: null },
 			uLava: { value: null },
@@ -142,7 +150,8 @@ export class MapRenderer {
 			uBounds: { value: [map.width * metres, map.height * metres] },
 			uDyes: { value: [...WOOL, ...WOOL] },
 			uMotif: uniform(0),
-			uHere: { value: [0, 0, 0, 0] }
+			uHere: { value: [0, 0, 0, 0] },
+			uCast: { value: [0, 0, 0, 0] }
 		};
 		this.uniforms = shared;
 		const scene = new Scene();
@@ -151,8 +160,12 @@ export class MapRenderer {
 		const foliage = foliageTexture(easel);
 		shared.uRock.value = rock.texture;
 		shared.uFoliage.value = foliage.texture;
+		const turf = turfTexture(easel);
+		shared.uTurf.value = turf.texture;
 		const weather = weatherTexture(easel);
 		shared.uWeather.value = weather.texture;
+		const puffs = puffTexture(easel);
+		shared.uPuffs.value = puffs.texture;
 		const waves = new Waves(easel, shared);
 		const realms = (this.realms = new Realms(world, easel));
 		shared.uRealms.value = realms.texture.texture;
@@ -176,7 +189,8 @@ export class MapRenderer {
 		const lakes = (this.lakes = new Lakes(world, shared));
 		const trade = (this.trade = new Trade(world, shared, dpr));
 		const snowfall = new Snowfall(shared);
-		const glow = new Glow(easel, renderer);
+		const sun = new Sun(renderer, scene, shared);
+		const finish = new Finish(easel, renderer, shared, sun.uniforms);
 		let glowing = 1;
 		scene.add(
 			tiles.group,
@@ -223,10 +237,13 @@ export class MapRenderer {
 			battles.destroy();
 			lakes.destroy();
 			trade.destroy();
-			glow.destroy();
+			sun.destroy();
+			finish.destroy();
 			rock.dispose();
 			foliage.dispose();
+			turf.dispose();
 			weather.dispose();
+			puffs.dispose();
 			easel.destroy();
 			table.geometry.dispose();
 			table.material.dispose();
@@ -267,9 +284,11 @@ export class MapRenderer {
 		let last = performance.now();
 		let changed = last;
 		let settled = false;
+		let [shaded, calm] = [0, false];
 		let was = '';
 		const draw = (now: number) => {
 			frameRequest = requestAnimationFrame(draw);
+			renderer.info.reset();
 			const still = settled && !controls.busy && now - changed > STILL;
 			const ms = Math.max(0, now - last);
 			if (still && ms < RESTING) return;
@@ -277,7 +296,6 @@ export class MapRenderer {
 			// A moving view is drawn as sharply as the device keeps up with, a still one always sharply.
 			if (!still) pace.frame(ms);
 			const ratio = still ? dpr : dpr * pace.scale;
-			if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
 			const dt = Math.min(0.1, ms / 1000);
 			controls.tick(dt);
 			// Stand on the ground looked at, and never inside a mountain behind the eye.
@@ -322,10 +340,13 @@ export class MapRenderer {
 			];
 			lines.position.set(-camera.x * metres, camera.y * metres, 0);
 			heaven.visible = camera.pitch > HORIZON;
-			renderer.render(scene, camera.view);
+			// While tiles arrive or the year moves, shadows follow a few times a second.
+			const stale = this.moved || (!settled && now - shaded > 300) || settled !== calm;
+			if (stale) [this.moved, shaded, calm] = [false, now, settled];
+			sun.draw(camera, stale);
 			// The glow goes out on a device that is falling behind.
 			glowing += ((pace.scale === 1 ? 1 : 0) - glowing) * (1 - Math.exp(-3 * dt));
-			if (glowing > 0.02) glow.draw(glowing);
+			finish.draw(scene, camera, ratio / dpr, glowing);
 			if (tiles.charted) {
 				charted();
 				labels.draw(camera, hour.value, (x, y) => tiles.heightAt(x, y));
@@ -351,6 +372,7 @@ export class MapRenderer {
 	/** Shows whose land it was, who lived there and what woods stood, at one moment of `history`. */
 	tell(history: History, now: Moment): void {
 		this.told = [history, now];
+		this.moved = true;
 		this.armies?.tell(history, now);
 		this.battles?.tell(history, now);
 		this.labels?.tell(history, now);

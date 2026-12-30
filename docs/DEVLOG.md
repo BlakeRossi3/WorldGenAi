@@ -1608,3 +1608,25 @@ Engine 0.69.0, D-092.
 **Next**: Blake asks for graphics like a modern game's.
 
 ![The port of Kreli in world 7, from high and near; Mudreklan; Torkes; Murbath in world 42 at dusk and by day](devlog/2026-12-30-towns.jpg)
+
+## 2026-12-30 (session 7, continued) — The look of a modern game
+
+Blake: "I want it to look like a modern game … genuinely beautiful." Web only; the engine and its goldens are as they were. D-093.
+
+- **Real shadows.** Trees and houses throw them on whatever is there: walls, streets, each other. Before, each had a flat dark shape on the ground.
+- **Shade in corners**, at the foot of walls and under trees; soft glow; a curve like film's. Dusk is softer and less orange.
+- **Clouds you fly through** when you tilt the view, standing over their own shadows. None over the flat map, nor before what you look at.
+- **Standing corn and grass**, in rows on ploughed land, in the ground's own colour, swaying. Bare turf has blades now, not smears.
+- **Trees** have leaves with grain, and boughs of all sizes.
+- **Shallow seas** have reefs with clean sand between, not one camouflage pattern. A hard line across the sun's glitter is gone: waves faded out all at once from 104 m a pixel.
+- **Less drawn for nothing**: everyone in view was drawn, also kilometres away where the shader then hid them. The city is down from 2.06 to 1.6 million triangles.
+
+**Cost**, dragging the map with software graphics (no graphics card here, so only the ratios say something, and those roughly), against the last version: city +16%, fields with trees +8%, whole continent +28%, hills with clouds +32%, a wood close by +39%.
+On a slow device the shade and the glow go first, then sharpness, as before.
+
+**Limits**: not tried on a real graphics card or phone; `?fps` readings from Blake's would tell. People cast flat shadows still. Meadows some half a metre a pixel look mottled, and a great city from above is much of one colour.
+
+**Next**: those two; then the rest of the walk through the world and the open ends of the history.
+
+![Before and after: Kirnen in world 7, the coast at Muskin, a dry wood](devlog/2026-12-30-graphics.jpg)
+![A lagoon near Kreli, wheat at Muskin, mountains in world 42, rice fields at dusk](devlog/2026-12-30-graphics-2.jpg)

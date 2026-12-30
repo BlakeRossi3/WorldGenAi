@@ -12,6 +12,7 @@ import { clamp, hash } from './cells.ts';
 import { material } from './easel.ts';
 import { seasonLibrary, swing } from './seasons.ts';
 import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
+import { CASTS } from './sun.ts';
 import { builtFrom, pastLibrary } from './past.ts';
 import { dryLimit, noise, temperature } from './vegetation.ts';
 import { stoneLibrary } from './rock.ts';
@@ -281,6 +282,7 @@ void main() {
 	if (kind == 26 && vRoof > 0.5) at.xy *= size.x > 3.0 ? 0.85 : 0.6;
 	else if (kind == 26 && aPosition.z > 0.5) at.xy *= size.x > 3.0 ? 0.85 : 0.6;
 	if (kind == 27 && vRoof < 0.5) at = vec3(0.0); // nothing but its poles
+	if (uCast.w > 0.0 && (kind == 16 || kind == 17 || kind == 24)) return; // they move, and shadows are drawn only now and then
 	bool post = kind == 15 && made.x < 1.5, turns = kind == 16 || kind == 17;
 	if (kind == 15 && !chimney) {
 		// Of stone it narrows towards its cap; of boards it stands on a post, on which it turns to the wind.
@@ -358,6 +360,7 @@ out vec4 outColour;
 uniform float uMpp;
 uniform float uTime;
 uniform vec3 uDyes[2]; // customs.ts
+uniform vec4 uCast;
 ${lightLibrary}
 ${airLibrary}
 ${stoneLibrary}
@@ -616,50 +619,44 @@ void main() {
 		c = vRuin == 2 ? mix(0.55 * c, vec3(0.05, 0.045, 0.04), (walls == 2 || walls == 3 ? 0.0 : 0.35) + 0.6 * patch_) : mix(0.8 * c, vec3(0.3, 0.34, 0.2), 0.2 + 0.5 * patch_);
 		lamps = vec3(0.0);
 	}
+	if (uCast.w > 0.0) {
+		outColour = vec4(0.0);
+		return;
+	}
 	vec3 n = normalize(kind == 12 ? vNormal + vec3(0.0, 0.0, 0.7) : vNormal); // heaps are rounder than they are drawn
 	// Snow slides off here and there, sooner on the sunny side.
 	if (vRoof > 0.5) c = mix(c, vec3(0.88, 0.91, 0.95), vSnow * (0.65 + 0.3 * own) * (1.0 - 0.35 * max(0.0, dot(n.xy, SUN.xy))));
 	sky = vLight.y * (vRoof > 0.5 ? 1.0 : mix(0.45, 0.9, clamp(vFace.y / 4.0, 0.0, 1.0)));
-	outColour = vec4(air(shown(lit(c, daylight(dot(n, SUN), n.z, vLight.x, sky) + BOUNCE * vLight.x * sky, vec3(0.0))), uMpp), 1.0);
+	outColour = vec4(air(shown(lit(c, daylight(dot(n, SUN), n.z, vLight.x, sky) + BOUNCE * vLight.x * sky, vec3(0.0))), uMpp), unsunned(dot(n, SUN), n.z, vLight.x, sky));
 }
 `;
 
-const shadowVertex = /* glsl */ `${vertexHead}
+// Ashes and grown-over ground about a ruin, and by night the light of a fire.
+const groundVertex = /* glsl */ `${vertexHead}
 out vec2 vQ;           // metres from the building's middle, east and south
 flat out vec4 vBox;    // the way of the longer side, half its length and half its breadth
-flat out vec2 vCast;   // where the top's shadow falls
 flat out float vDark;
 void main() {
-	float stands = raised();
+	float stands = raised(), reach = length(0.5 * size.xy) + 1.5;
 	int kind = int(size.w + 0.5);
+	bool fire = uNight > 0.3 && (kind == 23 || kind == 32 && size.x < 5.0);
 	gl_Position = vec4(0.0);
-	if (stands == 0.0 || kind == 14 || kind == 16 || kind == 17 || kind == 31 || kind == 25 && size.z < 0.2) return;
-	vCast = vec2(0.495) * (size.z + 0.6 * roof(kind).x);
-	if (kind == 7) vCast *= 0.4;
-	vDark = ruin == 2 ? clamp(texture(uOnce, uOrigin + aPlace.xy / uBounds).b, 0.3, 0.65) : ruin == 1 ? 0.25 : 0.45; // ashes that wash away, or grass growing in
+	if (stands == 0.0 || ruin < 1 && !fire) return;
+	vDark = fire ? -1.0 : ruin == 2 ? clamp(texture(uOnce, uOrigin + aPlace.xy / uBounds).b, 0.3, 0.65) : 0.25;
 	vBox = vec4(aPlace.zw, 0.5 * size.xy + 0.2);
-	if (kind == 12) vBox.zw *= 0.5; // a heap is low at its edge
-	float reach = length(vBox.zw) + 1.5;
-	if (uNight > 0.3 && (kind == 23 || kind == 32 && size.x < 5.0)) (vDark = -1.0, vCast = vec2(0.0), reach = kind == 23 ? 7.0 : 20.0); // it lights the ground instead
-	vQ = mix(vec2(-reach), vCast + reach, 0.5 + 0.5 * aPosition.xy) * uGrown * stands;
+	if (fire) reach = kind == 23 ? 7.0 : 20.0;
+	vQ = reach * aPosition.xy;
 	gl_Position = lifted(place(uCorner + aPlace.xy + vQ, aGround.y + dot(aGround.zw, vQ)), 1.5);
 }
 `;
 
-const shadowFragment = /* glsl */ `
+const groundFragment = /* glsl */ `
 precision highp float;
 in vec2 vQ;
 in float vMpp;
-in float vAway;
 flat in vec4 vBox;
-flat in vec2 vCast;
 flat in float vDark;
 out vec4 outColour;
-// How far q lies beyond the box swept along the cast, seen along one axis.
-float beyond(vec2 axis, float half_) {
-	float q = dot(vQ, axis), s = dot(vCast, axis);
-	return max(min(s, 0.0) - half_ - q, q - max(s, 0.0) - half_);
-}
 void main() {
 	if (vDark < 0.0) {
 		bool small = vBox.z < 1.0;
@@ -667,11 +664,9 @@ void main() {
 		outColour = vec4(vec3(0.75, 0.34, 0.1) * near * near * (small ? 1.0 : 0.4), 0.0);
 		return;
 	}
-	vec2 u = vBox.xy, v = vec2(-u.y, u.x), w = normalize(vec2(-vCast.y, vCast.x));
-	float d = max(max(beyond(u, vBox.z), beyond(v, vBox.w)), beyond(w, abs(dot(u, w)) * vBox.z + abs(dot(v, w)) * vBox.w));
-	float soft = max(vMpp, 0.3), a = 1.0 - smoothstep(-soft, soft, d);
-	if (a <= 0.002) discard;
-	outColour = vec4(0.02, 0.03, 0.06, 1.0) * (vDark * a * exp(-0.1 * max(0.0, vAway - 1.6)));
+	vec2 out_ = abs(vec2(dot(vQ, vBox.xy), dot(vQ, vec2(-vBox.y, vBox.x)))) - vBox.zw;
+	float soft = max(vMpp, 0.6);
+	outColour = vec4(0.02, 0.03, 0.06, 1.0) * vDark * (1.0 - smoothstep(-soft, soft, max(out_.x, out_.y)));
 }
 `;
 
@@ -749,7 +744,7 @@ const shape = (() => {
 /** The houses of a tile. */
 export type Houses = ReturnType<typeof houseMeshes>;
 
-/** A tile's buildings and their shadows, from raise's output. */
+/** A tile's buildings, from raise's output. */
 export function houseMeshes(shared: Shared, buildings: Float32Array) {
 	const buffer = new InstancedInterleavedBuffer(buildings, STRIDE);
 	const instanced = (position: number[], normal: number[], index: number[]) => {
@@ -778,13 +773,13 @@ export function houseMeshes(shared: Shared, buildings: Float32Array) {
 		instanced(shape.position, shape.normal, shape.index),
 		material(vertex, fragment, uniforms, { side: 2 })
 	);
-	const shadows = new Mesh(
+	const ground = new Mesh(
 		instanced(
 			[-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0],
 			new Array<number>(12).fill(0),
 			[0, 1, 2, 0, 2, 3]
 		),
-		material(shadowVertex, shadowFragment, uniforms, {
+		material(groundVertex, groundFragment, uniforms, {
 			transparent: true,
 			premultipliedAlpha: true,
 			depthWrite: false,
@@ -806,20 +801,10 @@ export function houseMeshes(shared: Shared, buildings: Float32Array) {
 	);
 	let homes = buildings.length / STRIDE;
 	while (homes > 0 && inYard(buildings[(homes - 1) * STRIDE + 7])) homes--;
-	const count = (near: boolean) => (near ? buildings.length / STRIDE : homes);
-	walls.onBeforeRender = () => {
-		const near = shared.uMpp.value < 1;
-		walls.geometry.instanceCount = count(near);
-		walls.geometry.setDrawRange(0, near ? shape.index.length : shape.house);
-	};
-	shadows.onBeforeRender = () => {
-		shadows.geometry.instanceCount = count(shared.uMpp.value < 0.2);
-	};
-	smoke.onBeforeRender = () => {
-		smoke.geometry.instanceCount = shared.uMpp.value < 1 ? homes : 0;
-	};
+	ground.geometry.instanceCount = smoke.geometry.instanceCount = homes;
+	walls.layers.enable(CASTS);
 	const group = new Group();
-	[walls, shadows, smoke].forEach((mesh, k) => {
+	[walls, ground, smoke].forEach((mesh, k) => {
 		mesh.renderOrder = [-1, 3, 4][k];
 		mesh.frustumCulled = false;
 		group.add(mesh);
@@ -827,8 +812,14 @@ export function houseMeshes(shared: Shared, buildings: Float32Array) {
 	return {
 		group,
 		uniforms,
+		/** Draws what is small only where a nearest device pixel covers less than a metre: `mpp`. */
+		level: (mpp: number) => {
+			smoke.visible = mpp < 1;
+			walls.geometry.instanceCount = mpp < 1 ? buildings.length / STRIDE : homes;
+			walls.geometry.setDrawRange(0, mpp < 1 ? shape.index.length : shape.house);
+		},
 		destroy: () => {
-			for (const mesh of [walls, shadows, smoke]) {
+			for (const mesh of [walls, ground, smoke]) {
 				mesh.geometry.dispose();
 				mesh.material.dispose();
 			}

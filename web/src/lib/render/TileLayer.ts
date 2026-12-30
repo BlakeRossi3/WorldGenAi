@@ -4,6 +4,7 @@ import {
 	Float32BufferAttribute,
 	Frustum,
 	Group,
+	type InstancedBufferGeometry,
 	Matrix4,
 	Mesh,
 	Vector3,
@@ -16,6 +17,7 @@ import { houseMeshes, STRIDE, type Houses } from './buildings.ts';
 import type { Camera } from './camera.ts';
 import { reaches } from './deltas.ts';
 import type { Easel } from './easel.ts';
+import { GRASS, grassMaterial, TUFTS, tufts } from './grass.ts';
 import { lifeMeshes, type Life } from './life.ts';
 import type { Realms } from './realms.ts';
 import { Painter } from './ground.ts';
@@ -55,6 +57,7 @@ interface Tile {
 interface Patch {
 	uniforms: ReturnType<typeof patchUniforms>;
 	land: Mesh;
+	grass: Mesh<InstancedBufferGeometry>;
 	river: Mesh;
 	brook: Mesh;
 	sea: Mesh;
@@ -206,6 +209,7 @@ export class TileLayer {
 	private readonly patches: Patch[] = [];
 	private readonly grid = grid(GRID);
 	private readonly fineGrid = grid(FINE_GRID);
+	private readonly tufts = tufts();
 	private readonly waterGrid = grid(WATER_GRID);
 	private readonly painter: Painter;
 	/** Whether any sea or lake is in view. */
@@ -290,7 +294,13 @@ export class TileLayer {
 		};
 		for (const s of wanted) show(s, 2);
 		this.patches.forEach((p, k) => {
-			if (k >= used) p.land.visible = p.river.visible = p.brook.visible = p.sea.visible = false;
+			if (k >= used)
+				p.land.visible =
+					p.grass.visible =
+					p.river.visible =
+					p.brook.visible =
+					p.sea.visible =
+						false;
 		});
 		this.water = this.patches.some((p) => p.sea.visible);
 		this.dig(camera);
@@ -345,10 +355,11 @@ export class TileLayer {
 		this.pending.clear();
 		for (const [k, t] of [...this.tiles]) this.remove(k, t);
 		for (const p of this.patches)
-			for (const m of [p.land, p.river, p.brook, p.sea])
+			for (const m of [p.land, p.grass, p.river, p.brook, p.sea])
 				(m.material as RawShaderMaterial).dispose();
 		this.grid.dispose();
 		this.fineGrid.dispose();
+		this.tufts.dispose();
 		this.waterGrid.dispose();
 		this.painter.destroy();
 	}
@@ -398,6 +409,15 @@ export class TileLayer {
 		const [tz, tx, ty] = tile.square;
 		const patch = (this.patches[slot] ??= this.patch());
 		const { uniforms: u } = patch;
+		const eye = camera.view.position;
+		/** Metres a device pixel covers where a square of ground is nearest the eye. */
+		const sees = (corner: number[], across: number) => {
+			const [dx, dy] = [eye.x, -eye.y].map((e, k) =>
+				Math.max(corner[k] - e, 0, e - corner[k] - across)
+			);
+			const away = Math.hypot(dx, dy, eye.z - camera.ground);
+			return (camera.mpp * away) / camera.distance / this.dpr;
+		};
 		const size = this.map.width / 2 ** z;
 		const tileSize = this.map.width / 2 ** tz;
 		const span = tileSize * this.metres;
@@ -418,6 +438,7 @@ export class TileLayer {
 		u.uUsed.value = used;
 		u.uPaint.value = paint.textures[0];
 		u.uMatter.value = paint.textures[1] ?? null;
+		u.uSward.value = paint.textures[2] ?? null;
 		const old = tz ? this.nearest([tz - 1, tx >> 1, ty >> 1]) : undefined;
 		const fade = old ? Math.min(1, (now - tile.born) / FADE) : 1;
 		u.uFade.value = fade;
@@ -430,6 +451,13 @@ export class TileLayer {
 		patch.land.geometry = pixel < TREE_PIXEL ? this.fineGrid : this.grid;
 		patch.sea.geometry = tile.land ? patch.land.geometry : this.waterGrid;
 		patch.land.visible = tile.land;
+		const pixels = sees([east(x * size), south(y * size)], size * this.metres);
+		patch.grass.visible = tile.land && u.uClose.value > 0 && pixels < GRASS;
+		const thin = Math.min(1, 0.1 / pixels) ** 2;
+		patch.grass.onBeforeRender = () => {
+			this.tufts.instanceCount = Math.ceil(TUFTS * thin);
+		};
+		u.uThin.value = thin;
 		patch.sea.visible = tile.water;
 		patch.river.visible = tile.rivers !== null;
 		if (tile.rivers) patch.river.geometry = tile.rivers;
@@ -439,14 +467,15 @@ export class TileLayer {
 		const corner = [east(tx * tileSize), south(ty * tileSize)];
 		const origin = [(tx * tileSize) / this.map.width, (ty * tileSize) / this.map.height];
 		if (tile.houses) {
-			const { group, uniforms } = tile.houses;
+			const { group, uniforms, level } = tile.houses;
 			group.visible = true;
+			level(sees(corner, span));
 			uniforms.uCorner.value = corner;
 			uniforms.uOrigin.value = origin;
 			uniforms.uGrown.value = old && !old.houses ? fade : 1; // those of the coarser tile already stand
 		}
 		if (tile.life) {
-			tile.life.group.visible = true;
+			tile.life.group.visible = sees(corner, span) < 0.9; // beyond that life.ts shows no one
 			tile.life.uniforms.uCorner.value = corner;
 			tile.life.uniforms.uOrigin.value = origin;
 		}
@@ -456,16 +485,16 @@ export class TileLayer {
 			uniforms.uCorner.value = corner;
 			uniforms.uOrigin.value = origin;
 			uniforms.uGrown.value = fade;
-			const eye = camera.view.position;
-			const [dx, dy] = [eye.x, -eye.y].map((e, k) =>
-				Math.max(corner[k] - e, 0, e - corner[k] - span)
-			);
-			level((camera.mpp * Math.hypot(dx, dy, eye.z - camera.ground)) / camera.distance / this.dpr);
+			level(sees(corner, span));
 		}
 	}
 
 	private patch(): Patch {
 		const uniforms = patchUniforms(this.shared);
+		const grass = new Mesh(this.tufts, grassMaterial(uniforms));
+		grass.frustumCulled = false;
+		grass.renderOrder = -1; // it hides the ground
+		this.group.add(grass);
 		const [land, sea] = patchMaterials(uniforms);
 		const river = riverMaterial(uniforms);
 		const mesh = (material: RawShaderMaterial, order: number) => {
@@ -478,6 +507,7 @@ export class TileLayer {
 		return {
 			uniforms,
 			land: mesh(land, 0),
+			grass,
 			river: mesh(river, 1),
 			brook: mesh(river, 1),
 			sea: mesh(sea, 2)

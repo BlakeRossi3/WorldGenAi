@@ -1,5 +1,14 @@
 import { BROOK } from '#lib/data/tiles.ts';
-import { BufferAttribute, BufferGeometry, GLSL3, RawShaderMaterial } from 'three';
+import {
+	BufferAttribute,
+	BufferGeometry,
+	CustomBlending,
+	GLSL3,
+	OneFactor,
+	OneMinusSrcAlphaFactor,
+	RawShaderMaterial,
+	ZeroFactor
+} from 'three';
 import { mistLibrary } from './mist.ts';
 import { iceLibrary } from './seasons.ts';
 import { airLibrary, heightLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
@@ -329,6 +338,15 @@ export function tickWater(shared: Shared, seconds: number, metresPerPixel: numbe
 	shared.uFlow.value += seconds * Math.max(3, 8 * metresPerPixel); // a current crosses ~6 pixels a second at any zoom
 }
 
+/** Lays water over its bed, and lets shadows fall on both alike (finish.ts). */
+export const onWater = {
+	blending: CustomBlending,
+	blendSrc: OneFactor,
+	blendDst: OneMinusSrcAlphaFactor,
+	blendSrcAlpha: ZeroFactor,
+	blendDstAlpha: OneFactor
+};
+
 /** The rivers' material for one patch; `uniforms` are the patch's (terrain.ts) with the tile's square in uTile. */
 export const riverMaterial = (uniforms: RawShaderMaterial['uniforms']) =>
 	new RawShaderMaterial({
@@ -337,7 +355,7 @@ export const riverMaterial = (uniforms: RawShaderMaterial['uniforms']) =>
 		fragmentShader: riverFragment,
 		uniforms,
 		transparent: true,
-		premultipliedAlpha: true,
+		...onWater,
 		depthWrite: false,
 		side: 2
 	});

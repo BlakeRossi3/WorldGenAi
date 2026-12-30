@@ -647,3 +647,11 @@ a market while its people lived in villages or better, with the most people it e
 So towns, roads and close tiles wait for the history (some five seconds here, started with the world); tiles below zoom 5 don't, as they show nobody and lie under the map of realms. A town's plan is made once for its greatest size and the year shows part
 of it, so that streets stay put as time runs. A port's town is looked for on the shore, in ground
 that hollows close up may put under water only from 12 m up: there the middle of a site was dry in all of 196 samples, while a close look at each would cost 0.15 s a port. Houses come with tiles of zoom 10, not 11, so no line runs through a town. Turned down: a plan for each age, which would need new tiles at each move of the slider. Engine 0.69.0.
+
+## D-093: The scene is drawn aside, then finished, as games do it (2026-12-30)
+Until now the picture went straight to the canvas, so each thing drew a flat shadow of its own and nothing shaded its neighbour. Now the scene is drawn with its depth into a texture (four samples a pixel, so edges stay smooth), and `finish.ts` puts the
+rest on top at full sharpness: real shadows of trees and houses from two maps seen from the sun (`sun.ts`), shade in corners, glow, clouds, a curve like film's. That costs the same however much is in view. The materials say in the picture's alpha which
+share of their light stays without the sun, so no second pass over the scene is needed; trees need alpha for their edges, and take one fixed share.
+A shadow map is kept while the view stays on what it covers and drawn anew only when it leaves that, or when tiles arrive: drawing both every frame made a city's frame two thirds longer. So what moves (people, sails) casts none in it, and people keep their flat shadows.
+Clouds are marched through at a third of the sharpness, over the very shadows the ground already had; none stand over a map seen from straight above or before what you look at. Grass and corn are cards where the ground's own picture says they grow, in its colour (a third painted texture on the finest tiles).
+Turned down: a game engine or three.js's effect library (each wants its own materials, and ours are all our own); shadows drawn every frame. Only the web changed; the engine and its goldens did not.

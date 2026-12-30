@@ -9,7 +9,7 @@ export type Shared = Record<
 	IUniform<number>
 > &
 	Record<
-		'uRock' | 'uFoliage' | 'uWeather' | 'uSwell' | 'uChop' | 'uLava',
+		'uRock' | 'uFoliage' | 'uTurf' | 'uPuffs' | 'uWeather' | 'uSwell' | 'uChop' | 'uLava',
 		IUniform<Texture | null>
 	> & {
 		/** The nearest crater that has erupted within memory: metres east and south of the point looked at, and its rim's height, or 0 if there is none. */
@@ -42,6 +42,8 @@ export type Shared = Record<
 		uMotif: IUniform<number>;
 		/** Of the place looked at: whether the nearest seam of coal is dug, its realm has paved its roads, and canals were dug near by (0 or 1); and what share of the pilgrims that a road can hold walk there, or 2 if an army lies before the town. */
 		uHere: IUniform<number[]>;
+		/** While the sun's shadows are drawn (sun.ts): where the eye is, and 1; else 0. */
+		uCast: IUniform<number[]>;
 	};
 
 /**
@@ -56,6 +58,7 @@ uniform vec3 cameraPosition;
 uniform float uLift; // vertical exaggeration
 uniform float uDist; // metres from the eye to the point looked at
 uniform float uMpp;  // metres per device pixel there
+uniform vec4 uCast;  // while shadows are drawn: where the eye is, and 1
 out float vMpp;
 out float vAway;
 out float vHigh;
@@ -63,9 +66,10 @@ out vec3 vView;
 vec4 place(vec2 p, float metres) {
 	vec3 at = vec3(p.x, -p.y, metres * uLift);
 	vec4 seen = viewMatrix * vec4(at, 1.0);
-	vec3 view = normalize(cameraPosition - at);
+	bool lit_ = uCast.w > 0.0;
+	vec3 view = normalize((lit_ ? uCast.xyz : cameraPosition) - at);
 	vView = vec3(view.x, -view.y, view.z);
-	vAway = -seen.z / uDist;
+	vAway = (lit_ ? distance(uCast.xyz, at) : -seen.z) / uDist;
 	vHigh = metres;
 	vMpp = uMpp * vAway / sqrt(max(view.z, 0.15));
 	return projectionMatrix * seen;
@@ -116,13 +120,16 @@ vec3 daylight(float facing, float up, float sun, float sky) {
 	return sun * max(facing, 0.0) * SUNLIGHT + mix(vec3(0.1, 0.095, 0.075), above, sky);
 }
 
+// What share of it stays where something hides the sun (finish.ts).
+float unsunned(float facing, float up, float sun, float sky) { return daylight(0.0, up, 0.0, sky).g / daylight(facing, up, sun, sky).g; }
+
 // The same scene at another hour (RENDER-033): at dusk the light is low and red and the shade blue; at night the moon stands
 // where the sun stood, and by so little light the eye sees hardly any colour, and what it sees is blue.
 uniform float uNight; // 0 by day, 0.5 at dusk, 1 at night
 vec3 hour(vec3 c) {
 	vec3 l = c * c;
 	float grey = dot(l, vec3(0.2, 0.5, 0.3));
-	vec3 dusk = l * mix(vec3(0.35, 0.38, 0.68), vec3(1.15, 0.7, 0.4), smoothstep(0.02, 0.4, grey));
+	vec3 dusk = l * mix(vec3(0.35, 0.38, 0.68), vec3(1.08, 0.75, 0.52), smoothstep(0.02, 0.4, grey));
 	vec3 night = mix(l, vec3(grey), 0.7) * vec3(0.14, 0.19, 0.3) * (0.55 + 0.9 * grey);
 	return sqrt(uNight < 0.5 ? mix(l, dusk, 2.0 * uNight) : mix(dusk, night, 2.0 * uNight - 1.0));
 }

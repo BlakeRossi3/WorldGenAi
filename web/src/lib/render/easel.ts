@@ -43,10 +43,10 @@ export class Easel {
 		this.scene.add(this.canvas);
 	}
 
-	/** Fills `target`, or the canvas if null. */
-	paint(material: RawShaderMaterial, target: WebGLRenderTarget | null): void {
+	/** Fills `target` (the `slice` of it, if it is a solid one), or the canvas if null. */
+	paint(material: RawShaderMaterial, target: WebGLRenderTarget | null, slice = 0): void {
 		this.canvas.material = material;
-		this.renderer.setRenderTarget(target);
+		this.renderer.setRenderTarget(target, slice);
 		this.renderer.render(this.scene, this.eye);
 		this.renderer.setRenderTarget(null);
 	}
