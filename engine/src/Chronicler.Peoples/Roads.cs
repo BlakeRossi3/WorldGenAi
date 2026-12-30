@@ -244,7 +244,7 @@ public sealed partial class Settlements
         Bend(middle, b, line);
     }
 
-    // Corners cut once.
+    // Corners cut once, rounded to 1 cm: servers send each other roads (D-103).
     private static Vec2[] Rounded(List<Vec2> line)
     {
         var round = new List<Vec2> { line[0] };
@@ -255,7 +255,7 @@ public sealed partial class Settlements
             round.Add(new Vec2((0.25 * a.X) + (0.75 * b.X), (0.25 * a.Y) + (0.75 * b.Y)));
         }
         round.Add(line[^1]);
-        return [.. round];
+        return [.. round.Select(at => new Vec2(Math.Round(at.X, 5), Math.Round(at.Y, 5)))];
     }
 
     // The line without what lies within the town it starts from, or ends in.

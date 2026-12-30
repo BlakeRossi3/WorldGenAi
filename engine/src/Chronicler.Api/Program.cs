@@ -5,6 +5,8 @@ using Chronicler.Peoples;
 using Chronicler.Sim;
 using Chronicler.Worldgen;
 using System.IO.Compression;
+using System.Net;
+using System.Text.Json;
 using Microsoft.AspNetCore.ResponseCompression;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -21,23 +23,35 @@ app.UseCors(DevCors);
 
 const int Kept = 2; // some 700 MB each, and a small host has 2 GB
 ThreadPool.SetMinThreads(32, 32); // many requests wait for a world being made: they mustn't keep those that needn't waiting too
-var recent = new List<(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail, Lazy<Settlements> People, Lazy<History> History)>(); // the worlds last asked for, newest at the end
-(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail, Lazy<Settlements> People, Lazy<History> History) Recall(WorldSeed seed)
+var recent = new List<Known>(); // the worlds last asked for, newest at the end
+Known Recall(WorldSeed seed)
 {
     lock (recent)
     {
         int at = recent.FindIndex(entry => entry.Seed == seed.Value);
-        // Lazy: requests that arrive together wait for one world instead of each making it.
-        var world = new Lazy<GeneratedWorld>(() => WorldGenerator.Generate(seed));
-        var detail = new Lazy<TerrainDetail>(() => new TerrainDetail(world.Value));
-        var history = new Lazy<History>(() => HistoryMaker.Make(world.Value));
-        var entry = at >= 0 ? recent[at] : (seed.Value, world, detail, new(() => new Settlements(detail.Value, history.Value.Centres)), history);
+        Known entry = at >= 0 ? recent[at] : new Known(seed, Told);
         if (at >= 0 || recent.Count == Kept)
         {
             recent.RemoveAt(Math.Max(at, 0));
         }
         recent.Add(entry);
         return entry;
+    }
+}
+
+// What another server has found of the world, from the cache in front of them all; null if there is none, or no answer.
+string? site = Environment.GetEnvironmentVariable("CHRONICLER_SITE") ??
+    (Environment.GetEnvironmentVariable("VERCEL_ENV") == "production" ? $"https://{Environment.GetEnvironmentVariable("VERCEL_PROJECT_PRODUCTION_URL")}" : null);
+var web = new HttpClient(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All }) { Timeout = TimeSpan.FromSeconds(40) };
+async Task<Land?> Told(WorldSeed seed)
+{
+    try
+    {
+        return site is null ? null : await web.GetFromJsonAsync<Land>($"{site}/api/worlds/{seed}/land?v={EngineInfo.EngineVersion}");
+    }
+    catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
+    {
+        return null;
     }
 }
 
@@ -66,14 +80,26 @@ app.MapGet("/api/worlds/{seed}/ready", (string seed, HttpContext http) =>
     return Results.Ok(Recall(worldSeed).People.Value.Roads.Count);
 });
 
+// The towns and roads, for servers that have just started (D-103): worked out here if they aren't known, never asked for in turn.
+app.MapGet("/api/worlds/{seed}/land", (string seed, string v, HttpContext http) =>
+{
+    if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed) || v != EngineInfo.EngineVersion)
+    {
+        return Results.NotFound();
+    }
+    Cacheable(http, $"{worldSeed}-land");
+    Settlements people = Recall(worldSeed).Found.Value;
+    return Results.Ok(new Land(people.Towns, people.Roads));
+});
+
 app.MapGet("/api/worlds/{seed}/tiles/{z:int}/{x:int}/{y:int}", (string seed, int z, int x, int y, HttpContext http) =>
 {
     if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed))
     {
         return BadSeed();
     }
-    (_, _, Lazy<TerrainDetail> ground, Lazy<Settlements> people, _) = Recall(worldSeed);
-    TerrainDetail detail = ground.Value;
+    Known known = Recall(worldSeed);
+    TerrainDetail detail = known.Detail.Value;
     if (z < 0 || z > TerrainDetail.MaxZoom || x < 0 || x >= 1 << z || y < 0 || y >= detail.Rows(z))
     {
         return Results.NotFound();
@@ -85,7 +111,7 @@ app.MapGet("/api/worlds/{seed}/tiles/{z:int}/{x:int}/{y:int}", (string seed, int
         http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
     }
     TerrainTile tile = detail.Tile(z, x, y);
-    return Results.Bytes(TileExporter.ToBytes(tile, z < Settlements.VillagesFrom ? LandUse.Wild : people.Value.Of(tile, z, x, y)), "application/octet-stream");
+    return Results.Bytes(TileExporter.ToBytes(tile, z < Settlements.VillagesFrom ? LandUse.Wild : known.People.Value.Of(tile, z, x, y)), "application/octet-stream");
 });
 
 // Where the summits of the ranges, then the volcanoes, stand on the detailed ground: x, y (map units), metres.
@@ -155,19 +181,19 @@ app.MapGet("/api/worlds/{seed}/works/{number:int}", (string seed, int number, Ht
     {
         return BadSeed();
     }
-    (_, Lazy<GeneratedWorld> world, _, Lazy<Settlements> people, Lazy<History> history) = Recall(worldSeed);
-    if (number < 0 || number >= history.Value.Monuments.Count)
+    Known known = Recall(worldSeed);
+    if (number < 0 || number >= known.History.Value.Monuments.Count)
     {
         return Results.NotFound();
     }
     Cacheable(http, $"{worldSeed}-work-{number}");
-    Monument work = history.Value.Monuments[number];
-    Vec2 cell = world.Value.Mesh.RegionPosition(world.Value.RegionOfCell(work.Cell));
+    Monument work = known.History.Value.Monuments[number];
+    Vec2 cell = known.World.Value.Mesh.RegionPosition(known.World.Value.RegionOfCell(work.Cell));
     WorkSite? found = work.What switch
     {
-        Work.Harbour => people.Value.LightFor(cell),
-        Work.Library => people.Value.Beside(cell, 130)?.Camp ?? people.Value.SiteFor(number, cell, height: false),
-        Work.Fort or Work.Temple or Work.Mound or Work.Stones => people.Value.SiteFor(number, cell, work.What == Work.Fort),
+        Work.Harbour => known.People.Value.LightFor(cell),
+        Work.Library => known.People.Value.Beside(cell, 130)?.Camp ?? known.People.Value.SiteFor(number, cell, height: false),
+        Work.Fort or Work.Temple or Work.Mound or Work.Stones => known.People.Value.SiteFor(number, cell, work.What == Work.Fort),
         _ => null,
     };
     return Results.Ok(found is WorkSite site
@@ -182,14 +208,14 @@ app.MapGet("/api/worlds/{seed}/battles/{number:int}", (string seed, int number, 
     {
         return BadSeed();
     }
-    (_, Lazy<GeneratedWorld> world, _, Lazy<Settlements> people, Lazy<History> history) = Recall(worldSeed);
-    if (number < 0 || number >= history.Value.Wars.Count)
+    Known known = Recall(worldSeed);
+    if (number < 0 || number >= known.History.Value.Wars.Count)
     {
         return Results.NotFound();
     }
     Cacheable(http, $"{worldSeed}-battle-{number}");
-    return Results.Ok(history.Value.Wars[number].Greatest is Battle battle
-        && people.Value.SiteFor(-1 - number, world.Value.Mesh.RegionPosition(world.Value.RegionOfCell(battle.Cell)), height: false) is WorkSite site
+    return Results.Ok(known.History.Value.Wars[number].Greatest is Battle battle
+        && known.People.Value.SiteFor(-1 - number, known.World.Value.Mesh.RegionPosition(known.World.Value.RegionOfCell(battle.Cell)), height: false) is WorkSite site
             ? [site.At.X, site.At.Y, (int)site.Walls, site.Celsius, site.Rain]
             : Array.Empty<double>());
 });
@@ -201,13 +227,13 @@ app.MapGet("/api/worlds/{seed}/camps/{number:int}", (string seed, int number, Ht
     {
         return BadSeed();
     }
-    (_, Lazy<GeneratedWorld> world, _, Lazy<Settlements> people, Lazy<History> history) = Recall(worldSeed);
-    if (number < 0 || number >= history.Value.Disasters.Count)
+    Known known = Recall(worldSeed);
+    if (number < 0 || number >= known.History.Value.Disasters.Count)
     {
         return Results.NotFound();
     }
     Cacheable(http, $"{worldSeed}-camp-{number}");
-    return Results.Ok(people.Value.Beside(world.Value.Mesh.RegionPosition(world.Value.RegionOfCell(history.Value.Disasters[number].Cell)), 210) is (WorkSite camp, Vec2 town)
+    return Results.Ok(known.People.Value.Beside(known.World.Value.Mesh.RegionPosition(known.World.Value.RegionOfCell(known.History.Value.Disasters[number].Cell)), 210) is (WorkSite camp, Vec2 town)
         ? [camp.At.X, camp.At.Y, (int)camp.Walls, camp.Celsius, camp.Rain, town.X, town.Y]
         : Array.Empty<double>());
 });
@@ -219,13 +245,13 @@ app.MapGet("/api/worlds/{seed}/caves/{number:int}", (string seed, int number, Ht
     {
         return BadSeed();
     }
-    (_, Lazy<GeneratedWorld> world, _, Lazy<Settlements> people, _) = Recall(worldSeed);
-    if (number < 0 || number >= world.Value.CellCount)
+    Known known = Recall(worldSeed);
+    if (number < 0 || number >= known.World.Value.CellCount)
     {
         return Results.NotFound();
     }
     Cacheable(http, $"{worldSeed}-cave-{number}");
-    return Results.Ok(people.Value.CaveFor(number, world.Value.Mesh.RegionPosition(world.Value.RegionOfCell(number))) is (WorkSite cave, Vec2 front)
+    return Results.Ok(known.People.Value.CaveFor(number, known.World.Value.Mesh.RegionPosition(known.World.Value.RegionOfCell(number))) is (WorkSite cave, Vec2 front)
         ? [cave.At.X, cave.At.Y, (int)cave.Walls, cave.Celsius, cave.Rain, front.X, front.Y]
         : Array.Empty<double>());
 });
@@ -250,13 +276,13 @@ app.MapGet("/api/worlds/{seed}/lakes/{number:int}", (string seed, int number, Ht
     {
         return BadSeed();
     }
-    (_, Lazy<GeneratedWorld> world, _, Lazy<Settlements> people, Lazy<History> history) = Recall(worldSeed);
-    if (number < 0 || number >= history.Value.Lakes.Count)
+    Known known = Recall(worldSeed);
+    if (number < 0 || number >= known.History.Value.Lakes.Count)
     {
         return Results.NotFound();
     }
     Cacheable(http, $"{worldSeed}-lake-{number}");
-    return Results.Ok(people.Value.LakeFor(world.Value.Mesh.RegionPosition(world.Value.RegionOfCell(history.Value.Lakes[number].Cell))) is DammedLake lake
+    return Results.Ok(known.People.Value.LakeFor(known.World.Value.Mesh.RegionPosition(known.World.Value.RegionOfCell(known.History.Value.Lakes[number].Cell))) is DammedLake lake
         ? [(lake.From.X + lake.To.X) / 2, (lake.From.Y + lake.To.Y) / 2, lake.Level, lake.Foot, lake.From.X, lake.From.Y, lake.To.X, lake.To.Y, lake.Pixel, .. lake.Water.SelectMany(at => new double[] { at.Row, at.First, at.Last })]
         : Array.Empty<double>());
 });
@@ -271,6 +297,36 @@ static void Cacheable(HttpContext http, string key)
     // Vercel keeps answers until the next deployment, so a history is played out once for everyone (D-101).
     http.Response.Headers["Vercel-CDN-Cache-Control"] = "max-age=31536000";
     http.Response.Headers.ETag = $"\"{EngineInfo.EngineVersion}-{key}\"";
+}
+
+// A world and what is known of it, each made when first asked for: requests that arrive together wait for one instead of each making it.
+internal sealed class Known
+{
+    public Known(WorldSeed seed, Func<WorldSeed, Task<Land?>> told)
+    {
+        Seed = seed.Value;
+        World = new(() => WorldGenerator.Generate(seed));
+        Detail = new(() => new TerrainDetail(World.Value));
+        History = new(() => HistoryMaker.Make(World.Value));
+        Found = new(() => new Settlements(Detail.Value, History.Value.Centres));
+        People = new(() =>
+        {
+            Task<Land?> asked = Found.IsValueCreated ? Task.FromResult<Land?>(null) : told(seed);
+            TerrainDetail detail = Detail.Value; // meanwhile
+            return asked.GetAwaiter().GetResult() is Land land ? new Settlements(detail, land) : Found.Value;
+        });
+    }
+
+    public uint Seed { get; }
+    public Lazy<GeneratedWorld> World { get; }
+    public Lazy<TerrainDetail> Detail { get; }
+    public Lazy<History> History { get; }
+
+    /// <summary>Who lives there, worked out here.</summary>
+    public Lazy<Settlements> Found { get; }
+
+    /// <summary>The same, as another server found it if one has.</summary>
+    public Lazy<Settlements> People { get; }
 }
 
 /// <summary>Exposed for integration tests (WebApplicationFactory).</summary>

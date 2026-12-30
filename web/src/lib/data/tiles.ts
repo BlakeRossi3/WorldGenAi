@@ -136,12 +136,11 @@ export async function fetchTile(
 	z: number,
 	x: number,
 	y: number,
-	signal?: AbortSignal,
 	fetchFn: typeof fetch = fetch
 ): Promise<TerrainTile> {
 	// The engine version makes the URL immutable: a new engine's tiles never come from an old cache.
 	const url = `/api/worlds/${seed}/tiles/${z}/${x}/${y}?v=${engineVersion}`;
-	const response = await fetchFn(url, { signal });
+	const response = await fetchFn(url);
 	if (!response.ok) throw new Error(`Tile ${z}/${x}/${y}: HTTP ${response.status}`);
 	return decodeTile(await response.arrayBuffer(), map);
 }

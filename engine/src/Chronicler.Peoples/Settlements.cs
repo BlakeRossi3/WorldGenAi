@@ -73,6 +73,9 @@ public sealed record Settlement(string Name, SettlementKind Kind, Vec2 At, doubl
 /// <summary>A cell that was ever ruled from or traded in, the most people who ever lived there, and whether ships came to it.</summary>
 public sealed record Centre(int Cell, double People, bool Port);
 
+/// <summary>What takes long to find of a world's settlements: its towns and the roads between them.</summary>
+public sealed record Land(IReadOnlyList<Settlement> Towns, IReadOnlyList<Road> Roads);
+
 /// <summary>
 /// Where people live (PPL-TERRAIN): towns where history made them (D-092), and elsewhere where the land favours them - on rivers and good harbours, in farmland, on ground that is
 /// easy to build on and hard to flood - and villages over the country they feed on, a parish each, thinning out into the wild.
@@ -98,15 +101,26 @@ public sealed partial class Settlements
 
     /// <summary>Settles the world of <paramref name="detail"/>, with towns at the <paramref name="centres"/> of its history.</summary>
     public Settlements(TerrainDetail detail, IReadOnlyList<Centre> centres)
+        : this(detail, centres, null)
+    {
+    }
+
+    /// <summary>Settles the world of <paramref name="detail"/> as it was found before.</summary>
+    public Settlements(TerrainDetail detail, Land land)
+        : this(detail, [], land)
+    {
+    }
+
+    private Settlements(TerrainDetail detail, IReadOnlyList<Centre> centres, Land? land)
     {
         ArgumentNullException.ThrowIfNull(detail);
         (_detail, _world) = (detail, detail.World);
         _villages = StableHash.Combine(_world.Seed.Key, "villages");
-        Towns = FindTowns(centres);
+        Towns = land?.Towns ?? FindTowns(centres);
         _belts = new SimplexNoise(WorldRng.Derive(_world.Seed.Key, "stone"));
         _wander = new SimplexNoise(WorldRng.Derive(_world.Seed.Key, "roads"));
         _springs = [.. Ore.Springs(_world).Index().Where(cell => cell.Item).Select(cell => _world.Mesh.RegionPosition(_world.RegionOfCell(cell.Index)))];
-        _roads = new(() => BuildRoads());
+        _roads = new(() => land?.Roads ?? BuildRoads());
         _mines = new(() => [.. FindMines()]);
     }
 

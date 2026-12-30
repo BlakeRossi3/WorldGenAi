@@ -1819,3 +1819,11 @@ Blake: "bigger grander castles, mega structures for religious communities that h
 - **Castles of stone** (D-102): photo-scanned masonry, plaster, wood, tiles and bark; round towers, merlons, crooked wards.
 
 **Limits**: a new world still waits some 20 s for its history. The black lines don't show here and need a picture from the phone (RENDER-048).
+
+## 2026-12-30 — Zooming in on the live site (engine 0.77.0)
+Blake: "the biggest issue is still rendering when zooming".
+
+**Shipped**
+- **Servers share what they find** (D-103): Vercel spreads a zoom's requests over several servers, and each new one played the whole history again before its first tile. Now the first one's towns and roads are kept in Vercel's cache for the others: 8 s to a first tile on one core instead of 17.
+- **The page wakes four servers** as it opens, asks for four tiles at once, and no longer drops requests under way.
+- The terrain close up is ready some 10% sooner (5.4 s, was 6.0, on one core), with the same result to the bit. Roads are rounded to 1 cm, which is why the tiles' goldens changed; worlds and histories did not (their files name the engine version).

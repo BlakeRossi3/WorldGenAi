@@ -80,9 +80,10 @@
 			let disposed = false;
 			const start = remembered();
 			fresh = !start;
-			// The server takes a while to wake, and falls asleep when no one asks (D-103).
+			// A server takes a while to wake, and falls asleep when no one asks; one alone can't send all the tiles that a zoom needs (D-103).
+			const ready = () => fetch(`/api/worlds/${world.seed}/ready`).catch(() => {});
 			const wake = () => {
-				if (!document.hidden) void fetch(`/api/worlds/${world.seed}/ready`).catch(() => {});
+				if (!document.hidden) void ready().then(() => Promise.all([ready(), ready(), ready()]));
 			};
 			wake();
 			const awake = setInterval(wake, 120_000);

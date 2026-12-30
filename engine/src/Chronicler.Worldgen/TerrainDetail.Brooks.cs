@@ -41,12 +41,17 @@ public sealed partial class TerrainDetail
         int[] joining = new int[spots.Length], main = new int[spots.Length];
         Array.Fill(main, -1);
         double share = step * step * World.Mesh.SolidRegionCount / (World.Settings.Width * World.Settings.Height * Hydrology.ReferenceRain);
+        float[] rain = new float[columns];
         for (int n = 0; n < spots.Length; n++)
         {
+            if (n % columns == 0)
+            {
+                ReadRow(_rain, _columns, _rows, _step, 0, ((n / columns) - 2) * step, rain);
+            }
             if (!spots[n].Still)
             {
                 joining[Below(spots, n, columns)]++;
-                flow[n] = (float)(share * Math.Max(0, Smooth(_rain, ((n % columns) - 2) * step, ((n / columns) - 2) * step).H));
+                flow[n] = (float)(share * Math.Max(0, rain[n % columns]));
             }
         }
         for (int top = 0; top < spots.Length; top++)

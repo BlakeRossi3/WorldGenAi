@@ -72,10 +72,7 @@ let workers: Worker[] | undefined;
 const loading = new Map<number, (tile: Prepared | null) => void>();
 let loads = 0;
 /** A tile fetched and prepared off the main thread, so its arrival never stalls a frame; null if that failed. */
-function loadTile(
-	tile: NonNullable<TileRequest['tile']>,
-	signal: AbortSignal
-): Promise<Prepared | null> {
+function loadTile(tile: TileRequest['tile']): Promise<Prepared | null> {
 	workers ??= [0, 1].map(() => {
 		const worker = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' });
 		worker.onmessage = ({ data }: MessageEvent<{ id: number; tile: Prepared | null }>) => {
@@ -85,10 +82,7 @@ function loadTile(
 		return worker;
 	});
 	const id = loads++;
-	const worker = workers[id % 2];
-	const send = (request: TileRequest) => worker.postMessage(request);
-	send({ id, tile });
-	signal.addEventListener('abort', () => send({ id }));
+	workers[id % 2].postMessage({ id, tile } satisfies TileRequest);
 	return new Promise((resolve) => loading.set(id, resolve));
 }
 
@@ -158,7 +152,7 @@ const [NEARLY, PATIENCE] = [3, 10000];
 /** Zoom must hold still this long (ms) before tiles are requested in earnest: few for levels passed through. */
 const SETTLE = 150;
 /** Requests in flight at once, so the tiles wanted most aren't queued behind ones that will scroll away; for more, Vercel starts a second server, cold (D-103). */
-const IN_FLIGHT = 6;
+const IN_FLIGHT = 4;
 /** Zooms 0 to BASE load first and stay: there is always real terrain under the view (ZOOM-017). */
 const BASE = 2;
 /** Other tiles kept for going back, more on desktops than phones (each holds about 2 MB of textures). */
@@ -206,7 +200,8 @@ export class TileLayer {
 	/** Straight from point to point for the zooms up to FAR, and curved. */
 	private readonly rivers: Rivers[];
 	private readonly tiles = new Map<string, Tile>();
-	private readonly pending = new Map<string, AbortController>();
+	private readonly pending = new Set<string>();
+	private gone = false;
 	private readonly base: Square[] = [];
 	private readonly patches: Patch[] = [];
 	private readonly grid = grid(GRID);
@@ -367,8 +362,7 @@ export class TileLayer {
 	}
 
 	destroy(): void {
-		for (const request of this.pending.values()) request.abort();
-		this.pending.clear();
+		this.gone = true;
 		for (const [k, t] of [...this.tiles]) this.remove(k, t);
 		for (const p of this.patches)
 			for (const m of [p.land, p.grass, p.river, p.brook, p.sea])
@@ -530,7 +524,7 @@ export class TileLayer {
 		};
 	}
 
-	/** Requests what is missing and drops requests no longer wanted. */
+	/** Requests what is missing. What is on its way comes, wanted or not: a server goes on with it anyway, and takes few at once (D-103). */
 	private request(
 		wanted: Square[],
 		camera: Camera,
@@ -550,12 +544,6 @@ export class TileLayer {
 			.filter(([z]) => z === this.map.maxZoom)
 			.map(([z, x, y]): Square => [z - 1, x >> 1, y >> 1]);
 		const needed = [...wanted.map(step), ...woods, ...this.base, ...next.map(step)];
-		const keys = new Set(needed.map(key));
-		for (const [k, request] of this.pending)
-			if (!keys.has(k)) {
-				request.abort();
-				this.pending.delete(k);
-			}
 		for (const s of needed) {
 			if (this.pending.size >= (settled ? IN_FLIGHT : 2)) break;
 			if (!this.fresh(s) && !this.pending.has(key(s))) void this.load(s);
@@ -566,18 +554,14 @@ export class TileLayer {
 		const k = key(square);
 		const [z, x, y] = square;
 		const { map, metres, world } = this;
-		const request = new AbortController();
-		this.pending.set(k, request);
-		const done = () => this.pending.get(k) === request && this.pending.delete(k);
+		this.pending.add(k);
 		const { seed, engineVersion, deltas } = world;
 		const reach = this.reaches(square);
-		const tile = await loadTile(
-			{ seed, engineVersion, map, square, deltas, reach },
-			request.signal
-		);
-		// Aborted, or the engine is away: update() asks again in a second if it is still wanted.
-		if (!tile) return void setTimeout(done, 1000);
-		if (!done()) return;
+		const tile = await loadTile({ seed, engineVersion, map, square, deltas, reach });
+		// If the engine is away, update() asks again in a second.
+		if (!tile) return void setTimeout(() => this.pending.delete(k), 1000);
+		this.pending.delete(k);
+		if (this.gone) return;
 		const size = map.width / 2 ** z;
 		const pixel = (size * metres) / map.tileSize;
 		const trees = tile.trees?.length ? treeMeshes(this.shared, tile.trees) : null;

@@ -16,6 +16,7 @@ public sealed partial class TerrainDetail
     private const double SpurFade = 3.0 / SpurBlock; // how far a block fades into the next, in blocks
     private const int SpursKept = 300; // blocks kept in memory (~0.8 MB each)
     private const double LevelGround = 0.004; // slope of the mesh's surface below which relief fades, elevation per map unit (~1°)
+    private const float Nearest = 0.2f; // steps between two nodes, at the least, as they lie scattered
     private const int FjordSteps = 48; // relief grid nodes a fjord reaches inland (~30 km)
 
     // Glaciers dug the valleys of cold coasts deeper, below the sea, which has since run up them: deepens the relief
@@ -282,16 +283,22 @@ public sealed partial class TerrainDetail
         {
             (spots[n].Still, spots[n].Brook, spots[n].X, spots[n].Y) = (true, true, 0, 0);
         }
+        Span<int> beside = stackalloc int[8]; // from a node to each of its neighbours
+        for (int k = 0; k < 8; k++)
+        {
+            beside[k] = Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * columns);
+        }
         var feet = new List<int>(); // the still nodes beside others
-        int moving = 0;
+        int[] moving = new int[h.Length];
+        int many = 0;
         for (int n = 0; n < h.Length; n++)
         {
             if (!spots[n].Still)
             {
-                moving++;
-                for (int k = 0; k < 8; k++)
+                moving[many++] = n;
+                foreach (int by in beside)
                 {
-                    int m = n + Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * columns);
+                    int m = n + by;
                     if (spots[m].Still && !spots[m].Settled)
                     {
                         spots[m].Settled = true;
@@ -300,17 +307,19 @@ public sealed partial class TerrainDetail
                 }
             }
         }
-        var queue = new HeightQueue(moving + feet.Count);
+        ReadOnlySpan<int> movers = moving.AsSpan(0, many);
+        var queue = new HeightQueue(many + feet.Count);
         for (int pass = 0; pass <= passes; pass++)
         {
             // Nodes are settled lowest first, starting from the still ones, so water always finds a way out of the range. The
             // first time the land is taken as it is, its hollows filled to the brim; after that it is rebuilt.
-            for (int n = 0; n < spots.Length; n++)
+            for (int n = 0; n < spots.Length && pass == 0; n++)
             {
-                ref Spot spot = ref spots[n];
-                spot.Settled = spot.Still;
-                spot.Filled = spot.Still || pass == 0 ? spot.H : float.MaxValue;
-                spot.H = spot.Still ? spot.H : float.MaxValue;
+                spots[n].Settled = true;
+            }
+            foreach (int n in movers)
+            {
+                (spots[n].Settled, spots[n].H) = (false, float.MaxValue);
             }
             foreach (int n in feet)
             {
@@ -325,15 +334,19 @@ public sealed partial class TerrainDetail
                     continue;
                 }
                 spot.Settled = true;
-                for (int k = 0; k < 8; k++)
+                for (int k = 0; k < beside.Length; k++)
                 {
-                    int m = n + Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * columns);
-                    if (m < 0 || m >= spots.Length || spots[m].Settled)
+                    int m = n + beside[k];
+                    if ((uint)m >= (uint)spots.Length)
                     {
                         continue;
                     }
                     ref Spot next = ref spots[m];
-                    float up = pass == 0 ? Math.Max(next.Filled, spot.H + 1e-6f) : spot.H + (next.Up * Apart(spot, next, k));
+                    if (next.Settled || (pass > 0 && spot.H + (next.Up * Nearest) >= next.H))
+                    {
+                        continue; // it is lower already
+                    }
+                    float up = pass == 0 ? Math.Max(h[m], spot.H + 1e-6f) : spot.H + (next.Up * Apart(spot, next, k));
                     if (up < next.H)
                     {
                         (next.H, next.Down) = (up, (byte)k);
@@ -343,46 +356,47 @@ public sealed partial class TerrainDetail
                 // Once the land is built, each node learns the level of the brook it drains to.
                 if (pass == passes && !spot.Still)
                 {
-                    spot.Water = spot.Brook ? spot.H : spots[Below(spots, n, columns)].Water;
+                    spot.Water = spot.Brook ? spot.H : spots[n - beside[spot.Down]].Water;
                 }
+            }
+            if (pass == passes)
+            {
+                break;
             }
             // The area each node drains is summed along the water's way, from every top down to where streams still to come join it.
-            for (int n = 0; n < spots.Length && pass < passes; n++)
+            foreach (int n in movers)
             {
                 ref Spot spot = ref spots[n];
-                if (!spot.Still)
+                float steepest = 0;
+                for (int d = 0; d < 8 && pass == 0; d++)
                 {
-                    float steepest = 0;
-                    for (int d = 0; d < 8 && pass == 0; d++)
-                    {
-                        ref Spot next = ref spots[n - Neighbours[2 * d] - (Neighbours[(2 * d) + 1] * columns)];
-                        float fall = (spot.H - next.H) / Apart(next, spot, d);
-                        (steepest, spot.Down) = fall > steepest ? (fall, (byte)d) : (steepest, spot.Down);
-                    }
-                    spots[Below(spots, n, columns)].Joining++;
+                    ref Spot next = ref spots[n - beside[d]];
+                    float fall = (spot.H - next.H) / Apart(next, spot, d);
+                    (steepest, spot.Down) = fall > steepest ? (fall, (byte)d) : (steepest, spot.Down);
                 }
+                spots[n - beside[spot.Down]].Joining++;
             }
-            for (int top = 0; top < spots.Length && pass < passes; top++)
+            foreach (int top in movers)
             {
                 for (int n = top; !spots[n].Still && spots[n].Joining == 0;)
                 {
-                    int below = Below(spots, n, columns);
+                    int below = n - beside[spots[n].Down];
                     spots[below].Water += spots[n].Water + 1;
                     spots[below].Joining--;
                     spots[n].Joining = 255; // done
                     n = below;
                 }
             }
-            for (int n = 0; n < spots.Length && pass < passes; n++)
+            foreach (int n in movers)
             {
                 ref Spot spot = ref spots[n];
-                if (!spot.Still)
-                {
-                    double area = (spot.Water + 1) * step * step;
-                    spot.Joining = 0;
-                    (spot.Up, spot.Brook) = ((float)(rise[n] * step / Math.Sqrt(Math.Max(1, area / gather))), area > BrookArea);
-                }
-                spot.Water = pass < passes - 1 ? 0 : spot.Brook ? spot.H : -1;
+                double area = (spot.Water + 1) * step * step;
+                (spot.Joining, spot.Water) = (0, 0);
+                (spot.Up, spot.Brook) = ((float)(rise[n] * step / Math.Sqrt(Math.Max(1, area / gather))), area > BrookArea);
+            }
+            for (int n = 0; n < spots.Length && pass == passes - 1; n++)
+            {
+                spots[n].Water = spots[n].Brook ? spots[n].H : -1;
             }
         }
         float[] brook = new float[h.Length];
@@ -420,11 +434,11 @@ public sealed partial class TerrainDetail
     // The node that node n drains to.
     private static int Below(Spot[] spots, int n, int columns) => n - Neighbours[2 * spots[n].Down] - (Neighbours[(2 * spots[n].Down) + 1] * columns);
 
-    // A node of the grid that Wear works on: its height, what it was before, how far a face there climbs a step, the nodes it
+    // A node of the grid that Wear works on: its height, how far a face there climbs a step, the nodes it
     // drains or, in the end, the level of its brook; how far it lies off its place, 1/256 steps; the direction water came from it.
     private struct Spot
     {
-        public float H, Filled, Up, Water;
+        public float H, Up, Water;
         public sbyte X, Y;
         public byte Down, Joining;
         public bool Still, Settled, Brook;
