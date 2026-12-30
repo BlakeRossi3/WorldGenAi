@@ -11,9 +11,10 @@ import { clamp, smooth } from './cells.ts';
 const FULL = 5000;
 /** People in the country of the smallest town (Settlements.cs); a greater one is laid out for the most who ever lived in its cell. */
 const USUAL = 5000;
-/** Hectares of field and pasture a head, by how far people have come (HistoryMaker.Land.cs). */
-const HECTARES = [0, 3, 2.2, 1.8, 1.5, 1.4];
-const CELL = 22800; // hectares
+/** The share of the land the tiles hold as fields where all is settled. The rest of what people clear is pasture and heath: woods felled. */
+const PLOUGHED = 0.3;
+/** Villages in a cell where all is settled (Settlements.cs). */
+const VILLAGES = 21;
 
 /** What each cell shows: the share of its land settled (below 0, that of the villages' sites where wanderers camp), how far its people have come over 5, the share of its woods left standing, and how much of a town at its heart is built. */
 export function traces(
@@ -24,9 +25,7 @@ export function traces(
 	now.people.forEach((people, c) => {
 		const craft = now.craft[c];
 		const settled = craft < 0.9 ? 0 : Math.min(1, people / FULL);
-		const age = Math.min(4, Math.floor(craft));
-		const each = HECTARES[age] + (HECTARES[age + 1] - HECTARES[age]) * (craft - age);
-		const wild = 1 - Math.min(0.95, (people * each) / CELL);
+		const wild = 1 - PLOUGHED * settled;
 		const woods = first.trees[c] > 0 ? clamp(now.trees[c] / first.trees[c] / wild) : 1;
 		// Towns grow with their country, and as its people leave the fields.
 		const town =
@@ -36,8 +35,8 @@ export function traces(
 				Math.sqrt(clamp(people / Math.max(USUAL, most[c]))) *
 					(0.25 + 0.75 * smooth((craft - 1) / 3))
 			);
-		// Bands of some 25 wander over the land, and camp where villages will stand, of which a cell has about 14.
-		const camps = craft < 0.9 ? -Math.min(3, people / 25) / 14 : 0;
+		// Bands of some 25 wander over the land, and camp where villages will stand.
+		const camps = craft < 0.9 ? -Math.min(3, people / 25) / VILLAGES : 0;
 		out.set([settled || camps, craft / 5, woods, town], 4 * c);
 	});
 	return out;

@@ -12,7 +12,7 @@ const moment = (people: number, craft: number, trees: number) =>
 it('gives wanderers camps but no fields, and lets farmers fill the land and thin the woods', () => {
 	const history = { first: moment(0, 0, 1e6), most: Float32Array.of(9000) };
 	expect([...traces(moment(40, 0.5, 1e6), history)]).toEqual([
-		expect.closeTo(-40 / 25 / 14),
+		expect.closeTo(-40 / 25 / 21),
 		expect.closeTo(0.1),
 		1,
 		0
@@ -22,8 +22,8 @@ it('gives wanderers camps but no fields, and lets farmers fill the land and thin
 	expect(few).toBeCloseTo(0.1);
 	expect([woods, more]).toEqual([1, 1]);
 	expect(town).toBeGreaterThan(hamlet);
-	// Fields took half the land; of the woods on the rest a fifth stands.
-	expect(fewer).toBeCloseTo(0.1 / (1 - (8000 * 1.4) / 22800));
+	// The tiles hold three tenths of the land as fields; of the woods on the rest a seventh stands.
+	expect(fewer).toBeCloseTo(0.1 / 0.7);
 });
 
 it('builds a place from its middle outwards', () => {

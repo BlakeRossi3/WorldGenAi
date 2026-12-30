@@ -7,6 +7,7 @@ public sealed partial class HistoryMaker
 {
     private const double Bare = 0.001, Wild = 0.00002; // metres of soil a year that a steep field loses, and that any land sends to the sea
     private const double Delivered = 0.1; // share of a field's loss that gets there; the rest stays in the valleys
+    private const double Ploughed = 0.4; // share of the open land
     private const double Depth = 0.8; // metres of soil on a slope
     private const double Choked = 150e6; // m³ of the fields' silt that a river's harbour takes: it moves the coast some 3 km
     private const double Early = 0.1; // share of a delta's silt that lay there when the sea stopped rising, at the first campfire
@@ -20,7 +21,7 @@ public sealed partial class HistoryMaker
     {
         foreach (int c in _land)
         {
-            double steep = Math.Min(1, 0.1 + _rough[c]), lost = Step * Bare * steep * Worked(c);
+            double steep = Math.Min(1, 0.1 + _rough[c]), lost = Step * Bare * steep * Ploughed * Worked(c);
             _soil[c] *= 1 - (lost / Depth);
             if (_mouth[c] is int mouth and >= 0)
             {

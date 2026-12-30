@@ -175,10 +175,7 @@ public sealed partial class Settlements
         {
             for (int column = Cell(left - margin); column <= Cell(left + size + margin); column++)
             {
-                if (Village(column, row) is { } village)
-                {
-                    villages.Add(village);
-                }
+                villages.AddRange(new[] { Village(column, row), Hamlet(column, row) }.OfType<Settlement>());
             }
         }
         return villages;

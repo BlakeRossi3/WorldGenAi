@@ -61,8 +61,8 @@ public sealed partial class Settlements
 
     private const double TownSpacing = 62, Apart = 24; // map units, between two towns the land favours, and between one of them and one of history's
     private const double Usual = 5000; // people in the country of a town whose houses reach 230 m
-    private const double Parish = 3.2; // side of the square a village has to itself, map units
-    private const double MostFields = 2300; // how far those of the largest village reach, metres
+    private const double Parish = 2.6; // side of the square a village has to itself, map units: a cell holds some 21, as England did in 1086
+    private const double MostFields = 2700; // how far those of the largest village reach, metres
 
     private readonly TerrainDetail _detail;
     private readonly GeneratedWorld _world;
@@ -70,7 +70,7 @@ public sealed partial class Settlements
     private readonly SimplexNoise _belts; // where good stone lies under the plains
     private readonly Vec2[] _springs; // of brine
     private readonly SimplexNoise _wander; // how roads stray where the ground does not lead them
-    private readonly ConcurrentDictionary<(int, int), Settlement?> _parishes = new();
+    private readonly ConcurrentDictionary<(int, int), Settlement?> _parishes = new(), _hamlets = new();
 
     /// <summary>Settles the world of <paramref name="detail"/>, with towns at the <paramref name="centres"/> of its history.</summary>
     public Settlements(TerrainDetail detail, IReadOnlyList<Centre> centres)
@@ -237,8 +237,25 @@ public sealed partial class Settlements
         }
         return chance >= settled ? null
             : new Settlement("", SettlementKind.Village, best, 60 + (130 * size), MostFields * (0.4 + (0.6 * Math.Sqrt(size))), key);
-        bool Fit(Site site) => site.Dry && site.Bank > TerrainTile.BankReach && site.Metres > 3 && site.Slope < 0.16;
     });
+
+    /// <summary>The hamlet that parish (<paramref name="column"/>, <paramref name="row"/>) has besides its village, if any: near a city most have one, for all it eats and burns comes from there.</summary>
+    internal Settlement? Hamlet(int column, int row) => _hamlets.GetOrAdd((column, row), at =>
+    {
+        ulong key = StableHash.Combine(StableHash.Combine(StableHash.Combine(_villages, "hamlet"), (ulong)at.Item1), (ulong)at.Item2);
+        var rng = new Pcg32(key, key ^ 1);
+        var spot = new Vec2((at.Item1 + rng.NextDouble(0.05, 0.95)) * Parish, (at.Item2 + rng.NextDouble(0.05, 0.95)) * Parish);
+        double near = Towns.Max(town => Ease(1.4 * (1 - (Math.Sqrt(town.At.DistanceSquaredTo(spot)) / (town.Kind == SettlementKind.Town ? 8 : 16)))));
+        if (rng.NextDouble() >= 0.9 * near || (Village(at.Item1, at.Item2) is { } village && Math.Sqrt(village.At.DistanceSquaredTo(spot)) * Unit < village.Radius + 700))
+        {
+            return null;
+        }
+        Site site = _detail.SiteAt(spot.X, spot.Y);
+        return Fit(site) && !Drowns(site) && site.Brook > 2 && Settled(spot, site) > 0.2 ? new Settlement("", SettlementKind.Village, spot, rng.NextDouble(30, 55), 900, key) : null;
+    });
+
+    // Level, dry ground above the river's floods.
+    private static bool Fit(Site site) => site.Dry && site.Bank > TerrainTile.BankReach && site.Metres > 3 && site.Slope < 0.16;
 
     /// <summary>The share of parishes around <paramref name="at"/> with a village: the more, the milder the climate and the nearer a town.</summary>
     internal double Settled(Vec2 at, Site site)

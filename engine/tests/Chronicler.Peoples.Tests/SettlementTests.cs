@@ -149,6 +149,17 @@ public class SettlementTests
     }
 
     [Fact]
+    public void Hamlets_gather_around_the_great_cities()
+    {
+        Vec2 city = People.Towns[0].At;
+        int Hamlets(int near, int far) => (from row in Enumerable.Range(0, 390) from column in Enumerable.Range(0, 620)
+            let away = Math.Sqrt(city.DistanceSquaredTo(new Vec2((column + 0.5) * 2.6, (row + 0.5) * 2.6)))
+            where away >= near && away < far && People.Hamlet(column, row) is not null select 1).Count();
+        Assert.InRange(Hamlets(0, 12), 8, 60);
+        Assert.InRange(Hamlets(20, 24), 0, 3); // but for another town's
+    }
+
+    [Fact]
     public void Towns_keep_a_field_for_their_fair()
     {
         int with = People.Towns.Count(town => People.PlanOf(town).Buildings.Any(b => b.Kind == BuildingKind.Fair));

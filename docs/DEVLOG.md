@@ -1781,3 +1781,13 @@ Engine 0.74.0, contract 27. Blake wants depth: "Not new things but improving wha
 **Goldens**: histories change by design; tiles and terrain only by version.
 
 **Limits**: the stories are templates, so two worlds with the same kind of story share sentences.
+
+## 2026-12-30 (session 2) — Growth you can see: D5, D6, D7, D9 of PLAN-depth
+Blake suspected that towns and forests hardly change over time. Measured first: right from 30 m a pixel up, wrong close up (PLAN-depth, Findings).
+
+**Shipped**
+- People open 5 hectares a head, not 1.5 to 3 (D-099): woods now shrink where people live. Six worlds keep 58% of their trees in the middle, were 82%.
+- More and wider villages, hamlets around great cities, twice the fields in busy country. Towns stand out from afar in the colour of their roofs, and rice country is a patchwork from the air.
+- Fixed: a war for faith under a ruler who had none when they came to rule broke the page (already live as 137e974). The CI's gallery had failed on 7 of 48 worlds.
+
+**Goldens** updated on purpose: engine 0.74.0 → 0.75.0. **Next**: D11 and D12, castles and great houses of faith that rise over generations; then D8, D10, D13.

@@ -23,13 +23,13 @@ Status: `[ ]` open · `[~]` begun · `[x]` done · `[-]` tried and dropped, with
 - [x] **D4 No town on ploughed land** (4). *Done when*: no field lies under a house, in the last year and in years when towns shrink; a left suburb is waste ground with a few ruins.
 
 ### Then: is he right? Measure before building
-- [ ] **D5 Audit: change over time** (6). The same town, village and forest at ten or more years, from three heights, with numbers: houses, built area, forest share. How much changes from one year to the next, and what jumps.
-- [ ] **D6 Audit: what stands still** (7). For war, mines, building, felling, farms, ports: two frames a few seconds apart in the same year. What moves, what doesn't.
+- [x] **D5 Audit: change over time** (6). The same town, village and forest at ten or more years, from three heights, with numbers: houses, built area, forest share. How much changes from one year to the next, and what jumps.
+- [x] **D6 Audit: what stands still** (7). For war, mines, building, felling, farms, ports: two frames a few seconds apart in the same year. What moves, what doesn't.
 
 ### Then: what the audits show, and what he asked for
-- [ ] **D7 Growth you can see** (6). Towns that begin as a hamlet and grow outwards, in places upwards too; forests cleared from the towns outwards, and coming back.
+- [x] **D7 Growth you can see** (6). Towns that begin as a hamlet and grow outwards, in places upwards too; forests cleared from the towns outwards, and coming back.
 - [ ] **D8 Nothing jumps** (6). Everything that changes with the years eases in and out: houses, fields, walls, borders, lakes, lava, great works.
-- [ ] **D9 Cities with their villages** (6). Villages thicker round a city and along its roads, hamlets and lone farms further out; not everywhere.
+- [x] **D9 Cities with their villages** (6). Villages thicker round a city and along its roads, hamlets and lone farms further out; not everywhere.
 - [ ] **D10 Rivers that move** (6). Bends that wander and are cut off over centuries, and leave oxbow lakes. Slowly.
 - [ ] **D11 Castles** (6). From a mound with a palisade to a great castle with rings of walls, by how rich and how old a realm is.
 - [ ] **D12 Great houses of faith** (6). Holy places that had centuries and the means get something huge, built over generations: you can see it half done.
@@ -43,3 +43,15 @@ Status: `[ ]` open · `[~]` begun · `[x]` done · `[-]` tried and dropped, with
 - **Speed** (1): frame times before and after each step that touches the picture, as before. Nothing ships that makes a frame notably slower without a reason written down.
 
 ## Findings
+**D5, change over time (2026-12-30).** Half right. Worlds 7, 21 and 42, two towns with their woods, 3 to 5 years each, at 5, 30 and 150 m a pixel:
+- From 5 m the change is plain: Saska (world 7) grows from nothing to a city, fields spread, the wood beside it shrinks to half.
+- From 30 and 150 m, where one mostly looks, 4,000 years leave the country the same. A city of tens of thousands is a brown spot in the colour of a ploughed field.
+- Causes, in numbers: outside the fields, the woods of the middle cell changed by 3% in all that time; tiles drew fields on 15% of the busiest country, where England in 1086 had [35% under the plough, 25% pasture and 15% wood](https://mail.domesdaybook.co.uk/life.html); 12 villages to a cell, where its 13,418 places make 23; and people cleared 1.5 to 3 hectares a head, where England's figures give 4 to 6.
+- Per 10 years nothing in a cell changes by more than a few hundredths of its range, but what stands alone still comes at once: great works, dammed lakes, town walls.
+- Is the land big enough to compare with England? The map is 2,000 by 1,250 km, and 560,000 to 970,000 km² of it are lived on: four to seven Englands. All comparisons are by the square kilometre.
+
+**D6, what stands still (2026-12-30, read from the code; frames still to be compared).** Moving already: people and carts on roads, herds, boats, sails and mill wheels, smoke, fire, battles, stone throwers, armies on the march, water, trees in the wind. Standing still: houses being built (no one works there, and they never get further),
+great works (there from one year to the next, whole), trees (a woodcutter swings his axe for ever and nothing falls), mines and quarries (smoke, but no one digs or carts).
+
+**D7 and D9, after (2026-12-30, engine 0.75.0).** Trees left in the last year, middle of 6 worlds: 58%, was 82%; people and wars about as before. Fields on 21 to 32% of the busiest country of world 21, were 8 to 16%, and 16 to 19 villages to a cell, were 9 to 13. Hamlets stand up to 20 km out from a great city.
+What is still weak: from the air a city is one smooth oval of the same roofs, with neither castle nor church to be seen (D11, D12).

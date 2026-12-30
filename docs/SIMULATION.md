@@ -30,7 +30,7 @@ The map is ~11,000 cells of ~228 km² each. One step is 10 years. Figures marked
 | A timber-framed house of six rooms | 72 small oaks (Cambridgeshire, about 1600); over 300 for a large one |
 | Building and working, a head a year | 0.02 as wanderers, 0.1, 0.3, 0.45, 0.6, 0.7 in the high age (*ours*) |
 | To smelt a tonne of copper or iron | 150, burnt to charcoal first (up to 94 kg of wood went into a kilogram of copper; for iron it is *ours*); of silver, 20 times that (*ours*) |
-| A person's fields and pasture | 3 ha for the first farmers, 2.2, 1.8, 1.5, 1.4 in the high age |
+| The land a person keeps open: fields, fallow, pasture and heath | 5 ha up to the age of strongholds, 4.2 in that of kingdoms, 2.2 in the high age. England in 1086: 4 to 6 ha a head, for 60% of it was open and 1.25 to 2 million lived there; around 1300 some 2 |
 
 ### When do the trees run out?
 **Never, because of campfires.** A full forest drops 125 trees a km² a year by itself. Wanderers number at most a few to a km² and burn 1 to 3 each.
@@ -38,14 +38,14 @@ They pick up fallen wood and fell nothing.
 
 **Farmers clear them for fields** long before they burn them. Take the high age in a mild climate, with D people to a km²:
 
-- Fields take 1.4 ha each, so 0.014·D of the land. Forest is left on 1 − 0.014·D.
+- Their open land takes 2.2 ha each, so 0.022·D of the country. Forest is left on 1 − 0.022·D.
 - That forest yields most when it is kept half grown: 250 trees a km² grown and 62 fallen, 312 a year.
 - People need 2 for fire and 0.7 for building and working: 2.7·D.
-- It balances where 312 × (1 − 0.014·D) = 2.7·D, at **D = 44 people per km²**. In a hot climate, 51.
+- It balances where 312 × (1 − 0.022·D) = 2.7·D, at **D = 33 people per km²**. In a hot climate, 36.
 
 Above that the woods shrink every year, faster and faster. England had roughly 46 people to a km² around 1300 (our estimate: 6 million people on
-130,000 km²), and was short of wood. A cell with 45 people a km² (10,300 in all) has cleared 63% of its land. If nothing grew back, the rest
-would last **76 years**.
+130,000 km²), and was short of wood. A cell with 41 people a km² (9,300 in all) has cleared 90% of its land, and no more than
+that is ever cleared. If nothing grew back, the rest would last **23 years**.
 
 When wood runs short, people cart it from the cell next door, up to a tenth of what stands there. If that is not enough, the land feeds up to 20% fewer
 people, and the realm has a reason to go to war for timber.
@@ -212,6 +212,7 @@ lies on the shore, if there is ground fit to build on: 73 of 91 in worlds 3, 7 a
   [a study of 173 of them](https://pmc.ncbi.nlm.nih.gov/articles/PMC5051806) around 1300, so their ground grew more slowly than their people.
 - **How much stands** goes by how many live there now against that most, and by how far they have come. So a fallen capital is a small town with fields where streets were.
 - **Named on the map** are the greatest of the year: one from afar, 18 from nearer, and so on. A realm's seat counts for twice its size.
+- Around a great city, up to 20 km out, most parishes have a hamlet of a dozen houses besides their village: all a city eats and burns comes from there. In full farmland some 16 to 20 villages stand in a cell of 228 km²; England had 23 in 1086 (13,418 places in Domesday Book).
 - Seats without a town are chiefdoms whose people never got past villages: 37 of 98 in world 42's last year.
 
 ### How long people live

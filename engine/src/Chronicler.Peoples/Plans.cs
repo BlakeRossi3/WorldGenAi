@@ -157,7 +157,7 @@ public sealed partial class Settlements
             {
                 Avenue(street, 4);
             }
-            if (green == 0 && _rng.Chance(0.75))
+            if (green == 0 && long_ > 60 && _rng.Chance(0.75))
             {
                 Church(At(way, _rng.NextDouble(10, 30), 24), way, 7, 15);
             }

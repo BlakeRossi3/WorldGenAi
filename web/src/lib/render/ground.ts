@@ -392,10 +392,10 @@ vec3 fields(Ground g, out float hedge, out float ditch, out float pool, out vec4
 	hedge *= 1.0 - dug;
 	// From afar each great field has one colour: they take turns at winter corn, spring corn and rest.
 	float turn_ = fract(7.3 * own_);
-	vec3 afar = mix(vec3(0.52, 0.52, 0.32), turn_ < 0.35 ? wheat : turn_ < 0.7 ? green : plough, 0.75 * smoothstep(1.5, 5.0, GREAT / mpp));
+	vec3 afar = mix(vec3(0.66, 0.59, 0.37), turn_ < 0.35 ? wheat : turn_ < 0.7 ? green : plough, 0.75 * smoothstep(1.5, 5.0, GREAT / mpp));
 	crop = mix(afar, crop, smoothstep(3.0, 12.0, DEEP / mpp));
 	// Where it is hot and wet, rice (crops() in history.ts), at the edge of its climate on some great fields only: small plots behind banks of earth that keep to the slope, some under water.
-	float rice = step(own_ + 0.001, sm((g.t - 20.0) / 2.0) * sm((g.rain - 650.0) / 150.0));
+	float rice = step(own_ + 0.001, 0.8 * sm((g.t - 20.0) / 2.0) * sm((g.rain - 650.0) / 150.0));
 	pool = 0.0;
 	if (rice > 0.0) {
 		const float STEP = 1.4; // metres from one terrace to the next
@@ -405,13 +405,13 @@ vec3 fields(Ground g, out float hedge, out float ditch, out float pool, out vec4
 		float bank = min(min(min(fract(along), 1.0 - fract(along)) * long_, min(across, 1.0 - across) * 21.0), min(fract(level), 1.0 - fract(level)) * STEP / max(g.slope, 0.004));
 		float own = hash(id + int(floor(along)), int(lane) + 311 * int(floor(level)), 57);
 		bool ripe = uSeason.y > 0.0;
-		vec3 grown_ = ripe ? vec3(0.66, 0.6, 0.3) : mix(vec3(0.33, 0.45, 0.22), vec3(0.56, 0.57, 0.3), sat(0.6 * own + 1.1 * vnoise(g.m / 180.0, 60) - 0.35)); // planted weeks apart
+		vec3 grown_ = ripe ? vec3(0.66, 0.6, 0.3) : mix(vec3(0.33, 0.45, 0.22), vec3(0.56, 0.57, 0.3), sat(0.6 * mix(0.5, own, resolved(9.0)) + 1.3 * pick + 0.5 * vnoise(g.m / 180.0, 60) - 0.7)); // planted weeks apart
 		// Neighbours flood their plots in the same weeks.
-		float flooded = (ripe ? 0.15 : 0.6) * sm(2.5 * vnoise(g.m / 260.0, 62) - 0.9);
+		float flooded = (ripe ? 0.15 : 0.6) * sm(1.6 * fract(7.7 * pick) + 0.9 * vnoise(g.m / 260.0, 62) - 0.9);
 		vec3 paddy = own < flooded ? mix(vec3(0.4, 0.47, 0.42), vec3(0.4, 0.5, 0.28), own / flooded) : grown_;
 		paddy = mix(vec3(0.48, 0.46, 0.29), paddy, smoothstep(0.4, 1.3, bank));
 		pool = own < flooded ? (1.0 - 0.6 * own / flooded) * smoothstep(1.0, 1.6, bank) * resolved(9.0) : 0.0;
-		crop = mix(crop, mix(mix(afar, grown_, 0.6), paddy, resolved(9.0)), rice);
+		crop = mix(crop, mix(mix(afar, mix(grown_, vec3(0.4, 0.48, 0.38), flooded), smoothstep(3.0, 12.0, DEEP / mpp)), paddy, resolved(9.0)), rice);
 		sward.b = own < flooded ? 0.2 * own / flooded : ripe ? 0.8 : 0.3 + 0.5 * own;
 		sward.a = 0.3; // set out by hand, not ploughed
 		hedge *= 1.0 - rice;
@@ -431,8 +431,8 @@ vec3 town(Ground g, inout float shade) {
 	float own = fract(q.w * 9.1);
 	vec3 tiles = mix(vec3(0.56, 0.33, 0.23), vec3(0.5, 0.43, 0.32), max(own, sm((g.t - 16.0) / 3.0) * sm((g.rain - grassLimit(g.t)) / 200.0)));
 	tiles = mix(mix(tiles, vec3(0.42, 0.38, 0.31), sm((8.0 - g.t) / 4.0)), vec3(0.72, 0.6, 0.45), sm((1.5 - g.rain / dryLimit(g.t)) / 0.3));
-	tiles *= 1.0 + (1.0 - seen) * (0.35 * mosaic(g.m, 120.0, 55) - 0.08); // quarters of a town, crowded or full of yards
-	return mix(c, tiles, mix(0.6 * sm((g.use - 0.7) / 0.3), roof, seen));
+	tiles *= 1.0 + (1.0 - seen) * (0.35 * mosaic(g.m, 120.0, 55) - 0.22); // quarters of a town, crowded or full of yards, and the shade in its lanes
+	return mix(c, tiles, mix(0.9 * sm((g.use - 0.68) / 0.12), roof, seen));
 }
 
 // The canopy from afar: dark conifers in the cold, broadleaf green, tropical, and olive where it is dry; stands of

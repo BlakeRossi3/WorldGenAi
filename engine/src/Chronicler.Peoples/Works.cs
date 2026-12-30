@@ -125,6 +125,6 @@ public sealed partial class Settlements
     private bool Peopled(Vec2 at)
     {
         bool Near(Settlement? place) => place is not null && Math.Sqrt(place.At.DistanceSquaredTo(at)) * Unit < (1.3 * place.Radius) + 120;
-        return Towns.Any(Near) || Mines.Any(Near) || Near(Village((int)(at.X / Parish), (int)(at.Y / Parish)));
+        return Towns.Any(Near) || Mines.Any(Near) || VillagesIn(at.X, at.Y, 0, 0).Exists(Near);
     }
 }

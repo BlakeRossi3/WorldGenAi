@@ -677,3 +677,7 @@ decided already (whom to attack, whom to help, whom to murder), so nothing is sc
 ## D-098 Stories are found, not written (2026-12-30)
 A history of 10,000 years drowns its own best parts. So the web looks through it for seven kinds of story (a fall, a feud, an oath, a throne of knives, a betrayal, a town many wanted, a plague), scores each against what is usual for its kind, and tells the best three (`stories.ts`). The words are templates
 filled with facts; only the last line, which begins with "They say", is made up. Each chapter has a place and a year, and `Film.svelte` flies there. The calendar counts from the first realm (`dated`), and the wild years before it have 15% of the slider. The engine still counts from the first campfire. Turned down: text by a language model as a need, since a world must be whole without a key.
+
+## D-099 People open as much land as England's did (2026-12-30)
+A head cleared 1.4 to 3 hectares, which was field and pasture alone. With fallow, rough grazing and heath England's figures for 1086 come to 4 to 6, so woods hardly shrank in 4,000 years. Now 5, 4.2 for kingdoms and 2.2 in the high age, never more than 90% of a cell; only the ploughed 40% loses soil. The tiles hold fields on
+at most 30% of the land; the rest of what is cleared shows as woods gone (`past.ts`). Villages stand 2.6 units apart, was 3.2, and near a great city a parish has a hamlet too. Turned down: a larger map. It is four to seven Englands already; it was too empty, not too small.
