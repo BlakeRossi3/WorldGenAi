@@ -33,6 +33,19 @@ it('mans a fort for a while, leaves its walls when they are stone, and empties a
 	]);
 });
 
+it('leaves only a ruin of a temple whose stones were carried off, though people live there', () => {
+	const monuments = [{ what: TEMPLE, year: 1000, cell: 0, realm: 0, ruler: 0, robbed: 1500 }];
+	const realms = [{ rulers: [{ faith: -1 }] }];
+	const doc = { monuments, realms, faiths: [], wars: [], disasters: [] };
+	const at = (year: number) =>
+		standing(
+			{ doc } as unknown as History,
+			{ year, craft: [3], people: [500] } as unknown as Moment
+		)[0];
+	expect(at(1490)).toMatchObject({ robbed: false, ruin: 0 });
+	expect(at(1500)).toMatchObject({ robbed: true, ruin: 1 });
+});
+
 it('shows a siege before a city is stormed, a battle for a while, and then the mound over its dead', () => {
 	const doc = {
 		step: 10,

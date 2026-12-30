@@ -165,6 +165,21 @@ public class HistoryTests
     }
 
     [Fact]
+    public void Pilgrims_walk_to_where_their_faith_began_and_old_stones_are_carried_off()
+    {
+        foreach (History history in Histories)
+        {
+            Assert.All(history.Faiths, faith => Assert.All(faith.Pilgrims.Take(faith.Founded / History.Frame), many => Assert.Equal(0, many)));
+            Assert.All(history.Monuments.Where(m => m.Robbed > 0), m => Assert.True(m.What is Work.Temple or Work.Fort && m.Robbed >= m.Year, $"{m}"));
+            Assert.All(history.Lakes.Where(lake => lake.Homeless > 0), lake => Assert.True(lake.To > lake.From, $"{lake}"));
+        }
+        Faith[] famous = [.. Histories.SelectMany(h => h.Faiths).Where(f => f.Pilgrims.Max() > 5000)];
+        Assert.NotEmpty(famous);
+        Assert.True(famous.Count(f => Histories.Any(h => h.Faiths.Contains(f) && h.Monuments.Any(m => m.What == Work.Temple && m.Cell == f.Cell))) > 0.5 * famous.Length);
+        Assert.Contains(Histories, h => h.Monuments.Any(m => m.Robbed > 0));
+    }
+
+    [Fact]
     public void Goods_travel_from_where_they_are_had_and_ports_lie_by_the_water()
     {
         for (int k = 0; k < Histories.Length; k++)

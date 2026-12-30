@@ -122,7 +122,8 @@ public sealed record FaithInfo(
     [property: Description("What that is: 0 the sea, 1 a river, 2 mountains, 3 fire, 4 the forest, 5 the sun, 6 the sky, 7 ancestors.")] int Reveres,
     [property: Description("The cell it began in.")] int Cell,
     [property: Description("The year it began.")] int Founded,
-    [property: Description("The faith it broke away from, or -1.")] int Parent);
+    [property: Description("The faith it broke away from, or -1.")] int Parent,
+    [property: Description("How many a year walked to where it began, by century.")] int[] Pilgrims);
 
 /// <summary>A people.</summary>
 [Description("A people with a tongue of its own.")]
@@ -147,7 +148,8 @@ public sealed record MonumentInfo(
     [property: Description("When.")] int Year,
     [property: Description("Its cell.")] int Cell,
     [property: Description("The realm.")] int Realm,
-    [property: Description("Which of its rulers.")] int Ruler);
+    [property: Description("Which of its rulers.")] int Ruler,
+    [property: Description("The year people carried its stones off for their houses, or 0.")] int Robbed);
 
 /// <summary>A mine.</summary>
 [Description("A mine.")]
@@ -172,7 +174,8 @@ public sealed record LakeInfo(
     [property: Description("The cell it lies in.")] int Cell,
     [property: Description("The year the hill came down.")] int From,
     [property: Description("The year its dam burst or it had silted up; the last year if it is still there.")] int To,
-    [property: Description("How many drowned down the valley.")] int Dead);
+    [property: Description("How many drowned down the valley.")] int Dead,
+    [property: Description("How many lived where its water stands, and had to leave.")] int Homeless);
 
 /// <summary>A town that lives off the trade that passes.</summary>
 [Description("A town that lives off the trade that passes.")]

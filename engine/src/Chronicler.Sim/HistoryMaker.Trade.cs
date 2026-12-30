@@ -177,6 +177,8 @@ public sealed partial class HistoryMaker
                 income[towns[near]] += 0.5 * earned;
             }
         }
+        Pilgrimage(income);
+        Rob();
         foreach (int c in _land)
         {
             _market[c] += 0.3 * (income[c] - _market[c]); // a town outlasts a bad war

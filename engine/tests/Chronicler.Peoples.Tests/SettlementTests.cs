@@ -121,6 +121,13 @@ public class SettlementTests
     }
 
     [Fact]
+    public void Towns_keep_a_field_for_their_fair()
+    {
+        int with = People.Towns.Count(town => People.PlanOf(town).Buildings.Any(b => b.Kind == BuildingKind.Fair));
+        Assert.InRange(with, 0.6 * People.Towns.Count, People.Towns.Count);
+    }
+
+    [Fact]
     public void Every_ore_that_can_be_reached_has_a_mine()
     {
         Assert.InRange(People.Mines.Count, 0.9 * Ore.In(Detail.World).Count, Ore.In(Detail.World).Count);

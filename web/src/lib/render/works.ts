@@ -201,6 +201,27 @@ export function layout(
 	return parts.sort((a, b) => Number(b.kind === SLAB) - Number(a.kind === SLAB));
 }
 
+/** What is left of a work whose stones were carried off: the lowest courses of its walls, and of the outermost of its steps. */
+function footings(parts: Part[]): Part[] {
+	return parts.flatMap((part) => {
+		const [side, , high] = part.size;
+		if (part.kind !== SLAB)
+			return [{ ...part, up: 0, size: [side, part.size[1], Math.min(high, 2.2)] as Part['size'] }];
+		if (part.up) return [];
+		return [0, 0.25, 0.5, 0.75].map((turn) => {
+			const [out, along] = [-Math.sin(2 * Math.PI * turn), Math.cos(2 * Math.PI * turn)];
+			return {
+				...part,
+				x: 0.5 * side * out,
+				y: 0.5 * side * along,
+				turn,
+				size: [side, 1, 1.6] as Part['size'],
+				kind: WALL
+			};
+		});
+	});
+}
+
 /** A work as it is in the year told: `ruin` 0 kept up, 1 fallen in. */
 interface Standing {
 	/** Where the engine has it, as loadSpot takes it. */
@@ -211,6 +232,8 @@ interface Standing {
 	reveres: number;
 	stoneAge: boolean;
 	ruin: number;
+	/** Whether its stones have been carried off. */
+	robbed?: boolean;
 }
 
 /** Those of a history's works out in the country that can be seen in one of its years. */
@@ -229,17 +252,22 @@ export function standing(history: History, now: Moment): Standing[] {
 		const stoneAge = now.craft[d.cell] >= 3; // they can throw them
 		return [{ ...plain, spot: `camps/${number}`, number, cell: d.cell, what: CAMP, stoneAge }];
 	});
-	const works = doc.monuments.flatMap(({ what, year, cell, realm, ruler }, number) => {
-		if (year > now.year || ![STONES, MOUND, TEMPLE, FORT].includes(what)) return [];
-		const stoneAge = now.craft[cell] >= 4;
-		const left =
-			what === FORT ? now.year - year >= MANNED : what === TEMPLE && now.people[cell] < 50;
-		if (what === FORT && now.year - year >= MANNED + (stoneAge ? Infinity : ROTS)) return [];
-		const faith = doc.realms[realm].rulers[ruler].faith;
-		const reveres = doc.faiths[faith]?.reveres ?? 6;
-		const spot = `works/${number}`;
-		return [{ spot, number, cell, what, reveres, stoneAge, ruin: Number(left) }];
-	});
+	const works = doc.monuments.flatMap(
+		({ what, year, cell, realm, ruler, robbed: when }, number) => {
+			if (year > now.year || ![STONES, MOUND, TEMPLE, FORT].includes(what)) return [];
+			const stoneAge = now.craft[cell] >= 4;
+			const left =
+				what === FORT ? now.year - year >= MANNED : what === TEMPLE && now.people[cell] < 50;
+			if (what === FORT && now.year - year >= MANNED + (stoneAge ? Infinity : ROTS)) return [];
+			const faith = doc.realms[realm].rulers[ruler].faith;
+			const reveres = doc.faiths[faith]?.reveres ?? 6;
+			const spot = `works/${number}`;
+			const robbed = when > 0 && when <= now.year;
+			return [
+				{ spot, number, cell, what, reveres, stoneAge, robbed, ruin: Number(left || robbed) }
+			];
+		}
+	);
 	return [...battles, ...camps, ...works];
 }
 
@@ -313,8 +341,8 @@ export class Works {
 			room.splice(3 * k, 3, (x - camera.x) * metres, (y - camera.y) * metres, clear);
 		});
 		const key = seen
-			.map(({ spot, what, site: [x, y], ruin, stoneAge }) =>
-				[spot, what, ruin, stoneAge, Math.round(5 * this.heightAt(x, y))].join()
+			.map(({ spot, what, site: [x, y], ruin, robbed, stoneAge }) =>
+				[spot, what, ruin, robbed, stoneAge, Math.round(5 * this.heightAt(x, y))].join()
 			)
 			.sort()
 			.join(';');
@@ -339,7 +367,7 @@ export class Works {
 
 	/** The buildings of a work, as raise gives those of a tile. */
 	private raise(
-		{ what, reveres, stoneAge, ruin, number, site }: Standing & { site: number[] },
+		{ what, reveres, stoneAge, ruin, robbed, number, site }: Standing & { site: number[] },
 		metres: number
 	): number[] {
 		const [x, y, walls, celsius, rain] = site;
@@ -359,7 +387,9 @@ export class Works {
 				return this.heightAt(x + a * r, y + b * r);
 			})
 		);
-		return layout(what, walls, stoneAge, reveres, number).flatMap((part, k) => {
+		const parts = layout(what, walls, stoneAge, reveres, number);
+		const left = robbed ? footings(parts) : parts;
+		return left.flatMap((part, k) => {
 			const [east, south] = [e * part.x - s * part.y, s * part.x + e * part.y];
 			const foot =
 				part.up || part.size[0] > 25
@@ -371,7 +401,7 @@ export class Works {
 				...part.size,
 				...[part.kind, (0.37 * k + turned) % 1, foot, 0, 0, 1, 1],
 				...[celsius, swing(line, rain), part.walls, part.roof, 0, dry],
-				...[256, part.kind === ROCK || part.kind === TURF ? 0 : ruin]
+				...[256, [SLAB, ROCK, TURF].includes(part.kind) ? 0 : ruin]
 			];
 		});
 	}

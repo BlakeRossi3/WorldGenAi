@@ -6,6 +6,7 @@
 		ages,
 		count,
 		crops,
+		FAIRS,
 		GIFTS,
 		GOODS,
 		HERDS,
@@ -22,6 +23,7 @@
 		type Moment
 	} from '#lib/data/history.ts';
 	import { GROWN } from '#lib/data/house.ts';
+	import { legends } from '#lib/data/legends.ts';
 	import Arms from './Arms.svelte';
 	import Card from './Card.svelte';
 
@@ -94,6 +96,12 @@
 			.map((war, number) => ({ battle: war.battle, victor: history.victor(war), number }))
 			.filter(({ battle }) => battle[1] === cell && battle[2] > 100 && battle[0] <= year)
 	);
+	const holy = $derived(
+		doc.faiths.findLast(
+			(f) => f.cell === cell && f.founded <= year && history.pilgrims(f, year) > 0
+		)
+	);
+	const tales = $derived(people > 0 ? legends(history, cell, year) : []);
 	const league = $derived(
 		doc.leagues.find((l) => l.realms.includes(id) && l.from <= year && l.to >= year)
 	);
@@ -195,6 +203,9 @@
 	{:else}
 		<p>{people > 0 ? 'No one rules here.' : 'No one lives here.'}</p>
 	{/if}
+	{#each tales as { tale, truth } (tale)}
+		<p class="tale"><i>“{tale}”</i> <small>{truth}.</small></p>
+	{/each}
 	<dl>
 		{#if realm}
 			<dt>Realm</dt>
@@ -207,6 +218,12 @@
 				{folk?.name}
 				{realm?.seat === cell ? 'in and around its first seat' : 'in 228 km²'}
 			</dd>
+			{#if holy}
+				<dt>Holy place</dt>
+				<dd>
+					where the faith of {holy.name} began; {count(history.pilgrims(holy, year))} pilgrims a year
+				</dd>
+			{/if}
 			<dt>Of 100</dt>
 			<dd>
 				{work.map(([what, n]) => `${n} ${what}`).join(', ')}{#if now.bound[cell] > 0.02}; {Math.round(
@@ -246,8 +263,9 @@
 		{#if market}
 			<dt>{market.port ? 'Port' : 'Market'}</dt>
 			<dd>
-				lives off the trade in {GOODS[market.good]}, since {market.from}{market.silted &&
-				market.silted <= now.year
+				lives off the trade in {GOODS[market.good]}, since {market.from}{craft >= FAIRS
+					? ', with a fair every autumn'
+					: ''}{market.silted && market.silted <= now.year
 					? `; its harbour silted up in ${market.silted}`
 					: ''}
 			</dd>
@@ -258,16 +276,20 @@
 				<button type="button" class="there" onclick={() => visit(`lakes/${lake}`)}>
 					behind a landslide
 				</button>
-				of {doc.lakes[lake].from}
+				of {doc.lakes[lake].from}{#if doc.lakes[lake].homeless}, over the homes of {count(
+						doc.lakes[lake].homeless
+					)} people{/if}
 			</dd>
 		{/if}
-		{#each works as { what, year: built, realm, ruler, number } (number)}
+		{#each works as { what, year: built, realm, ruler, robbed, number } (number)}
 			<dt>Work</dt>
 			<dd>
 				<button type="button" class="there" onclick={() => visit(`works/${number}`)}>
 					{WORKS[what]}
 				</button>, by
-				{doc.realms[realm].rulers[ruler].name} in {built}
+				{doc.realms[realm].rulers[ruler].name} in {built}{#if robbed && robbed <= year}; its stones
+					are in people’s houses since
+					{robbed}{/if}
 			</dd>
 		{/each}
 		{#each battles.slice(-2) as { battle, victor: [won, lost], number } (number)}
@@ -295,6 +317,12 @@
 	}
 	.war {
 		color: var(--accent);
+	}
+	.tale {
+		margin-top: 0.5rem;
+	}
+	small {
+		color: var(--ink-faded);
 	}
 	button {
 		margin-top: 0.4rem;

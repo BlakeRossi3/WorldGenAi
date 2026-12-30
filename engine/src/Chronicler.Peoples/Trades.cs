@@ -41,6 +41,10 @@ public sealed partial class Settlements
             {
                 Claypits();
             }
+            if (!village)
+            {
+                Fair();
+            }
         }
 
         // A spot so far beyond the houses with room for this much, the best of a few by `worth`.
@@ -171,6 +175,22 @@ public sealed partial class Settlements
             {
                 Charcoal(place.Radius + 30, place.Radius + 140);
                 Charcoal(place.Radius + 60, place.Radius + 260);
+            }
+        }
+
+        // A field by the town where merchants from far off set up their stalls once a year, in rows.
+        private void Fair()
+        {
+            const int Rows = 5, InRow = 9;
+            if (Spot(Edge, Edge + 200, InRow * 5, Rows * 7, site => -site.Slope) is var (middle, way))
+            {
+                for (int k = 0; k < Rows * InRow; k++)
+                {
+                    if (_trades.Chance(0.9))
+                    {
+                        Build(At(way, ((k % InRow) - ((InRow - 1) / 2.0)) * 5, ((k / InRow) - ((Rows - 1) / 2.0)) * 7, middle), way, 3.6, 2.6, 2.1, BuildingKind.Fair);
+                    }
+                }
             }
         }
 

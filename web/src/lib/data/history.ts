@@ -1,4 +1,4 @@
-import type { CellMesh, HistoryDocument, RealmInfo, WarInfo } from './contract.ts';
+import type { CellMesh, FaithInfo, HistoryDocument, RealmInfo, WarInfo } from './contract.ts';
 import { REALMS } from '#lib/render/palette.ts';
 
 /** The world in one year: arrays by cell. */
@@ -167,10 +167,26 @@ export class History {
 		return war && won !== lost ? { won, lost, from: war.from } : null;
 	}
 
+	/** Whether people lived in `cell` all the time between two years. */
+	lived(cell: number, from: number, to: number): boolean {
+		const frames = [from, to].map((year) => cell * this.frames + Math.floor(year / this.doc.frame));
+		return !this.fields[0].subarray(frames[0], frames[1] + 1).includes(0);
+	}
+
+	/** How far the people of `cell` had come at the end of `year`'s frame. */
+	craftAt(cell: number, year: number): number {
+		const frame = Math.min(this.frames - 1, Math.ceil(year / this.doc.frame));
+		return this.fields[1][cell * this.frames + frame] / 25;
+	}
+
 	/** Whether anyone in `cell` could write in `year`: what happened before is known from songs and ruins. */
 	writes(cell: number, year: number): boolean {
-		const frame = Math.min(this.frames - 1, Math.ceil(year / this.doc.frame));
-		return year >= this.writing && this.fields[1][cell * this.frames + frame] >= 60;
+		return year >= this.writing && this.craftAt(cell, year) >= 2.4;
+	}
+
+	/** How many a year walk to where a faith began. */
+	pilgrims({ pilgrims }: FaithInfo, year: number): number {
+		return pilgrims[Math.min(pilgrims.length - 1, Math.floor(year / this.doc.frame))];
 	}
 
 	/** The wars going on in `year`: all, or those of one realm. */
@@ -227,6 +243,8 @@ export const RENOWN = [
 	'the faith born there',
 	'its markets and merchants'
 ];
+/** From this craft on towns hold a yearly fair. */
+export const FAIRS = 2.8;
 /** What is traded. */
 export const GOODS = [
 	'obsidian',

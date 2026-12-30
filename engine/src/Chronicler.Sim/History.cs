@@ -272,7 +272,13 @@ public sealed record Battle(int Year, int Cell, int Dead);
 /// <param name="Cell">Where it began.</param>
 /// <param name="Founded">When.</param>
 /// <param name="Parent">The faith it broke away from, or -1.</param>
-public sealed record Faith(string Name, Reveres Reveres, int Cell, int Founded, int Parent);
+public sealed record Faith(string Name, Reveres Reveres, int Cell, int Founded, int Parent)
+{
+    /// <summary>How many a year walked to where it began, by century.</summary>
+    public IReadOnlyList<int> Pilgrims => Crowds;
+
+    internal int[] Crowds { get; } = new int[History.Years / History.Frame];
+}
 
 /// <summary>A mine, from the year it was opened to the year it was worked out or left.</summary>
 /// <param name="Cell">Where it is.</param>
@@ -322,6 +328,9 @@ public sealed record Lake(int Cell, int From)
 
     /// <summary>How many drowned down the valley when the dam burst.</summary>
     public int Dead { get; internal set; }
+
+    /// <summary>How many lived where its water stands, and had to leave.</summary>
+    public int Homeless { get; internal init; }
 }
 
 /// <summary>What is carried from those who have it to those who lack it.</summary>
@@ -511,7 +520,11 @@ public enum Work : byte
 /// <param name="Cell">Where it stands.</param>
 /// <param name="Realm">Whose ruler had it built.</param>
 /// <param name="Ruler">Which of its rulers.</param>
-public sealed record Monument(Work What, int Year, int Cell, int Realm, int Ruler);
+public sealed record Monument(Work What, int Year, int Cell, int Realm, int Ruler)
+{
+    /// <summary>The year people carried its stones off for their houses, or 0.</summary>
+    public int Robbed { get; internal set; }
+}
 
 /// <summary>From <paramref name="Year"/> on, map cell <paramref name="Cell"/> belongs to <paramref name="To"/> (-1: to none): a realm, a faith or a people.</summary>
 public readonly record struct Change(int Cell, int Year, int To);

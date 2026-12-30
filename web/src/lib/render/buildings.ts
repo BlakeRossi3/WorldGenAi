@@ -6,6 +6,7 @@ import {
 	InterleavedBufferAttribute,
 	Mesh
 } from 'three';
+import { FAIRS } from '#lib/data/history.ts';
 import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
 import { clamp } from './cells.ts';
 import { material } from './easel.ts';
@@ -160,6 +161,10 @@ float raised(vec4 past) {
 		if (uSeason.y < 0.0) size = vec4(0.24, 0.24, 9.0, 33.0);
 		else if (!harvest) size = vec4(vec2((uSeason.x < 0.0 ? 3.4 : 2.4) * (uNight > 0.3 ? 0.65 : 1.0)), 0.3, 32.0);
 		return stands;
+	}
+	if (kind == 34) {
+		size.w = 9.0; // the stalls of a fair, up for a few weeks when the harvest is in
+		return craft < ${FAIRS.toFixed(1)} || uSeason.x > 0.5 || uSeason.y < 0.5 ? 0.0 : stands;
 	}
 	if (kind == 25) size.z = max(size.z, 0.12);
 	if (kind > 24) return craft < (kind == 31 || kind == 26 && size.x > 3.0 ? 2.8 : kind == 27 ? 0.9 : 1.8) ? 0.0 : stands;
@@ -549,7 +554,7 @@ void main() {
 			// Weathered boards, or limewash; and a door.
 			c = walls == 1 ? mix(c, vec3(0.6, 0.56, 0.48), 0.5) : mix(c, vec3(0.88, 0.84, 0.75), 0.55);
 			if (walls != 1 && up < 2.1 && abs(vFace.x) < 0.5) c = vec3(0.28, 0.21, 0.15);
-		} else if (pixel < 0.6 && (walls == 1 ? up > vSize.y - abs(fract(at.x / 0.28) - 0.5) : up > vSize.y - 0.9 && lines(at.x, 1.8, 0.8, pixel) > 0.5)) discard; // battlements, or the points of a palisade
+		} else if (vRuin == 0 && pixel < 0.6 && (walls == 1 ? up > vSize.y - abs(fract(at.x / 0.28) - 0.5) : up > vSize.y - 0.9 && lines(at.x, 1.8, 0.8, pixel) > 0.5)) discard; // battlements, or the points of a palisade
 	}
 	if (vRuin > 0) {
 		// Soot, or moss.

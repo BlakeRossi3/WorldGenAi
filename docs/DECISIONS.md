@@ -608,3 +608,8 @@ villages. Coppice is only a look: the history's trees are not split into tall an
 Every ruler of a house gets all their children at once, from a table of real lives, with the year each will die. Who follows is then no roll of the dice but whoever is alive, and the family tree is simply the record. Marriages name the child who
 married. Children who never ruled have no names: there are some 70,000 in a world. The history file grew by a third, and packing it harder won back part of that (world 42: 1.02 to 1.24 MB). Coats of arms are not in the history: the web app derives them from what a realm is known for, its
 faith, whom it left and why, and whom it inherited, so the same rule draws the card, the map and the banners. Schema 23, engine 0.63.0.
+
+## D-086: Memory is worked out, not stored (2026-12-29)
+The history keeps four new facts: how many pilgrims a year each faith's birthplace draws, by century; the year a work's stones were carried off; how many lost their homes under a lake; and the temples that crowds of pilgrims lead to. Everything
+people *tell* is made in the web app from events the history already has: which happened long ago, near by, and where people have lived without a break since. So a tale can never be told of something that didn't happen, and the truth can stand under it.
+Turned down: legends that change in the telling from place to place and sway wars, as no one could see why; and a sign for every shrine, as there are too many names on the map already. A fair is a new kind of building in a town's plan. Schema 24, engine 0.64.0.

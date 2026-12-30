@@ -79,7 +79,16 @@ const KNOWN = [
 	'a star',
 	'scales'
 ];
-const HOLY = ['waves', 'a river', 'three peaks', 'a flame', 'a tree', 'a sun', 'a star', 'a crown'];
+export const HOLY = [
+	'waves',
+	'a river',
+	'three peaks',
+	'a flame',
+	'a tree',
+	'a sun',
+	'a star',
+	'a crown'
+];
 
 /** The arms of `realm` in `year`, each realm in the colour the map gives it (`hues`). */
 export function armsOf(

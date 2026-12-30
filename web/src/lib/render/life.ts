@@ -8,6 +8,7 @@ import {
 	Mesh
 } from 'three';
 import type { MapInfo } from '#lib/data/contract.ts';
+import { FAIRS } from '#lib/data/history.ts';
 import type { Arms } from '#lib/data/arms.ts';
 import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
 import { hash } from './cells.ts';
@@ -24,9 +25,9 @@ import { cover, dryLimit, ground, readGround, SHADOW } from './vegetation.ts';
 /** Floats a creature in populate's output. */
 export const LIFE_STRIDE = 12;
 
-/** What they are: people on their way and at work, boats, pack horses, carts, soldiers on foot and on horseback, those who keep a feast; from HERD on tame animals, from WILD on wild ones, both plus a place in SPECIES. */
-export const [WALKER, WORKER, BOAT, PACK, CART, SOLDIER, RIDER, DANCER, HERD, WILD] = [
-	0, 1, 2, 3, 4, 5, 6, 7, 10, 20
+/** What they are: people on their way and at work, boats, pack horses, carts, soldiers on foot and on horseback, those who keep a feast, those at a fair; from HERD on tame animals, from WILD on wild ones, both plus a place in SPECIES. */
+export const [WALKER, WORKER, BOAT, PACK, CART, SOLDIER, RIDER, DANCER, BUYER, HERD, WILD] = [
+	0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 20
 ];
 
 /** Animals: how long and high they are, metres, and the darkest and the palest of them. */
@@ -136,6 +137,18 @@ export function populate(
 			if (inside(b[0], b[1])) add(a, b, DANCER, random(), tile.rank[p], 0.42);
 		}
 	}
+	// Up and down between the stalls of a fair.
+	for (const { x, y, way, depth, kind } of tile.buildings) {
+		if (kind !== 34) continue;
+		for (let n = 0; n < 3; n++) {
+			const off = depth / 2 + 1 + 2 * random();
+			const a = [x * width - way[1] * off, y * width + way[0] * off];
+			const far = 24 * (random() - 0.5);
+			const b = [a[0] + far * way[0], a[1] + far * way[1]];
+			if (inside(a[0], a[1]) && inside(b[0], b[1]))
+				add(a, b, BUYER, random(), tile.rank[pixelAt(a[0], a[1])], 0.42);
+		}
+	}
 	const g = ground();
 	for (let k = 0; k < 14; k++) {
 		const [x, y] = [random() * width, random() * width];
@@ -219,6 +232,7 @@ bool present(int kind, float own, vec4 past) {
 	if (kind >= ${WILD}) return past.r < 0.3 * aSince.y; // hunted, and driven off by the fields
 	if (kind == ${BOAT}) return past.r > 0.04 + 0.4 * own && craft > 0.9;
 	if (kind == ${DANCER}) return craft > 0.9 && grown(aSince.x, past) > aSince.y && (uSeason.y == 0.0 || uSeason.x > 0.5 ? uNight > 0.3 : uNight < 0.6);
+	if (kind == ${BUYER}) return craft > ${FAIRS.toFixed(1)} && grown(aSince.x, past) > aSince.y && uSeason.y > 0.5 && uSeason.x < 0.5 && uNight < 0.6;
 	if (kind < 2 && uNight > 0.35 + 0.5 * own) return false; // gone home
 	if (kind < 2 && aSince.y < 0.36 && camped(aSince.x, past)) return true;
 	return grown(aSince.x, past) > aSince.y && (kind != ${PACK} || craft > 2.4) && (kind != ${CART} || craft > 1.75);

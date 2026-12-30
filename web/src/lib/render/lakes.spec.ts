@@ -5,7 +5,8 @@ import { dammed, SCAR, sheet, unpack } from './lakes.ts';
 it('fills a lake while its dam holds, then leaves the rubble for a while', () => {
 	const lakes = [
 		{ cell: 7, from: 1003, to: 1250, dead: 9 },
-		{ cell: 8, from: 9000, to: 10000, dead: 0 }
+		{ cell: 8, from: 9000, to: 10000, dead: 0 },
+		{ cell: 9, from: 2000, to: 3000, dead: 0 }
 	];
 	const history = { doc: { years: 10000, lakes } } as unknown as History;
 	const at = (year: number) =>
@@ -14,7 +15,9 @@ it('fills a lake while its dam holds, then leaves the rubble for a while', () =>
 	expect(at(1010)).toEqual([[7, 7, false]]);
 	expect(at(1250)).toEqual([[7, 247, true]]);
 	expect(at(1250 + SCAR)).toEqual([]);
-	expect(at(10000)).toEqual([[8, 1000, false]]); // still there at the end
+	expect(dammed(history, 2990)[0].meadow).toBe(false);
+	expect(dammed(history, 3000)[0].meadow).toBe(true); // silted up, not burst
+	expect(at(10000)[0]).toEqual([8, 1000, false]); // still there at the end
 });
 
 it('reaches under the banks but not past the dam', () => {

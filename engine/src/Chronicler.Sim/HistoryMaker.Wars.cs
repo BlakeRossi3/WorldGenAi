@@ -134,7 +134,7 @@ public sealed partial class HistoryMaker
             (Reason.Timber, _bare[s.Seat]),
             (Reason.Trade, 0.6 * foe.Tolls / (foe.Tolls + s.Tolls + 3000)),
             (Reason.Metal, (((foe.Mined & ~s.Mined) >> (int)needed) & 1) == 1 ? 0.4 : 0), // what it buys could be its own
-            (Reason.Faith, s.Creed >= 0 && foe.Creed >= 0 && s.Creed != foe.Creed ? 0.5 * s.Piety : 0),
+            (Reason.Faith, s.Creed >= 0 && foe.Creed >= 0 && s.Creed != foe.Creed ? (0.5 * s.Piety) + (_ruler[_faiths[s.Creed].Cell] == foe.Number ? 0.3 : 0) : 0), // above all for where their faith began
             (Reason.Glory, 0.6 * Math.Max(0, s.Valour - 0.5)),
             (Reason.Revenge, _losses.TryGetValue((s.Number, foe.Number), out int when) && _year - when < Memory ? 0.4 : 0),
             (Reason.Throne, _year < foe.Contested ? wed < 80 ? 0.7 : 0.2 : 0),

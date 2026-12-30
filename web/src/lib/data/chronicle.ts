@@ -9,6 +9,7 @@ import {
 	type History,
 	type Moment
 } from './history.ts';
+import type { WarInfo } from './contract.ts';
 
 /** Something that happened, told in a sentence. */
 export interface Happening {
@@ -87,6 +88,9 @@ const DECREES = [
 	'puts less silver in the coins to pay for a war'
 ];
 
+/** Pilgrims a year worth telling of. */
+const CROWD = 5000;
+
 /** All that is worth telling of a world, in order. */
 export function happenings(history: History, first: Moment): Happening[] {
 	const { doc } = history;
@@ -94,6 +98,13 @@ export function happenings(history: History, first: Moment): Happening[] {
 	const name = (realm: number) => realms[realm].name;
 	const greatness = (realm: number) => 200 * realms[realm].rulers.length;
 	const lands = first.people.length;
+	const aim = ({ reason, attacker, defender, from }: WarInfo) => {
+		if (reason === 11) return 'its throne';
+		const faith = reason === 4 && doc.faiths[rulerOf(realms[attacker], from).faith];
+		return faith && history.owners(faith.cell, from)[0] === defender
+			? `the place where the faith of ${faith.name} began`
+			: REASONS[reason];
+	};
 	const out: Omit<Happening, 'song'>[] = [
 		...doc.discoveries.map(({ what, year, cell, realm }) => ({
 			year,
@@ -109,16 +120,16 @@ export function happenings(history: History, first: Moment): Happening[] {
 			text: `${BLOWS[blow]}${dead ? `: ${count(dead)} dead` : ''}`,
 			realms: []
 		})),
-		...doc.lakes.map(({ cell, from, to, dead }, number) => ({
+		...doc.lakes.map(({ cell, from, to, dead, homeless }, number) => ({
 			year: from,
 			to,
 			cell,
 			spot: `lakes/${number}`,
-			weight: to - from > 100 ? 1200 : dead,
+			weight: to - from > 100 ? 1200 + homeless : dead,
 			text:
 				to === from
 					? `A landslide dams a valley; weeks later the lake bursts out${dead ? `: ${count(dead)} dead` : ''}`
-					: `A landslide dams a valley, and a lake fills it for ${to === doc.years ? 'good' : `${count(to - from)} years`}`,
+					: `A landslide dams a valley, and a lake fills it for ${to === doc.years ? 'good' : `${count(to - from)} years`}${homeless ? `; ${count(homeless)} people lose their homes under it` : ''}`,
 			realms: []
 		})),
 		...doc.markets
@@ -149,7 +160,7 @@ export function happenings(history: History, first: Moment): Happening[] {
 				[w.defender]: `${name(w.attacker)} falls upon us, ${CLAIMS[w.reason][1]}`
 			},
 			text:
-				`${rulerOf(realms[w.attacker], w.from).name} of ${name(w.attacker)} attacks ${name(w.defender)} for ${w.reason === 11 ? 'its throne' : REASONS[w.reason]}` +
+				`${rulerOf(realms[w.attacker], w.from).name} of ${name(w.attacker)} attacks ${name(w.defender)} for ${aim(w)}` +
 				(w.against.length
 					? `, and ${listed(w.against.map(name))} help${w.against.length > 1 ? '' : 's'} defend it`
 					: '') +
@@ -229,6 +240,34 @@ export function happenings(history: History, first: Moment): Happening[] {
 					: `${realms[realm].rulers[ruler].name} of ${name(realm)} builds ${WORKS[what]}`,
 			realms: [realm]
 		})),
+		...doc.monuments.flatMap(({ what, cell, realm, robbed }, number) =>
+			robbed
+				? [
+						{
+							spot: `works/${number}`,
+							year: robbed,
+							cell,
+							weight: 400,
+							text: `People carry off the stones of ${WORKS[what]} that ${name(realm)} built, for houses of their own`,
+							realms: []
+						}
+					]
+				: []
+		),
+		...doc.faiths.flatMap(({ name, cell, pilgrims }) => {
+			const many = pilgrims.findIndex((n) => n > CROWD);
+			return many < 0
+				? []
+				: [
+						{
+							year: many * doc.frame,
+							cell,
+							weight: 3000,
+							text: `${count(pilgrims[many])} pilgrims a year walk to where the faith of ${name} began`,
+							realms: []
+						}
+					];
+		}),
 		...doc.faiths.map(({ name, reveres, cell, founded, parent }) => ({
 			year: founded,
 			cell,

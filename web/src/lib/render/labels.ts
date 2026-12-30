@@ -1,4 +1,4 @@
-import { armsOf, layers, SHIELD, SHIELDS, type Arms } from '#lib/data/arms.ts';
+import { armsOf, HOLY, layers, SHIELD, SHIELDS, SIGNS, type Arms } from '#lib/data/arms.ts';
 import type { WorldDocument } from '#lib/data/contract.ts';
 import type { History, Moment } from '#lib/data/history.ts';
 import type { Town } from '#lib/data/world.ts';
@@ -42,6 +42,8 @@ const [REALM_CELLS, REALM_NAMES] = [40, 8];
 const EMBERS = 8;
 /** Years a battlefield keeps its name, and the dead a battle takes to be remembered. */
 const [TOLD, GREAT] = [250, 1000];
+/** Pilgrims a year a holy place takes to be marked. */
+const WALKED = 2000;
 /** People at `VILLAGERS` ages or beyond live in houses, not round campfires. */
 const VILLAGERS = 2;
 
@@ -226,6 +228,8 @@ export class MapLabels {
 	/** Summits; a volcano's name keeps off its crater, `wide` metres from the middle to beyond the rim. */
 	private points: { x: number; y: number; name: string; height: string; wide: number }[] = [];
 	private towns: Town[] = [];
+	/** Where faiths began that many walk to, and the sign of each. */
+	private shrines: { x: number; y: number; up: number; sign: string }[] = [];
 	/** At the moment told: names of realms, and who lives where no realm rules, with the height of the ground there. */
 	private realms: { name: Name; arc: Arc; arms?: Arms }[] = [];
 	private camps: { x: number; y: number; up: number; people: number; fires: boolean }[] = [];
@@ -338,6 +342,9 @@ export class MapLabels {
 			)
 			.sort((a, b) => b.battle[2] - a.battle[2])
 			.map(({ battle: [year, cell], number }) => ({ ...spot(cell), year, number }));
+		this.shrines = doc.faiths
+			.filter((f) => f.founded <= now.year && history.pilgrims(f, now.year) > WALKED)
+			.map(({ cell, reveres }) => ({ ...spot(cell), sign: HOLY[reveres] }));
 		this.markets = doc.markets
 			.filter(({ from, to }) => from <= now.year && (now.year < to || to === doc.years))
 			.map(({ cell }) => spot(cell));
@@ -595,6 +602,16 @@ export class MapLabels {
 					this.coin(sx, sy);
 			}
 
+		// Holy places: the sign of the faith on a disc.
+		if (mpp > 40 && mpp < 1500)
+			for (const { x, y, up, sign } of this.shrines) {
+				const at = project(x, y, up);
+				if (!at || at[2] > 5) continue;
+				const [sx, sy] = at;
+				if (free(3, { left: sx - 10, top: sy - 10, right: sx + 10, bottom: sy + 10 }))
+					this.shrine(sx, sy, SIGNS[sign]);
+			}
+
 		// Summits and volcanoes: named in the clearing in front of the peak, or over it in a tilted view, else beside it.
 		for (const { x, y, name, height, wide } of this.points) {
 			const at = project(x, y);
@@ -720,6 +737,22 @@ export class MapLabels {
 		[pen.lineWidth, pen.strokeStyle, pen.fillStyle] = [2, css(halo, 0.85), css(colour, 1)];
 		pen.stroke();
 		pen.fill();
+	}
+
+	/** A faith's sign on a disc: a holy place. */
+	private shrine(x: number, y: number, sign: string): void {
+		const { pen } = this;
+		pen.beginPath();
+		pen.arc(x, y, 9, 0, 2 * Math.PI);
+		[pen.lineWidth, pen.strokeStyle, pen.fillStyle] = [1.5, css(atlas.ink), css(atlas.parchment)];
+		pen.fill();
+		pen.stroke();
+		pen.save();
+		pen.translate(x - 7, y - 7);
+		pen.scale(14 / 24, 14 / 24);
+		pen.fillStyle = css(0xa8432f);
+		pen.fill(new Path2D(sign));
+		pen.restore();
 	}
 
 	/** A small tower with battlements: a fort. */

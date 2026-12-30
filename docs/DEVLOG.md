@@ -1471,3 +1471,26 @@ Three more items of the list in [SIMULATION](SIMULATION.md) are in (130 of 139).
 **Next**: pilgrims, legends, stone from ruins, drowned villages and a yearly fair.
 
 ![The arms and family tree of two realms of world 3, and the map with its realms' arms](devlog/2026-12-29-houses.jpg)
+
+## 2026-12-29 (session 7, continued) — Pilgrims, fairs, legends, robbed ruins and drowned villages
+
+Five more items of the list in [SIMULATION](SIMULATION.md) are in (135 of 139). Engine 0.64.0, schema 24, D-086.
+
+- **Pilgrims** walk to where their faith began. The place lives off them, rulers build a temple there, and wars are fought over it. It has a sign on the wide map and a line on the card.
+- **Legends**: tap a place where something great happened long ago, and the card tells what people say of it, with the truth below.
+- **A fair** by every town in autumn: rows of striped stalls and the crowd between them.
+- **Robbed ruins**: people carry off the stones of forgotten temples and old forts. The footings stay in the grass.
+- **Lakes behind landslides** have dead trees in them, a drowned church tower if there was one, and become meadows when they silt up instead of vanishing.
+
+**Fixed**: a fallen temple had lost the tops of its steps and looked hollow.
+
+**Goldens**: every history changes, because pilgrims feed towns and temples cost nothing; towns got a fair field. Files with the engine version in them change too.
+
+**Checked** over 24 worlds against 0.63.0: reigns, murders, why regions leave and why wars begin are as before. No realm lasts in the high age in 10 of the worlds, 6 before; the middle world has 2 or 3 as before. Nothing in the change aims at that; a history
+that differs early ends elsewhere, and 24 worlds are few.
+
+**Limits**: pilgrims themselves are not drawn on the roads. New houses near a ruin don't show its stones. A village large enough for a tower seldom lies where a hill comes down. The fair stands all autumn, not for its week. Not tried on a phone.
+
+**Next**: the last four items of the list: coal, gems and amber, the clothes and pots of each people, trees taken from the wood beside a house.
+
+![A fair in world 3, drowned trees in world 7, the footings of a robbed temple in world 3, and a card with its legends in world 42](devlog/2026-12-29-memory.jpg)

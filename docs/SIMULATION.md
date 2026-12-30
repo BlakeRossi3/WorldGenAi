@@ -226,33 +226,45 @@ A tenth of the fields' silt reaches the sea (*ours*), if no lake lies on the way
 - **Harbours silt up.** Once 150 million m³ of the fields' silt has come down a river, enough to move the coast some 3 km, ships must unload far out, and loading costs four times as much. So trade goes elsewhere, if there is an elsewhere.
   That closed 18 harbours in 24 worlds, none of them in world 42; trade left most of them within 250 years. Ephesus and Miletus went the same way, and now lie kilometres inland.
 
+### What people remember
+- **Pilgrims**: one in fifty of a faith's people walks to where it began each year, half as many from 125 km off (*ours*). Each spends there what they would live on for two weeks (*ours*), and a town can live off that like off trade.
+  Where more than 2,000 a year come, the ruler builds a temple, if of that faith. When someone else holds the place, a war of faith is likelier. In reality no one knows how many walked: for Santiago, guesses run from thousands to millions a year,
+  and historians now lower them. In world 3 the most were 35,000 a year.
+- **Fairs**: from the time of kingdoms' first towns on, every town has a field for a fair in autumn, with some forty stalls. St Giles's fair at Winchester lasted 16 days in the 1150s, Stourbridge's over a month.
+- **Old stones**: a temple whose people have turned to another faith, or a fort no one has manned for 300 years, is a quarry to those who live near by. Every 50 years one in four of them is taken down (*ours*); the lowest courses stay. Early English
+  churches used Roman stone the same way, above all where a ruin was near and no quarry open.
+- **Legends**: 250 years after a city's fall, an eruption, a great battle or a flood, a tale is told of it within some 55 km, but only where people have lived ever since. The card tells the tale, and under it what happened. People by Crater
+  Lake told of the eruption that made it, 7,600 years ago, though not all scholars believe the tale is that old.
+- **Drowned villages**: a lake behind a landslide takes the homes of 15% of those in its cell (*ours*), as mountain people live on the valley floors. Dead trees stand in it for up to 150 years, a church tower for 700 if there was one. The bells you can
+  hear under the water are a tale told of lakes all over Europe; at Curon they are still heard, though they were taken away before the flood.
+
 ## 2. What comes out
-24 worlds, engine 0.63.0, nothing re-rolled. Median, with lowest and highest:
+24 worlds, engine 0.64.0, nothing re-rolled. Median, with lowest and highest:
 
 | | |
 |---|---|
-| First strongholds; kingdoms; high age | year 7,400; 8,600 (2 worlds never); 9,500 (6 worlds never) |
-| Realms that ever were; still there in the end | 891 (269 to 1,415); 44 (15 to 92) |
-| **Realms that reach the high age and last** | **2 or 3 (0 to 19), under 1% of all; none in 6 of the 24 worlds** |
-| Conquered; inherited or merged; fell apart | 601; 79; 129 |
-| The largest realm ever, share of the land | 32% (7 to 52%) |
-| Life of a realm | 190 years |
-| Reigns; rulers murdered | 14.7 years; 15% |
-| Wars; with allies; with soldiers for hire | 1,592; 35%; 10% |
-| Risings put down | 672 (22 to 1,788) |
-| City republics | 6 (0 to 31) |
-| Peoples with a tongue of their own, ever; in the end | 57; 16 |
-| Famines; cities sacked; plagues | 51; 161; 17 |
-| Raids that killed over 150; forts | 29 (0 to 280); 357 (3 to 1,189) |
-| Eruptions | 18 (none to 86) |
+| First strongholds; kingdoms; high age | year 7,350; 8,900 (3 worlds never); 9,650 (10 worlds never) |
+| Realms that ever were; still there in the end | 947 (263 to 1,450); 42 (10 to 98) |
+| **Realms that reach the high age and last** | **2 or 3 (0 to 11), under 1% of all; none in 10 of the 24 worlds** |
+| Conquered; inherited or merged; fell apart | 646; 79; 139 |
+| The largest realm ever, share of the land | 30% (7 to 54%) |
+| Life of a realm | 183 years |
+| Reigns; rulers murdered | 14.6 years; 15% |
+| Wars; with allies; with soldiers for hire | 1,716; 34%; 8% |
+| Risings put down | 653 (15 to 1,542) |
+| City republics | 8 (0 to 29) |
+| Peoples with a tongue of their own, ever; in the end | 55; 15 |
+| Famines; cities sacked; plagues | 60; 161; 15 |
+| Raids that killed over 150; forts | 9 (0 to 275); 369 (0 to 1,301) |
+| Eruptions | 20 (none to 87) |
 | Valleys dammed | 118 |
-| Markets ever; open in the last year, of them ports; the first | 42 (1 to 122); 21 (0 to 51), 15; about the year 6,480 |
-| What the last year's markets live on | iron 32%, salt 15%, copper 12%, wine 12%, furs 11%, silver 11%, grain 4%, spices 2% |
-| The largest capital and its country | 36,000 people (4,900 to 86,000) |
-| People in the last year | 6.3 million (1.0 to 14.9) |
-| Trees left | 84% (69 to 96%) |
-| Why regions left | a disputed throne 28%, misrule 22%, distance 21%, hunger 20%, faith 8% |
-| Why wars began | land 58%, a disputed throne 18%, faith 9%, timber 5%, glory 4%, revenge 3%, metal 2%, freedom 1%, trade 1% |
+| Markets ever; open in the last year, of them ports; the first | 32 (1 to 116); 19 (1 to 55), 14; about the year 6,480 |
+| What the last year's markets live on | iron 28%, salt 16%, copper 16%, silver 11%, wine 11%, furs 9%, grain 7%, spices 3% |
+| The largest capital and its country | 41,000 people (3,000 to 66,000) |
+| People in the last year | 6.8 million (1.0 to 17.1) |
+| Trees left | 84% (71 to 96%) |
+| Why regions left | a disputed throne 27%, misrule 22%, distance 21%, hunger 20%, faith 9% |
+| Why wars began | land 57%, a disputed throne 18%, faith 9%, timber 5%, glory 4%, revenge 3%, metal 2%, freedom 1%, trade 1% |
 
 ## 3. The list
 Blake's list had about 14 things. **In** means simulated and shown today, on the whole map. The rest name the phase of PLAN-time they belong to.
@@ -364,10 +376,10 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 83. Faiths that spread, sooner with a ruler's help. **In**
 84. Faiths that split far from home. **In**
 85. Faith as a reason for war and for leaving. **In**
-86. Shrines, temples, places of pilgrimage. Temples **in**, built by what the faith reveres; the rest phase 3
+86. Shrines, temples, places of pilgrimage. **In**; no shrines by the road
 87. Feasts by season. **In**, close up
 88. Burial mounds. **In**, with stones round the foot
-89. Legends that grow out of real events. Phase 7
+89. Legends that grow out of real events. **In**
 90. Chronicles that tell it from their own side. **In**
 
 **Trade**
@@ -415,17 +427,17 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 122. Places people left: walls without roofs, and woods growing through them. **In**, close up
 123. Great eruptions that dim the sun and spoil harvests everywhere. **In**
 124. Dams of rubble that burst and drown those down the valley. **In**
-125. Old lakes that silt up into meadows. **In** as words; the ground shows no meadow yet
+125. Old lakes that silt up into meadows. **In**
 126. Ruins that tell what they were: a castle, a temple, a palisade. **In**, close up
-127. Stone taken from ruins for new houses. Phase 7
-128. Drowned villages, and people who tell of their bells. Phase 7
+127. Stone taken from ruins for new houses. **In**; the new houses don't show it
+128. Drowned villages, and people who tell of their bells. **In**
 129. Sea lanes that keep to the coast until someone has a compass. **In**
 130. Blades of volcano glass that go from hand to hand before there is any metal. **In**
 131. Grain ships that carry a country over a bad year. **In**
 132. Timber sent to lands that felled their own. **In**
 133. Merchants who throw out their lord. **In**
 134. Raiders who know which harbour is rich. **In**
-135. A yearly fair that fills a town for a week. Phase 6
+135. A yearly fair that fills a town for a week. **In**, all autumn long
 136. Towns that league together to keep their ships safe. **In**
 137. Brooks that run where the ground lets them, with fords, footbridges and mills. **In**, close up
 138. Battles you can watch, and mounds over the dead. **In**, close up
@@ -449,6 +461,11 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 - Work: [wood for copper](https://ioc.tfbor.bg.ac.rs/public/2025/Dr_Miljana_Radivojevic_abstract.pdf); [charcoal heaps](https://www.fao.org/4/X5328E/x5328e07.htm); [bloomeries](https://eprints.whiterose.ac.uk/167178/1/Marks%20et%20al.%202020%20Experimental%20insights%20into%20the%20development%20of%20iron%20bloomery%20furnaces.pdf);
   [olives](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/secondary/SMIGRA*/Olea.html); [stockfish](https://en.wikipedia.org/wiki/Stockfish); [clay pits by a tile kiln](https://her.northamptonshire.gov.uk/Monument/MNN26272);
   [the feasts of the year](https://nottingham.ac.uk/manuscriptsandspecialcollections/learning/medievalwomen/theme12/holydays.aspx). No source found for how often coppice was cut.
+
+- Memory: [how many walked to Santiago](https://www.caminodesantiago.me/community/threads/how-many-pilgrims-walked-camino-de-santiago-in-the-middle-ages-medieval-times-was-it-really-500-000-per-year.82223/) (a forum that quotes historians);
+  [English fairs](https://archives.history.ac.uk/cmh/gaz/fullintro.html) and [Stourbridge's](https://en.wikipedia.com/wiki/Stourbridge_fair); [Roman stone in early churches](https://etheses.durham.ac.uk/id/eprint/4665/);
+  [the Klamath and the eruption](https://www.cambridge.org/core/product/7B2A8E5A00FE8ECF25F4ECA0155034C9), and [doubts](https://www.scientificamerican.com/blog/history-of-geology/the-mythical-fire-mountains-of-the-cascades/);
+  [tales of sunken bells](https://sites.pitt.edu/~dash/type7070.html).
 
 Read as search summaries, not in full.
 

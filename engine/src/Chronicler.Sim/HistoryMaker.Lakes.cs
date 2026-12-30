@@ -24,7 +24,7 @@ public sealed partial class HistoryMaker
             }
             if (!_lakes.Exists(lake => lake.Cell == cell && lake.To > from))
             {
-                _lakes.Add(new Lake(cell, from) { To = Math.Min(from + held, History.Years) });
+                _lakes.Add(new Lake(cell, from) { To = Math.Min(from + held, History.Years), Homeless = held > 0 && _craft[cell] >= 1 ? (int)(0.15 * _people[cell]) : 0 });
             }
         }
         foreach (Lake lake in _lakes.Where(lake => lake.To >= _year && lake.To < _year + Step))

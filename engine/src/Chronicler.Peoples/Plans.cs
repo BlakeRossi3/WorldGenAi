@@ -62,6 +62,8 @@ public enum BuildingKind : byte
     Pond,
     /// <summary>What a village puts up for its feasts: a fire or a pole, or, if narrow, a table.</summary>
     Feast,
+    /// <summary>A stall of a town's yearly fair.</summary>
+    Fair = 34,
 }
 
 /// <summary>A building.</summary>
