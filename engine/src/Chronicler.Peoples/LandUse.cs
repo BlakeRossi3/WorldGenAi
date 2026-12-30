@@ -66,7 +66,7 @@ public sealed partial class Settlements
                 (use[n], rank[n]) = used > use[n] || woods ? (used, place.Rank) : (use[n], rank[n]);
             });
         }
-        Wild(tile, use, pixel * Unit);
+        Wild(tile, use, left, top, pixel);
 
         const double Around = (1.5 * LongestLane) + NearRoad;
         List<(Road Line, byte Rank)> roads = [.. Roads.Select(road => (road, LandUse.Nobody))];
@@ -184,18 +184,64 @@ public sealed partial class Settlements
         return villages;
     }
 
-    // Leaves what no plough reaches: steep slopes, wet ground, and in dry country all but the land by the river.
-    private static void Wild(TerrainTile tile, float[] use, double metres)
+    // Leaves what no plough reaches: steep slopes; the shore, for salt and storms; what a lake or river floods, and its banks; and in
+    // dry country all but the land by the river, which there is watered right up to its banks. How high water comes, and how much of
+    // the shore is left for grazing and wood, a hundred metres or two, differs from place to place.
+    private void Wild(TerrainTile tile, float[] use, double left, double top, double pixel)
     {
+        double metres = pixel * Unit;
+        var wet = new Dictionary<(int, int), bool>();
+        var near = new Dictionary<(int, int), double>();
         const int N = TerrainDetail.TileSize, Side = N + (2 * TerrainTile.Border);
+        const double Step = 80 / Unit;
         for (int n = 0; n < use.Length; n++)
         {
+            if (tile.Cover[n] != Water.Land)
+            {
+                use[n] = 0;
+                continue;
+            }
             int p = TerrainTile.Inside(n);
+            double above = (tile.Elevation[p] - Heightmap.SeaLevel) * TerrainDetail.MetresPerElevation;
+            if (use[n] > LandUse.Tilled && above > 1.5)
+            {
+                continue; // built on
+            }
             double east = (tile.Elevation[p + 1] - tile.Elevation[p - 1]) * TerrainDetail.MetresPerElevation / (2 * metres), south = (tile.Elevation[p + Side] - tile.Elevation[p - Side]) * TerrainDetail.MetresPerElevation / (2 * metres);
-            double level = Ease((0.26 - Math.Sqrt((east * east) + (south * south))) / 0.12), dry = Ease((tile.Hand[n] - 1) / 2), rain = Math.Max(Ease((tile.Rain[n] - 350) / 150), Ease((22 - tile.Hand[n]) / 10));
-            double share = tile.Cover[n] == Water.Land ? level * dry * rain : 0;
-            bool built = use[n] > LandUse.Tilled && tile.Cover[n] == Water.Land && (tile.Elevation[p] - Heightmap.SeaLevel) * TerrainDetail.MetresPerElevation > 1.5;
-            use[n] *= built ? 1 : (float)share;
+            double level = Ease((0.26 - Math.Sqrt((east * east) + (south * south))) / 0.12), rain = Ease((tile.Rain[n] - 350) / 150);
+            (double x, double y) = (left + ((n % N) + 0.5) * pixel, top + ((n / N) + 0.5) * pixel);
+            double reach = 1 + (0.6 * _wander.Sample(x / 0.9, (y / 0.9) + 20)) + (0.3 * _wander.Sample(x / 0.3, (y / 0.3) + 40)), high = tile.Hand[n] / reach;
+            double safe = Ease(((above / reach) - 6) / 6) * Ease((high - 1 - (2 * rain)) / (2 + (3 * rain))) * Math.Max(1 - rain, Ease((tile.Bank[n] - 10) / 15));
+            if (use[n] > 0 && Math.Min(above, tile.Hand[n]) < 40 && metres < 40)
+            {
+                safe *= 1 - Ease(((reach * Open(x / Step, y / Step)) - 0.02) / 0.08);
+            }
+            use[n] *= (float)(level * safe * Math.Max(rain, Ease((22 - tile.Hand[n]) / 10)));
+        }
+
+        // How much open water lies around, seen on a grid of a step: a half on a straight shore, none from three steps away.
+        double Open(double x, double y)
+        {
+            (int i, int j) = ((int)Math.Floor(x), (int)Math.Floor(y));
+            (double u, double v) = (x - i, y - j);
+            return (((Around(i, j) * (1 - u)) + (Around(i + 1, j) * u)) * (1 - v)) + (((Around(i, j + 1) * (1 - u)) + (Around(i + 1, j + 1) * u)) * v);
+        }
+        double Around(int i, int j)
+        {
+            if (!near.TryGetValue((i, j), out double sum))
+            {
+                for (int k = 0; k < 25; k++)
+                {
+                    (int a, int b) = ((k % 5) - 2, (k / 5) - 2);
+                    if (!wet.TryGetValue((i + a, j + b), out bool open))
+                    {
+                        wet[(i + a, j + b)] = open = AtSea(_detail.SiteAt((i + a) * Step, (j + b) * Step));
+                    }
+                    sum += open ? (3 - Math.Abs(a)) * (3 - Math.Abs(b)) / 81.0 : 0;
+                }
+                near[(i, j)] = sum;
+            }
+            return sum;
         }
     }
 }

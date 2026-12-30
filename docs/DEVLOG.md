@@ -1732,3 +1732,20 @@ A walk through deserts, peaks, glaciers, autumn, winter and dusk in worlds 3, 7 
 **Next**: what the peaks cost a frame; TIME-001 on Blake's phone; more of the walk (mines, volcanoes over time).
 
 ![The great lake of world 3, before and after; Kirnen by day; a glacier in world 99](devlog/2026-12-30-graphics-8.jpg)
+
+## 2026-12-30 (session 7, continued) — Fields keep back from the water
+
+Engine 0.72.0. Blake: "Water coming right up on farms doesn't make much sense." The rule for the plough did not know the sea at all, and by lakes and rivers it stopped one to three metres above the water, which on a shore is a few steps. Near the twelve largest towns of worlds 3, 7 and 42, 9 to 20% of the
+ground within 60 m of the sea was ploughed, up to 12% by lakes and up to 16% by rivers.
+
+- **Open water**: a belt of roughly a hundred to two hundred metres stays meadow and wood, for salt and storms. How wide it is wanders from place to place.
+- **Floods**: no fields on ground a river or lake would flood, nor within some 20 m of a river. In dry country (under about 350 to 500 mm of rain a year) they still reach the river, as along the Nile: the water is why they are there.
+- Height above the water alone was not enough: some shores climb out of its reach in a few steps, and the belt was too thin to see. So the ground asks how much open water lies around it, on a grid 80 m wide. Tiles take as long as before, about 0.1 s.
+
+A test keeps the share ploughed within 60 m of water under 3% near the towns of world 42.
+
+**Goldens**: tiles change by design (land in use); world and history hashes only by version.
+
+**Limits**: from very far out (over 40 m a tile pixel) only the height rule holds. Lone farmsteads may still stand near a shore.
+
+![A shore of world 3 before; now; now from close by](devlog/2026-12-30-shores.jpg)

@@ -303,6 +303,33 @@ public class SettlementTests
     }
 
     [Fact]
+    public void Fields_keep_back_from_the_water()
+    {
+        const int Z = 8, N = TerrainDetail.TileSize, Near = 2; // pixels: 60 m
+        double size = Detail.World.Settings.Width / (1 << Z);
+        int fields = 0, shore = 0, ploughed = 0;
+        foreach (Settlement town in People.Towns.Take(8))
+        {
+            (int x, int y) = ((int)(town.At.X / size), (int)(town.At.Y / size));
+            TerrainTile tile = Detail.Tile(Z, x, y);
+            float[] use = People.Of(tile, Z, x, y).Use;
+            for (int n = 0; n < N * N; n++)
+            {
+                int field = use[n] > 0.35 && use[n] <= LandUse.Tilled ? 1 : 0;
+                fields += field;
+                if (tile.Cover[n] == Water.Land && Enumerable.Range(-Near, (2 * Near) + 1).Any(j => Enumerable.Range(-Near, (2 * Near) + 1).Any(i =>
+                    (n / N) + j is >= 0 and < N && (n % N) + i is >= 0 and < N && tile.Cover[n + (j * N) + i] != Water.Land)))
+                {
+                    shore++;
+                    ploughed += field;
+                }
+            }
+        }
+        Assert.True(fields > 10_000 && shore > 1000, $"{fields} pixels of fields, {shore} of shore");
+        Assert.True(ploughed < 0.03 * shore, $"{ploughed} of {shore} pixels of shore are ploughed");
+    }
+
+    [Fact]
     public void Neighbouring_tiles_agree_on_fields_and_roads()
     {
         Vec2 at = People.Towns[0].At;
