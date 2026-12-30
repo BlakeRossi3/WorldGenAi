@@ -1717,3 +1717,18 @@ Engine 0.71.0. The gallery of 48 worlds (QA-004) all loaded, and small as it is 
 **Next**: RENDER-044; what the peaks cost a frame; the rest of the walk through time.
 
 ![Kirnen at dusk; a wood by the sea in world 7; worlds 7 and 3 from afar](devlog/2026-12-30-graphics-7.jpg)
+
+## 2026-12-30 (session 7, continued) — Clear lakes, and no walls while loading
+
+A walk through deserts, peaks, glaciers, autumn, winter and dusk in worlds 3, 7 and 99.
+
+- **Lakes** (RENDER-045): the great lake of world 3 looked out of focus. Mist gathered on all of a lake as on a valley's floor; now it stays on tarns and near the shore. The bed runs from pale sand through turquoise to the dark, and weed thins out at its edges where it had been cut out.
+- **No walls while loading** (RENDER-044): a page opened close to the ground showed fine tiles standing like walls beside coarse ones. The cover now stays until all in view is within three zooms of its final detail, for ten seconds at most. Filmed frame by frame in world 7 with that limit lifted:
+  none of the frames shown has a wall, where 16 had. The wait is about one round of tiles longer. A first try, holding fine tiles back until those beside them had caught up, made it worse (18 frames) and is gone.
+- Ground repaints for a new season even where a frame takes over a second.
+
+**Limits**: machines that need over ten seconds, such as software graphics, still show walls for a moment. Flying down fast can too. GitHub often had no macOS machine for CI today; where it had one, the job passed.
+
+**Next**: what the peaks cost a frame; TIME-001 on Blake's phone; more of the walk (mines, volcanoes over time).
+
+![The great lake of world 3, before and after; Kirnen by day; a glacier in world 99](devlog/2026-12-30-graphics-8.jpg)

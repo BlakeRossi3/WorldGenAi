@@ -218,7 +218,8 @@ void main() {
 		float ice = frozen(vUV.y, vHigh, wet.a * 4080.0);
 		ice = smoothstep(0.0, 0.03, ice - 0.012 * depth - 0.2 * noiseAt(m, 256.0) - 0.08 * noiseAt(m, 32.0) - 0.04 * noiseAt(m, 8.0) - 0.08);
 		if (ice > 0.0) colour = mix(colour, iceAt(m), ice);
-		colour = misty(colour, vUV, m, 1.0, wet.a);
+		// Mist lies on tarns and along the shore; out on deep water the wind clears it.
+		colour = misty(colour, vUV, m, 1.0 - 0.9 * smoothstep(2.0, 25.0, depth), wet.a);
 	}
 	outColour = vec4(air(shown(colour * clouds(m)), uMpp), 1.0) * water;
 }

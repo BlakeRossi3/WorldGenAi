@@ -153,6 +153,8 @@ export function sample(heights: Float32Array, size: number, u: number, v: number
 const DETAIL = 1.8;
 /** Milliseconds a new tile takes to grow out of the coarser one it replaces. */
 const FADE = 250;
+/** The opening picture waits until ground is within this many zooms of its final detail, or this long (ms). */
+const [NEARLY, PATIENCE] = [3, 10000];
 /** Zoom must hold still this long (ms) before tiles are requested in earnest: few for levels passed through. */
 const SETTLE = 150;
 /** Requests in flight at once, so the tiles wanted most aren't queued behind ones that will scroll away. */
@@ -212,6 +214,11 @@ export class TileLayer {
 	private readonly tufts = tufts();
 	private readonly waterGrid = grid(WATER_GRID);
 	private readonly painter: Painter;
+	/**
+	 * Whether there is ground to show: once all in view is near its final detail, or else fine tiles stand like walls beside
+	 * much coarser ones (RENDER-044).
+	 */
+	charted = false;
 	/** Whether any sea or lake is in view. */
 	water = false;
 	private mpp = 0;
@@ -272,7 +279,7 @@ export class TileLayer {
 
 		// When the season or the year changes, those in view are painted anew.
 		const late = [...this.tiles.values()].filter((t) => {
-			if (!t.born || t.moment === moment || now - t.shown > 1000) return false;
+			if (!t.born || t.moment === moment || now - t.shown > 3000) return false;
 			if (look(t) !== t.look) return true;
 			t.moment = moment;
 			return false;
@@ -305,6 +312,19 @@ export class TileLayer {
 		this.water = this.patches.some((p) => p.sea.visible);
 		this.dig(camera);
 
+		if (!this.charted) {
+			const first = this.ready([0, 0, 0])?.born ?? now;
+			const near = ([z, x, y]: Square) => z - (this.nearest([z, x, y])?.square[0] ?? 0) <= NEARLY;
+			// Until the height of the ground is known `wanted` is too coarse; the zoom tells how fine the middle will be.
+			const { width, tileSize, maxZoom } = this.map;
+			const pixels = (width * this.metres * this.dpr) / (tileSize * DETAIL * camera.mpp);
+			const z = Math.min(maxZoom, Math.max(0, Math.ceil(Math.log2(pixels))));
+			const at = (units: number) => Math.floor((units * 2 ** z) / width);
+			this.charted =
+				now - first > PATIENCE ||
+				(now > first && near([z, at(camera.x), at(camera.y)]) && wanted.every(near));
+		}
+
 		this.request(wanted, camera, range, settled);
 		// Evict the tiles shown longest ago beyond the cache size; never the base.
 		const spare = [...this.tiles].filter(([, t]) => t.square[0] > BASE);
@@ -318,11 +338,6 @@ export class TileLayer {
 			wanted.length > 0 &&
 			wanted.every((s) => this.fresh(s) && now - (this.ready(s)?.born ?? now) > FADE)
 		);
-	}
-
-	/** Whether there is ground to show yet. */
-	get charted(): boolean {
-		return this.ready([0, 0, 0]) !== undefined;
 	}
 
 	/** Height of the ground (metres) at map point (x, y), from the finest tile there; 0 until one is ready. */

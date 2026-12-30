@@ -631,8 +631,9 @@ vec3 bedColour(Ground g, float weed) {
 	}
 	// Cold seas have rock and kelp under them, not white sand.
 	c *= mix(vec3(0.42, 0.45, 0.4), vec3(1.0), sat((g.t - 6.0) / 10.0));
-	// Lakes: stones and silt, with weed on the shelf.
-	vec3 lake = LAKEBED * (1.0 + 0.35 * mosaic(g.m, 200.0, 320));
+	// Lakes: pale sand and shingle the waves have washed along the shore, silt further out, with weed on the shelf.
+	float washed = exp(-d / 1.5);
+	vec3 lake = mix(LAKEBED, 0.9 * BED0, washed) * (1.0 + (0.3 - 0.22 * washed) * mosaic(g.m, 200.0, 320));
 	return mix(c, mix(lake, WEED, weed), g.lake);
 }
 
@@ -673,7 +674,9 @@ vec3 waterColour(Ground g) {
 	// Currents carry the shelf's silt out over the depths.
 	float down = sat(log2(1.0 + d / 5.0) / 6.5 - mix(0.07, 0.16, g.lake) * drift);
 	vec3 body = mix(shelf, deep, down) * (1.0 + 0.08 * drift);
-	float weed = g.lake * (1.0 - ice) * smoothstep(0.05, 0.3, mosaic(g.m, 260.0, 350) + 0.1) * sat(d / 0.8) * (1.0 - sat((d - 5.0) / 4.0));
+	// Weed stands in beds, thick in the middle and thinning to single clumps, between where waves reach and where light ends.
+	float beds = 0.6 * mosaic(g.m, 420.0, 350) + 0.25 * mosaic(g.m, 24.0, 351);
+	float weed = 0.8 * g.lake * (1.0 - ice) * smoothstep(-0.05, 0.4, beds) * sat((d - 0.6) / 1.5) * (1.0 - sat((d - 4.0) / 5.0));
 	vec3 c = mix(body, bedColour(g, weed), exp(-d / clarity));
 	return mix(c, SILT * (1.0 + 0.3 * drift), 0.95 * silty(g));
 }
