@@ -635,3 +635,8 @@ in the world and would only make tiles larger; a woodcutter stands by exactly th
 The world's chronicle opens with a chart: each realm a band as thick as its share of the land, a realm that breaks away beside the one it left, and the number of people above it on the same years. It is worked out in the browser from the changes of
 ruler (some 40 ms for 800 realms), so the file holds nothing new. The colours are those of the map, so a realm looks the same in both. Some of them are hard to tell apart for the colour-blind, so bands are parted by a light line, wide ones bear their name,
 and the three largest realms of the year are named below. Years run evenly here, not by age as on the time bar, as nothing is ruled before the first strongholds. `histories` prints figures over many worlds; it goes one by one, as parallel code is banned.
+
+## D-091: One layout of the fields, in the shader and in the code that plants trees (2026-12-30)
+Trees stand in the hedges the ground shader paints, so both must find the same furlong at a spot. The shader's own noise and cell functions round differently on each graphics card, so the fields now use only the whole-number hash that shader and planter share
+(`fields()` in ground.ts, `furlong()` in vegetation.ts; change them together). A tree in a hedge comes with its field, as an orchard's does. The pattern in which woods are felled is shared the same way (`COUPES`). From the age of kingdoms on, a tenth of a
+cell's woods is kept, not a twentieth: medieval farmland had its coppices, and worlds came out with whole provinces without a tree. Engine 0.68.0.

@@ -144,7 +144,7 @@ in vec4 aLook;     // shape, form seed, lean x, y (m)
 in vec4 aColour;   // sunlit foliage rgb, bloom
 in vec3 aGround;   // height of the ground, m; its rise over run east and south
 in vec3 aYear;     // the year's mean temperature, C, how far winter falls below it, and 1 if the tree sheds its leaves, or 2 and its stand's place in the round if it is coppiced
-in vec3 aSince;    // the rank of the place whose land it is on, how far that must have grown to clear it, and the share of the woods left below which it is felled; -2 there for a tree in an orchard, which comes with the place
+in vec3 aSince;    // the rank of the place whose land it is on, how far that must have grown to clear it, and the share of the woods left below which it is felled; -2 there for a tree in an orchard or a hedge, which comes with the place
 uniform float uTime;
 uniform vec2 uCorner; // the tile's corner, metres from the point looked at
 uniform vec2 uOrigin; // the same as shares of the map

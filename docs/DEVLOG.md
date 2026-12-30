@@ -1572,3 +1572,19 @@ Engine and goldens unchanged. D-090.
 **Next**: gorges, grains that look different, caves that don't look like huts.
 
 ![The chart of the ages in worlds 3 and 42](devlog/2026-12-30-ages.jpg)
+
+## 2026-12-30 (session 7, continued) — A walk through the farmland
+
+Looked at the same places in many years, from high up down to the hedges, and mended what looked wrong. Engine 0.68.0, D-091.
+
+- **Woods are kept.** In the most crowded provinces all but a twentieth of the woods were gone, and what had been wood was a brown smudge. Kings' forests and fenced coppices now keep a tenth. Histories came out much as before (table in [SIMULATION](SIMULATION.md)).
+- **Clearings look cleared.** Felled stretches were all of one size, which looked like camouflage in half-felled country. They are now large and small, with ragged edges.
+- **Trees among the fields**: in the hedges, exactly where those are drawn, and along the rivers.
+- **Wheat or rice.** At the edge of the rice climate each field was a blend of both. Now every great field is one or the other, and flooded plots are smooth and mirror the sky.
+- **Slate roofs** differ: blue, brown, some yellow with lichen. Slate towns were one dark mass.
+
+**Limits**: hedges and their trees are too small to see from above some 2 m a pixel. Not tried on a phone.
+
+**Next**: the same walk along coasts, in deserts and in the mountains; gorges; grains that look different.
+
+![Fields, hedges and a river near Drale in world 7; the same spot in year 6500; rice; and the country from higher up](devlog/2026-12-30-farmland.jpg)

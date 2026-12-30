@@ -413,6 +413,44 @@ const tilled = (g: Ground) => smooth((1.2 / 0.05) * (Math.min(1, g.use / 0.7) - 
 const ploughed = ({ x, y }: Ground) =>
 	(0.1 + 0.65 * noise(x / 500, y / 500, 50) + 0.35 * noise(x / 170, y / 170, 51)) / 1.2;
 
+/** The strip of ploughland a spot lies on, as fields() in ground.ts lays it out: metres to its nearest edge, whether a hedge grows there, and the number of its great field, 0 to 1. */
+export function furlong(x: number, y: number): [edge: number, hedged: boolean, field: number] {
+	const [GREAT, DEEP] = [850, 190];
+	const at = [x, y].map((v, k) => v / GREAT + 0.05 * noise(x / 256, y / 256, 58 + k));
+	const [i, j] = at.map(Math.floor);
+	let [d1, d2, bx, by, cx, cy] = [9, 9, 0, 0, 0, 0];
+	for (let k = 0; k < 9; k++) {
+		const [a, b] = [i + (k % 3) - 1, j + Math.floor(k / 3) - 1];
+		const [rx, ry] = [a, b].map(
+			(c, n) => c + 0.08 + (0.84 * hash(a, b, 63 + n)) / 4294967296 - at[n]
+		);
+		const d = rx * rx + ry * ry;
+		if (d < d1) [d2, d1, bx, by, cx, cy] = [d1, d, rx, ry, a, b];
+		else if (d < d2) d2 = d;
+	}
+	const field = hash(cx, cy, 65) / 4294967296;
+	const turn = 2 * Math.PI * field;
+	const id = cx * 7 + cy * 1009;
+	const px = (Math.cos(turn) * bx + Math.sin(turn) * by) * GREAT;
+	const py = (Math.cos(turn) * by - Math.sin(turn) * bx) * GREAT;
+	const row = Math.floor(py / DEEP);
+	const wide = 90 + (190 * hash(id, row, 53)) / 4294967296;
+	const along = px / wide + hash(id, row, 54) / 4294967296;
+	const [u, v] = [(along - Math.floor(along)) * wide, py - row * DEEP];
+	return [
+		Math.min(u, wide - u, v, DEEP - v, 0.35 * GREAT * (Math.sqrt(d2) - Math.sqrt(d1))),
+		hash(id + Math.floor(along), row, 56) >= 0.45 * 4294967296,
+		field
+	];
+}
+
+/** Whether a tree is left to grow in the hedge at a spot that is ploughed: not where canals or rice banks part the fields. */
+const inHedge = (g: Ground) => {
+	if (g.t < 3 || g.rain < 1.4 * dryLimit(g.t)) return false;
+	const [edge, hedged, field] = furlong(g.x, g.y);
+	return hedged && edge < 1.8 && field >= smooth((g.t - 20) / 2) * smooth((g.rain - 650) / 150);
+};
+
 /** How far the spot is built up. */
 const town = (g: Ground) => smooth((g.use - 0.7) / 0.1);
 
@@ -495,8 +533,19 @@ const SPACING = 3.2;
 /** Floats per tree in plantTrees' output. */
 export const TREE_STRIDE = 21;
 
-/** Metres across the stretches of wood that are felled together, and the noise they come from. */
-export const COUPE = [90, 61] as const;
+/** The stretches of wood that are felled together, large and small with ragged edges: metres across, weight, salt. */
+export const COUPES = [
+	[420, 1.25, 66],
+	[90, 1, 61],
+	[26, 0.4, 67]
+] as const;
+
+/** How long the stand at a spot is spared, 0 the first felled to 1 the last; its values are about evenly spread. */
+export const spared = (x: number, y: number) =>
+	smooth(
+		0.5 +
+			COUPES.reduce((sum, [wave, k, salt]) => sum + k * (noise(x / wave, y / wave, salt) - 0.5), 0)
+	);
 
 /** Where buildings stand, a little beyond their walls, so no tree grows into them, and what lies bare around quarries and windmills: 1 a pixel. */
 function footprints({ buildings }: TerrainTile, size: number, pixel: number): Uint8Array {
@@ -530,7 +579,7 @@ function footprints({ buildings }: TerrainTile, size: number, pixel: number): Ui
  * tile's corner), crown radius, height, shape, form seed (0–1), lean x, y (metres the crown stands off its trunk's
  * base), r, g, b (0–1), bloom (0 none, else 1–4 a flower colour, 5 that of fruit trees in spring), the ground's height (m) and its rise over run east and
  * south, for its shadow to lie on, the year's mean temperature and its swing (seasons.ts), 1 if it sheds its leaves (2 to 3 if it is coppiced, by its stand), and when it stands (past.ts): the rank of the place
- * whose land it is on, how far that must have grown to clear the spot, and below which share of the woods left it is felled (-2 for the trees of orchards, which come as the place grows). Where rock and scree keep trees out, boulders lie instead.
+ * whose land it is on, how far that must have grown to clear the spot, and below which share of the woods left it is felled (-2 for the trees of orchards and hedges, which come as the place grows). Where rock and scree keep trees out, boulders lie instead.
  */
 export function plantTrees(
 	tile: TerrainTile,
@@ -627,15 +676,19 @@ export function plantTrees(
 						house ? 0.9 : 2
 					);
 			const felled = clamp(
-				0.35 * u(hash(h1, 11, seed), 0) +
-					0.65 * smooth((noise(x / COUPE[0], y / COUPE[0], COUPE[1]) - 0.2) / 0.6) +
-					0.3 * Math.min(1, use / 0.7)
+				0.35 * u(hash(h1, 11, seed), 0) + 0.65 * spared(x, y) + 0.3 * Math.min(1, use / 0.7)
 			);
-			const since = [rank, clears, 0.02 + 0.97 * felled];
+			// People leave trees by the water, and in the hedges between their fields, where they come with the hedge.
+			const luck = u(hash(h1, 12, seed), 0);
+			const hedge = use > 0 && use <= 0.7 && road > 5 && luck < 0.15 && inHedge(g);
+			const since =
+				!house && road > 5 && g.bank < 9 && luck < 0.4
+					? [rank, 2, 0.02]
+					: [rank, clears, hedge ? -2 : 0.02 + 0.97 * felled];
 			const [east, south] = [(at(i + 1, j) - at(i - 1, j)) / (2 * pixel), g.south];
 			const shaded = shade(j * size + i);
 			const foot = footing(x - x0, y - y0);
-			if (c <= 0 || u(h2, 0) >= c) {
+			if (!hedge && (c <= 0 || u(h2, 0) >= c)) {
 				const size = 0.3 + 2.2 * u(h3, 1) ** 4;
 				if (u(h3, 0) < boulders(g) && g.water === 0) {
 					const grey = shaded * (0.55 + 0.17 * u(h2, 1));

@@ -130,8 +130,8 @@ public sealed partial class HistoryMaker
     // The share of a cell that is field and pasture.
     private double Worked(int c) => Math.Min(0.95, _people[c] * ByAge(Hectares, _craft[c]) / 100 / Area);
 
-    // Holy groves, and forests that kings keep to hunt in, are left alone: how many of the trees.
-    private double Spared(int c) => _wood[c] * ((_belief[c] >= 0 && _faiths[_belief[c]].Reveres == Reveres.Forest ? 0.1 : 0) + (_ruler[c] >= 0 && _craft[c] >= 3 ? 0.05 : 0));
+    // Holy groves are left alone, and so are the forests kings keep to hunt in and, as wood grows dear, the coppices villages fence: how many of the trees.
+    private double Spared(int c) => _wood[c] * ((_belief[c] >= 0 && _faiths[_belief[c]].Reveres == Reveres.Forest ? 0.1 : 0) + (_ruler[c] >= 0 ? 0.05 * Math.Clamp(_craft[c] - 2, 0, 2) : 0));
 
     // Woods: cleared for fields, felled for what fire, houses and smelting need beyond the wood that falls by itself, and grown back.
     private void Fell(int c)

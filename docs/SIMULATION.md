@@ -53,7 +53,10 @@ people, and the realm has a reason to go to war for timber.
 **Furnaces** eat woods near their mine. In the high age a copper mine burns 5,600 trees a year. That is 8% of what a full forest cell can grow at best, so one mine alone clears no forest; but where people already crowd the land and wood is
 short, the furnaces stand cold for part of the time.
 
-**Woods no one may fell**: a tenth of a cell's trees where the faith reveres the forest, a twentieth where a lord of a stronghold or more keeps his hunt (*ours*).
+**Woods no one may fell**: a tenth of a cell's trees where the faith reveres the forest; and where a lord rules, a twentieth from the age of strongholds and a tenth from that of kingdoms on, for his hunt and as the coppice villages fence (*ours*).
+Of the land Domesday Book took down in 1086, some 15% was wood or wooded pasture, nearly all of it looked after. Woods are felled in stretches large and small, from some 25 to 400 m across, so what is left has ragged edges.
+
+**Trees among the fields** (*ours*, how many): over half the furlongs have a hedge, and in it one tree every 15 m or so comes with the field; two in five trees within 9 m of a river are left when the land is ploughed.
 
 **Coppice**: close up, nine in ten trees that shed their leaves near a village are cut to the stump every 15 years (*ours*) and grow again, a stand at a time. The tenth is left tall for beams.
 
@@ -84,7 +87,7 @@ Of 100 people who farm (shown when you tap a place; *ours*, from the rule that m
 ### Work close up
 - **Charcoal burners** in the woods: at one village in three, at towns and at mines, where there is timber. Two heaps smoulder under turf, 6 to 9 m wide; a village's heap in a modern handbook is about 4 m. Black rings show where older ones stood.
 - **Salt**: on warm, dry shores some 40 shallow pans, 14 by 9 m, that the sun dries up to a white crust; at brine springs three long boiling houses with a furnace and stacks of logs each. Sizes are *ours*.
-- **Rice** where it is hotter than 20 °C and wetter than 650 mm: small plots in steps that keep to the slope, some under water. Ditches in place of hedges where canals were dug.
+- **Rice** where it is hotter than 20 °C and wetter than 650 mm, near those limits on some great fields only: small plots in steps that keep to the slope, some under water. Ditches in place of hedges where canals were dug.
 - **Furnaces** at every mine, 2.1 m high: a bloomery was 1 m or more.
 - **Brick kilns and clay pits** full of water, where people build with brick.
 - **Fruit trees** 7.5 m apart, as the Romans set olives on poor soil: apples and pears where it is mild, olives where it is warm and dry, dates in the desert, palms in the wet heat. **Vines** on slopes that face the sun, from 9.5 to 20 °C.
@@ -267,49 +270,49 @@ A tenth of the fields' silt reaches the sea (*ours*), if no lake lies on the way
   hear under the water are a tale told of lakes all over Europe; at Curon they are still heard, though they were taken away before the flood.
 
 ## 2. What comes out
-Worlds 1 to 24, engine 0.67.0, nothing re-rolled. `dotnet run -c Release --project src/Chronicler.Cli -- histories` plays them out in some five minutes and prints this:
+Worlds 1 to 24, engine 0.68.0, nothing re-rolled. `dotnet run -c Release --project src/Chronicler.Cli -- histories` plays them out in some five minutes and prints this:
 
 | | Middle | Lowest | Highest |
 |---|---|---|---|
-| First strongholds, year | 7,100 | 6,100 | 9,300 |
-| First kingdoms, year | 8,350 | 7,000 | never (3 worlds) |
-| High age, year | 9,250 | 7,700 | never (6 worlds) |
-| Realms that ever were | 838 | 322 | 1,315 |
-| Realms in the end | 38 | 9 | 91 |
-| **Of them in the high age** | 3 | 0 | 17 |
-| Realms conquered | 621 | 164 | 981 |
-| Realms inherited or merged | 75 | 30 | 112 |
-| Realms that fell apart | 125 | 61 | 216 |
-| City republics | 7 | 0 | 24 |
-| The largest realm ever, share of the land | 40% | 9% | 75% |
-| Life of a realm, years | 183 | 161 | 236 |
-| Seats moved because the old one fell | 76 | 15 | 134 |
-| Seats moved by choice | 100 | 27 | 195 |
-| Reign, years | 14.5 | 14.0 | 15.3 |
+| First strongholds, year | 7,100 | 6,200 | 9,300 |
+| First kingdoms, year | 8,300 | 7,300 | never (3 worlds) |
+| High age, year | 9,150 | 8,100 | never (4 worlds) |
+| Realms that ever were | 848 | 322 | 1,312 |
+| Realms in the end | 41 | 13 | 95 |
+| **Of them in the high age** | 4 | 0 | 13 |
+| Realms conquered | 609 | 164 | 987 |
+| Realms inherited or merged | 79 | 30 | 123 |
+| Realms that fell apart | 129 | 61 | 218 |
+| City republics | 5 | 0 | 24 |
+| The largest realm ever, share of the land | 41% | 9% | 69% |
+| Life of a realm, years | 184 | 154 | 238 |
+| Seats moved because the old one fell | 74 | 15 | 122 |
+| Seats moved by choice | 95 | 27 | 175 |
+| Reign, years | 14.6 | 14.0 | 15.3 |
 | Rulers murdered | 15% | 14% | 16% |
-| Wars | 1,550 | 398 | 2,692 |
-| Wars with allies | 34% | 17% | 44% |
-| Wars with soldiers for hire | 14% | 0% | 30% |
-| Risings put down | 705 | 44 | 1,785 |
-| Peoples with a tongue of their own, ever | 52 | 10 | 105 |
-| Famines | 50 | 9 | 96 |
-| Cities sacked | 164 | 10 | 355 |
-| Plagues | 15 | 3 | 35 |
-| Raids that killed over 150 | 69 | 0 | 531 |
-| Eruptions | 24 | 0 | 87 |
-| Forts | 422 | 5 | 1,319 |
-| Valleys dammed, by lava | 1 | 0 | 9 |
-| Valleys dammed, by landslides | 117 | 105 | 144 |
-| Markets ever | 52 | 1 | 201 |
-| Markets in the last year | 24 | 1 | 73 |
-| Of them ports | 16 | 1 | 32 |
-| The largest capital and its country, people | 35,181 | 5,256 | 76,314 |
-| People in the last year, millions | 7.8 | 1.2 | 13.2 |
-| Trees left | 82% | 68% | 95% |
+| Wars | 1,616 | 398 | 2,615 |
+| Wars with allies | 34% | 17% | 43% |
+| Wars with soldiers for hire | 14% | 0% | 31% |
+| Risings put down | 746 | 44 | 1,656 |
+| Peoples with a tongue of their own, ever | 55 | 10 | 105 |
+| Famines | 56 | 9 | 99 |
+| Cities sacked | 156 | 10 | 367 |
+| Plagues | 16 | 2 | 36 |
+| Raids that killed over 150 | 54 | 0 | 449 |
+| Eruptions | 25 | 0 | 94 |
+| Forts | 484 | 5 | 1,556 |
+| Valleys dammed, by lava | 1 | 0 | 10 |
+| Valleys dammed, by landslides | 117 | 105 | 143 |
+| Markets ever | 53 | 1 | 171 |
+| Markets in the last year | 23 | 1 | 69 |
+| Of them ports | 16 | 1 | 33 |
+| The largest capital and its country, people | 41,591 | 5,439 | 101,602 |
+| People in the last year, millions | 6.6 | 1.2 | 16.8 |
+| Trees left | 83% | 63% | 95% |
 
-- Why regions left: Throne 26%, Distance 24%, Misrule 21%, Hunger 19%, Faith 8%, Taxes 1%, Conquest 1%
-- Why wars began: Land 57%, Throne 18%, Faith 8%, Timber 6%, Glory 4%, Metal 3%, Revenge 3%, Freedom 1%, Trade 1%
-- What the last year's markets live on: Iron 27%, Salt 15%, Copper 14%, Silver 11%, Wine 10%, Furs 8%, Grain 5%, Spices 5%, Amber 3%, Gems 2%
+- Why regions left: Throne 26%, Distance 24%, Misrule 22%, Hunger 19%, Faith 9%, Taxes 1%
+- Why wars began: Land 57%, Throne 17%, Faith 8%, Timber 6%, Glory 4%, Metal 3%, Revenge 3%, Freedom 1%, Trade 1%
+- What the last year's markets live on: Iron 25%, Salt 16%, Silver 13%, Copper 12%, Furs 10%, Wine 10%, Grain 5%, Spices 5%, Gems 3%, Amber 2%
 
 ## 3. The list
 Blake's list had about 14 things. **In** means simulated and shown today, on the whole map. The rest name the phase of PLAN-time they belong to.
@@ -516,6 +519,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
   [its heat next to wood's](https://www.campop.geog.cam.ac.uk/blog/2025/05/01/the-rise-of-coal/); [the amber road](https://en.wikipedia.org/wiki/Amber_Road) and [what it may have bought](https://www.getty.edu/publications/ambers/intro/11/);
   [dyes](https://acoup.blog/2021/04/02/collections-clothing-how-did-they-make-it-part-iva-dyed-in-the-wool/); [timber from near by](https://bishopshouse.org.uk/building-bishops-house). No source found for what a pit yielded, or how many went undyed.
 
+- Woods kept: [Domesday's woods](https://conservationhandbooks.com/?p=2161) and [Rackham on how they were run](https://macmillan.yale.edu/sites/default/files/files/colloqpapers/07rackham.pdf).
 - Seats and dams: [Honorius at Ravenna](https://riviste.unimi.it/index.php/SSMD/article/view/15761), [the marshes around it](https://en.wikipedia.org/wiki/Ravenna); [lava dams in the Grand Canyon](https://gcrg.org/s/Lava-Dams.pdf).
 
 Read as search summaries, not in full.

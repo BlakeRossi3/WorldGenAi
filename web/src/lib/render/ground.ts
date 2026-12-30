@@ -7,7 +7,7 @@ import { stoneLibrary } from './rock.ts';
 import { heightLibrary, type Shared } from './space.ts';
 import type { TileTextures } from './terrain.ts';
 import { pastLibrary } from './past.ts';
-import { COUPE, GROVES } from './vegetation.ts';
+import { COUPES, GROVES } from './vegetation.ts';
 import { library, wrapped } from './water.ts';
 
 /*
@@ -104,6 +104,7 @@ ${seasonLibrary}
 ${stoneLibrary}
 ${colours}
 ${glslTable('GROVES', GROVES)}
+${glslTable('COUPES', COUPES)}
 
 float sm(float t) { float u = clamp(t, 0.0, 1.0); return u * u * (3.0 - 2.0 * u); }
 float sat(float t) { return clamp(t, 0.0, 1.0); }
@@ -335,13 +336,20 @@ vec3 grazed(vec3 c, Ground g) {
 }
 
 // Fields (ZOOM-005): the land of a village lies in a few great fields, each cut its own way into furlongs of long strips; a
-// furlong is sown with one crop, ripe or green, or lies fallow, or is grazed, with tracks and hedges between.
-vec3 fields(Ground g, out float hedge, out float ditch) {
+// furlong is sown with one crop, ripe or green, or lies fallow, or is grazed, with tracks and hedges between (furlong() in vegetation.ts).
+vec3 fields(Ground g, out float hedge, out float ditch, out float pool) {
 	const float GREAT = 850.0, DEEP = 190.0;
-	vec4 q = cells(g.m / GREAT + 0.03 * vec2(noiseAt(g.w, 256.0), noiseAt(g.w + 77.0, 256.0)));
-	float turn = 40.0 * q.w;
-	int id = int(1e4 * (q.w + 1.0));
-	vec2 p = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * q.yz * GREAT;
+	vec2 at = g.m / GREAT + 0.05 * vec2(vnoise(g.m / 256.0, 58), vnoise(g.m / 256.0, 59)), i = floor(at), best, here;
+	float d1 = 9.0, d2 = 9.0;
+	for (int k = 0; k < 9; k++) {
+		vec2 c = i + vec2(k % 3 - 1, k / 3 - 1), r = c + 0.08 + 0.84 * vec2(hash(int(c.x), int(c.y), 63), hash(int(c.x), int(c.y), 64)) - at;
+		float d = dot(r, r);
+		if (d < d1) { d2 = d1; d1 = d; best = r; here = c; }
+		else if (d < d2) d2 = d;
+	}
+	float brink = 0.35 * GREAT * (sqrt(d2) - sqrt(d1)), own_ = hash(int(here.x), int(here.y), 65), turn = 6.2831853 * own_;
+	int id = int(here.x) * 7 + int(here.y) * 1009;
+	vec2 p = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * best * GREAT;
 	float row = floor(p.y / DEEP), wide = 90.0 + 190.0 * hash(id, int(row), 53), column = floor(p.x / wide + hash(id, int(row), 54));
 	vec2 in_ = vec2(fract(p.x / wide + hash(id, int(row), 54)) * wide, fract(p.y / DEEP) * DEEP); // metres into the furlong
 	float pick = hash(id + int(column), int(row), 55);
@@ -355,20 +363,21 @@ vec3 fields(Ground g, out float hedge, out float ditch) {
 	vec3 crop = pick < 0.38 ? wheat : pick < 0.62 ? green : pick < 0.76 ? plough : graze;
 	float strip = hash(int(floor(p.x / 14.0)), int(row) + id, 52) - 0.5;
 	crop *= 1.0 + 0.2 * strip * resolved(14.0) + (pick < 0.76 ? 0.07 : 0.0) * sin(0.8976 * p.x) * resolved(7.0);
-	float edge = min(min(min(in_.x, wide - in_.x), min(in_.y, DEEP - in_.y)), 0.35 * GREAT * q.x), rough = 2.0 * noiseAt(g.w, 16.0) + 1.2 * noiseAt(g.w, 4.0);
+	float edge = min(min(min(in_.x, wide - in_.x), min(in_.y, DEEP - in_.y)), brink), rough = 2.0 * noiseAt(g.w, 16.0) + 1.2 * noiseAt(g.w, 4.0);
 	hedge = (1.0 - smoothstep(0.8, 2.2, edge + rough)) * step(0.45, hash(id + int(column), int(row), 56)) * resolved(8.0);
 	crop = mix(crop, vec3(0.5, 0.52, 0.33), (1.0 - smoothstep(1.0, 2.5, edge)) * resolved(6.0)); // a grassy balk
 	// In dry country canals bring a river's water, and ditches hand it on from field to field.
 	float dug = uHere.z * sm((1.3 * dryLimit(g.t) - g.rain) / 60.0);
 	ditch = dug * max(1.0 - smoothstep(0.7, 1.4, edge), 0.0) * resolved(5.0);
-	ditch = max(ditch, dug * (1.0 - smoothstep(3.0, 4.5, GREAT * 0.35 * q.x)) * resolved(9.0));
+	ditch = max(ditch, dug * (1.0 - smoothstep(3.0, 4.5, brink)) * resolved(9.0));
 	hedge *= 1.0 - dug;
 	// From afar each great field has one colour: they take turns at winter corn, spring corn and rest.
-	float turn_ = fract(7.3 * q.w);
+	float turn_ = fract(7.3 * own_);
 	vec3 afar = mix(vec3(0.52, 0.52, 0.32), turn_ < 0.35 ? wheat : turn_ < 0.7 ? green : plough, 0.75 * smoothstep(1.5, 5.0, GREAT / mpp));
 	crop = mix(afar, crop, 0.35 * smoothstep(2.5, 6.0, DEEP / mpp) + 0.65 * smoothstep(10.0, 40.0, DEEP / mpp));
-	// Where it is hot and wet, rice (crops() in history.ts): small plots behind banks of earth that keep to the slope, some under water.
-	float rice = sm((g.t - 20.0) / 2.0) * sm((g.rain - 650.0) / 150.0);
+	// Where it is hot and wet, rice (crops() in history.ts), at the edge of its climate on some great fields only: small plots behind banks of earth that keep to the slope, some under water.
+	float rice = step(own_ + 0.001, sm((g.t - 20.0) / 2.0) * sm((g.rain - 650.0) / 150.0));
+	pool = 0.0;
 	if (rice > 0.0) {
 		const float STEP = 1.4; // metres from one terrace to the next
 		float level = g.metres / STEP + 0.4 * noiseAt(g.w, 64.0);
@@ -378,6 +387,7 @@ vec3 fields(Ground g, out float hedge, out float ditch) {
 		vec3 grown_ = ripe ? vec3(0.66, 0.6, 0.3) : mix(vec3(0.36, 0.5, 0.2), vec3(0.47, 0.57, 0.25), own);
 		vec3 paddy = own < (ripe ? 0.12 : 0.35) ? mix(vec3(0.42, 0.5, 0.5), vec3(0.4, 0.5, 0.3), 2.0 * own) : grown_;
 		paddy = mix(vec3(0.46, 0.44, 0.27), paddy, smoothstep(0.5, 1.4, bank));
+		pool = own < (ripe ? 0.12 : 0.35) ? (1.0 - 1.5 * own) * smoothstep(1.0, 1.6, bank) * resolved(9.0) : 0.0;
 		crop = mix(crop, mix(mix(afar, grown_, 0.6), paddy, resolved(9.0)), rice);
 		hedge *= 1.0 - rice;
 	}
@@ -510,11 +520,11 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	c = mix(c, c * 0.6 + TUNDRA * 0.3, 0.5 * scree * sat(mosaic(g.m, 90.0, 230)));
 
 	shade = 1.0;
-	float farmed = 0.0, built = sm((g.use - 0.72 + 0.12 * mosaic(g.m, 200.0, 57)) / 0.2);
+	float farmed = 0.0, pool = 0.0, built = sm((g.use - 0.72 + 0.12 * mosaic(g.m, 200.0, 57)) / 0.2);
 	if (g.use > 0.0) {
 		farmed = tilled(g);
 		float hedge, ditch;
-		vec3 crop = fields(g, hedge, ditch);
+		vec3 crop = fields(g, hedge, ditch, pool);
 		c = mix(c, mix(crop, grazed(crop, g), 0.45) * (1.0 + 0.12 * patchy), 0.9 * farmed);
 		c = mix(c, canopyColour(g), 0.8 * farmed * hedge);
 		c = mix(c, vec3(0.27, 0.38, 0.39), 0.9 * sm(2.0 * farmed) * ditch);
@@ -527,7 +537,11 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	float open = canopy(g, beach, mangal);
 	float wood = cover(g.m, g.hand, open) * (1.0 - 0.75 * built);
 	// Woods are felled a stretch at a time (vegetation.ts).
-	if (g.woods < 1.0) wood *= mix(g.woods, smoothstep(-0.18, 0.18, g.woods - 0.17 - 0.65 * sm((vnoise(g.m / ${COUPE[0]}.0, ${COUPE[1]}) - 0.2) / 0.6)), smoothstep(2.0, 5.0, ${COUPE[0]}.0 / mpp));
+	if (g.woods < 1.0) {
+		float stand = 0.5;
+		for (int i = 0; i < COUPES.length(); i++) stand += resolved(0.5 * COUPES[i].x) * COUPES[i].y * (vnoise(g.m / COUPES[i].x, int(COUPES[i].z)) - 0.5);
+		wood *= mix(g.woods, smoothstep(-0.18, 0.18, g.woods - min(0.17, 0.07 + 0.25 * g.woods) - 0.65 * sm(stand)), resolved(0.5 * COUPES[0].x));
+	}
 	// Woods grow up the gullies between the crags of grassy hills, where the tile is too coarse to show each tree.
 	wood = max(wood, 0.7 * sat(3.0 * g.hollow - 0.8) * sm((g.t - 2.0) / 3.0) * sm((g.rain - 0.7 * grassLimit(g.t)) / 250.0) * smoothstep(6.0, 30.0, uPixel) * (1.0 - g.snow));
 	bool trees = uTrees > 0.5;
@@ -571,7 +585,7 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	}
 	float loose = max(max(beach ? 1.0 : bare, 0.5 * max(road, built)), max(scree, gravel));
 	float under = max(max(g.snow, g.white), iced);
-	matter = vec4(rock * (1.0 - under), loose * (1.0 - under), 1.0 - g.shadow, under);
+	matter = vec4(mix(vec2(rock, loose), vec2(1.0), pool * farmed * (1.0 - road)) * (1.0 - under), 1.0 - g.shadow, under); // rock and stones at once: water
 	return c;
 }
 

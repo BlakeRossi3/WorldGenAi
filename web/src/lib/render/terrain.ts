@@ -177,6 +177,8 @@ void main() {
 	vec2 w = uWave + vUV * 256.0 * uPatch.w;
 	// What it is made of. Coarser tiles don't say, but nothing else is as bright as snow in the sun.
 	vec4 matter = texture(uMatter, vUV);
+	float pool = min(matter.r, matter.g); // rice fields under water (ground.ts)
+	matter.rg -= pool;
 	float bare = 0.0, sun = 1.0, damp = 0.0, snow = smoothstep(0.7, 0.85, c.b);
 	vec3 tilt = vec3(0.0);
 	if (uClose > 0.0) {
@@ -184,14 +186,14 @@ void main() {
 		snow = matter.a;
 		// Scree is broken rock, and grey, which sand and soil are not.
 		bare = max(matter.r, 0.8 * matter.g * (1.0 - smoothstep(0.05, 0.15, c.r - c.b))) * (1.0 - smoothstep(0.7, 1.6, mpp));
-		damp = matter.g * smoothstep(0.9, 0.3, vHigh); // sand the waves have just left
+		damp = max(pool, matter.g * smoothstep(0.9, 0.3, vHigh)); // sand the waves have just left
 	}
 	vec2 p = uPatch.xy + (vUV - uRect.xy) * 256.0 * uPatch.w, fire = p - uFire.xy;
 	bool hidden = nearFire(fire) && uFlame.y > 0.9 && dot(fire, fire) < 20000.0; // under the lake of lava
 	if (hidden) bare = snow = damp = 0.0;
 	else c = rock(c, paint.a, bare, w, tilt);
 	float close = hidden ? 0.0 : uClose * (1.0 - smoothstep(0.7, 1.3, mpp));
-	if (close > 0.0) c = closeUp(c, close * vec3(matter.g, max(0.0, 1.0 - snow - max(matter.r, matter.g)), snow), w, tilt);
+	if (close > 0.0) c = closeUp(c, close * vec3(matter.g, max(0.0, 1.0 - snow - pool - max(matter.r, matter.g)), snow), w, tilt);
 
 	// The paint is lit as the tile's slopes lie. Here the light changes by how the grain tilts them, and shines off (RENDER-029).
 	float gloss = max(max(snow, damp), 0.6 * bare);

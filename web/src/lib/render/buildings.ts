@@ -515,7 +515,7 @@ void main() {
 		} else {
 			c = roof == 0 ? (walls == 6 ? mix(vec3(0.55, 0.45, 0.29), vec3(0.4, 0.34, 0.25), own) : mix(vec3(0.62, 0.53, 0.35), vec3(0.45, 0.4, 0.32), own)) // greyer with age
 				: roof == 1 ? mix(mix(vec3(0.62, 0.38, 0.27), vec3(0.5, 0.35, 0.27), own), vec3(0.7, 0.5, 0.36), 0.6 * smoothstep(0.9, 1.4, vNormal.z / length(vNormal.xy)))
-				: roof == 2 ? mix(vec3(0.4, 0.4, 0.41), 0.85 * stone, 0.2 + 0.6 * own)
+				: roof == 2 ? mix(vec3(0.45, 0.47, 0.5), mix(stone, vec3(0.57, 0.53, 0.4), 0.5 * fract(7.0 * own)), 0.2 + 0.6 * own) // slates blue and brown, some yellow with lichen
 				: roof == 3 ? mix(vec3(0.42, 0.33, 0.24), vec3(0.47, 0.45, 0.42), own) // silver with age
 				: mix(vec3(0.37, 0.41, 0.24), vec3(0.48, 0.45, 0.3), own);
 			// Courses of tiles, slates, shingles or thatch.

@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { MapInfo } from '#lib/data/contract.ts';
 import { BORDER, type Building } from '#lib/data/tiles.ts';
-import { canopy, ground, plantTrees, Shape, TREE_STRIDE, type Ground } from './vegetation.ts';
+import {
+	canopy,
+	furlong,
+	ground,
+	plantTrees,
+	Shape,
+	TREE_STRIDE,
+	type Ground
+} from './vegetation.ts';
 
 const map = { tileSize: 64 } as MapInfo;
 
@@ -110,6 +118,22 @@ describe('plantTrees', () => {
 		expect(orchard(16, 700).map((p) => p[4])).toEqual(Array(3).fill(Shape.lacy));
 		expect(orchard(25, 200).map((p) => p[4])).toEqual(Array(3).fill(Shape.datePalm));
 		expect(orchard(10, 900, 0)).toHaveLength(0);
+	});
+
+	it('leaves trees in the hedges between fields, and by the water', () => {
+		const land = flat(10, 700);
+		land.tile.use.fill(170);
+		land.tile.rank.fill(9);
+		const trees = Array.from({ length: 30 }, (_, k) => k).flatMap((k) =>
+			planted(land, 64 * k).map((p) => ({ x: p[0] + 64 * k, y: p[1], since: p[20] }))
+		);
+		const hedged = trees.filter((t) => t.since === -2);
+		expect(hedged.length).toBeGreaterThan(5);
+		expect(hedged.every(({ x, y }) => furlong(x, y)[1] && furlong(x, y)[0] < 3)).toBe(true);
+		land.tile.bank.fill(50);
+		expect(
+			planted(land).filter((p) => p[19] === 2 && p[4] !== Shape.boulder).length
+		).toBeGreaterThan(20);
 	});
 
 	it('coppices the woods of a village, leaving some tall, and no wild ones', () => {

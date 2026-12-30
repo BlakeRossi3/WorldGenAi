@@ -92,6 +92,7 @@ Look:
 - [x] RENDER-035 Falling snow — AC: close up in winter, only where snow lies, flakes stand in the world as the camera moves. *Done 2026-12-27.*
 - [x] RENDER-036 Houses worth a close look (Blake, 2026-12-27) — AC: chimneys, doors, shopfronts, shade under eaves; fences, gardens, haystacks and stalls; paved streets in towns; nothing drawn that is too small to see. *Done 2026-12-27.*
 - [x] PERF-006 Trees and houses before the ground — AC: same picture, less ground shaded behind it. *Done 2026-12-27: 10 to 13% off a frame close up.*
+- [x] RENDER-037 Farmland that looks farmed — AC: at every height from 0.1 to 12 m a pixel the fields read as fields; trees in hedges and along rivers; cleared woods without smudges or camouflage; each great field wheat or rice, not both; roofs of a slate town differ. *Done 2026-12-30 (engine 0.68.0, D-091).*
 - [ ] PERF-007 Cheaper ground close up — AC: seed 1 at `738,492,0.6,62,20` takes a quarter less time a frame; three quarters of it is the ground's shader.
 - [x] WG-041 Towns out of the water, and no false shade — AC: no town's middle under water close up; no level ground in shade without a hill to cast it. *Done 2026-12-27 (engine 0.47.0).*
 - [x] WG-042 No slabs of ice on high plains — AC: worlds 8, 99 and 123456 show mountains and valley glaciers, no straight edges. *Done 2026-12-27 (engine 0.48.0).*
