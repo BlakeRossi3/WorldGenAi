@@ -3,8 +3,11 @@
 	import { happenings, news, type Happening } from '#lib/data/chronicle.ts';
 	import { AGES, count, dated, placeOf, yearAt, type History } from '#lib/data/history.ts';
 	import { stories, type Story } from '#lib/data/stories.ts';
-	import { cellOf, loadSpot, loadTowns, type Town } from '#lib/data/world.ts';
+	import { cellOf, loadSpot, loadSummits, loadTowns, type Town } from '#lib/data/world.ts';
 	import type { MapRenderer } from '#lib/render/MapRenderer.ts';
+	import type { Way } from '#lib/data/atlas.ts';
+	import type { Shown } from './shown.svelte.ts';
+	import Atlas from './Atlas.svelte';
 	import Card from './Card.svelte';
 	import Chronicle from './Chronicle.svelte';
 	import Family from './Family.svelte';
@@ -17,6 +20,7 @@
 		history,
 		renderer,
 		fresh,
+		atlas,
 		year = $bindable(),
 		cell = $bindable(),
 		film = $bindable()
@@ -29,6 +33,8 @@
 		cell: number;
 		/** Whether to begin with the stories. */
 		fresh: boolean;
+		/** What the atlas shows. */
+		atlas: Shown;
 		/** The story being told. */
 		film: Story | null;
 	} = $props();
@@ -59,24 +65,39 @@
 	const all = $derived(happenings(history, history.first, names));
 	const headline = $derived(news(all, ages, year));
 	const warmth = $derived(doc.warmth[Math.floor(year / doc.frame)]);
-	/** The realm whose chronicle is open, -1 for the world's, or null. */
-	let chronicle = $state<number | null>(null);
+	let summits = $state.raw<number[][]>([]);
+	$effect(() => void loadSummits(world.seed).then((all) => (summits = all)));
+	/** The realm whose chronicle is open, or -1. */
+	let chronicle = $state(-1);
 	/** The realm whose family tree is open, or -1. */
 	let family = $state(-1);
 
 	const great = $derived(towns.size ? stories(history, names) : []);
 	let offered = $derived(fresh);
 	const play = (story: Story) => {
-		[playing, offered, cell, chronicle, family] = [false, false, -1, null, -1];
+		[playing, offered, cell, chronicle, family, atlas.open] = [false, false, -1, -1, -1, false];
 		film = story;
 	};
 
-	/** Goes to a cell, or right up to a `spot` there, as loadSpot takes it. */
-	async function go(cell: number, spot?: string) {
-		const [x, y] = spot ? await loadSpot(world.seed, spot) : [];
-		if (x) renderer.visit(x, y, spot!.startsWith('lakes') ? 4 : 0.2);
-		else renderer.visit(sites[2 * cell], sites[2 * cell + 1]);
+	/** Turns to a year, to the step history moves by. */
+	const turn = (to: number) => {
+		playing = false;
+		year = Math.min(doc.years, Math.ceil(to / doc.step) * doc.step);
+	};
+	/** Goes to a place, right up to a spot if one is told, in `to` or the year shown. */
+	async function go({ x, y, mpp, spot }: Way, to = year) {
+		turn(to);
+		// Out of the way, where they hide what there is to see.
+		if (innerWidth < 900) [atlas.open, cell, chronicle, offered] = [false, -1, -1, false];
+		const at = spot ? await loadSpot(world.seed, spot) : [];
+		if (at.length) renderer.visit(at[0], at[1], spot!.startsWith('lakes') ? 4 : 0.3);
+		else renderer.visit(x, y, mpp);
 	}
+	$effect(() => {
+		renderer.covered = atlas.open && innerWidth < 900;
+		if (atlas.open) [cell, chronicle] = [-1, -1];
+	});
+	const middle = (cell: number) => ({ x: sites[2 * cell], y: sites[2 * cell + 1], mpp: 60 });
 
 	$effect(() => renderer.tell(history, now));
 	$effect(() => {
@@ -106,25 +127,14 @@
 	/>
 {:else if family >= 0}
 	<Family {history} {now} realm={family} close={() => (family = -1)} />
-{:else if chronicle !== null}
+{:else if chronicle >= 0}
 	<Chronicle
 		{history}
 		{all}
 		{now}
 		realm={chronicle}
-		close={() => (chronicle = null)}
-		turn={(to: number) => {
-			playing = false;
-			year = to;
-		}}
-		tell={(realm: number) => (chronicle = realm)}
-		{great}
-		{play}
-		visit={(h: Happening) => {
-			playing = false;
-			year = Math.min(doc.years, Math.ceil(h.year / doc.step) * doc.step);
-			void go(h.cell, h.spot);
-		}}
+		close={() => (chronicle = -1)}
+		visit={(h: Happening) => void go({ ...middle(h.cell), spot: h.spot }, h.year)}
 	/>
 {:else if cell >= 0 && !world.mesh.water[cell]}
 	<Place
@@ -136,7 +146,7 @@
 		chronicle={(realm: number) => (chronicle = realm)}
 		family={(realm: number) => (family = realm)}
 		visit={(spot: string) => {
-			void go(cell, spot);
+			void go({ ...middle(cell), spot });
 			cell = -1; // out of the way
 		}}
 	/>
@@ -144,6 +154,13 @@
 	<Card title="Stories of this world" label="Stories" close={() => (offered = false)}>
 		<Tales stories={great} {play} />
 	</Card>
+{:else if atlas.open}
+	<Atlas
+		shown={atlas}
+		{...{ world, history, now, towns, summits, all, great, go, turn, play }}
+		chronicle={(realm: number) => (chronicle = realm)}
+		family={(realm: number) => (family = realm)}
+	/>
 {/if}
 <div class="time" class:film role="group" aria-label="Time">
 	<button
@@ -185,10 +202,13 @@
 		<button
 			type="button"
 			class="news"
-			onclick={() => (chronicle = chronicle === null ? -1 : null)}
-			aria-label="Chronicle: {headline}"
+			onclick={() => {
+				if (!atlas.open) atlas.tab = 'Now';
+				atlas.open = !atlas.open;
+			}}
+			aria-label="What is happening: {headline}"
 		>
-			{headline || 'Chronicle'}
+			{headline || 'What is happening'}
 		</button>
 	</div>
 </div>

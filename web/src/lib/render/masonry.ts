@@ -1,0 +1,385 @@
+import { airLibrary, lightLibrary } from './space.ts';
+import { scanLibrary } from './scans.ts';
+import { stoneLibrary } from './rock.ts';
+
+/*
+ * Walls, towers and keeps as they are built (RENDER-047): a foot that spreads, a parapet on corbels with merlons on it, a walk or a floor
+ * behind it, and on some towers a roof. Of each kind of building (buildings.ts) there is one shape, which its size only stretches;
+ * how many merlons it has follows from how long it is.
+ */
+
+/** The shapes: a stretch of wall, its outer side to the left of its way; a round tower; a square one. */
+export const [STRETCH, ROUND, SQUARE] = [0, 1, 2];
+
+/** Merlons at most on a stretch, a round tower and a side of a square one. */
+const MOST = [6, 20, 12];
+/** Sides of a round tower. */
+const SIDES = 20;
+
+/** What a corner is part of, in aOut.z; from 0 on, the number of its merlon. */
+const [BODY, ROOF, TURRET, FLOOR] = [-1, -2, -3, -4];
+
+/**
+ * The corners of a shape: aPosition: across the building, -1 to 1, then its share of the height and metres above that;
+ * aOut: metres further out, and what it is part of; aNormal.
+ */
+export const masonry = [STRETCH, ROUND, SQUARE].map((shape) => {
+	const [position, out, normal, index]: number[][] = [[], [], [], []];
+	type Corner = [x: number, y: number, share: number, up: number, east?: number, south?: number];
+	const face = (part: number, normals: number[][], ...corners: Corner[]) => {
+		const first = position.length / 4;
+		corners.forEach(([x, y, share, up, east = 0, south = 0], k) => {
+			position.push(x, y, share, up);
+			out.push(east, south, part);
+			normal.push(...normals[k % normals.length]);
+		});
+		for (let k = 2; k < corners.length; k++) index.push(first, first + k - 1, first + k);
+	};
+	/** Bands of wall from (x, y) to (x2, y2), whose ways out are a and b, through these heights and distances out. */
+	const bands = (
+		[x, y, x2, y2]: number[],
+		a: number[],
+		b: number[],
+		rows: number[][],
+		part = BODY
+	) => {
+		for (let k = 1; k < rows.length; k++) {
+			const [[s, u, d], [s2, u2, d2]] = [rows[k - 1], rows[k]];
+			// A band as high as it is wide out leans up or down; all others stand.
+			const rise = s === s2 ? u2 - u : 9;
+			const lean = (d - d2) / Math.hypot(rise, d - d2);
+			const up = rise < 0 ? -1 : 1;
+			const tilt = ([e, f]: number[]) => {
+				const flat = up * Math.sqrt(1 - lean * lean);
+				return [e * flat, f * flat, lean];
+			};
+			const at = (px: number, py: number, w: number[], s: number, u: number, d: number): Corner => [
+				...([px, py, s, u] as [number, number, number, number]),
+				...([w[0] * d, w[1] * d] as [number, number])
+			];
+			face(
+				part,
+				[tilt(a), tilt(b), tilt(b), tilt(a)],
+				at(x, y, a, s, u, d),
+				at(x2, y2, b, s, u, d),
+				at(x2, y2, b, s2, u2, d2),
+				at(x, y, a, s2, u2, d2)
+			);
+		}
+	};
+	// From the foot to the floor behind the parapet: share of the height, metres above that, metres out.
+	const profile = [
+		[0, -3.5, 1.3],
+		[0, 2.4, 0],
+		[1, -2.9, 0],
+		[1, -2.2, 0.35],
+		[1, -0.85, 0.35],
+		[1, -0.85, -0.15],
+		[1, -1.9, -0.15]
+	];
+	/** The merlons of one side: along it (-1 to 1), out from the wall, up. */
+	const merlons = (side: number) => {
+		for (let k = 0; k < MOST[shape]; k++) {
+			const block = (n: number[], ...corners: number[][]) =>
+				face(k, [n], ...corners.map(([x, d, u]): Corner => [x, 0, 1, u, d, side]));
+			const [o, i, low] = [0.35, -0.15, -0.85];
+			block([0, 1, 0], [-1, o, low], [1, o, low], [1, o, 0], [-1, o, 0]);
+			block([0, -1, 0], [-1, i, low], [1, i, low], [1, i, 0], [-1, i, 0]);
+			block([0, 0, 1], [-1, o, 0], [1, o, 0], [1, i, 0], [-1, i, 0]);
+			for (const s of [-1, 1]) block([s, 0, 0], [s, o, low], [s, i, low], [s, i, 0], [s, o, 0]);
+		}
+	};
+	if (shape === STRETCH) {
+		bands([-1, -1, 1, -1], [0, -1], [0, -1], profile);
+		face(BODY, [[0, 0, 1]], [-1, -1, 1, -1.9], [1, -1, 1, -1.9], [1, 1, 1, -1.9], [-1, 1, 1, -1.9]);
+		bands(
+			[1, 1, -1, 1],
+			[0, 1],
+			[0, 1],
+			[
+				[0, -3.5, 0],
+				[1, -1.9, 0]
+			]
+		);
+		for (const s of [-1, 1])
+			face(BODY, [[s, 0, 0]], [s, -1, 0, -3.5], [s, 1, 0, -3.5], [s, 1, 1, -1.9], [s, -1, 1, -1.9]);
+		merlons(0);
+	} else if (shape === ROUND) {
+		for (let k = 0; k < SIDES; k++) {
+			const [a, b] = [k, k + 1].map((i) => (2 * Math.PI * i) / SIDES);
+			const [from, to] = [a, b].map((t) => [Math.cos(t), Math.sin(t)]);
+			bands([...from, ...to], from, to, profile);
+			const edge = ([e, s]: number[], up: number, d: number): Corner => [e, s, 1, up, d * e, d * s];
+			face(FLOOR, [[0, 0, 1]], [0, 0, 1, -1.9], edge(from, -1.9, -0.1), edge(to, -1.9, -0.1));
+			const slope = ([e, s]: number[]) => [0.72 * e, 0.72 * s, 0.69];
+			face(
+				ROOF,
+				[slope(from), slope(from), slope(to)],
+				[0, 0, 1, 1],
+				edge(from, -1.3, -0.5),
+				edge(to, -1.3, -0.5)
+			);
+		}
+		merlons(0);
+	} else {
+		const corners = [
+			[-1, -1],
+			[1, -1],
+			[1, 1],
+			[-1, 1]
+		];
+		corners.forEach(([x, y], side) => {
+			const [x2, y2] = corners[(side + 1) % 4];
+			const way = [(y2 - y) / 2, (x - x2) / 2];
+			// Straight sides meet at their corners, however far out they stand.
+			const turned = (rows: number[][], [ax, ay, bx, by]: number[], part: number) => {
+				const first = out.length;
+				bands([ax, ay, bx, by], way, way, rows, part);
+				for (let v = first; v < out.length; v += 3) {
+					const d = out[v] * way[0] + out[v + 1] * way[1];
+					const p = (v / 3) * 4;
+					// Which end of the side it is at, along it.
+					const end = Math.sign(
+						(position[p] - (ax + bx) / 2) * -way[1] + (position[p + 1] - (ay + by) / 2) * way[0]
+					);
+					out[v] += -way[1] * end * d;
+					out[v + 1] += way[0] * end * d;
+				}
+			};
+			turned(profile, [x, y, x2, y2], BODY);
+			merlons(side);
+			// A turret on each corner, and the strip of wall that carries it.
+			const at = [0.74 * x, 0.74 * y].map((v) => v);
+			const box = [
+				[at[0] + 0.26 * -1, at[1] + 0.26 * -1],
+				[at[0] + 0.26, at[1] - 0.26],
+				[at[0] + 0.26, at[1] + 0.26],
+				[at[0] - 0.26, at[1] + 0.26]
+			];
+			for (let k = 0; k < 4; k++) {
+				const [[ax, ay], [bx, by]] = [box[k], box[(k + 1) % 4]];
+				const w = [Math.sign(by - ay), Math.sign(ax - bx)];
+				const first = out.length;
+				bands(
+					[ax, ay, bx, by],
+					w,
+					w,
+					[
+						[0, -3.5, 1.7],
+						[0, 3, 0.45],
+						[1, 1.7, 0.45],
+						[1, 1.9, 0.65],
+						[1, 2.9, 0.65]
+					],
+					TURRET
+				);
+				for (let v = first; v < out.length; v += 3) {
+					const d = out[v] * w[0] + out[v + 1] * w[1];
+					const p = (v / 3) * 4;
+					const end = Math.sign((position[p] - at[0]) * -w[1] + (position[p + 1] - at[1]) * w[0]);
+					out[v] += -w[1] * end * d;
+					out[v + 1] += w[0] * end * d;
+				}
+			}
+			face(
+				TURRET,
+				[[0, 0, 1]],
+				...box.map(([bx, by]): Corner => [
+					bx,
+					by,
+					1,
+					2.9,
+					0.65 * Math.sign(bx - at[0]),
+					0.65 * Math.sign(by - at[1])
+				])
+			);
+			face(
+				ROOF,
+				[[0.6 * way[0], 0.6 * way[1], 0.8]],
+				[x, y, 1, -1.5, -0.9 * x, -0.9 * y],
+				[x2, y2, 1, -1.5, -0.9 * x2, -0.9 * y2],
+				[0.4 * x2, 0, 1, 1],
+				[0.4 * x, 0, 1, 1]
+			);
+		});
+		face(FLOOR, [[0, 0, 1]], ...corners.map(([x, y]): Corner => [x, y, 1, -1.9]));
+	}
+	return { position, out, normal, index };
+});
+
+/** Follows vertexHead of buildings.ts, whose raised() says what stands this year. */
+export const masonryVertex = /* glsl */ `
+in vec3 aOut;
+uniform int uShape;
+flat out float vSnow;
+flat out vec4 vMade;
+flat out vec4 vSize; // length, breadth, height; kind
+flat out vec4 vLight; // shares of the sun and the sky; look, and 1 on a roof
+flat out int vRuin;
+out vec3 vFace; // metres along the face and up from the ground, or on a level along and across it; and to the nearer end of the face
+out vec3 vNormal;
+out vec3 vRight;
+void main() {
+	float stands = raised();
+	gl_Position = vec4(0.0);
+	if (stands == 0.0) return;
+	bool wood = made.x < 1.5, broken = ruin > 0 || ruin == -3, keep = size.w > 5.5, merlon = aOut.z > -0.5;
+	int part = int(-aOut.z + 0.5);
+	vec2 half_ = 0.5 * size.xy;
+	if (wood && uShape == ${STRETCH}) half_.y = 0.25;
+	// Nothing of these on a palisade or a ruin; turrets on keeps alone, a roof only where there is one.
+	if (merlon && (wood || broken || uMpp > 3.0)) return;
+	if (!merlon && (part == 2 && (made.y > 4.5 || broken) || part == 3 && (!keep || size.x < 9.0) || part == 4 && ruin > 0)) return;
+	vec3 at, n = aNormal;
+	float run = 0.0;
+	if (merlon) {
+		vec2 way, out_, foot;
+		int side = int(aOut.y + 0.5);
+		float long_ = uShape == ${ROUND} ? 6.2832 * half_.x : side % 2 == 0 ? size.x : size.y, count = clamp(floor(long_ / 2.3), 2.0, ${`float[3](${MOST.map((n) => n.toFixed(1)).join(', ')})`}[uShape]);
+		if (aOut.z > count - 0.5) return;
+		float t = (aOut.z + 0.5 + 0.29 * aPosition.x) / count;
+		if (uShape == ${ROUND}) {
+			out_ = vec2(cos(6.2832 * t), sin(6.2832 * t));
+			foot = out_ * half_.x;
+		} else out_ = side == 0 ? vec2(0.0, -1.0) : side == 1 ? vec2(1.0, 0.0) : side == 2 ? vec2(0.0, 1.0) : vec2(-1.0, 0.0);
+		way = vec2(-out_.y, out_.x);
+		if (uShape != ${ROUND}) foot = out_ * abs(dot(out_, half_)) + way * (t - 0.5) * long_;
+		at = vec3(foot + out_ * aOut.x, size.z + aPosition.w);
+		n = vec3(n.x * way + n.y * out_, n.z);
+		run = t * long_ - (uShape == ${ROUND} ? 0.0 : 0.5 * long_);
+	} else {
+		bool top = aPosition.z > 0.5;
+		// A palisade and a ruin end where their walls do.
+		vec2 out_ = top && (wood || broken) || wood ? vec2(0.0) : aOut.xy;
+		if (broken && top) out_ = min(abs(aOut.xy), 0.0) * out_;
+		at = vec3(aPosition.xy * half_ + out_, aPosition.z * size.z + (top && (wood || broken) ? 0.0 : aPosition.w));
+		if (part == 2 && aPosition.w > 0.5) at.z = size.z - 1.3 + (uShape == ${ROUND} ? 0.95 : 0.5) * size.y;
+		run = uShape == ${ROUND} ? atan(aNormal.y, aNormal.x) * half_.x : abs(aNormal.x) > abs(aNormal.y) ? at.y : at.x;
+		if (uShape == ${ROUND} && aPosition.x == 1.0 && aPosition.y < 0.0) run = -run;
+	}
+	vec2 along = aPlace.zw, across = vec2(-along.y, along.x);
+	bool level = n.z > 0.95;
+	vFace = vec3(level ? at.xy : vec2(run, at.z), uShape == ${ROUND} ? 9.0 : (abs(n.x) > abs(n.y) ? half_.y : half_.x) - abs(run));
+	vNormal = vec3(n.x * along + n.y * across, n.z);
+	vec2 right = level ? vec2(1.0, 0.0) : normalize(vec2(-n.y, n.x) + 1e-5);
+	vRight = vec3(right.x * along + right.y * across, 0.0);
+	vSize = vec4(size.xyz, size.w);
+	vLight = vec4(aLight.xy, aGround.x, !merlon && part == 2 ? 1.0 : 0.0);
+	vMade = made;
+	vRuin = ruin;
+	vSnow = snowed(aLight.z - uSeason.x * aLight.w, 1000.0);
+	gl_Position = place(uCorner + aPlace.xy + at.x * along + at.y * across, aGround.y + uGrown * stands * at.z / uLift);
+}
+`;
+
+export const masonryFragment = /* glsl */ `
+precision highp float;
+precision highp int;
+in vec3 vFace;
+in vec3 vNormal;
+in vec3 vRight;
+flat in float vSnow;
+flat in vec4 vMade;
+flat in vec4 vSize;
+flat in vec4 vLight;
+flat in int vRuin;
+out vec4 outColour;
+uniform float uMpp;
+uniform vec4 uCast;
+uniform int uShape;
+uniform sampler2D uRock;
+${lightLibrary}
+${airLibrary}
+${stoneLibrary}
+${scanLibrary}
+float hash(float a) { return fract(sin(a * 127.1 + 3.7) * 43758.5453); }
+// An opening 'wide' and 'high' metres, round at the top, about p's origin: 1 in it.
+float opening(vec2 p, float wide, float high) {
+	p = vec2(abs(p.x), max(p.y - 0.5 * high + 0.5 * wide, 0.0) + max(-p.y - 0.5 * high, 0.0) * 9.0);
+	return 1.0 - smoothstep(-0.5, 0.5, (length(p) - 0.5 * wide) / vMpp);
+}
+void main() {
+	int walls = int(vMade.x + 0.5), covered = int(vMade.y + 0.5);
+	float look = vLight.z, pixel = vMpp, up = vFace.y, high = vSize.z;
+	bool roof = vLight.w > 0.5, level = !roof && vNormal.z > 0.95, wood = walls < 2, broken = vRuin > 0 || vRuin == -3, keep = vSize.w > 5.5, gate = uShape == ${STRETCH} && vSize.y > 4.0;
+	if (vRuin > 0 && !level && up > high * (0.35 + 0.65 * mix(hash(floor(vFace.x / 1.7) + look), hash(floor(vFace.x / 0.45) + look), 0.35))) discard;
+	if (vRuin == -3 && !level && up > high - 1.4 * hash(floor(vFace.x / 2.6) + look)) discard;
+	if (wood && !level && uShape == ${STRETCH} && pixel < 0.6 && up > high - abs(fract(vFace.x / 0.28) - 0.5)) discard;
+	if (uCast.w > 0.0) {
+		outColour = vec4(0.0);
+		return;
+	}
+	vec3 n = normalize(vNormal), stone = mix(countryStone(vMade.z, vMade.w), vec3(0.7, 0.63, 0.52), 0.55), c = stone;
+	vec2 at = vFace.xy + 11.0 * vec2(hash(look), hash(look + 0.4));
+	int skin = wood ? BARK : walls == 3 ? BRICK : walls == 4 ? PLASTER : keep ? ASHLAR : RUBBLE;
+	float hole = 0.0, open = 1.0;
+	if (roof) {
+		c = covered == 1 ? vec3(0.57, 0.35, 0.25) : covered == 0 ? vec3(0.55, 0.47, 0.32) : vec3(0.36, 0.38, 0.41);
+		skin = covered == 1 ? TILES : covered == 0 ? REED : SLATES;
+		at.y /= max(length(n.xy), 0.2);
+	} else if (level) {
+		skin = COBBLES;
+		c = wood ? vec3(0.4, 0.33, 0.25) : walls == 4 ? vec3(0.62, 0.53, 0.4) : 0.86 * stone;
+		if (wood) skin = PLANKS;
+		// In the shade of the parapet round it.
+		if (up == up && !broken) open = 0.8;
+	} else {
+		if (wood) c = vec3(0.45, 0.36, 0.26) * (1.0 - 0.4 * smoothstep(0.32, 0.5, abs(fract(vFace.x / 0.28) - 0.5)) * smoothstep(0.35, 0.12, pixel));
+		else if (walls == 3) c = vec3(0.58, 0.36, 0.27);
+		else if (walls == 4) c = mix(vec3(0.66, 0.55, 0.41), vec3(0.72, 0.52, 0.36), vMade.w);
+		if (!wood && walls != 4) {
+			// Dressed blocks at the corners, long and short in turn, and in the foot.
+			if (vFace.z < (fract(up / 1.1) < 0.5 ? 1.1 : 0.65) || up < 1.3) (skin = ASHLAR, c = 1.05 * stone);
+			if (!broken && up > high - 2.95 && up < high - 2.15) {
+				// Corbels, and the dark between them.
+				float gap = smoothstep(0.2, 0.3, abs(fract(vFace.x / 1.1) - 0.5) - 0.02) * smoothstep(0.6, 0.25, pixel);
+				c *= mix(0.72, mix(1.05, 0.4, gap), smoothstep(0.6, 0.25, pixel));
+			}
+		}
+		if (!wood && !broken) {
+			float body = high - 3.0;
+			if (gate) {
+				// The way in: an arch as high as a loaded cart, its doors open, and a grating drawn up in it.
+				vec2 p = vec2(vFace.x, up - 2.1);
+				float way_ = opening(p, 3.4, 4.6);
+				c = mix(c, 1.2 * stone, opening(p, 4.6, 5.8) * step(-2.2, p.y));
+				c = mix(c, mix(vec3(0.07, 0.06, 0.05), vec3(0.22, 0.17, 0.12), step(3.6, up) * step(0.35, fract(vFace.x / 0.45))), way_);
+				hole = way_;
+			} else if (keep) {
+				// Rooms, one over the other, with pairs of windows; the lowest is a cellar.
+				float storey = max(body / max(floor(body / 5.5), 1.0), 3.0), bay = 5.2;
+				vec2 cell = vec2(floor(vFace.x / bay + 0.5), floor(up / storey)), p = vec2((fract(vFace.x / bay + 0.5) - 0.5) * bay, up - (cell.y + 0.55) * storey);
+				float there = step(0.35, hash(cell.x * 3.1 + cell.y * 5.7 + look * 40.0)) * step(1.0, cell.y) * step(up, body) * step(3.4, vFace.z);
+				float frame = there * opening(p, 2.3, 2.7);
+				hole = there * max(opening(p - vec2(0.45, 0.0), 0.65, 1.7), opening(p + vec2(0.45, 0.0), 0.65, 1.7));
+				c = mix(c, 1.22 * stone, 0.8 * frame);
+				lamps = hole * step(0.45, hash(cell.x + 9.1 * cell.y + look)) * vec3(1.35, 0.82, 0.32);
+			} else {
+				// Slits to shoot from.
+				vec2 apart = uShape == ${STRETCH} ? vec2(6.5, 99.0) : vec2(4.6, 5.2);
+				vec2 cell = floor(vec2(vFace.x / apart.x + 0.5 * mod(floor(up / apart.y), 2.0), up / apart.y));
+				vec2 p = vec2((fract(vFace.x / apart.x + 0.5 * mod(cell.y, 2.0)) - 0.5) * apart.x, up - (cell.y + 0.62) * apart.y);
+				if (uShape == ${STRETCH}) p.y = up - 0.55 * high;
+				hole = 0.8 * step(up, body) * opening(p, 0.34, 1.9) * smoothstep(1.0, 0.3, pixel);
+			}
+			c = mix(c, vec3(0.06, 0.06, 0.07), hole);
+		}
+		// Rain runs down from the parapet and leaves streaks; damp and moss climb from the ground, more on the side away from the sun.
+		float worn = texture(uRock, at / vec2(17.0, 19.0)).b - 0.5, streak = texture(uRock, vec2(at.x / 6.0, at.y / 60.0)).b - 0.5;
+		c *= 1.0 + 0.45 * worn + 0.5 * streak * (0.4 + 0.6 * smoothstep(high - 14.0, high - 2.0, up));
+		c = mix(c, c * vec3(0.72, 0.78, 0.55), (1.0 - vMade.w) * clamp(smoothstep(4.5, 0.0, up + 9.0 * worn) * (0.75 - 0.5 * dot(n, SUN)), 0.0, 1.0));
+		// Less of the sky is seen near the ground, and below what stands out.
+		open = mix(0.5, 1.0, smoothstep(0.0, 6.0, up)) * (broken ? 1.0 : 1.0 - 0.5 * smoothstep(high - 5.0, high - 2.9, up) * step(up, high - 2.9));
+	}
+	if (hole < 0.5) {
+		c *= scanned(at, skin);
+		vec3 tilt = reliefOf(at, skin), rise = level ? vec3(vRight.y, -vRight.x, 0.0) : cross(vRight, n);
+		n = normalize(n + 1.3 * tilt.x * vRight + 1.3 * tilt.y * rise * (level || rise.z > 0.0 ? 1.0 : -1.0));
+		open *= tilt.z;
+	}
+	if (vRuin > 0) c = mix(c * (vRuin == 2 ? 0.5 : 0.85), vec3(0.3, 0.34, 0.2), vRuin == 2 ? 0.0 : 0.35 * hash(floor(vFace.x / 0.5) + 9.0 * floor(up / 0.4)));
+	if (level || roof) c = mix(c, vec3(0.88, 0.91, 0.95), 0.85 * vSnow);
+	float sky = vLight.y * open;
+	outColour = vec4(air(shown(lit(c, daylight(dot(n, SUN), n.z, vLight.x, sky) + vec3(0.13, 0.1, 0.05) * vLight.x * sky, vec3(0.0))), uMpp), unsunned(dot(n, SUN), n.z, vLight.x, sky));
+}
+`;

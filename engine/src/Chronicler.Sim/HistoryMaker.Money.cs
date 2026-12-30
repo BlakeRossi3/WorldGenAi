@@ -80,7 +80,12 @@ public sealed partial class HistoryMaker
     {
         foreach (int c in _land)
         {
-            double town = Math.Min(1, (_market[c] + _beside[c].Sum(n => _market[n])) / 2000);
+            double sold = 0;
+            foreach (int n in _beside[c])
+            {
+                sold += _market[n];
+            }
+            double town = Math.Min(1, (_market[c] + sold) / 2000);
             double kept = _ruler[c] < 0 || _craft[c] < 2 ? 0
                 : (_realms[_ruler[c]].Realm.Order == Order.Crown ? 0.45 + (0.5 * Math.Clamp(1 - (_people[c] / Fed(c, _craft[c])), 0, 1)) + (0.3 * (1 - _loyal[c])) : 0.1)
                     * Math.Min(1, _craft[c] - 2) * (1 - (0.6 * town)) * (1 - (0.5 * Math.Max(0, _craft[c] - 4)));

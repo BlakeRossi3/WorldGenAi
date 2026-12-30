@@ -1806,3 +1806,16 @@ Blake: "bigger grander castles, mega structures for religious communities that h
 **Limits**: no one is seen building yet (D13). Walls are flat drawings of stone: the next step ([PLAN-textures](PLAN-textures.md)).
 
 ![An abbey half built, a great castle, a stepped mountain and a capital](devlog/2026-12-30-great-works.jpg)
+
+## 2026-12-30 (session 4) — Finding your way
+**Why**: Blake opened the hosted site on his phone for the first time. He could not find things, a city took 30 seconds to show, the phone got hot, the land in 3D was milky, and black lines ran across it.
+
+**Shipped**
+- **Explore** (WEB-003): a menu with what happens now, all nations, all towns by people, the whole history with filters, and the sights. One search box finds any of them. Each line flies there, and to its year. The lists follow the time bar.
+- A note says when the land in view is still being loaded, so a blurred city is no longer a riddle.
+- **Why it was slow** (PERF-008, D-103): not the phone. A server that has just started took 38 s on one core to draw the first tile close up, then 0.2 s for each next one. The page now wakes it as it opens. Requests that need no history no longer queue behind those that do.
+- **Why the phone got hot**: that was the page. It drew 30 to 60 frames a second at twice the page's sharpness even when nothing moved, and all the while tiles were missing. A phone now draws 44% fewer pixels, 20 frames a second when still, 10 from high up, and 2 or 3 behind the menu.
+- Sunlight in the air close up is less than a quarter as thick: it had turned all of the land white.
+- **Castles of stone** (D-102): photo-scanned masonry, plaster, wood, tiles and bark; round towers, merlons, crooked wards.
+
+**Limits**: a new world still waits some 20 s for its history. The black lines don't show here and need a picture from the phone (RENDER-048).

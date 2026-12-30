@@ -268,6 +268,12 @@ export async function loadHistory(seed: number, mesh: CellMesh): Promise<History
 export const rulerOf = (realm: RealmInfo, year: number) =>
 	realm.rulers.findLast((r) => r.from <= year) ?? realm.rulers[0];
 
+/** Whether a town stands in `cell` at a moment: enough people, and past the age of farmsteads. */
+export const inTown = ({ craft, people }: Moment, cell: number) =>
+	craft[cell] >= VILLAGERS && people[cell] >= 300;
+/** People at `VILLAGERS` ages or beyond live in houses, not round campfires. */
+export const VILLAGERS = 2;
+
 /** The cell a realm was ruled from in a year. */
 export const seatOf = ({ moves, seat }: Pick<RealmInfo, 'moves' | 'seat'>, year: number) =>
 	moves.findLast((m) => m.year <= year)?.cell ?? seat;
@@ -368,7 +374,7 @@ export const GREATER: Record<number, readonly string[]> = {
 		'a high house of its faith',
 		'one of the greatest houses of faith ever built'
 	],
-	8: ['a castle of stone', 'a castle with two rings of walls', 'a castle with three rings of walls']
+	8: ['a castle of stone', 'a castle with two wards', 'a great castle with three wards']
 };
 
 /** What the fields grow, where a year is `celsius` warm on average and brings `rain` mm. */

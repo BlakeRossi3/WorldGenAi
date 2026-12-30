@@ -20,6 +20,7 @@ app.UseResponseCompression();
 app.UseCors(DevCors);
 
 const int Kept = 2; // some 700 MB each, and a small host has 2 GB
+ThreadPool.SetMinThreads(32, 32); // many requests wait for a world being made: they mustn't keep those that needn't waiting too
 var recent = new List<(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail, Lazy<Settlements> People, Lazy<History> History)>(); // the worlds last asked for, newest at the end
 (uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail, Lazy<Settlements> People, Lazy<History> History) Recall(WorldSeed seed)
 {
@@ -50,10 +51,19 @@ app.MapGet("/api/worlds/{seed}", (string seed, HttpContext http) =>
         return BadSeed();
     }
     Cacheable(http, $"{worldSeed}");
-    (_, Lazy<GeneratedWorld> world, _, Lazy<Settlements> people, _) = Recall(worldSeed);
-    // These take seconds: under way by the time the map asks for them.
-    _ = Task.Run(() => people.Value.Roads);
-    return Results.Bytes(WorldExporter.ToJsonBytes(WorldExporter.ToDocument(world.Value)), "application/json");
+    return Results.Bytes(WorldExporter.ToJsonBytes(WorldExporter.ToDocument(Recall(worldSeed).World.Value)), "application/json");
+});
+
+// Answers once the server can draw the world close up. The page asks as soon as it opens: a server just started takes half a minute, and
+// what it has told before comes from the cache in front of it, so it wouldn't begin before someone zooms in (PERF-008).
+app.MapGet("/api/worlds/{seed}/ready", (string seed, HttpContext http) =>
+{
+    if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed))
+    {
+        return BadSeed();
+    }
+    http.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(Recall(worldSeed).People.Value.Roads.Count);
 });
 
 app.MapGet("/api/worlds/{seed}/tiles/{z:int}/{x:int}/{y:int}", (string seed, int z, int x, int y, HttpContext http) =>

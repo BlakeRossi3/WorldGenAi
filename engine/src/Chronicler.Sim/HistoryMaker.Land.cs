@@ -158,7 +158,12 @@ public sealed partial class HistoryMaker
             _trees[c] -= felled;
             lack = need - felled;
             // What is missing comes from the best wood next door, if it is no one else's.
-            if (lack > 0 && _beside[c].Where(n => _ruler[n] == _ruler[c] || _ruler[n] < 0).DefaultIfEmpty(-1).MaxBy(n => n < 0 ? 0 : _trees[n]) is int n and >= 0)
+            int n = -1;
+            foreach (int near in _beside[c])
+            {
+                n = (_ruler[near] == _ruler[c] || _ruler[near] < 0) && (n < 0 || _trees[near] > _trees[n]) ? near : n;
+            }
+            if (lack > 0 && n >= 0)
             {
                 double carted = Math.Min(lack, 0.1 * Math.Max(0, _trees[n] - Spared(n)));
                 _trees[n] -= carted;

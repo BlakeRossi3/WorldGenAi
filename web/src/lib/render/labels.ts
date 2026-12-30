@@ -1,6 +1,6 @@
 import { armsOf, HOLY, layers, SHIELD, SHIELDS, SIGNS, type Arms } from '#lib/data/arms.ts';
 import type { WorldDocument } from '#lib/data/contract.ts';
-import { dated, seatOf, type History, type Moment } from '#lib/data/history.ts';
+import { dated, inTown, seatOf, VILLAGERS, type History, type Moment } from '#lib/data/history.ts';
 import { cellOf, type Town } from '#lib/data/world.ts';
 import type { Armies } from './army.ts';
 import type { Camera } from './camera.ts';
@@ -49,8 +49,6 @@ const EMBERS = 8;
 const [TOLD, GREAT] = [250, 1000];
 /** Pilgrims a year a holy place takes to be marked. */
 const WALKED = 2000;
-/** People at `VILLAGERS` ages or beyond live in houses, not round campfires. */
-const VILLAGERS = 2;
 
 /** A river is named once this many pixels of its course are in view. */
 const RIVER_IN_VIEW = 260;
@@ -406,7 +404,7 @@ export class MapLabels {
 		this.towns = this.everyTown
 			.map((town) => {
 				const { cell } = town;
-				const people = now.craft[cell] < VILLAGERS || now.people[cell] < 300 ? 0 : now.people[cell];
+				const people = inTown(now, cell) ? now.people[cell] : 0;
 				return { town, size: people * (seats.has(cell) ? 2 : 1) };
 			})
 			.filter(({ size }) => size > 0)

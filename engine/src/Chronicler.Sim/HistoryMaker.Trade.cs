@@ -235,31 +235,53 @@ public sealed partial class HistoryMaker
     private (List<int> Reached, double[] Cost, int[] From, int[] Source) Spread(int[] sources, double[][] step, double worth)
     {
         int n = step.Length;
-        (double[] cost, int[] from, int[] source, bool[] done) = (new double[n], new int[n], new int[n], new bool[n]);
+        (double[] cost, int[] from, int[] source) = (new double[n], new int[n], new int[n]);
         Array.Fill(cost, worth);
-        var reached = new List<int>();
-        var next = new PriorityQueue<int, double>();
+        var reached = new List<int>(n);
+        // A heap of the cells to go on from, the cheapest first, that knows where each stands in it: most of a history's time goes here (PERF-008).
+        (int[] heap, int[] place, int count) = (new int[n], new int[n], 0); // place: from 1; 0 not in it yet
+        void Lift(int c, int at)
+        {
+            while (at > 0 && cost[heap[(at - 1) / 4]] > cost[c])
+            {
+                place[heap[at] = heap[(at - 1) / 4]] = at + 1;
+                at = (at - 1) / 4;
+            }
+            place[heap[at] = c] = at + 1;
+        }
         foreach (int c in sources)
         {
-            (cost[c], from[c], source[c]) = (0, -1, c);
-            next.Enqueue(c, 0);
-        }
-        while (next.TryDequeue(out int c, out _))
-        {
-            if (done[c])
+            if (place[c] == 0)
             {
-                continue;
+                (cost[c], from[c], source[c]) = (0, -1, c);
+                Lift(c, count++);
             }
-            done[c] = true;
-            reached.Add(c);
-            for (int k = 0; k < _near[c].Length; k++)
+        }
+        while (count > 0)
+        {
+            int c = heap[0], last = heap[--count], hole = 0;
+            for (int least; (least = (4 * hole) + 1) < count; hole = least)
             {
-                int to = _near[c][k];
-                double there = cost[c] + step[c][k];
-                if (there < cost[to])
+                for (int k = least + 1, end = Math.Min(least + 4, count); k < end; k++)
                 {
-                    (cost[to], from[to], source[to]) = (there, c, source[c]);
-                    next.Enqueue(to, there);
+                    least = cost[heap[k]] < cost[heap[least]] ? k : least;
+                }
+                if (cost[heap[least]] >= cost[last])
+                {
+                    break;
+                }
+                place[heap[hole] = heap[least]] = hole + 1;
+            }
+            place[heap[hole] = last] = hole + 1;
+            reached.Add(c);
+            (int[] near, double[] steps, double here) = (_near[c], step[c], cost[c]);
+            for (int k = 0; k < near.Length; k++)
+            {
+                int to = near[k];
+                if (here + steps[k] < cost[to])
+                {
+                    (cost[to], from[to], source[to]) = (here + steps[k], c, source[c]);
+                    Lift(to, place[to] > 0 ? place[to] - 1 : count++);
                 }
             }
         }

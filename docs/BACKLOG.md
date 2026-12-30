@@ -210,6 +210,9 @@ see WORLD_BIBLE "Terrain shapes history" and D-015.
 - [x] DESIGN-MAGIC — *Settled by Blake 2026-12-30: no magic, only tales of it (WORLD_BIBLE).*
 
 ## Later (unsorted ideas)
-- [~] OPS-002 Choose hosting (static web + API) and deploy a preview. Vercel, both in one project (D-101); open until a deployment has been seen to work.
+- [x] OPS-002 Choose hosting (static web + API) and deploy. *Done 2026-12-30: Vercel, both in one project (D-101).*
+- [x] WEB-003 Atlas (Blake, 2026-12-30: "fast travel to any of the nations … all of the histories together in one place … a list of all the cities") — AC: from any view, two taps to any nation, city, event or sight; search; sorted lists that follow the year. *Done 2026-12-30.*
+- [~] PERF-008 Quick on the hosted site, cool on a phone (Blake, 2026-12-30: "30 seconds to render a city", "my phone is really hot") — AC: a city shows within 3 s of arriving on a page open for 10 s, on one server core; a still view costs a phone at most half of what it did. *Done: the server wakes when the page opens; fewer pixels and frames on phones. Open: a history in under 5 s on one core.*
+- [ ] RENDER-048 Black lines across the screen in 3D on Blake's phone (2026-12-30) — AC: cause found and gone. Not seen here, in a software renderer; a screenshot would help.
 - [ ] WEB-002 Share button + Open Graph image per world.
 - [x] CORE-004 Text seeds ("dragonfall") hashed to `WorldSeed` — D-030.

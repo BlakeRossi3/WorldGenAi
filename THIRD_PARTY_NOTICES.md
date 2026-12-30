@@ -27,3 +27,6 @@
 | @fontsource/cinzel (Cinzel by Natanael Gama) | SIL OFL 1.1 |
 | @fontsource/eb-garamond (EB Garamond by Georg Duffner, Octavio Pardo) | SIL OFL 1.1 |
 | @fontsource-variable/inter (Inter by Rasmus Andersson) | SIL OFL 1.1 |
+
+## Photo scans
+`web/src/lib/render/scans/colour.webp` and `relief.webp` are made from texture scans by [Poly Haven](https://polyhaven.com) ([CC0](https://polyhaven.com/license)); `tools/scans/pack.py` names each.

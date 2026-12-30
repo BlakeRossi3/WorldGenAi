@@ -9,6 +9,7 @@
 	import type { MapRenderer, View } from '#lib/render/MapRenderer.ts';
 	import type { Season } from '#lib/render/seasons.ts';
 	import type { Story } from '#lib/data/stories.ts';
+	import { Shown } from '#lib/shown.svelte.ts';
 	import Timeline from '#lib/Timeline.svelte';
 	import type { PageProps } from './$types';
 
@@ -28,7 +29,18 @@
 	let year = $state(0);
 	let cell = $state(-1); // the one asked about
 	let film = $state.raw<Story | null>(null);
+	const atlas = new Shown();
 	let fresh = $state(false); // no place was linked to
+	let waiting = $state(false); // for what there is to see here
+
+	$effect(() => {
+		let since = 0;
+		const watch = setInterval(() => {
+			since = renderer && !renderer.settled ? since + 1 : 0;
+			waiting = charted && since > 2;
+		}, 400);
+		return () => clearInterval(watch);
+	});
 
 	$effect(() => renderer?.setMeshVisible(showMesh));
 	$effect(() => {
@@ -68,6 +80,7 @@
 			let disposed = false;
 			const start = remembered();
 			fresh = !start;
+			void fetch(`/api/worlds/${world.seed}/ready`).catch(() => {}); // the server takes a while to wake
 			void loadHistory(world.seed, world.mesh).then((all) => {
 				if (disposed || !all) return;
 				year = Math.min(all.doc.years, Math.max(0, start?.[5] ?? all.doc.years));
@@ -132,7 +145,7 @@
 		></div>
 		{#if !charted}{@render charting()}{/if}
 		{#if history && renderer && charted}
-			<Timeline world={doc} {history} {renderer} {fresh} bind:year bind:cell bind:film />
+			<Timeline world={doc} {history} {renderer} {fresh} {atlas} bind:year bind:cell bind:film />
 		{/if}
 		<div class="view">
 			<button
@@ -184,6 +197,9 @@
 			<button type="button" onclick={() => location.reload()}>Try again</button>
 		</div>
 	{/await}
+	{#if waiting}
+		<p class="waiting" role="status">Loading the land here…</p>
+	{/if}
 	<header>
 		<a href={resolve('/')} class="home">Chronicler</a>
 		<span class="seed">World {data.seed}</span>
@@ -192,6 +208,11 @@
 			<span class="meta">
 				{doc.mesh.cellCount.toLocaleString()} cells · engine {doc.engineVersion}
 			</span>
+			{#if history}
+				<button type="button" class="explore" onclick={() => (atlas.open = !atlas.open)}>
+					Explore
+				</button>
+			{/if}
 			<button type="button" onclick={() => renderer?.fit()}>Fit</button>
 			<label class="toggle"><input type="checkbox" bind:checked={showMesh} /> Cells</label>
 		{:catch}
@@ -215,6 +236,22 @@
 		touch-action: none;
 		overflow: hidden;
 		outline: none;
+	}
+	.waiting {
+		position: absolute;
+		left: 50%;
+		bottom: 8rem; /* above the time bar */
+		translate: -50%;
+		margin: 0;
+		padding: 0.35rem 1rem;
+		background: rgb(239 227 200 / 0.92);
+		box-shadow: 0 2px 10px rgb(59 47 36 / 0.15);
+		animation: waiting 1.6s ease-in-out infinite alternate;
+	}
+	@keyframes waiting {
+		to {
+			opacity: 0.55;
+		}
 	}
 	.view {
 		position: absolute;
@@ -310,8 +347,8 @@
 		font-family: var(--font-ui);
 		font-size: 0.8rem;
 	}
-	/* Phones: one line, the essentials, controls big enough to tap. */
-	@media (max-width: 640px) {
+	/* Phones and tablets: one line, the essentials, controls big enough to tap. */
+	@media (max-width: 900px) {
 		header {
 			top: 0.5rem;
 			left: 0.5rem;
@@ -319,13 +356,23 @@
 			padding: 0.35rem 0.6rem;
 		}
 		.meta,
-		.archetype {
+		.archetype,
+		header .toggle {
 			display: none;
 		}
-		button,
-		.toggle {
+		button {
 			min-height: 2rem;
 		}
+	}
+	@media (max-width: 480px) {
+		.seed {
+			display: none; /* the address has it */
+		}
+	}
+	.explore {
+		color: var(--parchment);
+		background: var(--accent);
+		border-color: var(--accent);
 	}
 	.home {
 		font-family: var(--font-display);

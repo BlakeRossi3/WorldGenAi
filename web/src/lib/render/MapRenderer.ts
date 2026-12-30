@@ -37,6 +37,7 @@ import { Snowfall } from './snowfall.ts';
 import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
 import { Sun } from './sun.ts';
 import { TileLayer } from './TileLayer.ts';
+import { loadScans } from './scans.ts';
 import { foliageTexture } from './trees.ts';
 import { Trade } from './trade.ts';
 import { Volcanoes } from './volcanoes.ts';
@@ -60,8 +61,16 @@ const [TITLE, TIME] = [70, 125];
 const STILL = 400;
 /** Seconds from day to night, or back. */
 const NIGHTFALL = 5;
-/** Fewest milliseconds between frames of a still view: 30 a second are plenty for water, and keep a phone cool. */
-const RESTING = 30;
+const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+/** Pixels drawn for one of the page's, at most: a phone has more than the eye can tell apart, and gets hot (PERF-008). */
+const SHARPEST = TOUCH ? 1.5 : 2;
+/**
+ * Fewest milliseconds between frames of a still view: while tiles arrive, once they have, where nothing is near enough
+ * to be seen walking, and behind a menu.
+ */
+const [ARRIVING, RESTING, FAR_OFF, COVERED] = [30, TOUCH ? 45 : 30, TOUCH ? 90 : 30, 400];
+/** Metres a pixel from which nobody is seen walking. */
+const WALKING = 20;
 /** How far across a cell is, map units. */
 const CELL = 12;
 /** How far from a holy place pilgrims stand out on the roads, map units. */
@@ -95,6 +104,10 @@ export class MapRenderer {
 	/** The hour it is, or is becoming: 0 day, 0.5 dusk, 1 night. */
 	hour = 0;
 	season: Season = 'summer';
+	/** Whether a menu hides it. */
+	covered = false;
+	/** Whether all there is to see has arrived. */
+	settled = false;
 
 	/** Draws `world` in `host`, from `view` if given, calling `moved` whenever the camera has moved; until its ground shows. */
 	async mount(
@@ -106,7 +119,7 @@ export class MapRenderer {
 	): Promise<void> {
 		const { map } = world;
 		const metres = map.kilometresPerUnit * 1000;
-		const dpr = Math.min(window.devicePixelRatio || 1, 2);
+		const dpr = Math.min(window.devicePixelRatio || 1, SHARPEST);
 		const renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 		renderer.setPixelRatio(dpr);
 		renderer.info.autoReset = false; // a frame is drawn in many goes
@@ -125,6 +138,8 @@ export class MapRenderer {
 			uLift: uniform(1),
 			uSharp: uniform(1),
 			uRock: { value: null },
+			uScan: { value: null },
+			uRelief: { value: null },
 			uFoliage: { value: null },
 			uTurf: { value: null },
 			uWeather: { value: null },
@@ -159,6 +174,7 @@ export class MapRenderer {
 		const scene = new Scene();
 		const easel = new Easel(renderer);
 		const rock = rockTexture(easel);
+		const dropScans = loadScans(easel, shared);
 		const foliage = foliageTexture(easel);
 		shared.uRock.value = rock.texture;
 		shared.uFoliage.value = foliage.texture;
@@ -242,6 +258,7 @@ export class MapRenderer {
 			sun.destroy();
 			finish.destroy();
 			rock.dispose();
+			dropScans();
 			foliage.dispose();
 			turf.dispose();
 			weather.dispose();
@@ -262,7 +279,7 @@ export class MapRenderer {
 		const resize = () => {
 			[camera.width, camera.height] = [host.clientWidth, host.clientHeight];
 			renderer.setSize(camera.width, camera.height);
-			labels.resize(camera.width, camera.height, dpr);
+			labels.resize(camera.width, camera.height, Math.min(window.devicePixelRatio || 1, 2));
 		};
 		resize();
 		observer.observe(host);
@@ -291,9 +308,16 @@ export class MapRenderer {
 		const draw = (now: number) => {
 			frameRequest = requestAnimationFrame(draw);
 			renderer.info.reset();
-			const still = settled && !controls.busy && now - changed > STILL;
+			const still = !controls.busy && now - changed > STILL;
+			const rest = this.covered
+				? COVERED
+				: !settled
+					? ARRIVING
+					: camera.mpp > WALKING
+						? FAR_OFF
+						: RESTING;
 			const ms = Math.max(0, now - last);
-			if (still && ms < RESTING) return;
+			if (still && ms < rest) return;
 			last = now;
 			// A moving view is drawn as sharply as the device keeps up with, a still one always sharply.
 			if (!still) pace.frame(ms);
@@ -333,7 +357,8 @@ export class MapRenderer {
 				camera.height * ratio
 			);
 			if (tiles.water) waves.draw();
-			host.dataset.settled = String(settled && works.settled); // for the gallery and benchmarks
+			this.settled = settled && works.settled;
+			host.dataset.settled = String(this.settled); // for the gallery and benchmarks
 			table.material.uniforms.uMap.value = [
 				-camera.x * metres,
 				-camera.y * metres,

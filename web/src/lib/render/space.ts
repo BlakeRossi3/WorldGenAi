@@ -9,7 +9,16 @@ export type Shared = Record<
 	IUniform<number>
 > &
 	Record<
-		'uRock' | 'uFoliage' | 'uTurf' | 'uPuffs' | 'uWeather' | 'uSwell' | 'uChop' | 'uLava',
+		| 'uRock'
+		| 'uScan'
+		| 'uRelief'
+		| 'uFoliage'
+		| 'uTurf'
+		| 'uPuffs'
+		| 'uWeather'
+		| 'uSwell'
+		| 'uChop'
+		| 'uLava',
 		IUniform<Texture | null>
 	> & {
 		/** The nearest crater that has erupted within memory: metres east and south of the point looked at, and its rim's height, or 0 if there is none. */

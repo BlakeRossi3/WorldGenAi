@@ -227,7 +227,7 @@ void main() {
 	}
 	if (uBeams > 0.0) {
 		// Sunlight in the air, brightest towards the sun: between trees it falls in beams.
-		float towards = dot(normalize(mat3(uEye) * p), SUN * vec3(1.0, -1.0, 1.0)), beam = 1.5 * texture(uShade, vUV).g * (0.12 + 1.8 * pow(0.5 + 0.5 * towards, 5.0));
+		float towards = dot(normalize(mat3(uEye) * p), SUN * vec3(1.0, -1.0, 1.0)), beam = 0.35 * texture(uShade, vUV).g * (0.1 + 0.9 * pow(0.5 + 0.5 * towards, 5.0));
 		l = mix(l, vec3(1.2, 1.06, 0.82), uShare * uBeams * (1.0 - uNight) * (1.0 - exp(-beam)));
 	}
 	if (uCloudy > 0.0) {

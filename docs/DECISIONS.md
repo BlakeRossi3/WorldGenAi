@@ -688,5 +688,14 @@ from the years the engine gives. Turned down: forms by the size of the realm, wh
 
 ## D-101 One Vercel project holds the web and the engine (2026-12-30)
 Blake began a Vercel project; it built `web/` alone and looked for its output in the wrong folder. The web needs the engine, which since June 2026 can run there as [a container](https://vercel.com/changelog/bring-your-dockerfile-to-vercel-functions). `vercel.json` at the root names both services and sends `/api` to the engine (`engine/Dockerfile`,
-which any host that sets `PORT` can run). The project's Root Directory must be the repository's root. Tried with 2 GB and one core, the free plan's size: five worlds one after the other stay under 1.4 GB; a new world's history takes 12 to 26 s, once, as Vercel's cache keeps the answer until the next deployment. Turned down: a second host
+which any host that sets `PORT` can run). The project's Root Directory must be the repository's root. Tried with 2 GB and one core, the free plan's size: four worlds one after the other stay under 1.4 GB; a new world's history takes 12 to 26 s, once, as Vercel's cache keeps the answer until the next deployment. Turned down: a second host
 for the engine (one more account), the engine in the browser (a history would take a phone minutes).
+
+## D-102 Photographs of materials, as shares of their mean colour (2026-12-30)
+Walls, roofs and wood were drawn by formula and looked it. Now sixteen photo scans from [Poly Haven](https://polyhaven.com/license) (CC0), shrunk to 256 pixels, are laid in one texture with sixteen layers (`tools/scans/pack.py`, 615 KB in two WebP files). A scan is kept as its colour
+divided by its mean, so our own palette still says what colour a wall is and the photo says how it varies; a second texture holds its relief. One texture for all of them means a building is still one draw. Castles are built of round and square towers, walls with merlons and crooked wards (`masonry.ts`, `layouts.ts`). Turned down: Poly Haven's
+finished models, which are few, modern and far too heavy to draw by the hundred.
+
+## D-103 The page wakes the server (2026-12-30)
+Vercel's cache answers for all that was ever asked, so a server that has just started heard of a world only when someone zoomed in where no one had been. It then had to play out the history before it could draw one tile: 38 s on one core, against 0.2 s for the next tile. Now the page asks for `/ready` as it opens, which is never cached and answers
+when the world is ready to be drawn close up. The request stays open, because a host may stop a server that has nothing to answer.

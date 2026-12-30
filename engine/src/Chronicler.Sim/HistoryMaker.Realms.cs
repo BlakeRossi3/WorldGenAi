@@ -202,7 +202,12 @@ public sealed partial class HistoryMaker
             }
             State s = _realms[_ruler[c]];
             _loyal[c] += 0.04 * (1 - _loyal[c]);
-            _unrest[c] += 0.35 * (Grievances.Sum(g => Grievance(c, s, g)) - _unrest[c]);
+            double held = 0;
+            foreach (Reason reason in Grievances)
+            {
+                held += Grievance(c, s, reason);
+            }
+            _unrest[c] += 0.35 * (held - _unrest[c]);
             if (_unrest[c] > Risen && (worst[s.Number] < 0 || _unrest[c] > _unrest[worst[s.Number]]))
             {
                 worst[s.Number] = c;

@@ -12,8 +12,13 @@ import {
 } from './history.ts';
 import { BECAUSE, cause, number, outcome } from './names.ts';
 
+/** What a happening is about. */
+export type About =
+	'war' | 'realm' | 'ruler' | 'disaster' | 'work' | 'faith' | 'discovery' | 'trade';
+
 /** Something that happened, told in a sentence. */
 export interface Happening {
+	about: About;
 	year: number;
 	/** The year it was over, if it went on. */
 	to?: number;
@@ -133,204 +138,261 @@ export function happenings(
 			.replace(/^%s/, towns.get(cell) ?? 'A city')
 			.replace('%s', near(cell));
 	};
+	const of = (about: About, list: Omit<Happening, 'song' | 'about'>[]) =>
+		list.map((h) => ({ ...h, about }));
 	const out: Omit<Happening, 'song'>[] = [
-		...doc.discoveries.map(({ what, year, cell, realm }) => ({
-			year,
-			cell,
-			weight: 30_000,
-			text: `${realm < 0 ? AGES[what ? 1 : 0].people : `The people of ${name(realm)}`} learn to ${FOUND[what]}`,
-			realms: realm < 0 ? [] : [realm]
-		})),
-		...doc.disasters.map((d) => ({
-			year: d.year,
-			cell: d.cell,
-			weight: d.blow === 7 ? 20_000 : d.dead,
-			theme: d.blow === 0 ? 'plague' : undefined,
-			text: `${blow(d)}${d.dead ? `: ${count(d.dead)} dead` : ''}`,
-			realms: []
-		})),
-		...doc.lakes.map(({ cell, from, to, dead, homeless, lava }, number) => ({
-			year: from,
-			to,
-			cell,
-			spot: `lakes/${number}`,
-			weight: to - from > 100 ? 1200 + homeless : dead,
-			text:
-				to === from
-					? `${lava ? 'Lava' : 'A landslide'} dams a valley${near(cell)}; weeks later the lake behind it bursts out${dead ? `: ${count(dead)} dead` : ''}`
-					: `${lava ? 'Lava' : 'A landslide'} dams a valley${near(cell)}, and a lake fills it ${to === doc.years ? 'to this day' : `for ${count(to - from)} years`}${homeless ? `; ${count(homeless)} people lose their homes under it` : ''}`,
-			realms: []
-		})),
-		...doc.markets
-			.filter(({ silted }) => silted)
-			.map(({ cell, from, to, silted }) => ({
-				year: silted,
-				cell,
-				weight: 600 + to - from,
-				text: `A river fills the harbour${near(cell)} with silt from the fields, and the ships go elsewhere`,
-				realms: []
-			})),
-		...doc.markets.map(({ cell, from, to, good, port }) => ({
-			year: from,
-			cell,
-			weight: 300 + to - from,
-			text: port
-				? `A port${near(cell)} grows rich on ships laden with ${GOODS[good]}`
-				: `A market town${near(cell)} grows on the trade in ${GOODS[good]}`,
-			realms: []
-		})),
-		...doc.wars.map((w) => ({
-			year: w.from,
-			to: w.to,
-			cell: seatOf(realms[w.defender], w.from),
-			weight: 3 * w.dead,
-			theme: `war ${w.attacker}`,
-			sides: {
-				[w.attacker]: `${rulerOf(realms[w.attacker], w.from).name} leads us against ${name(w.defender)}, ${CLAIMS[w.reason][0]}`,
-				[w.defender]: `${name(w.attacker)} falls upon us, ${CLAIMS[w.reason][1]}`
-			},
-			text:
-				`${rulerOf(realms[w.attacker], w.from).name} of ${name(w.attacker)} ${w.broken ? 'breaks an old friendship and ' : ''}attacks ${name(w.defender)} ${cause(history, w)}` +
-				(w.hired > 500 ? `, with ${count(w.hired)} hired soldiers in the field` : '') +
-				(w.against.length
-					? `. ${listed(w.against.map(name))} help${w.against.length > 1 ? '' : 's'} ${name(w.defender)}`
-					: ''),
-			outcome: outcome(history, w),
-			realms: [w.attacker, w.defender, ...w.with, ...w.against]
-		})),
-		...doc.wars.flatMap((war, number) => {
-			const [year, cell, dead] = war.battle;
-			if (!(dead > 1000)) return [];
-			const [won, lost] = history.victor(war);
-			return {
-				spot: `battles/${number}`,
+		...of(
+			'discovery',
+			doc.discoveries.map(({ what, year, cell, realm }) => ({
 				year,
 				cell,
-				weight: dead,
-				text: `${name(won)} defeats ${name(lost)} in a battle${near(cell)}: ${count(dead)} dead`,
-				// Winners count the dead high, losers the enemy.
-				sides: {
-					[won]: `We scatter the host of ${name(lost)} and kill ${count(3 * dead)}`,
-					[lost]: `${name(won)} comes with ten times our number, and we give ground with honour`
-				},
-				realms: [won, lost]
-			};
-		}),
-		...doc.disasters.flatMap(({ year, cell, blow, dead }, number) => {
-			const siege = blow === 5 && history.siege({ year, cell });
-			if (!siege) return [];
-			return {
-				spot: `camps/${number}`,
-				year: year - 1,
-				cell,
-				weight: dead,
-				text: `An army of ${name(siege.won)} lays siege to ${towns.get(cell) ?? 'a city'}, which belongs to ${name(siege.lost)}`,
-				realms: [siege.won, siege.lost]
-			};
-		}),
-		...doc.bonds.map(({ vassal, lord, from }) => ({
-			year: from,
-			cell: seatOf(realms[vassal], from),
-			weight: greatness(vassal),
-			text: `${name(vassal)} pays tribute to ${name(lord)}`,
-			realms: [vassal, lord]
-		})),
-		...doc.revolts.map(({ year, cell, realm, reason, dead }) => ({
-			year,
-			cell,
-			weight: dead,
-			theme: `rise ${realm}`,
-			text: `People${near(cell)} rise against ${name(realm)} ${BECAUSE[reason]}. The rising is put down: ${count(dead)} dead`,
-			sides: {
-				[realm]: `Robbers and fools trouble the country${near(cell)}, and are punished`
-			},
-			realms: [realm]
-		})),
-		...doc.leagues.map(({ from, realms: towns }) => ({
-			year: from,
-			cell: seatOf(realms[towns[1]], from),
-			weight: 3000,
-			text: `The free towns ${listed(towns.slice(0, 2).map(name))} swear to defend each other`,
-			realms: towns
-		})),
-		...doc.decrees.map(({ what, year, realm, ruler }) => ({
-			year,
-			cell: seatOf(realms[realm], year),
-			weight: [600, 300, 400][what],
-			text: `${realms[realm].rulers[ruler].name} of ${name(realm)} ${DECREES[what]}`,
-			sides: what === 2 ? { [realm]: 'Prices rise, and no one knows why' } : undefined,
-			realms: [realm]
-		})),
-		...doc.monuments.map(({ what, year, cell, realm, ruler }, number) => ({
-			spot: `works/${number}`,
-			year,
-			cell,
-			weight: [500, 300, 2000, 1000, 1500, 1500, 1500, 2500, 200][what],
-			text:
-				what === 1
-					? `${name(realm)} buries ${realms[realm].rulers[ruler].name} under a mound`
-					: `${realms[realm].rulers[ruler].name} of ${name(realm)} builds ${WORKS[what]}`,
-			realms: [realm]
-		})),
-		...doc.monuments.flatMap(({ what, cell, year: begun, raised }, number) =>
-			raised.map((year, k) => ({
-				spot: `works/${number}`,
-				year,
-				cell,
-				weight: [300, 900, 3000][k],
-				text: `After generations of building, the ${what === 2 ? 'temple' : 'fort'}${near(cell)} is ${GREATER[what][k]}, ${count(year - begun)} years after it was begun`,
+				weight: 30_000,
+				text: `${realm < 0 ? AGES[what ? 1 : 0].people : `The people of ${name(realm)}`} learn to ${FOUND[what]}`,
+				realms: realm < 0 ? [] : [realm]
+			}))
+		),
+		...of(
+			'disaster',
+			doc.disasters.map((d) => ({
+				year: d.year,
+				cell: d.cell,
+				weight: d.blow === 7 ? 20_000 : d.dead,
+				theme: d.blow === 0 ? 'plague' : undefined,
+				text: `${blow(d)}${d.dead ? `: ${count(d.dead)} dead` : ''}`,
 				realms: []
 			}))
 		),
-		...doc.monuments.flatMap(({ what, cell, realm, robbed }, number) =>
-			robbed
-				? [
-						{
-							spot: `works/${number}`,
-							year: robbed,
-							cell,
-							weight: 400,
-							text: `People carry off the stones of ${WORKS[what]} that ${name(realm)} once built${near(cell)}, for houses of their own`,
-							realms: []
-						}
-					]
-				: []
+		...of(
+			'disaster',
+			doc.lakes.map(({ cell, from, to, dead, homeless, lava }, number) => ({
+				year: from,
+				to,
+				cell,
+				spot: `lakes/${number}`,
+				weight: to - from > 100 ? 1200 + homeless : dead,
+				text:
+					to === from
+						? `${lava ? 'Lava' : 'A landslide'} dams a valley${near(cell)}; weeks later the lake behind it bursts out${dead ? `: ${count(dead)} dead` : ''}`
+						: `${lava ? 'Lava' : 'A landslide'} dams a valley${near(cell)}, and a lake fills it ${to === doc.years ? 'to this day' : `for ${count(to - from)} years`}${homeless ? `; ${count(homeless)} people lose their homes under it` : ''}`,
+				realms: []
+			}))
 		),
-		...doc.faiths.flatMap(({ name, cell, pilgrims }) => {
-			const many = pilgrims.findIndex((n) => n > CROWD);
-			return many < 0
-				? []
-				: [
-						{
-							year: many * doc.frame,
-							cell,
-							weight: 3000,
-							text: `${count(pilgrims[many])} pilgrims a year walk to the place${near(cell)} where the faith in ${name} began`,
-							realms: []
-						}
-					];
-		}),
-		...doc.faiths.map(({ name, reveres, cell, founded, parent }) => ({
-			year: founded,
-			cell,
-			weight: 2500,
-			text: `${parent < 0 ? 'A faith begins' : `Some of those who believe in ${doc.faiths[parent].name} begin a faith of their own`}${near(cell)}: its people pray to ${REVERES[reveres]}, and call it ${name}`,
-			realms: []
-		})),
-		...doc.folks.map(({ name, cell, founded, parent }) => ({
-			year: founded,
-			cell,
-			weight: 1500,
-			spot: parent < 0 ? `caves/${cell}` : undefined,
-			text:
-				parent < 0
-					? `The ${name}, the first people, light their fires`
-					: `The speech of the ${name} has drifted so far from that of the ${doc.folks[parent].name} that it is a language of its own`,
-			realms: []
-		}))
+		...of(
+			'trade',
+			doc.markets
+				.filter(({ silted }) => silted)
+				.map(({ cell, from, to, silted }) => ({
+					year: silted,
+					cell,
+					weight: 600 + to - from,
+					text: `A river fills the harbour${near(cell)} with silt from the fields, and the ships go elsewhere`,
+					realms: []
+				}))
+		),
+		...of(
+			'trade',
+			doc.markets.map(({ cell, from, to, good, port }) => ({
+				year: from,
+				cell,
+				weight: 300 + to - from,
+				text: port
+					? `A port${near(cell)} grows rich on ships laden with ${GOODS[good]}`
+					: `A market town${near(cell)} grows on the trade in ${GOODS[good]}`,
+				realms: []
+			}))
+		),
+		...of(
+			'war',
+			doc.wars.map((w) => ({
+				year: w.from,
+				to: w.to,
+				cell: seatOf(realms[w.defender], w.from),
+				weight: 3 * w.dead,
+				theme: `war ${w.attacker}`,
+				sides: {
+					[w.attacker]: `${rulerOf(realms[w.attacker], w.from).name} leads us against ${name(w.defender)}, ${CLAIMS[w.reason][0]}`,
+					[w.defender]: `${name(w.attacker)} falls upon us, ${CLAIMS[w.reason][1]}`
+				},
+				text:
+					`${rulerOf(realms[w.attacker], w.from).name} of ${name(w.attacker)} ${w.broken ? 'breaks an old friendship and ' : ''}attacks ${name(w.defender)} ${cause(history, w)}` +
+					(w.hired > 500 ? `, with ${count(w.hired)} hired soldiers in the field` : '') +
+					(w.against.length
+						? `. ${listed(w.against.map(name))} help${w.against.length > 1 ? '' : 's'} ${name(w.defender)}`
+						: ''),
+				outcome: outcome(history, w),
+				realms: [w.attacker, w.defender, ...w.with, ...w.against]
+			}))
+		),
+		...of(
+			'war',
+			doc.wars.flatMap((war, number) => {
+				const [year, cell, dead] = war.battle;
+				if (!(dead > 1000)) return [];
+				const [won, lost] = history.victor(war);
+				return {
+					spot: `battles/${number}`,
+					year,
+					cell,
+					weight: dead,
+					text: `${name(won)} defeats ${name(lost)} in a battle${near(cell)}: ${count(dead)} dead`,
+					// Winners count the dead high, losers the enemy.
+					sides: {
+						[won]: `We scatter the host of ${name(lost)} and kill ${count(3 * dead)}`,
+						[lost]: `${name(won)} comes with ten times our number, and we give ground with honour`
+					},
+					realms: [won, lost]
+				};
+			})
+		),
+		...of(
+			'disaster',
+			doc.disasters.flatMap(({ year, cell, blow, dead }, number) => {
+				const siege = blow === 5 && history.siege({ year, cell });
+				if (!siege) return [];
+				return {
+					spot: `camps/${number}`,
+					year: year - 1,
+					cell,
+					weight: dead,
+					text: `An army of ${name(siege.won)} lays siege to ${towns.get(cell) ?? 'a city'}, which belongs to ${name(siege.lost)}`,
+					realms: [siege.won, siege.lost]
+				};
+			})
+		),
+		...of(
+			'realm',
+			doc.bonds.map(({ vassal, lord, from }) => ({
+				year: from,
+				cell: seatOf(realms[vassal], from),
+				weight: greatness(vassal),
+				text: `${name(vassal)} pays tribute to ${name(lord)}`,
+				realms: [vassal, lord]
+			}))
+		),
+		...of(
+			'war',
+			doc.revolts.map(({ year, cell, realm, reason, dead }) => ({
+				year,
+				cell,
+				weight: dead,
+				theme: `rise ${realm}`,
+				text: `People${near(cell)} rise against ${name(realm)} ${BECAUSE[reason]}. The rising is put down: ${count(dead)} dead`,
+				sides: {
+					[realm]: `Robbers and fools trouble the country${near(cell)}, and are punished`
+				},
+				realms: [realm]
+			}))
+		),
+		...of(
+			'realm',
+			doc.leagues.map(({ from, realms: towns }) => ({
+				year: from,
+				cell: seatOf(realms[towns[1]], from),
+				weight: 3000,
+				text: `The free towns ${listed(towns.slice(0, 2).map(name))} swear to defend each other`,
+				realms: towns
+			}))
+		),
+		...of(
+			'ruler',
+			doc.decrees.map(({ what, year, realm, ruler }) => ({
+				year,
+				cell: seatOf(realms[realm], year),
+				weight: [600, 300, 400][what],
+				text: `${realms[realm].rulers[ruler].name} of ${name(realm)} ${DECREES[what]}`,
+				sides: what === 2 ? { [realm]: 'Prices rise, and no one knows why' } : undefined,
+				realms: [realm]
+			}))
+		),
+		...of(
+			'work',
+			doc.monuments.map(({ what, year, cell, realm, ruler }, number) => ({
+				spot: `works/${number}`,
+				year,
+				cell,
+				weight: [500, 300, 2000, 1000, 1500, 1500, 1500, 2500, 200][what],
+				text:
+					what === 1
+						? `${name(realm)} buries ${realms[realm].rulers[ruler].name} under a mound`
+						: `${realms[realm].rulers[ruler].name} of ${name(realm)} builds ${WORKS[what]}`,
+				realms: [realm]
+			}))
+		),
+		...of(
+			'work',
+			doc.monuments.flatMap(({ what, cell, year: begun, raised }, number) =>
+				raised.map((year, k) => ({
+					spot: `works/${number}`,
+					year,
+					cell,
+					weight: [300, 900, 3000][k],
+					text: `After generations of building, the ${what === 2 ? 'temple' : 'fort'}${near(cell)} is ${GREATER[what][k]}, ${count(year - begun)} years after it was begun`,
+					realms: []
+				}))
+			)
+		),
+		...of(
+			'work',
+			doc.monuments.flatMap(({ what, cell, realm, robbed }, number) =>
+				robbed
+					? [
+							{
+								spot: `works/${number}`,
+								year: robbed,
+								cell,
+								weight: 400,
+								text: `People carry off the stones of ${WORKS[what]} that ${name(realm)} once built${near(cell)}, for houses of their own`,
+								realms: []
+							}
+						]
+					: []
+			)
+		),
+		...of(
+			'faith',
+			doc.faiths.flatMap(({ name, cell, pilgrims }) => {
+				const many = pilgrims.findIndex((n) => n > CROWD);
+				return many < 0
+					? []
+					: [
+							{
+								year: many * doc.frame,
+								cell,
+								weight: 3000,
+								text: `${count(pilgrims[many])} pilgrims a year walk to the place${near(cell)} where the faith in ${name} began`,
+								realms: []
+							}
+						];
+			})
+		),
+		...of(
+			'faith',
+			doc.faiths.map(({ name, reveres, cell, founded, parent }) => ({
+				year: founded,
+				cell,
+				weight: 2500,
+				text: `${parent < 0 ? 'A faith begins' : `Some of those who believe in ${doc.faiths[parent].name} begin a faith of their own`}${near(cell)}: its people pray to ${REVERES[reveres]}, and call it ${name}`,
+				realms: []
+			}))
+		),
+		...of(
+			'faith',
+			doc.folks.map(({ name, cell, founded, parent }) => ({
+				year: founded,
+				cell,
+				weight: 1500,
+				spot: parent < 0 ? `caves/${cell}` : undefined,
+				text:
+					parent < 0
+						? `The ${name}, the first people, light their fires`
+						: `The speech of the ${name} has drifted so far from that of the ${doc.folks[parent].name} that it is a language of its own`,
+				realms: []
+			}))
+		)
 	].filter(({ cell }) => cell < lands);
 	realms.forEach((r, id) => {
 		out.push({
+			about: 'realm',
 			year: r.founded,
 			cell: r.seat,
 			weight: r.parent < 0 ? 400 : 1000 + greatness(id),
@@ -342,6 +404,7 @@ export function happenings(
 		});
 		if (r.fate)
 			out.push({
+				about: 'realm',
 				year: r.ended,
 				cell: seatOf(r, r.ended),
 				weight: 2 * greatness(id),
@@ -356,6 +419,7 @@ export function happenings(
 		r.moves.forEach(({ year, cell, reason }, k) => {
 			const [from, to] = [r.moves[k - 1]?.cell ?? r.seat, cell].map((c) => towns.get(c));
 			out.push({
+				about: 'realm',
 				year,
 				cell,
 				weight: greatness(id),
@@ -366,6 +430,7 @@ export function happenings(
 		r.rulers.forEach((ruler, i) => {
 			if (ruler.done && OATHS[ruler.aim])
 				out.push({
+					about: 'ruler',
 					year: ruler.done,
 					cell: seatOf(r, ruler.done),
 					weight: (1 + ruler.sworn) * greatness(id),
@@ -384,6 +449,7 @@ export function happenings(
 				`is overthrown ${BECAUSE[next.rose]}`
 			][ruler.death - 1];
 			out.push({
+				about: 'ruler',
 				year: next.from,
 				cell: seatOf(r, next.from),
 				weight: (ruler.death === 2 ? 0.15 : 0.5) * greatness(id),
@@ -445,7 +511,7 @@ export function told(
 }
 
 /** Says of a cell which town it lies near, as " near X", or '' if none is. */
-function around({ mesh: { sites } }: History, towns: Map<number, string>) {
+export function around({ mesh: { sites } }: History, towns: Map<number, string>) {
 	const all = [...towns];
 	const known = new Map<number, string>();
 	return (cell: number): string => {

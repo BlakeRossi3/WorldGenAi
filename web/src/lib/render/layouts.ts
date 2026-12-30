@@ -40,15 +40,23 @@ export const [
 	SLAB,
 	ROCK,
 	TURF,
+	HAY,
+	GARDEN,
 	TENT,
 	FIRE,
 	ARM,
 	MOUTH
-] = [0, 1, 2, 3, 4, 5, 6, 8, 12, 14, 21, 23, 24, 37];
+] = [0, 1, 2, 3, 4, 5, 6, 8, 12, 14, 10, 11, 21, 23, 24, 37];
 /** Where the fire before a cave burns, metres out from its mouth and to the side. */
 export const HEARTH = [7, 1];
 export const [LOG, STONE] = [1, 2];
 const [THATCH, SLATE, FLAT] = [0, 2, 5];
+
+/** The way a tower on corner k faces: halfway between its walls. */
+const turnTo = (corners: number[][], k: number) => {
+	const [a, b] = [corners.at(k - 1)!, corners[(k + 1) % corners.length]];
+	return Math.atan2(b[1] - a[1], b[0] - a[0]) / (2 * Math.PI);
+};
 
 /** What a layout is put together with. */
 type Kit = ReturnType<typeof kit>;
@@ -86,11 +94,9 @@ function kit(made: number, number: number) {
 			put([x, y, up + k * each], 0, [side, side, each], SLAB, STONE);
 		}
 	};
-	/** A tower of eight sides: four boxes across each other. */
-	const tower = (x: number, y: number, side: number, high: number, up = 0, roof = FLAT) => {
-		for (let k = 0; k < 4; k++)
-			put([x, y, up], k / 8, [side, 0.4142 * side, high], TOWER, made, roof);
-	};
+	/** A round tower. */
+	const tower = (x: number, y: number, side: number, high: number, up = 0, roof = FLAT) =>
+		put([x, y, up], random(x + 3 * y), [side, side, high], TOWER, made, roof);
 	/** A wall from one point to another, in stretches that follow the ground. */
 	const wall = ([ax, ay]: number[], [bx, by]: number[], high: number, thick = 2.4) => {
 		const long = Math.hypot(bx - ax, by - ay);
@@ -108,111 +114,155 @@ function kit(made: number, number: number) {
 			);
 		}
 	};
-	/** A ring of walls between n towers, not quite round, with a gate to the south between two more. */
-	const curtain = (n: number, r: number, high: number, side: number, salt: number) => {
-		const at = (k: number) => {
-			const a = 2 * Math.PI * (0.25 + (k + 0.5) / n);
-			const far =
-				r *
-				(1 + 0.1 * Math.cos(2 * a + 7 * random(salt)) + 0.07 * (random(salt + (k % n) + 1) - 0.5));
-			return [far * Math.cos(a), far * Math.sin(a)];
-		};
-		for (let k = 0; k < n; k++) {
-			const [a, b] = [at(k), at(k + 1)];
-			tower(a[0], a[1], side, high + 0.45 * side + 2 * random(salt + k + 30));
-			if (k < n - 1) wall(a, b, high);
-			else {
-				const on = (t: number) => a.map((v, i) => v + t * (b[i] - v));
-				const half = (0.5 * side) / Math.hypot(b[0] - a[0], b[1] - a[1]);
-				const [left, right] = [on(0.5 - 1.6 * half), on(0.5 + 1.6 * half)];
-				wall(a, left, high);
-				wall(right, b, high);
-				for (const [x, y] of [left, right]) tower(x, y, 1.1 * side, high + 0.9 * side);
-				// The passage under a room between them.
+	/**
+	 * Walls from corner to corner, in the order of the sun, with towers on the corners and where a wall is long; the wall from corner `gate` on
+	 * has the way in, between two more towers. `ranges`: how many of the walls have a building against them, 0 to 1. An `open` ring starts and ends at walls that stand.
+	 */
+	const ward = (
+		corners: number[][],
+		gate: number,
+		{
+			high,
+			side,
+			salt,
+			ranges = 0,
+			open = false
+		}: { high: number; side: number; salt: number; ranges?: number; open?: boolean }
+	) => {
+		corners.forEach(([x, y], k) => {
+			if (open && (k === 0 || k === corners.length - 1)) return;
+			const own = side * (0.85 + 0.35 * random(salt + k));
+			const up = high + 2.5 + 4 * random(salt + k + 30);
+			// Some are older and square, and a few have kept a roof.
+			if (random(salt + k + 60) < 0.25)
+				put([x, y, 0], turnTo(corners, k), [own, own, up], KEEP, made, FLAT);
+			else tower(x, y, own, up, 0, random(salt + k + 90) < 0.3 ? SLATE : FLAT);
+		});
+		for (let k = 0; k < corners.length - Number(open); k++) {
+			const [a, b] = [corners[k], corners[(k + 1) % corners.length]];
+			const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+			const [e, s] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+			const turn = Math.atan2(s, e) / (2 * Math.PI);
+			/** A place `t` metres along the wall and `within` it. */
+			const at = (t: number, within = 0) => [a[0] + e * t - s * within, a[1] + s * t + e * within];
+			if (k === gate) {
+				const half = 0.5 * long;
+				wall(a, at(half - 4.4), high);
+				wall(at(half + 4.4), b, high);
+				for (const t of [-6.8, 6.8]) {
+					const [x, y] = at(half + t, -1.5);
+					tower(x, y, 8, high + 5);
+				}
+				put([...at(half), 0] as [number, number, number], turn, [9, 9, high + 3], WALL, made, FLAT);
+				continue;
+			}
+			wall(a, b, high);
+			if (long > 44) {
+				const [x, y] = at(0.5 * long, -1);
+				tower(x, y, 0.85 * side, high + 2.5);
+			}
+			if (random(salt + k + 120) >= ranges || long < 18) continue;
+			// Lodgings, stores and stables lean against it.
+			const deep = 6 + 2 * random(salt + k + 150);
+			const from = 0.7 * side + 1;
+			const room = long - 2 * from;
+			const n = room > 26 ? 2 : 1;
+			for (let i = 0; i < n; i++) {
+				const [x, y] = at(from + ((i + 0.5) / n) * room, 1.3 + 0.5 * deep);
+				const stone = random(salt + k + 180 + i) < 0.6;
 				put(
-					[...on(0.5), 0.6 * high] as [number, number, number],
-					Math.atan2(b[1] - a[1], b[0] - a[0]) / (2 * Math.PI),
-					[0.8 * side, 0.7 * side, 0.7 * high],
-					TOWER,
-					made,
-					FLAT
+					[x, y, 0],
+					turn,
+					[
+						(room / n) * (0.8 + 0.18 * random(salt + k + 210 + i)),
+						deep,
+						Math.min(stone ? 5.5 : 3.2, high - 3)
+					],
+					stone ? HOUSE : COTTAGE
 				);
 			}
 		}
 	};
-	return { parts, random, put, ring, hill, steps, tower, wall, curtain };
+	/** The corners of a ring of n around (x, y), `wide` and `deep` from there, none of them quite where it should be. */
+	const crooked = ([x, y]: number[], n: number, wide: number, deep: number, salt: number) =>
+		Array.from({ length: n }, (_, k) => {
+			const a = 2 * Math.PI * (0.25 + (k + 0.5 + 0.35 * (random(salt + k) - 0.5)) / n);
+			const far = 0.88 + 0.22 * random(salt + k + 20);
+			return [x + wide * far * Math.cos(a), y + deep * far * Math.sin(a)];
+		});
+	/** A ring of walls between n towers with a gate to the south. */
+	const curtain = (n: number, r: number, high: number, side: number, salt: number) =>
+		ward(crooked([0, 0], n, 1.08 * r, 0.96 * r, salt), n - 1, { high, side, salt });
+	return { parts, random, put, ring, hill, steps, tower, wall, ward, crooked, curtain };
 }
 
-/** A castle of stone: a keep within four walls; then a ring of walls around that, and a gatehouse; then a palace, a chapel and a third ring. */
-function castle({ random, put, ring, tower, wall, curtain }: Kit, form: number) {
-	const half = form > 2 ? 27 : 21;
-	const [high, side] = form > 2 ? [11, 10] : [7.5, 8];
-	const corners = [
-		[-half, half],
-		[-half, -half],
-		[half, -half],
-		[half, half]
+/**
+ * A castle of stone, as they grew: a keep in a small crooked ward; a second ward against one side of it, with the stables and stores; at last a
+ * palace, a chapel and a third ward around the front, with a street of those who serve it. No two have the same corners.
+ */
+function castle({ random, put, tower, ward, crooked }: Kit, form: number) {
+	const [cx, cy] = [-34, -8];
+	const inner = crooked([cx, cy], 7, 29, 25, 500);
+	// It opens towards the second ward.
+	const gate = inner.reduce(
+		(best, [x], k) =>
+			x + inner[(k + 1) % 7][0] > inner[best][0] + inner[(best + 1) % 7][0] ? k : best,
+		0
+	);
+	ward(inner, gate, { high: 10, side: 8.5, salt: 510, ranges: 0.75 });
+	const lean = 0.06 * (random(1) - 0.5);
+	put([cx - 5, cy - 4, 0], lean, [16, 14, 25], KEEP, undefined, FLAT);
+	put([cx + 5.5, cy - 5, 0], lean, [6, 9, 9], KEEP, undefined, FLAT); // the stair to its door
+	if (form < 2) return;
+	// From the inner ward's north side east about and back to its south.
+	const [from, to] = [inner[(gate + 6) % 7], inner[(gate + 2) % 7]];
+	const second = [
+		from,
+		...[-0.95, -0.3, 0.35, 0.95].map((a, k) => {
+			const far = 0.9 + 0.2 * random(k + 540);
+			return [2 + 34 * far * Math.cos(a), -6 + 44 * far * Math.sin(a)];
+		}),
+		to
 	];
-	corners.forEach(([x, y], k) => {
-		if (form > 1) tower(x, y, side, high + 5 + 3 * random(k));
-		else put([x, y, 0], 0, [side, side, 12], TOWER);
-		if (k < 3) wall([x, y], corners[k + 1], high);
-	});
-	for (const s of [-1, 1]) {
-		wall([s * half, half], [6 * s, half], high);
-		put([5.5 * s, half, 0], 0, [5.6, 6, high + 3], TOWER);
-	}
-	if (form < 3) {
-		put([-5, -8, 0], 0, [14, 12, form > 1 ? 23 : 18], KEEP);
-		if (form > 1)
-			for (const [x, y] of [
-				[-12, -14],
-				[2, -14],
-				[2, -2],
-				[-12, -2]
-			])
-				tower(x, y, 4, 26);
-		put([12, -2, 0], 0.25, [16, 7, 4.2], HOUSE);
-		put([-13, 9, 0], 0.25, [11, 5.5, 2.8], COTTAGE);
-	} else {
-		// The great tower, the hall with its high roof, the chapel and the rooms along the walls.
-		tower(-14, -13, 17, 33);
-		tower(-14, -13, 6, 40);
-		put([10, -17, 0], 0, [30, 12, 12], HALL);
-		put([20, 4, 0], 0.25, [24, 9, 9.5], HOUSE);
-		put([-19, 9, 0], 0.25, [19, 8, 9], HALL);
-		put([-19, 20.5, 0], 0, [5, 5, 12], SPIRE);
-		for (const s of [-1, 1]) put([15 * s, 21, 0], 0, [12, 7, 6], HOUSE);
-	}
-	if (form > 1) {
-		curtain(form > 2 ? 11 : 9, form > 2 ? 56 : 46, form > 2 ? 9 : 7, form > 2 ? 9 : 8, 100);
-		ring(9, form > 2 ? 44 : 35, (x, y, turn, k) => {
-			if (y < 0.75 * Math.hypot(x, y))
-				put(
-					[x, y, 0],
-					turn,
-					[9 + 5 * random(k + 60), 6, 3.4],
-					random(k + 80) < 0.4 ? HOUSE : COTTAGE
-				);
-		});
-	}
-	if (form > 2) {
-		curtain(17, 88, 6, 8, 200);
-		// A small town of those who serve it, between the outer walls.
-		for (const [n, r] of [
-			[26, 68],
-			[30, 77]
-		])
-			ring(n, r, (x, y, turn, k) => {
-				if (random(k + r) < 0.7 && y < 0.93 * r)
-					put(
-						[x, y, 0],
-						turn,
-						[7 + 4 * random(k + r + 1), 6, 3 + 2 * random(k + r + 2)],
-						random(k + r + 3) < 0.5 ? HOUSE : COTTAGE
-					);
-			});
-	}
+	ward(second, 3, { high: 8.5, side: 8.5, salt: 550, ranges: 0.8, open: true });
+	put([14, -14, 0], 0.22 + lean, [17, 8, 4], COTTAGE); // the barn
+	put([8, 8, 0], 0.03, [9, 6, 3], COTTAGE); // the smithy
+	put([20, 4, 0], 0.2, [3, 3, 2.2], HAY);
+	if (form < 3) return;
+	// The palace: a hall with a high roof, the lord's rooms beside it, and the chapel with its bell.
+	tower(cx - 17, cy + 9, 13, 33, 0, SLATE);
+	put([cx + 2, cy + 11.5, 0], lean, [25, 10, 11], HALL);
+	put([-6, -26, 0], 0.02, [18, 7.5, 9], HALL);
+	put([-16.5, -26, 0], 0.02, [4.5, 4.5, 13], SPIRE);
+	const third = [
+		second[2],
+		...[-0.75, -0.2, 0.3, 0.8, 1.35, 1.95].map((a, k) => {
+			const far = 0.92 + 0.16 * random(k + 580);
+			return [2 + 84 * far * Math.cos(a), 2 + 72 * far * Math.sin(a)];
+		}),
+		inner[(gate + 3) % 7]
+	];
+	ward(third, 3, { high: 7, side: 8, salt: 600, ranges: 0.6, open: true });
+	// Two rows of houses along the way from gate to gate, gardens behind them.
+	for (let k = 0; k < 7; k++)
+		for (const s of [-1, 1]) {
+			const [x, y] = [44 + 4.5 * k, 13 + 1.6 * k + s * 8];
+			if (Math.hypot(x, y) > 70 || random(k + 7 * s + 650) < 0.15) continue;
+			put(
+				[x, y, 0],
+				0.27,
+				[7 + 2 * random(k + 7 * s + 660), 4.4, 3.2 + 2 * random(k + 7 * s + 670)],
+				random(k + 7 * s + 680) < 0.5 ? HOUSE : COTTAGE
+			);
+			if (k % 2) put([x + 1, y + 10 * s, 0], 0.27, [9, 5, 0.3], GARDEN);
+		}
+	for (let k = 0; k < 6; k++)
+		put(
+			[-18 + 9 * k, 44 + 5 * random(k + 690) - 2.2 * Math.abs(k - 3), 0],
+			0.02 * k,
+			[8 + 3 * random(k + 700), 6, 3.2],
+			random(k + 710) < 0.4 ? HOUSE : COTTAGE
+		);
 }
 
 /** A great church, abbey or shrine with a nave: longer and higher with each form, then with aisles and two towers, in the end with chapels, a wall and a town of its own. */
@@ -232,7 +282,7 @@ function nave({ random, put, ring, tower, curtain }: Kit, form: number) {
 	put([cross, 0, up], 0.25, [2.9 * wide, 0.95 * wide, high], HALL);
 	if (form > 1) {
 		put([-0.02 * long, 0, up], 0, [0.94 * long, broad, 0.45 * high], HALL);
-		put([cross, 0, up], 0, [0.9 * wide, 0.9 * wide, high + 0.7 * wide], TOWER, undefined, FLAT);
+		put([cross, 0, up], 0, [0.9 * wide, 0.9 * wide, high + 0.7 * wide], KEEP, undefined, FLAT);
 		put([cross, 0, up], 0, [0.7 * wide, 0.7 * wide, high + 1.1 * wide], SPIRE);
 		// Buttresses along the aisles.
 		const n = Math.round(long / 8);
@@ -479,7 +529,7 @@ export function layout(
 			[7.5, 25],
 			[4.6, 32]
 		])
-			put([0, 0, 0], 0, [side, side, high], TOWER, STONE, FLAT);
+			put([0, 0, 0], 0, [side, side, high], KEEP, STONE, FLAT);
 		put([0, 0, 32], 0.05, [2.4, 2.4, 1], FIRE);
 	} else if (what === LIBRARY) {
 		// Halls around a court, and pillars along its open side.
