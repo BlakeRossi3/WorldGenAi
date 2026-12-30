@@ -40,7 +40,8 @@ export type Shared = Record<
 		/** The dyes and the pattern of the people who live at the point looked at (customs.ts). */
 		uDyes: IUniform<number[]>;
 		uMotif: IUniform<number>;
-		uCoal: IUniform<number>;
+		/** Of the place looked at: whether the nearest seam of coal is dug, its realm has paved its roads, and canals were dug near by (0 or 1); and what share of those on the road are pilgrims' kind. */
+		uHere: IUniform<number[]>;
 	};
 
 /**

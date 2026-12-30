@@ -46,8 +46,11 @@ public sealed partial class Settlements
         return null;
     }
 
-    /// <summary>Where an army that besieges the town nearest to <paramref name="cell"/>, or its middlemost village, camps: on the most level ground out of bowshot of it; and that place. Null if there is none.</summary>
-    public (WorkSite Camp, Vec2 Town)? CampFor(Vec2 cell)
+    /// <summary>
+    /// The most level ground <paramref name="metres"/> outside the town nearest to <paramref name="cell"/>, or its middlemost village, and that place: where an
+    /// army that besieges it camps, out of bowshot. Null if there is none.
+    /// </summary>
+    public (WorkSite Camp, Vec2 Town)? Beside(Vec2 cell, double metres)
     {
         (int column, int row) = ((int)(cell.X / Parish), (int)(cell.Y / Parish));
         const int Parishes = (int)(Around / Parish);
@@ -59,11 +62,29 @@ public sealed partial class Settlements
             return null;
         }
         var spots = Enumerable.Range(0, 16).Select(k => Plot.Round(k / 16.0))
-            .Select(way => (Way: way, Far: (town.Reach(way) + 210) / Unit))
+            .Select(way => (Way: way, Far: (town.Reach(way) + metres) / Unit))
             .Select(to => new Vec2(town.At.X + (to.Way.X * to.Far), town.At.Y + (to.Way.Y * to.Far)))
             .Select(at => (At: at, Site: _detail.SiteAt(at.X, at.Y, true))).Where(spot => spot.Site.Dry && spot.Site.Bank > 25 && spot.Site.Slope < 0.2).ToList();
         return spots.Count == 0 ? null : spots.MinBy(spot => spot.Site.Slope) is var (camp, site)
             ? (new WorkSite(camp, MaterialsOf(town).Great, Celsius(camp, site), site.Rain), town.At) : null;
+    }
+
+    /// <summary>Where a light for ships stands: on the shore nearest to <paramref name="cell"/>, or null if the sea is not within a cell of it.</summary>
+    public WorkSite? LightFor(Vec2 cell)
+    {
+        for (double far = 0.4; far < 2 * Around; far += 0.2)
+        {
+            for (int k = 0; k < 48; k++)
+            {
+                Vec2 way = Plot.Round(k / 48.0), at = new(cell.X + (way.X * far), cell.Y + (way.Y * far));
+                if (_detail.SiteAt(at.X + (0.1 * way.X), at.Y + (0.1 * way.Y)) is { Dry: false, Metres: < 0.5 }
+                    && _detail.SiteAt(at.X, at.Y, true) is { Dry: true, Metres: > 2 and < 60, Bank: > 15, Slope: < 0.3 } site)
+                {
+                    return new WorkSite(at, MaterialsOf(new Settlement("", SettlementKind.Town, at, 0, 0, 0)).Great, Celsius(at, site), site.Rain);
+                }
+            }
+        }
+        return null;
     }
 
     private static bool Clear(Site site) => site.Dry && site.Metres > 5 && site.Brook > 3 && site.Bank > 25;

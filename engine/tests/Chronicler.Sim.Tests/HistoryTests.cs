@@ -219,6 +219,24 @@ public class HistoryTests
     }
 
     [Fact]
+    public void Canals_lead_the_water_of_rivers_through_dry_land()
+    {
+        (int canals, int cells) = (0, 0);
+        for (int k = 0; k < Histories.Length; k++)
+        {
+            foreach (Monument canal in Histories[k].Monuments.Where(m => m.What == Work.Canal))
+            {
+                int r = Worlds[k].RegionOfCell(canal.Cell);
+                Assert.True(Worlds[k].Water.Flux[r] >= Hydrology.RiverFlux, $"{canal}: no river");
+                Assert.True(Worlds[k].Climate.Rainfall[r] < 1.2 * Biomes.DryLimit(Worlds[k].Climate.Temperature[r]), $"{canal}: rain enough");
+                canals++;
+            }
+            cells += Histories[k].Monuments.Where(m => m.What == Work.Canal).Select(m => m.Cell).Distinct().Count();
+        }
+        Assert.True(canals > 0 && cells == canals, $"{canals} canals on {cells} rivers"); // once its country is watered, none is dug there again
+    }
+
+    [Fact]
     public void Silt_builds_deltas_out_and_closes_harbours_for_good()
     {
         for (int k = 0; k < Histories.Length; k++)

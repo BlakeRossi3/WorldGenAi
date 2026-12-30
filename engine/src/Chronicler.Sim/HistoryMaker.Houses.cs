@@ -38,7 +38,7 @@ public sealed partial class HistoryMaker
         last.Brood.RemoveAll(child => child.Born > year);
         if (last.Gift == Gift.Warrior && _craft[s.Seat] < 3.4 && _rng.Chance(0.06))
         {
-            Build(s, Work.Mound, year);
+            Build(s, Work.Mound, year, s.Seat);
         }
         if (s.Realm.Order != Order.Crown)
         {

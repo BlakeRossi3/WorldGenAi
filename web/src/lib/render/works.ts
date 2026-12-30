@@ -10,13 +10,15 @@ import type { Shared } from './space.ts';
 import { dryLimit } from './vegetation.ts';
 
 /*
- * The great works of a history that stand out in the country (TIME-020, D-075): stone rings, burial mounds, temples and forts.
+ * The great works of a history that stand out in the country (TIME-020, D-075): stone rings, burial mounds, temples, forts, lights for ships and libraries.
  * They are drawn as buildings are (buildings.ts), but hang on the history, not on the tiles. The engine finds a spot for
  * each when it is first needed.
  */
 
 /** What a work is, by the contract's numbers. */
-export const [STONES, MOUND, TEMPLE, FORT] = [0, 1, 2, 8];
+export const [STONES, MOUND, TEMPLE, CANAL, ROAD, HARBOUR, LIBRARY, FORT] = [
+	0, 1, 2, 4, 5, 6, 7, 8
+];
 /** What isn't among them: a battlefield in the year of its battle (battle.ts), and the camp of an army before a city. */
 export const [FIELD, CAMP] = [100, 101];
 /** The dead a battle takes to be shown, and to have a mound raised over them. */
@@ -132,6 +134,30 @@ export function layout(
 						: put([x, y, 0], turn, [1.6, 0.8, 1.9], ROCK)
 				);
 		}
+	} else if (what === HARBOUR) {
+		// A light for ships: three storeys, each slighter than the one below, and a fire on top.
+		put([0, 0, 0], 0, [24, 24, 1.6], SLAB, STONE);
+		for (const [side, high] of [
+			[11, 15],
+			[7.5, 25],
+			[4.6, 32]
+		])
+			put([0, 0, 0], 0, [side, side, high], TOWER, STONE, FLAT);
+		put([0, 0, 32], 0.05, [2.4, 2.4, 1], FIRE);
+	} else if (what === LIBRARY) {
+		// Halls around a court, and pillars along its open side.
+		steps(1, 40, 1);
+		put([0, -13, 1], 0, [30, 9, 8], HALL, STONE);
+		for (const s of [-1, 1])
+			put(
+				[13, 4, 1].map((v, k) => (k ? v : s * v)) as [number, number, number],
+				0.25,
+				[22, 7, 5],
+				HOUSE,
+				STONE
+			);
+		for (let k = 0; k < 7; k++) put([2.6 * (k - 3), 15, 1], 0, [0.9, 0.9, 5], SLAB, STONE);
+		put([0, 15, 6], 0, [18, 1.6, 0.8], SLAB, STONE);
 	} else if (what === FIELD) return parts;
 	else if (what === CAMP) {
 		// Tents in rows behind a fence of stakes, and the leaders' larger ones; the city lies to the east.
@@ -254,10 +280,11 @@ export function standing(history: History, now: Moment): Standing[] {
 	});
 	const works = doc.monuments.flatMap(
 		({ what, year, cell, realm, ruler, robbed: when }, number) => {
-			if (year > now.year || ![STONES, MOUND, TEMPLE, FORT].includes(what)) return [];
+			if (year > now.year || ![STONES, MOUND, TEMPLE, HARBOUR, LIBRARY, FORT].includes(what))
+				return [];
 			const stoneAge = now.craft[cell] >= 4;
 			const left =
-				what === FORT ? now.year - year >= MANNED : what === TEMPLE && now.people[cell] < 50;
+				what === FORT ? now.year - year >= MANNED : what > MOUND && now.people[cell] < 50;
 			if (what === FORT && now.year - year >= MANNED + (stoneAge ? Infinity : ROTS)) return [];
 			const faith = doc.realms[realm].rulers[ruler].faith;
 			const reveres = doc.faiths[faith]?.reveres ?? 6;
@@ -383,7 +410,7 @@ export class Works {
 		const level = Math.max(
 			...[0, 0.12, 0.37, 0.62, 0.87].map((turn, k) => {
 				const [a, b] = way(turn);
-				const r = (k && what === TEMPLE ? 24 : 0) / metres;
+				const r = (!k ? 0 : what === TEMPLE || what === LIBRARY ? 24 : 0) / metres;
 				return this.heightAt(x + a * r, y + b * r);
 			})
 		);

@@ -84,6 +84,14 @@ public sealed record Ore(int Cell, Metal Metal, double Rich)
         }
         return ores;
     }
+
+    /// <summary>By cell: whether brine springs from the ground there, to boil salt from. Stream "brine".</summary>
+    public static bool[] Springs(GeneratedWorld world)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        Pcg32 rng = WorldRng.Derive(world.Seed.Key, "brine");
+        return [.. Enumerable.Range(0, world.CellCount).Select(c => rng.Chance(0.006) && world.Water.Cover[world.RegionOfCell(c)] == Water.Land)];
+    }
 }
 
 // Where the ores are dug (TIME-020).

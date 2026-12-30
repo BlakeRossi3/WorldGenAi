@@ -151,8 +151,15 @@ app.MapGet("/api/worlds/{seed}/works/{number:int}", (string seed, int number, Ht
     }
     Cacheable(http, $"{worldSeed}-work-{number}");
     Monument work = history.Value.Monuments[number];
-    return Results.Ok(work.What is Work.Fort or Work.Temple or Work.Mound or Work.Stones
-        && people.Value.SiteFor(number, world.Value.Mesh.RegionPosition(world.Value.RegionOfCell(work.Cell)), work.What == Work.Fort) is WorkSite site
+    Vec2 cell = world.Value.Mesh.RegionPosition(world.Value.RegionOfCell(work.Cell));
+    WorkSite? found = work.What switch
+    {
+        Work.Harbour => people.Value.LightFor(cell),
+        Work.Library => people.Value.Beside(cell, 130)?.Camp ?? people.Value.SiteFor(number, cell, height: false),
+        Work.Fort or Work.Temple or Work.Mound or Work.Stones => people.Value.SiteFor(number, cell, work.What == Work.Fort),
+        _ => null,
+    };
+    return Results.Ok(found is WorkSite site
             ? [site.At.X, site.At.Y, (int)site.Walls, site.Celsius, site.Rain]
             : Array.Empty<double>());
 });
@@ -189,7 +196,7 @@ app.MapGet("/api/worlds/{seed}/camps/{number:int}", (string seed, int number, Ht
         return Results.NotFound();
     }
     Cacheable(http, $"{worldSeed}-camp-{number}");
-    return Results.Ok(people.Value.CampFor(world.Value.Mesh.RegionPosition(world.Value.RegionOfCell(history.Value.Disasters[number].Cell))) is (WorkSite camp, Vec2 town)
+    return Results.Ok(people.Value.Beside(world.Value.Mesh.RegionPosition(world.Value.RegionOfCell(history.Value.Disasters[number].Cell)), 210) is (WorkSite camp, Vec2 town)
         ? [camp.At.X, camp.At.Y, (int)camp.Walls, camp.Celsius, camp.Rain, town.X, town.Y]
         : Array.Empty<double>());
 });

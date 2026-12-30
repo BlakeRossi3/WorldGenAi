@@ -31,7 +31,12 @@ public sealed partial class Settlements
             }
             if (village)
             {
-                Racks(celsius < 7 ? _trades.NextInt(6, 13) : _trades.NextInt(2, 6));
+                (Vec2 way, double far) = Shore();
+                Racks(way, far, celsius < 7 ? _trades.NextInt(6, 13) : _trades.NextInt(2, 6));
+                if (celsius > 11 && rain < 800)
+                {
+                    Saltpans(way, far);
+                }
             }
             if (materials.Timber > 0.4 && _trades.Chance(village ? 0.35 : 1))
             {
@@ -44,6 +49,10 @@ public sealed partial class Settlements
             if (!village)
             {
                 Fair();
+            }
+            if (brine)
+            {
+                Saltworks();
             }
         }
 
@@ -97,20 +106,52 @@ public sealed partial class Settlements
             }
         }
 
-        // Racks for fish on the shore, if the sea is near.
-        private void Racks(int count)
-        {
-            (Vec2 way, double far) = Enumerable.Range(0, 16).Select(k => Round(k / 16.0)).Select(way => (way, Enumerable.Range(1, 40).Select(k => 15.0 * k).FirstOrDefault(far =>
+        // Which way the sea is nearest, and how far; MaxValue if it is not near.
+        private (Vec2 Way, double Far) Shore() => Enumerable.Range(0, 16).Select(k => Round(k / 16.0)).Select(way => (way, Enumerable.Range(1, 40).Select(k => 15.0 * k).FirstOrDefault(far =>
             {
                 Vec2 map = Map(At(way, far, 0));
                 return detail.SiteAt(map.X, map.Y) is { Dry: false, Metres: < 0.5 };
             }, double.MaxValue))).MinBy(shore => shore.Item2);
+
+        // Racks for fish on the shore.
+        private void Racks(Vec2 way, double far, int count)
+        {
             if (far < double.MaxValue)
             {
                 for (int k = 0; k < 15 * count && count > 0; k++)
                 {
                     count -= Build(At(way, far - _trades.NextDouble(12, 70), _trades.NextDouble(-60, 60)), way, _trades.NextDouble(9, 14), 4.2, 3.2, BuildingKind.Rack) ? 1 : 0;
                 }
+            }
+        }
+
+        // Shallow ponds on a warm, dry shore, where the sun leaves the salt of the sea behind, and heaps of it.
+        private void Saltpans(Vec2 way, double far)
+        {
+            int pans = 0;
+            for (int k = 0; k < 200 && pans < 40 && far < double.MaxValue && far - 24 - (11 * (k / 10)) > Edge; k++)
+            {
+                (double inland, double aside) = (far - 24 - (11 * (k / 10)), 16 * ((k % 10) - 4.5));
+                if (Build(At(way, inland, aside), new Vec2(-way.Y, way.X), 14, 9, 0.15, BuildingKind.Pond) && ++pans % 5 == 0)
+                {
+                    Build(At(way, inland - 9, aside + 8), way, 3.4, 3, 0.4, BuildingKind.Salt);
+                }
+            }
+        }
+
+        // Where brine springs from the ground it is boiled in long sheds over fires that eat the woods around.
+        private void Saltworks()
+        {
+            if (Spot(Edge + 20, Edge + 200, 46, 40, site => -site.Slope) is not var (middle, way))
+            {
+                return;
+            }
+            for (int k = -1; k < 2; k++)
+            {
+                Build(At(way, -4, 13 * k, middle), way, 15, 6.5, 2.4, BuildingKind.Cottage);
+                Build(At(way, 6.5, 13 * k, middle), way, 1.6, 1.5, 1.8, BuildingKind.Furnace);
+                Build(At(way, 13, (13 * k) + 3, middle), way, 3.4, 3, 0.4, BuildingKind.Salt);
+                Logs(At(way, -18, 13 * k, middle), way, 3);
             }
         }
 

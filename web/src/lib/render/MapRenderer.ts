@@ -37,7 +37,7 @@ import { TileLayer } from './TileLayer.ts';
 import { foliageTexture } from './trees.ts';
 import { Trade } from './trade.ts';
 import { Volcanoes } from './volcanoes.ts';
-import { Works } from './works.ts';
+import { CANAL, ROAD, Works } from './works.ts';
 import { Lakes } from './lakes.ts';
 import { library, tickWater } from './water.ts';
 import { weatherTexture } from './weather.ts';
@@ -60,6 +60,8 @@ const NIGHTFALL = 5;
 const RESTING = 30;
 /** How far across a cell is, map units. */
 const CELL = 12;
+/** How far from a holy place pilgrims stand out on the roads, map units. */
+const WALK = 60;
 /** Undyed wool. */
 const WOOL = [0.55, 0.48, 0.39];
 
@@ -140,7 +142,7 @@ export class MapRenderer {
 			uBounds: { value: [map.width * metres, map.height * metres] },
 			uDyes: { value: [...WOOL, ...WOOL] },
 			uMotif: uniform(0),
-			uCoal: uniform(0)
+			uHere: { value: [0, 0, 0, 0] }
 		};
 		this.uniforms = shared;
 		const scene = new Scene();
@@ -296,8 +298,8 @@ export class MapRenderer {
 			shared.uSharp.value = ratio / dpr;
 			shared.uDist.value = camera.distance;
 			shared.uLift.value = camera.lift;
-			settled = tiles.update(camera);
 			this.local(world, camera);
+			settled = tiles.update(camera);
 			volcanoes.update(camera);
 			works.update(camera);
 			armies.update(camera);
@@ -366,18 +368,25 @@ export class MapRenderer {
 		this.uniforms.uHistory.value = 1;
 	}
 
-	/** What sets apart the place looked at: the dyes and pattern of its people, and whether its coal is dug (which hangs on who buys it, not on what is there). */
+	/** What sets apart the place looked at: the dyes and pattern of its people, and uHere. Whether its coal is dug hangs on who buys it, not on what is there. */
 	private local({ map, mesh }: WorldDocument, { x, y, mpp }: Camera): void {
 		if (!this.told || !this.realms || !this.uniforms || mpp > 10) return;
-		const [{ doc }, { folk, year }] = this.told;
+		const [history, { folk, realm, year }] = this.told;
+		const { doc } = history;
 		const far = ({ cell }: { cell: number }) =>
 			Math.hypot(mesh.sites[2 * cell] - x, mesh.sites[2 * cell + 1] - y);
 		const seams = doc.mines.filter((m) => m.metal === 3 && far(m) < CELL);
 		const nearest = Math.min(...seams.map(far));
-		this.uniforms.uCoal.value = +seams.some(
-			(m) => far(m) === nearest && m.opened <= year && year <= m.closed
+		const dug = seams.some((m) => far(m) === nearest && m.opened <= year && year <= m.closed);
+		const cell = this.realms.cells[Math.floor(y) * map.width + Math.floor(x)];
+		const built = doc.monuments.filter((m) => m.year <= year);
+		const paved = built.some((m) => m.what === ROAD && m.realm === realm[cell]);
+		const watered = built.some((m) => m.what === CANAL && far(m) < 1.6 * CELL);
+		const pilgrims = doc.faiths.map(
+			(f) => Math.sqrt(history.pilgrims(f, year) / 50000) * (1 - far(f) / WALK)
 		);
-		const who = folk[this.realms.cells[Math.floor(y) * map.width + Math.floor(x)]];
+		this.uniforms.uHere.value = [+dug, +paved, +watered, Math.max(0, ...pilgrims)];
+		const who = folk[cell];
 		const customs = doc.folks[who] && customsOf(doc, mesh, who);
 		this.uniforms.uDyes.value = customs ? customs.dyes.flatMap(colour) : [...WOOL, ...WOOL];
 		this.uniforms.uMotif.value = customs?.motif ?? 0;

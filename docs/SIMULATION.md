@@ -65,6 +65,8 @@ fish: up to about 0.2 a km², as real foragers do. Weather swings harvests by up
   farmers grow fast, then shrink, as Europe's first ones seem to have done (30 to 60% down in many regions, though how many is disputed).
 - **Salt**: fields watered from a river in a dry land lose half their yield in 600 years, and up to 65% in the end. Southern Mesopotamia's fell from about 2,540 to 900 litres a hectare between 2400 and 1700 BC,
   if the old accounts are read rightly.
+- **Canals**: a ruler with an eye for building leads a river's water into level land beside it that is too dry to farm. It then bears four fifths of what the river's own land does, and salts up like it (*ours*). In 24 worlds the middle one dug 8 and the
+  busiest 39; 6 worlds dug none, as they have no rivers through dry plains. The first came in the year 6,127.
 - **Cold centuries**: up to about 1 °C either way. A degree costs 5% of the grain where summers are cool, more where they are cold.
 - **Granaries**: from strongholds on, a wise ruler's stores make up to half of a bad harvest good.
 - **Capitals** live on the rest of the realm: about 5,000 people for one of 100,000, 24,000 for one of a million (*ours*).
@@ -81,6 +83,8 @@ Of 100 people who farm (shown when you tap a place; *ours*, from the rule that m
 
 ### Work close up
 - **Charcoal burners** in the woods: at one village in three, at towns and at mines, where there is timber. Two heaps smoulder under turf, 6 to 9 m wide; a village's heap in a modern handbook is about 4 m. Black rings show where older ones stood.
+- **Salt**: on warm, dry shores some 40 shallow pans, 14 by 9 m, that the sun dries up to a white crust; at brine springs three long boiling houses with a furnace and stacks of logs each. Sizes are *ours*.
+- **Rice** where it is hotter than 20 °C and wetter than 650 mm: small plots in steps that keep to the slope, some under water. Ditches in place of hedges where canals were dug.
 - **Furnaces** at every mine, 2.1 m high: a bloomery was 1 m or more.
 - **Brick kilns and clay pits** full of water, where people build with brick.
 - **Fruit trees** 7.5 m apart, as the Romans set olives on poor soil: apples and pears where it is mild, olives where it is warm and dry, dates in the desert, palms in the wet heat. **Vines** on slopes that face the sun, from 9.5 to 20 °C.
@@ -242,6 +246,7 @@ A tenth of the fields' silt reaches the sea (*ours*), if no lake lies on the way
   That closed 18 harbours in 24 worlds, none of them in world 42; trade left most of them within 250 years. Ephesus and Miletus went the same way, and now lie kilometres inland.
 
 ### What people remember
+- **On the road**: near a holy place pilgrims walk in grey cloaks and broad hats with a staff, the more the closer and the more come, up to 75 km away (*ours*).
 - **Pilgrims**: one in fifty of a faith's people walks to where it began each year, half as many from 125 km off (*ours*). Each spends there what they would live on for two weeks (*ours*), and a town can live off that like off trade.
   Where more than 2,000 a year come, the ruler builds a temple, if of that faith. When someone else holds the place, a war of faith is likelier. In reality no one knows how many walked: for Santiago, guesses run from thousands to millions a year,
   and historians now lower them. In world 3 the most were 35,000 a year.
@@ -254,32 +259,32 @@ A tenth of the fields' silt reaches the sea (*ours*), if no lake lies on the way
   hear under the water are a tale told of lakes all over Europe; at Curon they are still heard, though they were taken away before the flood.
 
 ## 2. What comes out
-24 worlds, engine 0.65.0, nothing re-rolled. Median, with lowest and highest:
+24 worlds, engine 0.66.0, nothing re-rolled. Median, with lowest and highest:
 
 | | |
 |---|---|
-| First strongholds; kingdoms; high age | year 7,400; 8,700 (3 worlds never); 9,550 (4 worlds never) |
-| Realms that ever were; still there in the end | 894 (363 to 1,459); 35 (14 to 97) |
-| **Realms that reach the high age and last** | **3 (0 to 13), under 1% of all; none in 4 of the 24 worlds** |
-| Conquered; inherited or merged; fell apart | 619; 73; 126 |
-| The largest realm ever, share of the land | 24% (6 to 49%) |
-| Life of a realm | 179 years |
+| First strongholds; kingdoms; high age | year 7,200; 8,650 (2 worlds never); 9,600 (5 worlds never) |
+| Realms that ever were; still there in the end | 882 (363 to 1,459); 36 (19 to 97) |
+| **Realms that reach the high age and last** | **2 or 3 (0 to 13), under 1% of all; none in 5 of the 24 worlds** |
+| Conquered; inherited or merged; fell apart | 626; 74; 128 |
+| The largest realm ever, share of the land | 30% (6 to 46%) |
+| Life of a realm | 180 years |
 | Reigns; rulers murdered | 14.6 years; 15% |
-| Wars; with allies; with soldiers for hire | 1,629; 35%; 10% |
-| Risings put down | 688 (53 to 1,757) |
-| City republics | 5 (0 to 33) |
-| Peoples with a tongue of their own, ever; in the end | 56; 18 |
-| Famines; cities sacked; plagues | 52; 147; 12 |
-| Raids that killed over 150; forts | 40 (0 to 331); 401 (9 to 1,186) |
-| Eruptions | 20 (none to 96) |
+| Wars; with allies; with soldiers for hire | 1,600; 34%; 9% |
+| Risings put down | 651 (41 to 1,535) |
+| City republics | 6 or 7 (0 to 21) |
+| Peoples with a tongue of their own, ever; in the end | 50; 19 |
+| Famines; cities sacked; plagues | 60; 163; 13 |
+| Raids that killed over 150; forts | 36 (0 to 216); 348 (18 to 1,123) |
+| Eruptions | 22 (none to 96) |
 | Valleys dammed | 118 |
-| Markets ever; open in the last year, of them ports; the first | 50 (1 to 133); 27 (1 to 65), 17; about the year 6,450 |
-| What the last year's markets live on | iron 28%, salt 15%, copper 14%, wine 11%, furs 11%, silver 10%, grain 5%, amber 4%, gems 2%, spices 2% |
-| The largest capital and its country | 35,000 people (5,000 to 83,000) |
-| People in the last year | 6.2 million (1.1 to 17.1) |
-| Trees left | 84% (69 to 96%) |
-| Why regions left | a disputed throne 27%, misrule 22%, distance 22%, hunger 19%, faith 10% |
-| Why wars began | land 57%, a disputed throne 18%, faith 10%, timber 5%, glory 4%, revenge 3%, metal 2%, freedom 1%, trade 1% |
+| Markets ever; open in the last year, of them ports; the first | 50 (1 to 129); 26 (1 to 72), 16; about the year 6,300 |
+| What the last year's markets live on | iron 29%, copper 14%, salt 14%, wine 10%, furs 10%, silver 8%, grain 6%, amber 4%, gems 3%, spices 2% |
+| The largest capital and its country | 42,000 people (4,000 to 70,000) |
+| People in the last year | 5.9 million (1.1 to 13.7) |
+| Trees left | 84% (73 to 96%) |
+| Why regions left | a disputed throne 27%, distance 22%, misrule 22%, hunger 20%, faith 8% |
+| Why wars began | land 57%, a disputed throne 18%, faith 9%, timber 5%, glory 4%, revenge 3%, metal 3%, freedom 1%, trade 1% |
 
 ## 3. The list
 Blake's list had about 14 things. **In** means simulated and shown today, on the whole map. The rest name the phase of PLAN-time they belong to.
@@ -319,7 +324,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 26. Herds that fit the land: reindeer, goats, horses, pigs, camels. **In**
 27. Wild animals you can see, gone where people settle. **In**, close up
 28. Flocks and herds on the pastures. **In**, close up
-29. Crops by climate: wheat, barley, rye, millet, rice. **In** as words; drawn in phase 3
+29. Crops by climate: wheat, barley, rye, millet, rice. **In** as words; close up rice has fields of its own, the other grains look alike
 30. Vines, olives, orchards. **In**, close up
 31. Ploughs, then heavy ploughs, watermills and windmills. **In**, the mills close up
 32. Fishing boats and drying racks. **In**, close up, with sails from the third age
@@ -337,7 +342,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 41. Mines you can see: shafts, sheds and heaps of spoil, once people there know the metal. **In**, close up
 42. Smelters and forges, and the woods they eat. **In**
 43. Quarries where towns build with stone, deeper as the town grows. **In**, close up, with clay pits and kilns for brick
-44. Salt from brine springs and warm coasts, carried inland. **In**; the works to boil it in phase 6
+44. Salt from brine springs and warm coasts, carried inland. **In**, close up with pans on the shore and boiling houses at the springs
 45. Coal, once wood is dear. **In**, with black heaps close up
 46. Gems, amber, and what they are traded for. **In**
 
@@ -345,10 +350,10 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 
 47. Six ages, thought of where many live together, learnt from neighbours. **In**
 48. Craft that is lost when a realm falls. **In**
-49. Homes of each age: tents of hides, huts, longhouses, halls, houses, castles. **In**; caves in phase 3
+49. Homes of each age: tents of hides, huts, longhouses, halls, houses, castles. **In**; no caves yet, the first people only have tents
 50. A house that takes its trees from the wood beside it. **In**, close up: bare frames, and stumps in the wood
 51. Towns that grow outwards, and shrink. **In**, close up
-52. Great works a realm is known for: walls, temples, roads, canals, harbours, libraries. **In**; drawn in phase 3
+52. Great works a realm is known for: walls, temples, roads, canals, harbours, libraries. **In**; a harbour on the sea has a light for its ships; most towns have walls close up, whether the history built them or not
 53. Clothes, pots and patterns of each people. **In**, on the card and close up
 54. Writing, and what is only known once someone writes it down. **In**, in the chronicle
 55. Discoveries with a year and a place, from the plough to the blast furnace. **In**
@@ -391,7 +396,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 83. Faiths that spread, sooner with a ruler's help. **In**
 84. Faiths that split far from home. **In**
 85. Faith as a reason for war and for leaving. **In**
-86. Shrines, temples, places of pilgrimage. **In**; no shrines by the road
+86. Shrines, temples, places of pilgrimage. **In**, with pilgrims on the roads near by; no shrines by the road
 87. Feasts by season. **In**, close up
 88. Burial mounds. **In**, with stones round the foot
 89. Legends that grow out of real events. **In**

@@ -64,6 +64,8 @@ public enum BuildingKind : byte
     Feast,
     /// <summary>A stall of a town's yearly fair.</summary>
     Fair = 34,
+    /// <summary>A white heap of salt.</summary>
+    Salt,
 }
 
 /// <summary>A building.</summary>
@@ -92,7 +94,7 @@ public sealed partial class Settlements
         ArgumentNullException.ThrowIfNull(place);
         return _plans.GetOrAdd(place.Key, _ =>
         {
-            var plot = new Plot(_detail, place, MaterialsOf(place));
+            var plot = new Plot(_detail, place, MaterialsOf(place), _springs.Any(at => at.DistanceSquaredTo(place.At) < 0.6 * Parish * Parish));
             if (place.Kind == SettlementKind.Village)
             {
                 plot.Village();
@@ -111,7 +113,7 @@ public sealed partial class Settlements
     }
 
     // A settlement as it is built, in metres east and south of its middle.
-    private sealed partial class Plot(TerrainDetail detail, Settlement place, Materials materials)
+    private sealed partial class Plot(TerrainDetail detail, Settlement place, Materials materials, bool brine = false)
     {
         private const int Square = 32; // metres
         private readonly Pcg32 _rng = new(place.Key, 3);
@@ -623,7 +625,7 @@ public sealed partial class Settlements
         // same make as this one.
         private bool Build(Vec2 at, Vec2 way, double wide, double deep, double high, BuildingKind kind, bool crowded = false, Building? like = null)
         {
-            if ((!crowded && !Free(at, way, wide, deep)) || !Buildable(at, Math.Min(wide, deep) / 2, out Vec2 map))
+            if ((!crowded && !Free(at, way, wide, deep)) || !Buildable(at, Math.Min(wide, deep) / 2, out Vec2 map, kind is BuildingKind.Pond or BuildingKind.Salt ? 0.3 : 1.5))
             {
                 return false;
             }
@@ -713,11 +715,11 @@ public sealed partial class Settlements
         private const double Steepest = 0.45; // ground that is built on
 
         // Whether a building with this much ground around its middle can stand there.
-        private bool Buildable(Vec2 at, double half, out Vec2 map)
+        private bool Buildable(Vec2 at, double half, out Vec2 map, double lowest = 1.5)
         {
             map = Map(at);
             Site site = detail.SiteAt(map.X, map.Y, true);
-            return site.Dry && site.Bank >= 4 + half && site.Metres >= 1.5 && site.Slope <= Steepest;
+            return site.Dry && site.Bank >= 4 + half && site.Metres >= lowest && site.Slope <= Steepest;
         }
 
         private bool Inside(Vec2 at, double margin)

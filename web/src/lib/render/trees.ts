@@ -182,7 +182,7 @@ float standing() {
 		float turn = fract(aLook.y * 91.7 + floor(uYear / 10.0) * 0.0309);
 		if (turn < 0.06) return turn < 0.03 ? -1.0 : 0.5;
 	}
-	return stands ? (stood || aLook.x > 9.5 ? 1.0 : 0.5) : stood && aLook.x < 7.5 ? -1.0 : 0.0;
+	return stands ? (stood || aLook.x > 9.5 ? 1.0 : 0.5) : stood && aLook.x < 7.5 && aSince.y > 0.06 ? -1.0 : 0.0; // a road is cleared of its stumps
 }
 
 // How tall it stands now: nothing grows from afar, on lava or by a crater.
@@ -379,6 +379,9 @@ float palm(vec2 p, int shape, inout vec3 n, inout vec3 colour, inout float tone)
 }
 
 void main() {
+	// Right above the ground, trees close to the eye give way, grain by grain.
+	float open = smoothstep(0.75, 0.68, vAway) * smoothstep(62.0, 52.0, uDist);
+	if (open > fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))))) discard;
 	if (vTrunk > 1.5) {
 		// Bark, and on top the pale wood with its rings.
 		float r = length(vAt.xy) / vNormal.z, top = step(0.49, vAt.z);

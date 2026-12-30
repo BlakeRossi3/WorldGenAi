@@ -167,6 +167,8 @@ float raised(vec4 past) {
 		return craft < ${FAIRS.toFixed(1)} || uSeason.x > 0.5 || uSeason.y < 0.5 ? 0.0 : stands;
 	}
 	if (kind == 25) size.z = max(size.z, 0.12);
+	if (kind == 35) (size.w = 12.0, made.x = 10.0);
+	if (kind == 31 && size.z < 0.17 || kind == 35) return craft < 1.0 ? 0.0 : stands; // salt pans, and what they give
 	if (kind > 24) return craft < (kind == 31 || kind == 26 && size.x > 3.0 ? 2.8 : kind == 27 ? 0.9 : 1.8) ? 0.0 : stands;
 	return kind == 19 || craft < (kind == 15 || kind == 16 ? 4.45 : kind == 3 || kind == 5 || kind == 6 ? 3.9 : kind == 17 ? 3.5 : kind == 9 || kind == 7 || kind == 18 ? 2.8 : 0.9) ? 0.0 : stands;
 }
@@ -373,9 +375,9 @@ void main() {
 		if (vRoof < 0.5 && vFace.y > 0.9 && abs(vFace.x) < 0.5 * vSize.x - 0.12) discard;
 	} else if (kind == 12) {
 		// Broken rock, stained by what is in it.
-		vec3 stain = walls == 9 ? vec3(0.07) : vMade.w > 0.5 ? vec3(0.62, 0.5, 0.38) : vec3(0.5, 0.45, 0.4);
+		vec3 stain = walls == 9 ? vec3(0.07) : walls == 10 ? vec3(0.93, 0.92, 0.89) : vMade.w > 0.5 ? vec3(0.62, 0.5, 0.38) : vec3(0.5, 0.45, 0.4);
 		vec2 at = mat2(0.8, 0.6, -0.6, 0.8) * vFace;
-		c = mix(0.85 * stone, stain, (walls == 9 ? 0.55 : 0.3) + 0.4 * hash(look + 0.3));
+		c = mix(0.85 * stone, stain, (walls == 9 ? 0.55 : walls == 10 ? 0.6 : 0.3) + 0.4 * hash(look + 0.3));
 		for (float wide = 1.1; wide > 0.2; wide *= 0.45) {
 			vec2 q = at / wide + 0.5 * hash(floor(at.y / wide)), i = floor(q), in_ = fract(q) - 0.5;
 			c *= 1.0 + smoothstep(0.8 * wide, 0.4 * wide, pixel) * (0.3 * (hash(i.x + 13.0 * i.y) - 0.5) - 0.5 * max(0.0, dot(in_, in_) - 0.15));
@@ -434,8 +436,12 @@ void main() {
 	} else if (kind == 31) {
 		// Muddy water in a hole in the clay.
 		float r = length(vFace / (0.5 * vSize.xy)) + 0.07 * sin(2.0 * atan(vFace.y, vFace.x) + 30.0 * look) + 0.05 * sin(3.0 * atan(vFace.y, vFace.x) + 70.0 * look);
-		if (vRoof < 0.5 || r > 0.98) discard;
-		c = mix(vec3(0.42, 0.44, 0.38), vec3(0.6, 0.45, 0.31), smoothstep(0.72, 0.8, r));
+		bool pan = abs(vSize.x - 14.0) < 0.1;
+		vec2 rim = 0.5 * vSize.xy - abs(vFace);
+		if (vRoof < 0.5 || !pan && r > 0.98) discard;
+		// A pan for salt: the sun dries the sea up, and leaves a white crust.
+		c = pan ? mix(vec3(0.6, 0.5, 0.38), mix(vec3(0.42, 0.55, 0.56), mix(vec3(0.68, 0.58, 0.53), vec3(0.86, 0.85, 0.82), step(0.7, own)), step(0.35, own)), smoothstep(0.4, 0.7, min(rim.x, rim.y)))
+			: mix(vec3(0.42, 0.44, 0.38), vec3(0.6, 0.45, 0.31), smoothstep(0.72, 0.8, r));
 	} else if (kind == 32 && vSize.x < 5.0) {
 		// Branches leant together; at night the flames.
 		float streak = hash(floor(vFace.x / 0.14) + look), up = vFace.y / vSize.x;

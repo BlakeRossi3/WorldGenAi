@@ -619,3 +619,9 @@ Coal and gems join the ores (`Metal`), from a stream of their own, so the old or
 history instead, for the seam nearest the point looked at (`uCoal`). Two seams side by side therefore open and shut together close up. Coal is known only to who works iron, and is no wealth to fight for.
 What a people wears and makes (`customs.ts`) comes from where it began and whom it grew apart from, both already in the history, so nothing is stored. It changes nothing in the simulation. Close up everyone in view wears the dyes of the people at the middle
 of the view. Turned down: dyes and pots as goods of their own, as there are thirteen goods already. Schema 25 (a market's `bought`), engine 0.65.0.
+
+## D-088: What the history knows of a place reaches the ground through four numbers (2026-12-30)
+Whether coal is dug, the realm has paved its roads, canals were dug near by, and how many pilgrims pass, hang on the history and not on the picture of the year (`uPast`), which has no room left. They are worked out each frame for the place looked at (`uHere`,
+in place of `uCoal`), and tiles are painted anew when the first three change. So a paved road ends at the edge of the view, not of the realm; only a second picture of the year could do better.
+Canals are dug where a river in dry country has level, dry land beside it, not at the realm's seat: before, none was dug in 24 worlds. Brine springs are found by the peoples' project (`Ore.Springs`, same stream), so that boiling houses can stand by them.
+Fully zoomed in, trees close to the eye give way, grain by grain. Turned down: caves, which look like stone huts when made of the boxes houses are made of. Engine 0.66.0.

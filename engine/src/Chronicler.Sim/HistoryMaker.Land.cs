@@ -31,6 +31,7 @@ public sealed partial class HistoryMaker
     private readonly double[] _hungry, _bare; // per cell: the share of food, and of wood, that its people lack
     private readonly double[] _health, _graze, _supply; // per cell: what is left of its soil, 0 to 1; how good its grass is, 0 to 1; how many the rest of a realm feeds there
     private readonly bool[] _watered; // per cell: fields that live on a river's water in a dry land, and salt up
+    private readonly bool[] _thirsty; // per cell: level land without a river that would bear if water were led to it
     private readonly SimplexNoise _weather;
     private readonly List<Lode> _lodes;
     private readonly Lode?[] _seam; // per cell: its coal
@@ -62,7 +63,8 @@ public sealed partial class HistoryMaker
         double rain = Math.Max(Math.Clamp((_world.Climate.Rainfall[r] - 250) / 400, 0, 1), river ? 0.8 : 0);
         _soil[c] = Math.Min(1, level * Math.Clamp(celsius / 7, 0, 1) * rain * (0.5 + (0.13 * traits.Food) + (river ? 0.35 : 0)));
         _health[c] = 1;
-        _watered[c] = river && _world.Climate.Rainfall[r] < 400;
+        bool dry = _world.Climate.Rainfall[r] < 1.2 * Biomes.DryLimit(celsius) && celsius > 5;
+        (_watered[c], _thirsty[c]) = (dry && river, dry && !river && _world.Land.Landforms[r] == Landform.Plains);
         _graze[c] = (1 - Math.Min(0.8, 0.3 * _rough[c])) * _world.Biomes[r] switch { Biome.Grassland or Biome.Savanna => 1, Biome.Alpine or Biome.Tundra => 0.25, Biome.Desert => 0.1, _ => 0 };
         _trees[c] = _wood[c] = TreesPerTimber * traits.Timber * Area;
         _cold[c] = 1 + (2 * Math.Clamp((12 - celsius) / 14, 0, 1));

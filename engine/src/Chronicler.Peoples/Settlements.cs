@@ -64,6 +64,7 @@ public sealed partial class Settlements
     private readonly GeneratedWorld _world;
     private readonly ulong _villages;
     private readonly SimplexNoise _belts; // where good stone lies under the plains
+    private readonly Vec2[] _springs; // of brine
     private readonly SimplexNoise _wander; // how roads stray where the ground does not lead them
     private readonly ConcurrentDictionary<(int, int), Settlement?> _parishes = new();
 
@@ -76,6 +77,7 @@ public sealed partial class Settlements
         Towns = FindTowns();
         _belts = new SimplexNoise(WorldRng.Derive(_world.Seed.Key, "stone"));
         _wander = new SimplexNoise(WorldRng.Derive(_world.Seed.Key, "roads"));
+        _springs = [.. Ore.Springs(_world).Index().Where(cell => cell.Item).Select(cell => _world.Mesh.RegionPosition(_world.RegionOfCell(cell.Index)))];
         _roads = new(() => BuildRoads());
         _mines = new(() => [.. FindMines()]);
     }

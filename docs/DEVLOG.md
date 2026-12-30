@@ -1514,3 +1514,24 @@ markets (50 a world, 32 before).
 **Next**: what is still missing from items that are in: pilgrims on the roads, great walls and canals you can see, caves for the first people, salt works.
 
 ![A coal pit and a fair in world 3, one of its villages burnt in 9970 and rebuilt in 9980, and the card of its people](devlog/2026-12-30-goods.jpg)
+
+## 2026-12-30 (session 7, continued) — Works you can see: salt, canals, roads, lights, books and rice
+
+Items of the list in [SIMULATION](SIMULATION.md) that were in the history but not in the picture. Engine 0.66.0, D-088.
+
+- **A fault found on the way**: no realm in 24 worlds had ever dug a canal, because the rule asked for a capital that itself lay on a desert river. Now rulers water the dry plains beside their rivers. 18 of 24 worlds have canals, the first in the year 6,127,
+  and ditches run between the fields there.
+- **Salt**: white, red and blue pans on warm shores, and boiling houses with their smoke and logs where brine springs.
+- **Great works**: a harbour on the sea has a stepped tower with a fire on top, a library its halls around a court, and a realm that builds roads paves them.
+- **Rice** in small plots in steps where it is hot and wet, and **pilgrims** in grey cloaks on the roads near holy places.
+- **Under trees**: zoomed in all the way, a treetop could fill the view. Now the trees close to the eye give way. Stumps no longer stand in roads.
+
+**Goldens**: histories change where rivers run through dry plains, and tiles where a village makes salt. The land stays as it was. Files with the engine version in them change too.
+
+**Checked** over 24 worlds against 0.65.0: reigns, murders, wars and why regions leave are as before. 5 worlds have no realm in the high age that lasts, 4 before.
+
+**Limits**: no caves; a try at them looked like stone huts. Wheat, rye and millet look alike. How far roads are paved goes by the place looked at. Harbours on lakes have no light. Not tried on a phone.
+
+**Next**: shrines by the road, woodcutters at work, new houses that show the stones of old ruins, and a card for a whole world's history (TIME-007).
+
+![A library, salt pans, boiling houses, a light for ships at dusk, rice, and a paved road through a wood, in worlds 3 and 7](devlog/2026-12-30-works.jpg)

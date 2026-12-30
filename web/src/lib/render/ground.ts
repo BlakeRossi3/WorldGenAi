@@ -175,6 +175,7 @@ struct Ground {
 	float use;    // how much people use it: 0 wild .. 0.7 all fields .. 1 built up
 	float road;   // pixels from a road, 8 at most
 	float mined;  // 1 at a mine
+	float paved;  // 1 where a realm has paved the roads between its towns
 	float craft;  // how far its people have come: 0 wanderers .. 1 the high age
 	float woods;  // share of its woods left standing, 0 to 1
 	float ice;    // depth of the glacier, m; below 0 how far the ground stands above it
@@ -233,6 +234,7 @@ Ground ground() {
 	g.use = useNow(used.r, rank, k);
 	g.mined = rank > 250.5 && rank < 254.5 ? 1.0 : 0.0;
 	g.road = mix(8.0, 255.0 / 32.0 * used.g, smoothstep(0.0, 0.05, used.r > 0.7 && g.use < 0.71 && abs(rank - 1.0) > 0.5 ? 0.0 : k));
+	g.paved = used.r < 0.71 || rank < 1.5 ? uHere.y : 0.0;
 	g.craft = past.g;
 	g.woods = mix(past.b, 1.0, uWild);
 	g.ice = 510.0 * used.b - 100.0;
@@ -334,7 +336,7 @@ vec3 grazed(vec3 c, Ground g) {
 
 // Fields (ZOOM-005): the land of a village lies in a few great fields, each cut its own way into furlongs of long strips; a
 // furlong is sown with one crop, ripe or green, or lies fallow, or is grazed, with tracks and hedges between.
-vec3 fields(Ground g, out float hedge) {
+vec3 fields(Ground g, out float hedge, out float ditch) {
 	const float GREAT = 850.0, DEEP = 190.0;
 	vec4 q = cells(g.m / GREAT + 0.03 * vec2(noiseAt(g.w, 256.0), noiseAt(g.w + 77.0, 256.0)));
 	float turn = 40.0 * q.w;
@@ -356,10 +358,30 @@ vec3 fields(Ground g, out float hedge) {
 	float edge = min(min(min(in_.x, wide - in_.x), min(in_.y, DEEP - in_.y)), 0.35 * GREAT * q.x), rough = 2.0 * noiseAt(g.w, 16.0) + 1.2 * noiseAt(g.w, 4.0);
 	hedge = (1.0 - smoothstep(0.8, 2.2, edge + rough)) * step(0.45, hash(id + int(column), int(row), 56)) * resolved(8.0);
 	crop = mix(crop, vec3(0.5, 0.52, 0.33), (1.0 - smoothstep(1.0, 2.5, edge)) * resolved(6.0)); // a grassy balk
+	// In dry country canals bring a river's water, and ditches hand it on from field to field.
+	float dug = uHere.z * sm((1.3 * dryLimit(g.t) - g.rain) / 60.0);
+	ditch = dug * max(1.0 - smoothstep(0.7, 1.4, edge), 0.0) * resolved(5.0);
+	ditch = max(ditch, dug * (1.0 - smoothstep(3.0, 4.5, GREAT * 0.35 * q.x)) * resolved(9.0));
+	hedge *= 1.0 - dug;
 	// From afar each great field has one colour: they take turns at winter corn, spring corn and rest.
 	float turn_ = fract(7.3 * q.w);
 	vec3 afar = mix(vec3(0.52, 0.52, 0.32), turn_ < 0.35 ? wheat : turn_ < 0.7 ? green : plough, 0.75 * smoothstep(1.5, 5.0, GREAT / mpp));
-	return mix(afar, crop, 0.35 * smoothstep(2.5, 6.0, DEEP / mpp) + 0.65 * smoothstep(10.0, 40.0, DEEP / mpp));
+	crop = mix(afar, crop, 0.35 * smoothstep(2.5, 6.0, DEEP / mpp) + 0.65 * smoothstep(10.0, 40.0, DEEP / mpp));
+	// Where it is hot and wet, rice (crops() in history.ts): small plots behind banks of earth that keep to the slope, some under water.
+	float rice = sm((g.t - 20.0) / 2.0) * sm((g.rain - 650.0) / 150.0);
+	if (rice > 0.0) {
+		const float STEP = 1.4; // metres from one terrace to the next
+		float level = g.metres / STEP + 0.4 * noiseAt(g.w, 64.0);
+		vec4 plot = cells(g.m / 34.0 + 0.1 * vec2(noiseAt(g.w, 32.0), noiseAt(g.w + 31.0, 32.0)));
+		float bank = min(11.0 * plot.x, min(fract(level), 1.0 - fract(level)) * STEP / max(g.slope, 0.004)), own = hash(int(1e4 * (plot.w + 1.0)), int(floor(level)), 57);
+		bool ripe = uSeason.y > 0.0;
+		vec3 grown_ = ripe ? vec3(0.66, 0.6, 0.3) : mix(vec3(0.36, 0.5, 0.2), vec3(0.47, 0.57, 0.25), own);
+		vec3 paddy = own < (ripe ? 0.12 : 0.35) ? mix(vec3(0.42, 0.5, 0.5), vec3(0.4, 0.5, 0.3), 2.0 * own) : grown_;
+		paddy = mix(vec3(0.46, 0.44, 0.27), paddy, smoothstep(0.5, 1.4, bank));
+		crop = mix(crop, mix(mix(afar, grown_, 0.6), paddy, resolved(9.0)), rice);
+		hedge *= 1.0 - rice;
+	}
+	return crop;
 }
 
 // Where people live: trodden earth and gardens, and under tiles that don't draw the houses, their roofs.
@@ -491,10 +513,11 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	float farmed = 0.0, built = sm((g.use - 0.72 + 0.12 * mosaic(g.m, 200.0, 57)) / 0.2);
 	if (g.use > 0.0) {
 		farmed = tilled(g);
-		float hedge;
-		vec3 crop = fields(g, hedge);
+		float hedge, ditch;
+		vec3 crop = fields(g, hedge, ditch);
 		c = mix(c, mix(crop, grazed(crop, g), 0.45) * (1.0 + 0.12 * patchy), 0.9 * farmed);
 		c = mix(c, canopyColour(g), 0.8 * farmed * hedge);
+		c = mix(c, vec3(0.27, 0.38, 0.39), 0.9 * sm(2.0 * farmed) * ditch);
 		vec3 trodden = town(g, shade);
 		c = mix(c, g.mined > 0.0 ? trodden : grazed(trodden, g), built);
 	}
@@ -533,15 +556,8 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	// Roads of trodden earth: a line at least a pixel wide, the fainter the wider that is.
 	float road = (1.0 - smoothstep(0.35, 1.0, g.road)) * mix(0.35, 1.0, smoothstep(0.2, 0.7, g.craft)) * mix(0.9, 0.4, smoothstep(6.0, 150.0, uPixel)) * (1.0 - 0.5 * built * step(5.0, uPixel)) * (1.0 - 0.6 * g.white);
 	vec3 way = vec3(0.67, 0.59, 0.46);
-	if (road > 0.0 && built > 0.0 && uPixel < 5.0) {
-		// Streets in a town are cobbled, worn and dirty in places.
-		vec3 paving = vec3(0.62, 0.56, 0.47);
-		if (resolved(0.45) > 0.0) {
-			vec4 cobble = cells(g.m / 0.45);
-			paving *= 1.0 + resolved(0.45) * (0.3 * (cobble.w - 0.5) - 0.35 * smoothstep(0.12, 0.0, cobble.x));
-		}
-		way = mix(way, paving, sm((g.use - 0.92) / 0.05) * (0.75 + 0.25 * sm(0.5 + mosaic(g.m, 25.0, 58))));
-	}
+	if (g.paved > 0.0) way = vec3(0.64, 0.62, 0.57); // with slabs of stone
+	else if (built > 0.0) way = mix(way, vec3(0.62, 0.56, 0.47), sm((g.use - 0.92) / 0.05) * (0.75 + 0.25 * sm(0.5 + mosaic(g.m, 25.0, 58)))); // cobbled in a town, worn and dirty in places
 	c = mix(c, way * (1.0 + 0.15 * mosaic(g.m, 20.0, 54)), road);
 	c = mix(c, SNOW * (1.0 + 0.05 * patchy), g.snow);
 	float iced = smoothstep(-4.0, 4.0, g.ice + 6.0 * mosaic(g.m, 60.0, 87));
@@ -662,8 +678,8 @@ export class Painter {
 		private readonly map: MapInfo,
 		private readonly shared: Shared
 	) {
-		const { uFoliage, uSeason, uPast, uBounds, uCoal } = shared;
-		Object.assign(this.material.uniforms, { uFoliage, uSeason, uPast, uBounds, uCoal });
+		const { uFoliage, uSeason, uPast, uBounds, uHere } = shared;
+		Object.assign(this.material.uniforms, { uFoliage, uSeason, uPast, uBounds, uHere });
 	}
 
 	/** Paints tile (z, x, y) into its textures. */

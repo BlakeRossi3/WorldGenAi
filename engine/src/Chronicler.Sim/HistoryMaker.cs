@@ -9,7 +9,7 @@ namespace Chronicler.Sim;
 /// Plays out a world's history on its map cells, a decade at a time (D-066, D-067). No outcome is set: land feeds people, who grow,
 /// clear woods, dig for metal and move on; crafts are thought of where many live together; realms rise, go to war for a reason, and lose
 /// what they fail to feed, reach or persuade. Chance is left where it rules in life: weather, plague, ore, battles and who
-/// inherits. Streams "history", "houses", "ores", "weather", "landslides", "brine" and, for the names of each people, "tongue:n".
+/// inherits. Streams "history", "houses", "ores", "weather", "landslides" and, for the names of each people, "tongue:n".
 /// </summary>
 public sealed partial class HistoryMaker
 {
@@ -49,12 +49,11 @@ public sealed partial class HistoryMaker
         (_wild, _soil, _rough, _wood, _cold) = (new double[n], new double[n], new double[n], new double[n], new double[n]);
         (_trees, _hungry, _bare, _health, _graze, _supply) = (new double[n], new double[n], new double[n], new double[n], new double[n], new double[n]);
         (_ruler, _belief, _folk) = (new Ledger(n), new Ledger(n), new Ledger(n));
-        (_watered, _walled, _danger) = (new bool[n], new bool[n], new double[n]);
+        (_watered, _thirsty, _walled, _danger) = (new bool[n], new bool[n], new bool[n], new double[n]);
         (_loyal, _unrest, _bound) = (new double[n], new double[n], new double[n]);
         (_market, _lack, _shipped, _fetched, _granary, _sold, _partner, _road) = (new double[n], new double[n], new double[n], new double[n], new double[n], new int[n], new int[n], new bool[n]);
         _apart = [.. _near.Select((near, c) => near.Select(to => Away(c, to)).ToArray())];
-        Pcg32 brine = WorldRng.Derive(world.Seed.Key, "brine");
-        _brine = [.. _dry.Select(dry => brine.Chance(0.006) && dry)];
+        _brine = Ore.Springs(world);
         var amber = new SimplexNoise(WorldRng.Derive(world.Seed.Key, "amber"));
         _amber = [.. Enumerable.Range(0, n).Select(c => _dry[c] && _beside[c].Length < _near[c].Length && _world.Climate.Temperature[_world.RegionOfCell(c)] is > 0 and < 11 && amber.Sample(_at[c].X * 0.006, _at[c].Y * 0.006) > 0.45)];
         _glass = [.. world.Volcanoes.Select(v => v.Region - world.Mesh.BoundaryRegionCount).Where(Dry)];

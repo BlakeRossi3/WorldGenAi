@@ -25,10 +25,21 @@ import { cover, dryLimit, ground, readGround, SHADOW } from './vegetation.ts';
 /** Floats a creature in populate's output. */
 export const LIFE_STRIDE = 12;
 
-/** What they are: people on their way and at work, boats, pack horses, carts, soldiers on foot and on horseback, those who keep a feast, those at a fair; from HERD on tame animals, from WILD on wild ones, both plus a place in SPECIES. */
-export const [WALKER, WORKER, BOAT, PACK, CART, SOLDIER, RIDER, DANCER, BUYER, HERD, WILD] = [
-	0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 20
-];
+/** What they are: people on their way and at work, boats, pack horses, carts, soldiers on foot and on horseback, those who keep a feast, those at a fair, pilgrims; from HERD on tame animals, from WILD on wild ones, both plus a place in SPECIES. */
+export const [
+	WALKER,
+	WORKER,
+	BOAT,
+	PACK,
+	CART,
+	SOLDIER,
+	RIDER,
+	DANCER,
+	BUYER,
+	PILGRIM,
+	HERD,
+	WILD
+] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20];
 
 /** Animals: how long and high they are, metres, and the darkest and the palest of them. */
 const SPECIES = [
@@ -116,6 +127,9 @@ export function populate(
 		const luck = random() * (open ? 1 : 5);
 		const kind = luck < 0.2 ? PACK : luck < 0.4 ? CART : WALKER;
 		if (end) add([x, y], end, kind, random(), tile.rank[p], since(p));
+		if (end && open)
+			for (let n = 0; n < 3; n++)
+				add([x + 2 * n * random(), y + 2 * n * random()], end, PILGRIM, random(), 255, since(p));
 	}
 	// At work around their houses, and buying and selling at the stalls.
 	for (const { x, y, way, depth, kind } of tile.buildings) {
@@ -233,6 +247,7 @@ bool present(int kind, float own, vec4 past) {
 	if (kind == ${BOAT}) return past.r > 0.04 + 0.4 * own && craft > 0.9;
 	if (kind == ${DANCER}) return craft > 0.9 && grown(aSince.x, past) > aSince.y && (uSeason.y == 0.0 || uSeason.x > 0.5 ? uNight > 0.3 : uNight < 0.6);
 	if (kind == ${BUYER}) return craft > ${FAIRS.toFixed(1)} && grown(aSince.x, past) > aSince.y && uSeason.y > 0.5 && uSeason.x < 0.5 && uNight < 0.6;
+	if (kind == ${PILGRIM}) return uNight < 0.35 && own < uHere.w && grown(aSince.x, past) > aSince.y; // near a holy place
 	if (kind < 2 && uNight > 0.35 + 0.5 * own) return false; // gone home
 	if (kind < 2 && aSince.y < 0.36 && camped(aSince.x, past)) return true;
 	return grown(aSince.x, past) > aSince.y && (kind != ${PACK} || craft > 2.4) && (kind != ${CART} || craft > 1.75);
@@ -320,8 +335,8 @@ vec3 body(out vec3 n, out float above) {
 		else if (part == 1) p = p * vec3(0.1, 0.085, 0.12) + vec3(0.0, 0.0, 1.58);
 		else if (part < 4) p = p * vec3(0.07, 0.07, 0.36) + vec3(0.45 * swing * left * (0.72 - (0.36 + 0.36 * p.z)), left * 0.09, 0.36);
 		else if (part == 6) p = p * vec3(0.17 - 0.04 * p.z, 0.21 - 0.03 * p.z, 0.2) + vec3(0.0, 0.0, 0.72); // the skirt of a tunic
-		else if (part == 7) p = p * vec3(0.12, 0.105, 0.06) * vec3(vec2(1.0 - 0.3 * p.z), 1.0) + vec3(-0.01, 0.0, 1.7); // hair, a hood or a helmet
-		else p = kind < 2 && own > 0.93 && part == 8 ? p * vec3(0.02, 0.02, 0.5) + vec3(0.42 - 0.12 * p.z, 0.3, 0.5) : vec3(0.0); // an old one's stick
+		else if (part == 7) p = p * vec3(0.12, 0.105, 0.06) * vec3(vec2(1.0 - 0.3 * p.z), 1.0) * (kind == ${PILGRIM} ? vec3(2.1, 2.3, 0.7) : vec3(1.0)) + vec3(-0.01, 0.0, 1.7); // hair, a hood, a helmet or a broad hat
+		else p = (kind < 2 && own > 0.93 || kind == ${PILGRIM}) && part == 8 ? p * vec3(0.02, 0.02, 0.5) + vec3(0.42 - 0.12 * p.z, 0.3, 0.5) : vec3(0.0); // an old one's stick
 		if (kind < 2 && own > 0.93 && part != 8) p.x += 0.3 * max(0.0, p.z - 0.8);
 		if (kind == ${WORKER} && moving == 0.0) p.x += 0.3 * max(0.0, p.z - 0.7); // bent over it
 		if (kind != ${SOLDIER}) {
@@ -382,14 +397,15 @@ void main() {
 		// Wool as it grows, and what their dyes make of it; wanderers wear hides. Men at arms wear leather or mail, under their realm's colours.
 		vec3 wool = mix(vec3(0.34, 0.27, 0.2), vec3(0.66, 0.6, 0.5), own), iron = craft < 2.4 ? vec3(0.42, 0.3, 0.2) : vec3(0.5, 0.51, 0.54);
 		vColour = craft < 0.9 ? 0.8 * wool * vec3(1.1, 0.95, 0.8) : dye < 0.45 ? wool : mix(wool, uDyes[dye < 0.85 ? 0 : 1], 0.6 + 0.4 * own);
-		if (kind == ${BOAT}) vColour = part < 3 ? 1.1 * wood : part == 3 ? mix(vec3(0.84, 0.8, 0.7), vec3(0.62, 0.3, 0.22), step(0.75, dye)) : part < 6 ? vColour : skin;
+		if (kind == ${PILGRIM} && part != 1 && part != 8) vColour = (part == 7 ? 0.6 : 0.85) * wool; // grey and brown
+		else if (kind == ${BOAT}) vColour = part < 3 ? 1.1 * wood : part == 3 ? mix(vec3(0.84, 0.8, 0.7), vec3(0.62, 0.3, 0.22), step(0.75, dye)) : part < 6 ? vColour : skin;
 		else if (fights && (part == 3 && kind == ${RIDER} || part == 0 || part > 6)) vColour = part == 1 || part == 8 && kind == ${RIDER} && aPosition.z < 0.0 ? skin : dye < 0.4 && part < 7 ? 0.75 * uBanner : iron;
 		else if (part == 1) vColour = skin;
 		else if (part == 8) vColour = 1.25 * wood;
 		else if (part == 7) vColour = kind < 2 && fract(look * 31.7) > 0.93 ? vec3(0.7) : dye > 0.6 ? 0.8 * vColour : mix(vec3(0.12, 0.08, 0.06), vec3(0.5, 0.36, 0.2), fract(look * 23.0)); // grey hair, a hood, or hair
 		else if (part == 2 || part == 3) vColour = vec3(0.3, 0.24, 0.18);
 	}
-	vCloth = fights && part == 5 && look > 0.9 ? aPosition.xz : kind != ${BOAT} && !fights && kind < ${HERD} && kind != ${PACK} && kind != ${CART} && craft > 0.9 && part == 6 && dye > 0.2 ? vec2(20.0 + aPosition.x + aPosition.y, aPosition.z) : vec2(9.0);
+	vCloth = fights && part == 5 && look > 0.9 ? aPosition.xz : kind != ${BOAT} && !fights && kind < ${HERD} && kind != ${PACK} && kind != ${CART} && kind != ${PILGRIM} && craft > 0.9 && part == 6 && dye > 0.2 ? vec2(20.0 + aPosition.x + aPosition.y, aPosition.z) : vec2(9.0);
 	vLight = aSince.zw;
 	gl_Position = lifted(place(at.xy, at.z), kind == ${BOAT} ? 2.0 * uLift : 0.0); // boats above the sea, itself lifted off its bed
 }

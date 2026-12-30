@@ -218,6 +218,7 @@ export class TileLayer {
 	private moment = 0;
 	private season?: readonly number[];
 	private year = 0;
+	private here = '';
 
 	constructor(
 		private readonly world: WorldDocument,
@@ -251,12 +252,13 @@ export class TileLayer {
 		}
 		const settled = now - this.zoomedAt >= SETTLE;
 		const season = this.shared.uSeason.value;
-		if (season !== this.season || this.realms.shown !== this.year) {
-			[this.season, this.year] = [season, this.realms.shown];
+		const here = this.shared.uHere.value.slice(0, 3).join();
+		if (season !== this.season || this.realms.shown !== this.year || here !== this.here) {
+			[this.season, this.year, this.here] = [season, this.realms.shown, here];
 			this.moment++;
 		}
 		const { moment } = this;
-		const look = ({ square }: Tile) => `${season.join()} ${this.realms.look(square)}`;
+		const look = ({ square }: Tile) => `${season.join()} ${here} ${this.realms.look(square)}`;
 		let painted = 0;
 		for (const tile of this.tiles.values())
 			if (!tile.born && painted++ < (settled ? 2 : 1)) {

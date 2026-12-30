@@ -255,19 +255,22 @@ public sealed partial class HistoryMaker
         if (s.Built < s.Realm.Line.Count - 1 && s.Realm.Line[^1].Gift != Gift.Weak && _rng.Chance(Math.Min(0.12, s.People / 2_000_000)))
         {
             double craft = _craft[seat];
-            Build(s, craft < 2.5 ? Work.Stones : s.Realm.Line[^1].Gift switch
+            // Where the busiest of its rivers in dry country could water more than it does.
+            int river = _land.Where(c => _ruler[c] == s.Number && _watered[c] && River(c) && _beside[c].Any(to => _thirsty[to])).DefaultIfEmpty(-1).MaxBy(c => c < 0 ? 0 : _people[c]);
+            Work what = craft < 2.5 && river < 0 ? Work.Stones : s.Realm.Line[^1].Gift switch
             {
                 Gift.Pious => Work.Temple,
                 Gift.Warrior => Work.Walls,
-                _ => _watered[seat] ? Work.Canal : port && _rng.Chance(0.4) ? Work.Harbour : craft > 3 && !s.Library && _rng.Chance(0.4) ? Work.Library : Work.Road,
-            }, SomeYear());
+                _ => river >= 0 ? Work.Canal : port && _rng.Chance(0.4) ? Work.Harbour : craft > 3 && !s.Library && _rng.Chance(0.4) ? Work.Library : Work.Road,
+            };
+            Build(s, what, SomeYear(), what == Work.Canal ? river : seat);
         }
     }
 
-    private void Build(State s, Work what, int year)
+    private void Build(State s, Work what, int year, int cell)
     {
         s.Built = s.Realm.Line.Count - 1;
-        _monuments.Add(new Monument(what, year, s.Seat, s.Number, s.Built));
+        _monuments.Add(new Monument(what, year, cell, s.Number, s.Built));
         switch (what)
         {
             case Work.Walls:
@@ -280,9 +283,9 @@ public sealed partial class HistoryMaker
                 }
                 break;
             case Work.Canal:
-                foreach (int c in _beside[s.Seat].Where(c => _soil[c] is > 0 and < 0.8))
+                foreach (int c in _beside[cell].Where(c => _thirsty[c]))
                 {
-                    _soil[c] = Math.Min(0.8, _soil[c] + 0.15);
+                    (_soil[c], _watered[c], _thirsty[c]) = (Math.Max(_soil[c], 0.8 * _soil[cell]), true, false);
                 }
                 break;
             case Work.Library:

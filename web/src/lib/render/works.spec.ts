@@ -1,6 +1,17 @@
 import { expect, it } from 'vitest';
 import type { History, Moment } from '#lib/data/history.ts';
-import { CAMP, FIELD, FORT, layout, MOUND, standing, STONES, TEMPLE } from './works.ts';
+import {
+	CAMP,
+	FIELD,
+	FORT,
+	HARBOUR,
+	layout,
+	LIBRARY,
+	MOUND,
+	standing,
+	STONES,
+	TEMPLE
+} from './works.ts';
 
 it('mans a fort for a while, leaves its walls when they are stone, and empties a temple with its country', () => {
 	const works = [FORT, TEMPLE, 3].map((what) => ({
@@ -73,7 +84,7 @@ it('shows a siege before a city is stormed, a battle for a while, and then the m
 });
 
 it('lays every kind of work out within the clearing it gets', () => {
-	for (const what of [STONES, MOUND, TEMPLE, FORT])
+	for (const what of [STONES, MOUND, TEMPLE, HARBOUR, LIBRARY, FORT])
 		for (let reveres = 0; reveres < 8; reveres++)
 			for (const stone of [false, true])
 				for (const { x, y, up, size } of layout(what, 2, stone, reveres, 17)) {

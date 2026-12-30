@@ -165,12 +165,29 @@ public class SettlementTests
     }
 
     [Fact]
+    public void Lights_for_ships_stand_dry_in_sight_of_the_sea()
+    {
+        int found = 0;
+        foreach (Settlement town in People.Towns.Take(16))
+        {
+            if (People.LightFor(town.At) is WorkSite light)
+            {
+                found++;
+                Assert.True(Detail.SiteAt(light.At.X, light.At.Y, close: true).Dry);
+                Assert.Contains(Enumerable.Range(0, 81), k => Detail.SiteAt(light.At.X + (0.03 * ((k % 9) - 4)), light.At.Y + (0.03 * ((k / 9) - 4))) is { Dry: false, Metres: < 0.5 });
+            }
+        }
+        Assert.True(found > 0 && found < 16, $"{found} lights");
+        Assert.Null(People.LightFor(new Vec2(-500, -500)));
+    }
+
+    [Fact]
     public void Besiegers_camp_on_dry_level_ground_out_of_bowshot()
     {
         int found = 0;
         foreach (Settlement town in People.Towns.Take(8))
         {
-            if (People.CampFor(town.At) is (WorkSite camp, Vec2 city))
+            if (People.Beside(town.At, 210) is (WorkSite camp, Vec2 city))
             {
                 found++;
                 Assert.Equal(town.At, city);
@@ -179,7 +196,7 @@ public class SettlementTests
             }
         }
         Assert.True(found > 4, $"{found} camps");
-        Assert.Null(People.CampFor(new Vec2(-500, -500)));
+        Assert.Null(People.Beside(new Vec2(-500, -500), 210));
     }
 
     [Fact]
