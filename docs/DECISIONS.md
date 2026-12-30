@@ -697,5 +697,5 @@ divided by its mean, so our own palette still says what colour a wall is and the
 finished models, which are few, modern and far too heavy to draw by the hundred.
 
 ## D-103 The page wakes the server (2026-12-30)
-Vercel's cache answers for all that was ever asked, so a server that has just started heard of a world only when someone zoomed in where no one had been. It then had to play out the history before it could draw one tile: 38 s on one core, against 0.2 s for the next tile. Now the page asks for `/ready` as it opens, which is never cached and answers
-when the world is ready to be drawn close up. The request stays open, because a host may stop a server that has nothing to answer.
+Vercel's cache answers for all that was ever asked, so a server that has just started heard of a world only when someone zoomed in where no one had been. It then had to play out the history before it could draw one tile: 38 s on one core, against 0.2 s for the next tile. Now the page asks for `/ready` as it opens and every two minutes while it is looked at, which is never cached and answers
+when the world is ready to be drawn close up. The request stays open, because a host may stop a server that has nothing to answer. The wait itself went from 38 to 17 s: .NET compiles all code at its best at once (`TieredCompilation` off), as staged compiling needs a second core to pay off, and trade and roads look things up in arrays.

@@ -207,6 +207,10 @@ public sealed partial class Settlements
                     continue;
                 }
                 double score = 1 - (6 * site.Slope) - (spot.DistanceSquaredTo(at) / 200) - (Ease((site.Brook - 30) / 60) * 0.5);
+                if (score + (port ? 2.5 : 1.3) <= most)
+                {
+                    continue; // no water makes up for that
+                }
                 double water = 0;
                 foreach ((Vec2 point, double strength) in river)
                 {

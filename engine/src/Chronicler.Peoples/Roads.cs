@@ -56,11 +56,11 @@ public sealed partial class Settlements
                 }
             }
         }
-        var sites = new Dictionary<(int, int), Site>();
+        var ground = new RoadMap((int)(_world.Settings.Width / Node) + (2 * RoadMap.Margin), (int)(_world.Settings.Height / Node) + (2 * RoadMap.Margin));
         var ways = new Dictionary<(int X, int Y), SortedDictionary<(int X, int Y), double>>(); // the steps from each place, and their width
         foreach ((_, Settlement a, Settlement b) in pairs.OrderBy(pair => pair.Apart))
         {
-            List<(int, int)> route = Route(NodeAt(a.At), NodeAt(b.At), sites, ways);
+            List<(int, int)> route = Route(NodeAt(a.At), NodeAt(b.At), ground, ways);
             double width = a.Kind == SettlementKind.Town || b.Kind == SettlementKind.Town ? 5 : 7;
             for (int k = 1; k < route.Count; k++)
             {
@@ -103,47 +103,74 @@ public sealed partial class Settlements
 
     private static Vec2 Place((int X, int Y) node) => new(node.X * Node, node.Y * Node);
 
+    // What finding a way needs to know of each place of the grid: arrays, for a world's roads look at millions (PERF-008).
+    private sealed class RoadMap(int columns, int rows)
+    {
+        public const int Margin = 20; // places past the map's edges
+
+        public int Columns { get; } = columns;
+        public double[] Metres { get; } = [.. Enumerable.Repeat(double.NaN, columns * rows)]; // NaN where no one has looked yet
+        public double[] Slope { get; } = new double[columns * rows];
+        public bool[] Sea { get; } = new bool[columns * rows];
+        public double[] Cost { get; } = new double[columns * rows]; // the best way to it that the search `Seen` has found, and from where
+        public int[] Before { get; } = new int[columns * rows];
+        public int[] Seen { get; } = new int[columns * rows];
+        public int[] Done { get; } = new int[columns * rows]; // the last search that has gone on from it
+        public int Search { get; set; }
+
+        public int At((int X, int Y) node) => ((node.Y + Margin) * Columns) + node.X + Margin;
+
+        public (int X, int Y) Node(int at) => ((at % Columns) - Margin, (at / Columns) - Margin);
+    }
+
     // The easiest way from one place to another over a grid (A*): short, level, by land, on roads already there where it can.
     // Empty if there is none.
-    private List<(int, int)> Route((int X, int Y) start, (int X, int Y) end, Dictionary<(int, int), Site> sites, Dictionary<(int X, int Y), SortedDictionary<(int X, int Y), double>> ways)
+    private List<(int, int)> Route((int X, int Y) start, (int X, int Y) end, RoadMap ground, Dictionary<(int X, int Y), SortedDictionary<(int X, int Y), double>> ways)
     {
-        Site At((int X, int Y) node) => sites.TryGetValue(node, out Site site) ? site : sites[node] = _detail.SiteAt(node.X * Node, node.Y * Node);
-
-        var cost = new Dictionary<(int, int), double> { [start] = 0 };
-        var before = new Dictionary<(int, int), (int, int)>();
-        var open = new PriorityQueue<(int X, int Y), double>();
-        open.Enqueue(start, 0);
-        var done = new HashSet<(int, int)>();
-        while (open.TryDequeue(out (int X, int Y) here, out _) && done.Count < 30_000)
+        void Look(int at)
         {
-            if (here == end)
+            if (double.IsNaN(ground.Metres[at]))
             {
-                var route = new List<(int, int)> { end };
-                while (before.TryGetValue(route[^1], out (int, int) last))
+                Vec2 place = Place(ground.Node(at));
+                Site site = _detail.SiteAt(place.X, place.Y);
+                (ground.Metres[at], ground.Slope[at], ground.Sea[at]) = (site.Metres, site.Slope, AtSea(site));
+            }
+        }
+        (int search, int goal, int from) = (++ground.Search, ground.At(end), ground.At(start));
+        (ground.Cost[from], ground.Before[from], ground.Seen[from]) = (0, -1, search);
+        var open = new PriorityQueue<int, double>();
+        open.Enqueue(from, 0);
+        for (int gone = 0; open.TryDequeue(out int here, out _) && gone < 30_000;)
+        {
+            if (here == goal)
+            {
+                var route = new List<(int, int)>();
+                for (int at = goal; at >= 0; at = ground.Before[at])
                 {
-                    route.Add(last);
+                    route.Add(ground.Node(at));
                 }
                 return route;
             }
-            if (!done.Add(here))
+            if (ground.Done[here] == search)
             {
                 continue;
             }
-            Site site = At(here);
+            (ground.Done[here], gone) = (search, gone + 1);
+            Look(here);
+            _ = ways.TryGetValue(ground.Node(here), out SortedDictionary<(int X, int Y), double>? worn);
             for (int k = 0; k < 9; k++)
             {
-                (int X, int Y) next = (here.X + (k % 3) - 1, here.Y + (k / 3) - 1);
-                Site there = At(next);
-                if (done.Contains(next) || (AtSea(there) && next != end))
+                int next = here + (k % 3) - 1 + (((k / 3) - 1) * ground.Columns);
+                Look(next);
+                if (ground.Done[next] == search || (ground.Sea[next] && next != goal))
                 {
                     continue;
                 }
-                bool worn = ways.TryGetValue(here, out var steps) && steps.ContainsKey(next);
-                double so = cost[here] + (Effort(site, there, k % 2 == 0 ? Node * 1.4142 : Node) * (worn ? 0.5 : 1));
-                if (!cost.TryGetValue(next, out double old) || so < old)
+                double so = ground.Cost[here] + (Effort(ground.Metres[here], ground.Metres[next], ground.Slope[next], k % 2 == 0 ? Node * 1.4142 : Node) * (worn is not null && worn.ContainsKey(ground.Node(next)) ? 0.5 : 1));
+                if (ground.Seen[next] != search || so < ground.Cost[next])
                 {
-                    (cost[next], before[next]) = (so, here);
-                    open.Enqueue(next, so + (0.5 * Math.Sqrt(Place(next).DistanceSquaredTo(Place(end)))));
+                    (ground.Cost[next], ground.Before[next], ground.Seen[next]) = (so, here, search);
+                    open.Enqueue(next, so + (0.5 * Math.Sqrt(Place(ground.Node(next)).DistanceSquaredTo(Place(end)))));
                 }
             }
         }
@@ -154,10 +181,10 @@ public sealed partial class Settlements
     private static bool AtSea(Site site) => !site.Dry && site.Bank > 0;
 
     // What a stretch of road between two places costs: its length, more the steeper it is and the hill it crosses.
-    private static double Effort(Site a, Site b, double length)
+    private static double Effort(double from, double to, double slope, double length)
     {
-        double grade = (b.Metres - a.Metres) / (length * Unit) / 0.05;
-        return length * (1 + (grade * grade) + (4 * b.Slope));
+        double grade = (to - from) / (length * Unit) / 0.05;
+        return length * (1 + (grade * grade) + (4 * slope));
     }
 
     // A route over the grid as a road runs: straight where nothing stands in the way, then bent to the ground.
@@ -174,7 +201,7 @@ public sealed partial class Settlements
             for (int k = 1; k <= steps; k++)
             {
                 Site here = _detail.SiteAt(a.X + (k * (b.X - a.X) / steps), a.Y + (k * (b.Y - a.Y) / steps));
-                sum += AtSea(here) ? 1000 : Effort(before, here, length / steps);
+                sum += AtSea(here) ? 1000 : Effort(before.Metres, here.Metres, here.Slope, length / steps);
                 before = here;
             }
             return sum;

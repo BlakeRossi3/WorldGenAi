@@ -4,6 +4,8 @@
     <!-- A host, not generation logic: it may read the clock (logging, caching headers). -->
     <AllowNondeterministicApis>true</AllowNondeterministicApis>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- A world is made once, on one core: all code at its best from the start halves the wait (PERF-008). -->
+    <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Chronicler.Export/Chronicler.Export.csproj" />

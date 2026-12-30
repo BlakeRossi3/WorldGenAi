@@ -26,7 +26,7 @@ public sealed partial class HistoryMaker
     private readonly bool[] _amber; // per cell: whether the sea washes up amber
     private readonly double[] _fetched; // per cell: tonnes of coal a year that others buy there
     private readonly int[] _glass; // the cells of volcanoes, where obsidian is found
-    private readonly double[][] _apart; // per cell: how far off each cell of _near is
+    private readonly double[][] _apart, _step; // per cell: how far off each cell of _near is; what it costs now to ship goods there
     private readonly Dictionary<int, Market> _open = []; // by cell; only looked up
     private readonly Dictionary<(int, int), Route> _busy = []; // by the two cells, the lower first; only looked up
     private readonly List<Market> _markets = [];
@@ -93,9 +93,15 @@ public sealed partial class HistoryMaker
         double[] pace = [.. Enumerable.Range(0, n).Select(c => Dry(c)
             ? ByLand * (1 + _rough[c]) * (_road[c] ? 0.6 : 1) * (_people[c] > 0 ? 1 : 2) * (_ruler[c] >= 0 && fighting[_ruler[c]] ? 3 : 1)
             : (sails ? 1 : 5) * (_beside[c].Length > 0 || compass ? 1 : sails ? 3 : 100))];
-        // What each step costs, to each cell of _near.
-        double[][] step = [.. _near.Select((near, c) => near.Select((to, k) => (_apart[c][k] * (_stream[c] && _stream[to] ? ByRiver : 0.5 * (pace[c] + pace[to])))
-            + (Dry(c) != Dry(to) ? _worn[Dry(c) ? c : to] >= Choked ? 4 * Loading : Loading : 0) + (_ruler[c] != _ruler[to] && _ruler[c] >= 0 && _ruler[to] >= 0 ? Toll : 0)).ToArray())];
+        for (int c = 0; c < n; c++)
+        {
+            for (int k = 0; k < _near[c].Length; k++)
+            {
+                int to = _near[c][k];
+                _step[c][k] = (_apart[c][k] * (_stream[c] && _stream[to] ? ByRiver : 0.5 * (pace[c] + pace[to])))
+                    + (Dry(c) != Dry(to) ? _worn[Dry(c) ? c : to] >= Choked ? 4 * Loading : Loading : 0) + (_ruler[c] != _ruler[to] && _ruler[c] >= 0 && _ruler[to] >= 0 ? Toll : 0);
+            }
+        }
         foreach (Good good in Enum.GetValues<Good>().Where(good => _land.Any(c => Wants(good, c) > 0)))
         {
             int[] sources = good switch
@@ -105,7 +111,7 @@ public sealed partial class HistoryMaker
                 Good.Coal => [.. _lodes.Where(l => l.Metal == Metal.Coal && l.Left > 0 && _craft[l.Cell] >= 2.8 && _people[l.Cell] > 50).Select(l => l.Cell)],
                 _ => [.. _land.Where(c => Sells(good, c))],
             };
-            (List<int> reached, double[] cost, int[] from, int[] source) = Spread(sources, step, Worth[(int)good]);
+            (List<int> reached, double[] cost, int[] from, int[] source) = Spread(sources, Worth[(int)good]);
             // What each buys, and how much of it each source has to send.
             double[] load = new double[n], sent = new double[n];
             foreach (int c in reached)
@@ -232,9 +238,9 @@ public sealed partial class HistoryMaker
 
     // How cheaply goods come from the nearest of `sources` to each cell where they are still worth buying, nearest first; from which
     // cell they come, and from which source.
-    private (List<int> Reached, double[] Cost, int[] From, int[] Source) Spread(int[] sources, double[][] step, double worth)
+    private (List<int> Reached, double[] Cost, int[] From, int[] Source) Spread(int[] sources, double worth)
     {
-        int n = step.Length;
+        int n = _step.Length;
         (double[] cost, int[] from, int[] source) = (new double[n], new int[n], new int[n]);
         Array.Fill(cost, worth);
         var reached = new List<int>(n);
@@ -274,7 +280,7 @@ public sealed partial class HistoryMaker
             }
             place[heap[hole] = last] = hole + 1;
             reached.Add(c);
-            (int[] near, double[] steps, double here) = (_near[c], step[c], cost[c]);
+            (int[] near, double[] steps, double here) = (_near[c], _step[c], cost[c]);
             for (int k = 0; k < near.Length; k++)
             {
                 int to = near[k];

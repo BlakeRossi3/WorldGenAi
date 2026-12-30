@@ -80,7 +80,13 @@
 			let disposed = false;
 			const start = remembered();
 			fresh = !start;
-			void fetch(`/api/worlds/${world.seed}/ready`).catch(() => {}); // the server takes a while to wake
+			// The server takes a while to wake, and falls asleep when no one asks (D-103).
+			const wake = () => {
+				if (!document.hidden) void fetch(`/api/worlds/${world.seed}/ready`).catch(() => {});
+			};
+			wake();
+			const awake = setInterval(wake, 120_000);
+			document.addEventListener('visibilitychange', wake);
 			void loadHistory(world.seed, world.mesh).then((all) => {
 				if (disposed || !all) return;
 				year = Math.min(all.doc.years, Math.max(0, start?.[5] ?? all.doc.years));
@@ -109,6 +115,8 @@
 			return () => {
 				disposed = true;
 				clearTimeout(remember);
+				clearInterval(awake);
+				document.removeEventListener('visibilitychange', wake);
 				current?.destroy();
 				renderer = undefined;
 				charted = false;
