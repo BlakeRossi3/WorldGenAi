@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
-import type { HistoryDocument, RulerInfo } from './contract.ts';
+import type { HistoryDocument, RulerInfo, WarInfo } from './contract.ts';
 import type { History } from './history.ts';
-import { byname } from './names.ts';
+import { byname, cause } from './names.ts';
 import { stories } from './stories.ts';
 
 const ruler = (name: string, from: number, more: Partial<RulerInfo> = {}) => ({
@@ -76,4 +76,10 @@ it('tells of a throne taken by murder, and of nothing where nothing happened', (
 	);
 	expect(more).toBeUndefined();
 	expect(stories(past([ruler('Ana', 200)]), towns)).toEqual([]);
+});
+
+it('says why a war was begun, also for a ruler who had no faith when they came to rule', () => {
+	const history = past([ruler('Ana', 200, { faith: -1 })]);
+	const war = { attacker: 0, defender: 1, from: 210, reason: 4 } as WarInfo;
+	expect(cause(history, war)).toBe('to spread their faith');
 });

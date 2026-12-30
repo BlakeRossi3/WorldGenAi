@@ -62,7 +62,9 @@ export function cause(history: History, war: WarInfo): string {
 	const { faiths, realms } = history.doc;
 	const { rulers } = realms[attacker];
 	if (reason === 4) {
-		const { name, cell } = faiths[rulers[reigning(history.doc, attacker, from)].faith];
+		const faith = faiths[rulers[reigning(history.doc, attacker, from)].faith];
+		if (!faith) return 'to spread their faith'; // they came to it while they ruled
+		const { name, cell } = faith;
 		return history.owners(cell, from)[0] === defender
 			? `to take the place where their faith in ${name} began`
 			: `to spread their faith in ${name}`;
