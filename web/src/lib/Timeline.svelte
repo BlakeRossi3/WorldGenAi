@@ -71,6 +71,11 @@
 		{now}
 		realm={chronicle}
 		close={() => (chronicle = null)}
+		turn={(to: number) => {
+			playing = false;
+			year = to;
+		}}
+		tell={(realm: number) => (chronicle = realm)}
 		visit={(h: Happening) => {
 			playing = false;
 			year = Math.min(doc.years, Math.ceil(h.year / doc.step) * doc.step);

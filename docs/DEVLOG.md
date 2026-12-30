@@ -1556,3 +1556,19 @@ What six items of the list in [SIMULATION](SIMULATION.md) still lacked. Engine 0
 **Next**: a page that tells a whole world's history in figures (TIME-007), lights in lake harbours, armies that arrive where they were sent.
 
 ![A shrine at dusk, a woodcutter, old stones in new houses, and a valley dammed by lava in world 3; watchmen in a siege in world 7](devlog/2026-12-30-seats.jpg)
+
+## 2026-12-30 (session 7, continued) — The ages at a glance
+
+Engine and goldens unchanged. D-090.
+
+- **A chart of the ages** stands on top of a world's chronicle (tap the line of news in the time bar): every realm a band as thick as the land it holds, those that broke away beside the one they left, and the number of people above. Drag along it to go to
+  a year. Below it stand the greatest realms with what became of them; tap one for its chronicle.
+- **`chronicler histories`** plays out many worlds and prints the table in [SIMULATION](SIMULATION.md) (TIME-007), which had come from a script outside the repo.
+- **A figure was wrong**: that script looked at the realms every 500 years only. Looked at every ten, the largest realm ever holds 40% of the land in the middle world, not 29%, and up to 75%.
+- **Armies head for the field** of their war's great battle while that is still to come, not only for the nearest border.
+
+**Limits**: some bands are too thin to read on a phone. An army's column walks the road by the field without end until the battle comes.
+
+**Next**: gorges, grains that look different, caves that don't look like huts.
+
+![The chart of the ages in worlds 3 and 42](devlog/2026-12-30-ages.jpg)

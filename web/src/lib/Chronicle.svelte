@@ -4,6 +4,7 @@
 	import { AGES, seatOf, type History, type Moment } from '#lib/data/history.ts';
 	import Arms from './Arms.svelte';
 	import Card from './Card.svelte';
+	import Lands from './Lands.svelte';
 
 	/** What happened in the age shown, or to one realm; each line takes you there. */
 	let {
@@ -12,6 +13,8 @@
 		now,
 		realm,
 		close,
+		turn,
+		tell,
 		visit
 	}: {
 		history: History;
@@ -20,6 +23,10 @@
 		/** The realm told of, or -1. */
 		realm: number;
 		close: () => void;
+		/** Goes to a year. */
+		turn: (year: number) => void;
+		/** Opens a realm's chronicle. */
+		tell: (realm: number) => void;
 		visit: (happening: Happening) => void;
 	} = $props();
 
@@ -46,6 +53,9 @@
 			/>
 		{/if}
 	{/snippet}
+	{#if realm < 0 && history.doc.realms.length}
+		<Lands {history} {year} {turn} {tell} />
+	{/if}
 	{#if realm >= 0 && lines.some((line) => !line.song)}
 		<p>As its own scribes tell it.</p>
 	{/if}

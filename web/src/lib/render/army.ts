@@ -36,15 +36,21 @@ const middle = (at: number[]) => {
 	return [(2 * sum[0]) / at.length, (2 * sum[1]) / at.length] as const;
 };
 
-/** The march of a war between lands (flat [x, y, ...]): out of the middle of `ours`, over the nearest of `theirs`, and further towards their middle as the war goes on (`done` 0 to 1). */
-export function march(ours: number[], theirs: number[], done: number): Pick<March, 'from' | 'to'> {
+/** The march of a war between lands (flat [x, y, ...]): out of the middle of `ours`, over the nearest of `theirs`, and further towards their middle as the war goes on (`done` 0 to 1); or to its great `battle` while that is still to come. */
+export function march(
+	ours: number[],
+	theirs: number[],
+	done: number,
+	battle?: number[]
+): Pick<March, 'from' | 'to'> {
 	const [a, b] = [middle(ours), middle(theirs)];
 	let front: [number, number] = [theirs[0], theirs[1]];
 	const away = ([x, y]: readonly [number, number]) => Math.hypot(x - a[0], y - a[1]);
 	for (let i = 2; i < theirs.length; i += 2)
 		if (away([theirs[i], theirs[i + 1]]) < away(front)) front = [theirs[i], theirs[i + 1]];
-	const back = Math.min(1, MARCH / away(front));
-	const on = 0.2 + 0.5 * done;
+	if (battle) front = [battle[0], battle[1]];
+	const back = Math.min(1, MARCH / Math.max(1, away(front)));
+	const on = battle ? 0 : 0.2 + 0.5 * done;
 	return {
 		from: [front[0] + (a[0] - front[0]) * back, front[1] + (a[1] - front[1]) * back],
 		to: [front[0] + (b[0] - front[0]) * on, front[1] + (b[1] - front[1]) * on]
@@ -118,12 +124,17 @@ export class Armies {
 		this.marches = history
 			.wars(now.year)
 			.sort((a, b) => b.dead - a.dead)
-			.flatMap(({ attacker, defender, from, to }) => {
+			.flatMap(({ attacker, defender, from, to, battle: [fought, field] }) => {
 				const [ours, theirs] = [lands.get(attacker), lands.get(defender)];
 				if (!ours || !theirs) return [];
 				return [
 					{
-						...march(ours.at, theirs.at, (now.year - from) / Math.max(1, to - from)),
+						...march(
+							ours.at,
+							theirs.at,
+							(now.year - from) / Math.max(1, to - from),
+							fought >= now.year ? sites.slice(2 * field, 2 * field + 2) : undefined
+						),
 						arms: armsOf(history.doc, history.hues, attacker, now.year),
 						men: Math.round(Math.min(MOST, Math.max(FEWEST, ours.people / ONE_IN))),
 						craft: ours.craft

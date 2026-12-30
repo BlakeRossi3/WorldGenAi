@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Command-line front end: `chronicler gen`, `chronicler types`, `chronicler batch`. -->
+  <!-- Command-line front end: `chronicler gen`, `chronicler types`, `chronicler batch`, `chronicler histories`. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>chronicler</AssemblyName>

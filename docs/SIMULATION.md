@@ -267,33 +267,49 @@ A tenth of the fields' silt reaches the sea (*ours*), if no lake lies on the way
   hear under the water are a tale told of lakes all over Europe; at Curon they are still heard, though they were taken away before the flood.
 
 ## 2. What comes out
-24 worlds, engine 0.67.0, nothing re-rolled. Median, with lowest and highest:
+Worlds 1 to 24, engine 0.67.0, nothing re-rolled. `dotnet run -c Release --project src/Chronicler.Cli -- histories` plays them out in some five minutes and prints this:
 
-| | |
-|---|---|
-| First strongholds; kingdoms; high age | year 7,300; 8,550 (3 worlds never); 9,450 (6 worlds never) |
-| Realms that ever were; still there in the end | 816 (322 to 1,317); 41 (9 to 94) |
-| **Realms that reach the high age and last** | **3 (0 to 9), under 1% of all; none in 6 of the 24 worlds** |
-| Conquered; inherited or merged; fell apart | 604; 75; 125 |
-| The largest realm ever, share of the land | 29% (7 to 52%) |
-| Life of a realm | 183 years |
-| Seats moved, because the old one fell; by choice | 76; 100 |
-| Reigns; rulers murdered | 14.7 years; 15% |
-| Wars; with allies; with soldiers for hire | 1,550; 31%; 12% |
-| Risings put down | 674 (44 to 1,507) |
-| City republics | 7 (0 to 19) |
-| Peoples with a tongue of their own, ever; in the end | 52; 19 |
-| Famines; cities sacked; plagues | 50; 162; 14 |
-| Raids that killed over 150; forts | 52 (0 to 323); 378 (5 to 1,246) |
-| Eruptions | 20 (none to 87) |
-| Valleys dammed | 117 |
-| Markets ever; open in the last year, of them ports; the first | 46 (1 to 119); 20 (1 to 60), 14; about the year 6,300 |
-| What the last year's markets live on | iron 30%, salt 15%, copper 13%, wine 11%, furs 10%, silver 8%, grain 5%, amber 3%, gems 3%, spices 2% |
-| The largest capital and its country | 40,000 people (5,000 to 76,000) |
-| People in the last year | 6.3 million (1.2 to 13.2) |
-| Trees left | 84% (74 to 96%) |
-| Why regions left | a disputed throne 27%, distance 23%, misrule 22%, hunger 20%, faith 8% |
-| Why wars began | land 58%, a disputed throne 19%, faith 8%, timber 5%, glory 4%, revenge 3%, metal 3%, freedom 1%, trade 1% |
+| | Middle | Lowest | Highest |
+|---|---|---|---|
+| First strongholds, year | 7,100 | 6,100 | 9,300 |
+| First kingdoms, year | 8,350 | 7,000 | never (3 worlds) |
+| High age, year | 9,250 | 7,700 | never (6 worlds) |
+| Realms that ever were | 838 | 322 | 1,315 |
+| Realms in the end | 38 | 9 | 91 |
+| **Of them in the high age** | 3 | 0 | 17 |
+| Realms conquered | 621 | 164 | 981 |
+| Realms inherited or merged | 75 | 30 | 112 |
+| Realms that fell apart | 125 | 61 | 216 |
+| City republics | 7 | 0 | 24 |
+| The largest realm ever, share of the land | 40% | 9% | 75% |
+| Life of a realm, years | 183 | 161 | 236 |
+| Seats moved because the old one fell | 76 | 15 | 134 |
+| Seats moved by choice | 100 | 27 | 195 |
+| Reign, years | 14.5 | 14.0 | 15.3 |
+| Rulers murdered | 15% | 14% | 16% |
+| Wars | 1,550 | 398 | 2,692 |
+| Wars with allies | 34% | 17% | 44% |
+| Wars with soldiers for hire | 14% | 0% | 30% |
+| Risings put down | 705 | 44 | 1,785 |
+| Peoples with a tongue of their own, ever | 52 | 10 | 105 |
+| Famines | 50 | 9 | 96 |
+| Cities sacked | 164 | 10 | 355 |
+| Plagues | 15 | 3 | 35 |
+| Raids that killed over 150 | 69 | 0 | 531 |
+| Eruptions | 24 | 0 | 87 |
+| Forts | 422 | 5 | 1,319 |
+| Valleys dammed, by lava | 1 | 0 | 9 |
+| Valleys dammed, by landslides | 117 | 105 | 144 |
+| Markets ever | 52 | 1 | 201 |
+| Markets in the last year | 24 | 1 | 73 |
+| Of them ports | 16 | 1 | 32 |
+| The largest capital and its country, people | 35,181 | 5,256 | 76,314 |
+| People in the last year, millions | 7.8 | 1.2 | 13.2 |
+| Trees left | 82% | 68% | 95% |
+
+- Why regions left: Throne 26%, Distance 24%, Misrule 21%, Hunger 19%, Faith 8%, Taxes 1%, Conquest 1%
+- Why wars began: Land 57%, Throne 18%, Faith 8%, Timber 6%, Glory 4%, Metal 3%, Revenge 3%, Freedom 1%, Trade 1%
+- What the last year's markets live on: Iron 27%, Salt 15%, Copper 14%, Silver 11%, Wine 10%, Furs 8%, Grain 5%, Spices 5%, Amber 3%, Gems 2%
 
 ## 3. The list
 Blake's list had about 14 things. **In** means simulated and shown today, on the whole map. The rest name the phase of PLAN-time they belong to.

@@ -4,6 +4,7 @@ using System.Globalization;
 using Chronicler.Cli;
 using Chronicler.Core;
 using Chronicler.Export;
+using Chronicler.Sim;
 using Chronicler.Worldgen;
 
 var seedOption = new Option<WorldSeed>("--seed", "-s")
@@ -66,6 +67,21 @@ batch.SetAction(parse =>
     return 0;
 });
 
+var worldsOption = new Option<int>("--count", "-n") { Description = "Worlds to play out: seeds 1 to count. Each takes some 5 to 20 seconds.", DefaultValueFactory = _ => 24 };
+var histories = new Command("histories", "Play out many worlds' histories and write what came of them as a Markdown table (TIME-007).") { worldsOption };
+histories.SetAction(parse =>
+{
+    var report = new HistoryReport();
+    for (uint seed = 1; seed <= parse.GetValue(worldsOption); seed++)
+    {
+        GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed));
+        report.Add(world, HistoryMaker.Make(world));
+        Console.Error.WriteLine($"world {seed}");
+    }
+    Console.WriteLine(report);
+    return 0;
+});
+
 var typesOut = new Option<FileInfo>("--out", "-o") { Description = "Where to write the TypeScript module.", Required = true };
 var types = new Command("types", "Generate TypeScript types for the JSON contract.") { typesOut };
 types.SetAction(parse =>
@@ -99,7 +115,7 @@ validate.SetAction(parse =>
 
 var root = new RootCommand("Chronicler: generates fantasy worlds and their histories.")
 {
-    gen, batch, types, new Command("templates", "Heightmap template tools.") { validate },
+    gen, batch, histories, types, new Command("templates", "Heightmap template tools.") { validate },
 };
 return root.Parse(args).Invoke();
 

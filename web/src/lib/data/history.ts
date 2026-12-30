@@ -145,6 +145,35 @@ export class History {
 		return i >= from[cell] ? to[i] : -1;
 	}
 
+	/** Cells held by each realm in each of `years`, which ascend: realm by realm. */
+	held(years: number[]): Int32Array {
+		const { from, year, to } = this.realms;
+		const row = years.length + 1;
+		const out = new Int32Array(this.doc.realms.length * row);
+		const at = (when: number) => {
+			const i = years.findIndex((y) => y >= when);
+			return i < 0 ? years.length : i;
+		};
+		const place = Uint16Array.from({ length: this.doc.years / this.doc.step + 1 }, (_, k) =>
+			at(k * this.doc.step)
+		);
+		for (let cell = 0; cell < this.mesh.cellCount; cell++)
+			for (let i = from[cell]; i < from[cell + 1]; i++) {
+				if (to[i] < 0) continue;
+				out[to[i] * row + place[year[i]]]++;
+				if (i + 1 < from[cell + 1]) out[to[i] * row + place[year[i + 1]]]--;
+			}
+		for (let i = 0; i < out.length; i++) if (i % row) out[i] += out[i - 1];
+		return out;
+	}
+
+	/** How many people live in the world at the start of each frame. */
+	alive(): number[] {
+		const out = new Array<number>(this.frames).fill(0);
+		this.fields[0].forEach((b, i) => (out[i % this.frames] += (b / 0.8) ** 2));
+		return out;
+	}
+
 	/** Whose `cell` was before what happened there in `year`, and after it. */
 	owners(cell: number, year: number): [before: number, after: number] {
 		const now = year - (year % this.doc.step);

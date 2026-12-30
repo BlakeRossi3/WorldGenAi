@@ -12,6 +12,7 @@ describe('march', () => {
 		expect(early.from[0]).toBeLessThan(21);
 		expect(early.to[0]).toBeGreaterThan(30);
 		expect(late.to[0]).toBeGreaterThan(early.to[0]);
+		expect(march(ours, theirs, 0, [45, 5]).to).toEqual([45, 5]);
 	});
 });
 

@@ -169,7 +169,7 @@ Phase 1, the slider:
 - [x] TIME-002 Deep history — `Chronicler.Sim` plays 10,000 years by decades: people, craft, trees, mines, realms, rulers, wars, faiths, each with its reason.
 - [x] TIME-004 The history file — `/api/worlds/{seed}/history`, 0.2 to 1.2 MB in engine 0.63.
 - [x] TIME-005 The slider — ages, year, play, year in the address; realms, borders, camp fires and towns on the whole map; a card for the place you tap.
-- [ ] TIME-007 `batch` reports histories — ages, realms, reasons and pictures by year over 500 worlds, for tuning; no gates (D-067).
+- [x] TIME-007 `histories` plays out many worlds and prints ages, realms and reasons as a table, for tuning; no gates (D-067). Pictures by year: the chart of the ages in the chronicle shows a world at a glance (D-090).
 
 Later phases, one item each until their turn comes:
 - [x] TIME-008 A past closer to ours — tired and salted soil, herders, cold centuries, granaries, heirs, marriages, tribute, allies, peoples with tongues, discoveries, great works; and a chronicle that takes you
@@ -180,7 +180,7 @@ Later phases, one item each until their turn comes:
 - [x] TIME-040 The land changes. AC: phase 5. Done: eruptions with lava that cools and greens over (D-073), volcanic soil, cold years after great ones (D-074). Lakes behind landslides, and floods when they burst (D-076). Deltas that grow, soil that washes away, harbours that silt up (D-082).
 - [x] TIME-050 The look of time. Done: people, pack horses, herds, wild animals, boats, smoke, camp fires (D-071), carts, ships and pack trains on the wide map (D-077). Feasts by season, drying racks, villages by the sea (D-084).
 - [x] TIME-055 Trade — goods that go the cheapest way to those who lack them; markets, ports, sea lanes and roads that come of it, and what they change (D-077).
-- [ ] TIME-060 Named people in the last ~500 years. Phases 6 and 7. Done: ruling houses with children, marriages and family trees, coats of arms (D-085); pilgrims, legends, robbed ruins, drowned villages, fairs (D-086); clothes and pots of each people, coal, gems and amber (D-087); salt works, canals, paved roads, lights for ships, libraries, rice, pilgrims on the roads (D-088); seats that move, shrines, woodcutters, watchmen, old stones in new houses (D-089).
+- [ ] TIME-060 Named people in the last ~500 years. Phases 6 and 7. Done: ruling houses with children, marriages and family trees, coats of arms (D-085); pilgrims, legends, robbed ruins, drowned villages, fairs (D-086); clothes and pots of each people, coal, gems and amber (D-087); salt works, canals, paved roads, lights for ships, libraries, rice, pilgrims on the roads (D-088); seats that move, shrines, woodcutters, watchmen, old stones in new houses (D-089); the chart of the ages (D-090).
 
 ## Terrain-driven history (design intent for M3–M5; Blake, 2026-12-12)
 Terrain must *heavily* shape what houses and characters do. These items are placeholders so the design isn't lost;

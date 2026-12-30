@@ -102,6 +102,11 @@ describe('History', () => {
 		expect(h.victor(war(7, 0, 165))).toEqual([0, 7]); // held
 	});
 
+	it('counts the land of each realm and all the people', () => {
+		expect([...history().held([100, 150, 200])].slice(0, 3)).toEqual([0, 1, 1]);
+		expect(history().alive().map(Math.round)).toEqual([100, 400, 0]);
+	});
+
 	it('names who began a war, and why', () => {
 		const h = history();
 		const all = happenings(h, h.first);

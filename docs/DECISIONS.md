@@ -630,3 +630,8 @@ Fully zoomed in, trees close to the eye give way, grain by grain. Turned down: c
 A realm keeps the town it began in (`Seat`) and every move with its year and reason (`Moves`), also when the old seat fell, so the web app can ask where the seat was in any year (`seatOf`). Rulers move it only for something they gain: safety, nearness or trade.
 Lava dams use the landslides' code with a stream of their own (`lava dams`; moves have `seats`), so landslides fall where they did as far as history allows. Shrines, watchmen and woodcutters are placed in the browser from the tile and a hash, as they change nothing
 in the world and would only make tiles larger; a woodcutter stands by exactly the tree that is a stump in the next decade. Schema 26 (`moves`, `lava`), engine 0.67.0.
+
+## D-090: A world's history as bands of land, in the map's colours (2026-12-30)
+The world's chronicle opens with a chart: each realm a band as thick as its share of the land, a realm that breaks away beside the one it left, and the number of people above it on the same years. It is worked out in the browser from the changes of
+ruler (some 40 ms for 800 realms), so the file holds nothing new. The colours are those of the map, so a realm looks the same in both. Some of them are hard to tell apart for the colour-blind, so bands are parted by a light line, wide ones bear their name,
+and the three largest realms of the year are named below. Years run evenly here, not by age as on the time bar, as nothing is ruled before the first strongholds. `histories` prints figures over many worlds; it goes one by one, as parallel code is banned.
