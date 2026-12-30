@@ -7,12 +7,10 @@ namespace Chronicler.Sim;
 // Wars, and what no one chose: plagues, eruptions, earthquakes, floods and fires.
 public sealed partial class HistoryMaker
 {
-    private const int Memory = 80; // years a people remembers land it lost
     private const int Truce = 20; // years of peace after a war
 
     private readonly List<War> _wars = [], _raging = []; // all of them; those not over yet
     private readonly List<Disaster> _disasters = [];
-    private readonly Dictionary<(int Loser, int Winner), int> _losses = []; // when one last took land from the other; only looked up
     private readonly Dictionary<(int, int), int> _peace = []; // when two last made peace, the lower number first; only looked up
 
     // 1 for those who fight beside the attacker, -1 beside the defender, 0 for all others.
@@ -94,9 +92,14 @@ public sealed partial class HistoryMaker
             // It ends when those who began it can no longer win it, or everyone is tired of it.
             (State a, State d) = (_realms[war.Attacker], _realms[war.Defender]);
             double attack = Power(a) + (0.5 * war.Friends.Sum(r => Power(_realms[r]))), defence = Power(d) + (0.5 * war.Foes.Sum(r => Power(_realms[r])));
-            if (attack < 0.9 * defence || _rng.Chance(0.3))
+            bool sworn = a.Realm.Line[^1] is { Done: 0 } ruler && ruler.Target == d.Number;
+            if (attack < 0.9 * defence || _rng.Chance(sworn ? 0.12 : 0.3))
             {
                 Finish(war, SomeYear());
+                if (Math.Abs(war.Won) > 2)
+                {
+                    Avenge(war.Won > 0 ? a : d, war.Won > 0 ? d.Number : a.Number);
+                }
                 _peace[(Math.Min(a.Number, d.Number), Math.Max(a.Number, d.Number))] = _year;
                 // Beaten by one far stronger, it buys what is left of its land with tribute.
                 if (war.Won > 0 && d.Bond is null && a.Bond?.Lord != d.Number && Power(a) > 1.8 * Power(d) && _rng.Chance(0.6))
@@ -120,13 +123,17 @@ public sealed partial class HistoryMaker
         {
             return;
         }
-        State foe = _realms[_rng.Pick(s.Neighbours)];
+        // A ruler with someone on their mind looks there first.
+        int minded = s.Realm.Line[^1] is { Done: 0 } ruler && s.Neighbours.Contains(ruler.Target) && _heart.Chance(0.6) ? ruler.Target : -1, next = _rng.Pick(s.Neighbours);
+        State foe = _realms[minded >= 0 ? minded : next];
         bool lord = s.Bond?.Lord == foe.Number;
         if (foe.Size == 0 || AtWar(s.Number, foe.Number) || foe.Bond?.Lord == s.Number || Since(_peace, s.Number, foe.Number) < Truce)
         {
             return;
         }
         int wed = Since(_wed, s.Number, foe.Number);
+        double love = Love(s, foe.Number);
+        double Driven(Aim aim, double by) => Wants(s, aim, foe.Number) ? by : 0;
         Metal needed = _craft[s.Seat] < 3 ? Metal.Copper : Metal.Iron;
         (Reason Reason, double Weight)[] motives = lord ? [(Reason.Freedom, 0.9 + s.Valour)] :
         [
@@ -134,31 +141,45 @@ public sealed partial class HistoryMaker
             (Reason.Timber, _bare[s.Seat]),
             (Reason.Trade, 0.6 * foe.Tolls / (foe.Tolls + s.Tolls + 3000)),
             (Reason.Metal, (((foe.Mined & ~s.Mined) >> (int)needed) & 1) == 1 ? 0.4 : 0), // what it buys could be its own
-            (Reason.Faith, s.Creed >= 0 && foe.Creed >= 0 && s.Creed != foe.Creed ? (0.5 * s.Piety) + (_ruler[_faiths[s.Creed].Cell] == foe.Number ? 0.3 : 0) : 0), // above all for where their faith began
-            (Reason.Glory, 0.6 * Math.Max(0, s.Valour - 0.5)),
-            (Reason.Revenge, _losses.TryGetValue((s.Number, foe.Number), out int when) && _year - when < Memory ? 0.4 : 0),
+            (Reason.Faith, s.Creed >= 0 && foe.Creed >= 0 && s.Creed != foe.Creed ? (0.5 * s.Piety) + (_ruler[_faiths[s.Creed].Cell] == foe.Number ? 0.3 : 0) + Driven(Aim.HolyPlace, 0.7) : 0), // above all for where their faith began
+            (Reason.Glory, (0.6 * Math.Max(0, s.Valour - 0.5)) + (s.Realm.Line[^1] is { Done: 0, Aim: Aim.Conquest } ? 0.3 : 0)),
+            (Reason.Revenge, (0.5 * Math.Max(0, -love)) + Driven(Aim.Vengeance, 0.6)),
+            (Reason.Unity, Driven(Aim.Unity, 0.6)),
             (Reason.Throne, _year < foe.Contested ? wed < 80 ? 0.7 : 0.2 : 0),
         ];
         double odds = Math.Min(2, Power(s) / Math.Max(1, Power(foe)));
         Reason reason = motives.MaxBy(m => m.Weight).Reason;
-        if (motives.Sum(m => m.Weight) * odds * _rng.NextDouble(0.6, 1.4) * (wed < 25 && reason != Reason.Throne ? 0.5 : 1) <= 0.85)
+        if (motives.Sum(m => m.Weight) * odds * _rng.NextDouble(0.6, 1.4) * (1 - (Math.Max(0, love) * (0.4 + (0.6 * s.Honour)))) * (Wants(s, Aim.Safety, foe.Number) ? 0.3 : 1) <= 0.85)
         {
             return;
         }
-        var war = new War(s.Number, foe.Number, SomeYear(), reason);
+        Tie? tie = love < 0 ? s.Ties[foe.Number] : null;
+        var war = new War(s.Number, foe.Number, SomeYear(), reason) { Wrong = tie?.Wrong ?? Wrong.None, Since = tie?.Year ?? 0, Broken = love > Dear };
         if (lord)
         {
             Free(s);
         }
-        // Those who owe tribute must follow and lords protect; those with a score to settle join in; those who fear to be next stand together.
+        if (war.Broken)
+        {
+            Feel(foe, s.Number, -1.2, Wrong.Betrayal);
+        }
+        // Those who owe tribute must follow and lords protect; friends should come, and those with a score to settle do; those who fear to be next stand together.
         foreach (State other in _realms.Where(o => o.Size > 0 && o != s && o != foe && !AtWar(o.Number, s.Number) && !AtWar(o.Number, foe.Number)))
         {
             bool nearS = s.Neighbours.Contains(other.Number), nearFoe = foe.Neighbours.Contains(other.Number);
-            if (other.Bond?.Lord == foe.Number || foe.Bond?.Lord == other.Number || (foe.League is not null && other.League == foe.League) || (nearS && Power(other) < Power(s) && Since(_wed, s.Number, other.Number) > 40 && _rng.Chance(s.Conquests > 10 ? 0.35 : 0.1)))
+            double loves = Love(other, foe.Number);
+            bool friend = (nearS || nearFoe) && loves > Dear && loves > Love(other, s.Number), comes = friend && _heart.Chance(loves * (0.4 + (0.6 * other.Honour)));
+            if (other.Bond?.Lord == foe.Number || foe.Bond?.Lord == other.Number || (foe.League is not null && other.League == foe.League) || comes || (nearS && Power(other) < Power(s) && Since(_wed, s.Number, other.Number) > 40 && _rng.Chance(Wants(other, Aim.Safety, s.Number) ? 0.6 : s.Conquests > 10 ? 0.35 : 0.1)))
             {
                 war.Foes.Add(other.Number);
+                Feel(foe, other.Number, 0.4);
+                Feel(other, foe.Number, 0.2);
             }
-            else if (other.Bond?.Lord == s.Number || (nearFoe && _losses.TryGetValue((other.Number, foe.Number), out int lost) && _year - lost < Memory && _rng.Chance(0.4)))
+            else if (friend && Love(foe, other.Number) > Dear)
+            {
+                Feel(foe, other.Number, -0.8, Wrong.Abandoned);
+            }
+            else if (other.Bond?.Lord == s.Number || (nearFoe && loves < Hated && _rng.Chance(-0.7 * loves)))
             {
                 war.Friends.Add(other.Number);
             }
@@ -189,7 +210,7 @@ public sealed partial class HistoryMaker
             foe.Size--;
             s.Conquests++;
             war.Won += Side(war, s.Number);
-            _losses[(foe.Number, s.Number)] = _year;
+            Feel(foe, s.Number, -0.12, Wrong.Land);
             _bound[to] = Math.Min(0.9, _bound[to] + (_craft[to] >= 2 ? 0.1 : 0)); // captives
             if (foe.Seat == to)
             {
@@ -202,6 +223,8 @@ public sealed partial class HistoryMaker
                 dead += lost;
                 (_walled[to], _supply[to]) = (false, 0);
                 (s.Purse, foe.Purse) = (s.Purse + foe.Purse, 0);
+                Feel(foe, s.Number, -0.6, Wrong.Sack);
+                Avenge(s, foe.Number);
                 int[] rest = [.. _land.Where(other => _ruler[other] == foe.Number)];
                 // Without its seat a realm goes on from its next greatest town, unless the victor is far stronger.
                 if (rest.Length > 0 && Power(s) < 2 * Power(foe))

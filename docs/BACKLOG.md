@@ -101,6 +101,9 @@ Look:
 - [x] RENDER-043 Sunlight in the air, and calmer fields and crowns — AC: near the ground, a look towards the sun passes bright air, cut into beams by trees and houses; fields without broad bands; crowns whose shaded side is green, not black. *Done 2026-12-30.*
 - [x] RENDER-044 No walls while a close view loads — AC: a page opened straight on a close view never shows the step between fine tiles and much coarser ones beside them, unless tiles take over ten seconds. *Done 2026-12-30.*
 - [x] RENDER-045 Clear lakes — AC: great lakes are blue out in the middle, not under mist; shallows run from pale sand to turquoise, with weed that has no hard edge. *Done 2026-12-30.*
+- [x] SIM-HEARTS Rulers who are people (Blake, 2026-12-30) — AC: every ruler who lasts wants something that follows from who they are and where they live; what was done to a house is remembered and passed on; wars name the wrong they avenge; murders may have a murderer. *Done 2026-12-30 (D-097, engine 0.74.0).*
+- [x] WEB-STORY Each world's three best stories, told as a film (Blake, 2026-12-30) — AC: every sentence can be checked against the history but the tale at the end, which says "They say"; who, where, why and how it ended is told; the camera flies to each place and the year turns. *Done 2026-12-30 (D-098).*
+- [x] RENDER-046 No fields under houses (Blake, 2026-12-30) — AC: no plough or hedge between houses in any year; a left suburb is waste ground with a few ruins. *Done 2026-12-30.*
 - [x] PPL-SHORE Fields keep back from the water (Blake, 2026-12-30) — AC: a belt of meadow and wood lies between fields and the sea or a lake, wider here and narrower there; no plough on land a river floods or on its banks, but in dry country fields reach the river; under 3% of the ground within 60 m of water near towns is ploughed. *Done 2026-12-30, engine 0.72.0.*
 - [x] WG-043 Sea cliffs, as at Acapulco or Capri (Blake, 2026-12-30) — AC: 4 to 35% of sampled shores rise over 40 m within 60 m of the sea and at least half stay under 20 m, with beaches in between; no trees or grass where waves break; most ports stand low; no water drawn up a wall. *Done 2026-12-30, engine 0.73.0.*
 - [x] TIME-061 Towns where the history has them — AC: nine in ten places that were a seat or market of people in villages or better have a town in their cell; its size follows the most people it had; names follow the year. *Done 2026-12-30 (D-092, engine 0.69.0).*
@@ -203,7 +206,7 @@ see WORLD_BIBLE "Terrain shapes history" and D-015.
 - [ ] AI-TERRAIN Terrain considerations in the utility AI — e.g. covet rich neighbours (forests, river valleys), fear exposed borders, prefer defensible seats in wartime, avoid winter campaigns through mountains; every one logged in `causes[]`.
 - [ ] SIM-WEATHER Weather in the tick loop — harvests, famine, campaign seasons, storms at sea and impassable winter passes come from CLIM-003.
 - [ ] SIM-VOLCANO Eruptions — active volcanoes erupt (rarely), destroying nearby holdings and enriching soil afterwards; logged as notable events.
-- [ ] DESIGN-MAGIC Landmark-bound magic (proposal, needs Blake's call) — rare characters bound to a landmark, e.g. a lava mage dwelling in an active volcano who can trigger an eruption to aid allies. Open questions in WORLD_BIBLE.
+- [x] DESIGN-MAGIC — *Settled by Blake 2026-12-30: no magic, only tales of it (WORLD_BIBLE).*
 
 ## Later (unsorted ideas)
 - [ ] OPS-002 Choose hosting (static web + API) and deploy a preview.

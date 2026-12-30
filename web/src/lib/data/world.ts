@@ -1,4 +1,4 @@
-import { SCHEMA_VERSION, type WorldDocument } from './contract';
+import { SCHEMA_VERSION, type CellMesh, type WorldDocument } from './contract.ts';
 
 /** Largest valid world seed (seeds are unsigned 32-bit integers, see engine WorldSeed). */
 export const MAX_SEED = 4_294_967_295;
@@ -84,6 +84,16 @@ export interface Town {
 
 /** Fetches the towns, greatest first; none if the engine fails to answer. */
 export const loadTowns = (seed: number) => loadPlaces<Town>(seed, 'towns');
+
+/** The map cell each town stands in: that of the land nearest to it, as the middle of a port's country may be nearer to the sea's. */
+export function cellOf({ water, sites, cellCount }: CellMesh, { x, y }: Town): number {
+	let [cell, least] = [0, Infinity];
+	for (let c = 0; c < cellCount; c++) {
+		const away = water[c] ? Infinity : Math.hypot(sites[2 * c] - x, sites[2 * c + 1] - y);
+		if (away < least) [cell, least] = [c, away];
+	}
+	return cell;
+}
 
 /** Fetches how high each river's water stands (metres) at each point of its course; or none. */
 export const loadRiverLevels = (seed: number) => loadPlaces<number[]>(seed, 'rivers');

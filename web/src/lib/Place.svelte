@@ -6,13 +6,13 @@
 		ages,
 		count,
 		crops,
+		dated,
 		FAIRS,
 		GIFTS,
 		GOODS,
 		HERDS,
 		HOMES,
 		METALS,
-		REASONS,
 		RENOWN,
 		REVERES,
 		rulerOf,
@@ -26,6 +26,7 @@
 	import { GROWN } from '#lib/data/house.ts';
 	import { customsOf, MOTIFS } from '#lib/data/customs.ts';
 	import { legends } from '#lib/data/legends.ts';
+	import { AIMS, BECAUSE, cause, named, number } from '#lib/data/names.ts';
 	import { loadSpot } from '#lib/data/world.ts';
 	import Wares from './Wares.svelte';
 	import Arms from './Arms.svelte';
@@ -57,6 +58,7 @@
 
 	const { doc } = $derived(history);
 	const { year } = $derived(now);
+	const date = (year: number) => dated(history, year);
 	const { mesh } = $derived(world);
 	const name = (realm: number) => doc.realms[realm].name;
 	const people = $derived(now.people[cell]);
@@ -140,7 +142,7 @@
 
 <Card
 	title={realm?.name ?? (people > 0 ? AGES[age].people : 'Empty land')}
-	label="This place in {year}"
+	label="This place in {date(year)}"
 	{close}
 >
 	{#snippet sign()}
@@ -150,21 +152,32 @@
 	{/snippet}
 	{#if realm}
 		<p>
-			{kind}, founded in {realm.founded} by {realm.rulers[0].name}{#if realm.parent >= 0}, when it
-				broke away from {name(realm.parent)} over {REASONS[realm.reason]}{/if}. Known for
+			{kind}, founded in {date(realm.founded)} by {realm.rulers[0].name}{#if realm.parent >= 0},
+				when it broke away from {name(realm.parent)}
+				{BECAUSE[realm.reason]}{/if}. Known for
 			{RENOWN[realm.renown]}.
 		</p>
 		<p>
-			Ruled by <strong>{ruler.name}</strong>, {line}, {year - ruler.born < GROWN
+			Ruled by <strong>{named(doc, id, realm.rulers.indexOf(ruler))}</strong>, {line}, {year -
+				ruler.born <
+			GROWN
 				? 'a child, for whom others rule'
-				: GIFTS[ruler.gift]}, aged {year - ruler.born > 0 ? year - ruler.born : 'under one'}, since {ruler.from}{#if ruler.rose},
-				who rose against {REASONS[ruler.rose]}{/if}.
+				: GIFTS[ruler.gift]}, aged {year - ruler.born > 0 ? year - ruler.born : 'under one'}, since {date(
+				ruler.from
+			)}{#if ruler.rose}, when the one before was overthrown {BECAUSE[ruler.rose]}{/if}.
+			{#if ruler.aim}Wants {AIMS[ruler.aim].replace(
+					'%s',
+					ruler.target < 0 ? '' : name(ruler.target)
+				)}{#if ruler.sworn}, as {number(ruler.sworn)} ruler{ruler.sworn > 1 ? 's' : ''} before them did{/if}.{/if}
 			{#if ruler.tax}Takes up to {ruler.tax} of every 100 sacks in tax.{/if}
 		</p>
 		{#if decrees.length}
 			<p>
 				{decrees
-					.map((d) => `${['Laws written', 'Coins since', 'Coins debased'][d.what]} ${d.year}`)
+					.map(
+						(d) =>
+							`${['Laws written', 'Coins since', 'Less silver in the coins since'][d.what]} ${date(d.year)}`
+					)
 					.join('. ')}.
 			</p>
 		{/if}
@@ -173,7 +186,7 @@
 				In league with {league.realms
 					.filter((r) => r !== id && doc.realms[r].founded <= year && doc.realms[r].ended > year)
 					.map(name)
-					.join(', ')} since {league.from}.
+					.join(', ')} since {date(league.from)}.
 			</p>
 		{/if}
 		{#if lord}<p>Pays tribute to {name(lord.lord)}.</p>{/if}
@@ -188,13 +201,16 @@
 		{#each wars.slice(0, 3) as war (war)}
 			<p class="war">
 				{#if war.attacker === id}
-					At war with {name(war.defender)} since {war.from}, begun by {rulerOf(realm, war.from)
-						.name} for {REASONS[war.reason]}.
+					At war with {name(war.defender)} since {date(war.from)}, begun by {rulerOf(
+						realm,
+						war.from
+					).name}
+					{cause(history, war)}.
 				{:else if war.defender === id}
-					Attacked by {name(war.attacker)} since {war.from}: {rulerOf(
+					Attacked by {name(war.attacker)} since {date(war.from)}: {rulerOf(
 						doc.realms[war.attacker],
 						war.from
-					).name} wants {war.reason === 11 ? 'its throne' : REASONS[war.reason]}.
+					).name} began the war {cause(history, war)}.
 				{:else}
 					Fights beside {name(war.with.includes(id) ? war.attacker : war.defender)} against {name(
 						war.with.includes(id) ? war.defender : war.attacker
@@ -284,18 +300,18 @@
 		{/await}
 		{#each mines as mine (mine)}
 			<dt>Mine</dt>
-			<dd>{METALS[mine.metal]}, since {mine.opened}</dd>
+			<dd>{METALS[mine.metal]}, since {date(mine.opened)}</dd>
 		{/each}
 		{#if market}
 			<dt>{market.port ? 'Port' : 'Market'}</dt>
 			<dd>
-				lives off the trade in {GOODS[market.good]}, since {market.from}{market.bought ===
+				lives off the trade in {GOODS[market.good]}, since {date(market.from)}{market.bought ===
 				market.good
 					? ''
 					: `, and buys ${GOODS[market.bought]}`}{craft >= FAIRS
 					? ', with a fair every autumn'
 					: ''}{market.silted && market.silted <= now.year
-					? `; its harbour silted up in ${market.silted}`
+					? `; its harbour silted up in ${date(market.silted)}`
 					: ''}
 			</dd>
 		{/if}
@@ -305,7 +321,7 @@
 				<button type="button" class="there" onclick={() => visit(`lakes/${lake}`)}>
 					behind a landslide
 				</button>
-				of {doc.lakes[lake].from}{#if doc.lakes[lake].homeless}, over the homes of {count(
+				of {date(doc.lakes[lake].from)}{#if doc.lakes[lake].homeless}, over the homes of {count(
 						doc.lakes[lake].homeless
 					)} people{/if}
 			</dd>
@@ -316,9 +332,9 @@
 				<button type="button" class="there" onclick={() => visit(`works/${number}`)}>
 					{WORKS[what]}
 				</button>, by
-				{doc.realms[realm].rulers[ruler].name} in {built}{#if robbed && robbed <= year}; its stones
-					are in people’s houses since
-					{robbed}{/if}
+				{doc.realms[realm].rulers[ruler].name} in {date(built)}{#if robbed && robbed <= year}; its
+					stones are in people’s houses since
+					{date(robbed)}{/if}
 			</dd>
 		{/each}
 		{#each battles.slice(-2) as { battle, victor: [won, lost], number } (number)}
@@ -327,7 +343,7 @@
 				<button type="button" class="there" onclick={() => visit(`battles/${number}`)}>
 					{name(won)} defeats {name(lost)}
 				</button>
-				in {battle[0]}: {count(battle[2])} dead
+				in {date(battle[0])}: {count(battle[2])} dead
 			</dd>
 		{/each}
 		{#if people > 0 && faith}

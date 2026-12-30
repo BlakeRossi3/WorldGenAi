@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { CellMesh, HistoryDocument } from './contract.ts';
 import { happenings, news, told } from './chronicle.ts';
-import { ages, count, History, hues, placeOf, seatOf, trades, yearAt, walls } from './history.ts';
+import {
+	ages,
+	count,
+	dated,
+	History,
+	hues,
+	placeOf,
+	seatOf,
+	trades,
+	yearAt,
+	walls
+} from './history.ts';
 
 /** A world of two cells over 200 years: the second is settled, comes to farm, and is ruled from year 150. */
 const history = () => {
@@ -88,6 +99,7 @@ describe('History', () => {
 		expect([...h.at(140).realm]).toEqual([-1, -1]);
 		expect([...h.at(150).realm]).toEqual([-1, 0]);
 		expect(h.ages).toEqual([0, 100]);
+		expect(h.dawn).toBe(140);
 		expect(h.at(50).deltas).toEqual([0.5]);
 	});
 
@@ -110,23 +122,23 @@ describe('History', () => {
 	it('names who began a war, and why', () => {
 		const h = history();
 		const all = happenings(h, h.first);
-		expect(news(all, h.ages, 165)).toBe('Ana of Ora attacks Ora for timber');
+		expect(news(all, h.ages, 165)).toBe('Ana of Ora attacks Ora to take its woods');
 		expect(told(all, 0, 200, 9, 0).map((e) => e.year)).toEqual([150, 160, 180]);
 		expect(told(all, 0, 200, 9, 0)[2].text).toBe(
-			'Ana moves the seat of Ora to another town, out of the reach of raiders and armies'
+			'Ana moves the capital of Ora to another town, out of the reach of enemies'
 		);
 		expect([170, 190].map((year) => seatOf(h.doc.realms[0], year))).toEqual([1, 2]);
 		expect(told(all, 0, 200, 1)).toHaveLength(1);
 	});
 });
 
-it('gives each age the same share of the slider, and finds the way back', () => {
-	const h = { ages: [0, 3000, 5000], doc: { years: 10000, step: 10 } as HistoryDocument };
+it('counts years from the first realm, gives those before it little of the slider, and finds the way back', () => {
+	const h = { dawn: 6000, doc: { years: 10000, step: 10 } as HistoryDocument };
+	expect([6003, 5500].map((year) => dated(h, year))).toEqual(['3', '500 before the realms']);
 	expect(yearAt(h, 0)).toBe(0);
-	expect(yearAt(h, 1 / 3)).toBe(3000);
+	expect(yearAt(h, 0.15)).toBe(6000);
 	expect(yearAt(h, 1)).toBe(10000);
-	for (const year of [0, 1230, 3000, 4990, 7770, 10000])
-		expect(yearAt(h, placeOf(h, year))).toBe(year);
+	for (const year of [0, 1230, 6000, 7770, 10000]) expect(yearAt(h, placeOf(h, year))).toBe(year);
 });
 
 it('finds work for about a hundred of a hundred people, fewer of them farmers as crafts advance', () => {

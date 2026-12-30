@@ -3,7 +3,7 @@ using System.ComponentModel;
 namespace Chronicler.Export.Contract;
 
 /// <summary>What happened in a world, but for the fields per cell that follow it in the file (<see cref="HistoryExporter"/>).</summary>
-[Description("What happened in a world (GET /api/worlds/{seed}/history). Reasons: 0 none, 1 land, 2 timber, 3 metal, 4 faith, 5 glory, 6 revenge, 7 hunger, 8 distance, 9 conquest, 10 misrule, 11 a disputed throne, 12 another tongue, 13 freedom from tribute, 14 the other's markets, 15 taxes, 16 too many who were not free, 17 safety from armies and raiders.")]
+[Description("What happened in a world (GET /api/worlds/{seed}/history). Reasons: 0 none, 1 land, 2 timber, 3 metal, 4 faith, 5 glory, 6 revenge, 7 hunger, 8 distance, 9 conquest, 10 misrule, 11 a disputed throne, 12 another tongue, 13 freedom from tribute, 14 the other's markets, 15 taxes, 16 too many who were not free, 17 safety from armies and raiders, 18 to unite those of one tongue.")]
 public sealed record HistoryDocument(
     [property: Description("The last year.")] int Years,
     [property: Description("Years between two frames of the fields per cell.")] int Frame,
@@ -65,7 +65,12 @@ public sealed record RulerInfo(
     [property: Description("How their time ended: 0 in bed, 1 in battle, 2 by murder, 3 overthrown, 4 with their realm.")] int Death,
     [property: Description("How many parts in a hundred of what their people made they took, at most.")] int Tax,
     [property: Description("Which ruler of the realm was their father or mother, or -1.")] int Parent,
-    [property: Description("Their children, eldest first, two numbers each: how old they were when it was born, and how old it became, or would have. One who came to rule is a ruler born that year.")] int[] Children);
+    [property: Description("Their children, eldest first, two numbers each: how old they were when it was born, and how old it became, or would have. One who came to rule is a ruler born that year.")] int[] Children,
+    [property: Description("What they wanted most: 0 no one knows, 1 to keep what they had, 2 vengeance, 3 to conquer, 4 to leave a great work, 5 rich markets, 6 to pay no tribute, 7 the place where their faith began, 8 to unite their people, 9 to be safe from a stronger neighbour.")] int Aim,
+    [property: Description("The realm that was about, or -1.")] int Target,
+    [property: Description("How many rulers before them had wanted it and died without it.")] int Sworn,
+    [property: Description("The year they got it, or 0.")] int Done,
+    [property: Description("The realm that killed them, their own if their kin did, or -1.")] int By);
 
 /// <summary>A marriage between two ruling houses.</summary>
 [Description("A marriage between two ruling houses.")]
@@ -89,7 +94,10 @@ public sealed record WarInfo(
     [property: Description("The most soldiers for hire that one side paid.")] int Hired,
     [property: Description("Its deadliest battle: the year, the cell and how many died; empty if none was fought.")] int[] Battle,
     [property: Description("Realms beside the attacker.")] int[] With,
-    [property: Description("Realms beside the defender.")] int[] Against);
+    [property: Description("Realms beside the defender.")] int[] Against,
+    [property: Description("The worst the attacker held against the defender: 0 nothing, 1 it had ruled them, 2 took land, 3 broke away, 4 did not come to their help, 5 killed their ruler in battle, 6 took their seat, 7 betrayed them, 8 had their ruler murdered.")] int Wrong,
+    [property: Description("The year that was done, or 0.")] int Since,
+    [property: Description("Whether the attacker had been the defender's friend.")] bool Broken);
 
 /// <summary>Tribute.</summary>
 [Description("Tribute one realm paid another.")]

@@ -31,7 +31,10 @@ public sealed partial class HistoryMaker
         public int Seat = realm.Seat; // the cell it is ruled from
         public int Creed, Dies; // its ruler's faith and last year
         public Death How;
-        public double Wisdom, Valour, Piety; // the ruler's gifts, 0 to 1
+        public double Wisdom, Valour, Piety, Honour; // the ruler's gifts, and how much their word is worth, 0 to 1
+        public readonly SortedDictionary<int, Tie> Ties = []; // what they feel for the rulers of others
+        public int Start; // its cells when they came to rule, and its tolls
+        public double Fair;
         public int Size, Largest, Conquests, Learned; // its cells, now and at most; how many it won; what it found out first
         public double People, Might, Horse, Tolls, Starved; // those in it; those loyal to it; the share of it that is grass; who live off its trade; who died of hunger lately
         public int Mined, Metals; // a bit for each metal it digs; and can buy, too
@@ -102,10 +105,13 @@ public sealed partial class HistoryMaker
         return s;
     }
 
-    // A new ruler: who it is, is luck. They keep the faith of the seat's people.
+    // A new ruler: who it is, is luck, though children take after their parents. They keep the faith of the seat's people.
     private void Crown(State s, int year, Kin kin, Reason rose, Child? heir = null, int parent = -1)
     {
-        (s.Wisdom, s.Valour, s.Piety, s.Creed) = (_rng.NextDouble(), _rng.NextDouble(), _rng.NextDouble(), _belief[s.Seat]);
+        double Gifted(double before, double own) => kin == Kin.Child && _heart.Chance(0.35) ? before : own;
+        (s.Wisdom, s.Valour, s.Piety, s.Honour) = (Gifted(s.Wisdom, _rng.NextDouble()), Gifted(s.Valour, _rng.NextDouble()), Gifted(s.Piety, _rng.NextDouble()), Gifted(s.Honour, _heart.NextDouble()));
+        s.Creed = _belief[s.Seat];
+        Cool(s, kin switch { Kin.Child => 0.9, Kin.Sibling => 0.85, Kin.Cousin => 0.7, _ => 0.4 });
         List<Ruler> line = s.Realm.Line;
         int age = heir is not null ? year - heir.Born : kin switch { Kin.Sibling => _rng.NextInt(18, 50), Kin.Cousin => _rng.NextInt(16, 50), Kin.Chosen => _rng.NextInt(38, 62), _ => _rng.NextInt(24, 45) };
         if (age < 16)
@@ -238,6 +244,11 @@ public sealed partial class HistoryMaker
         {
             Ally(s);
         }
+        if (s.Realm.Line[^1].Aim == Aim.None)
+        {
+            Dream(s);
+        }
+        Cool(s, 0.95);
         Marry(s);
         Resettle(s);
         // Tribute is paid while the lord is much the stronger; after long enough the two are one realm.
@@ -255,7 +266,7 @@ public sealed partial class HistoryMaker
             }
         }
         // A gifted ruler of many people leaves something behind.
-        if (s.Built < s.Realm.Line.Count - 1 && s.Realm.Line[^1].Gift != Gift.Weak && _rng.Chance(Math.Min(0.12, s.People / 2_000_000)))
+        if (s.Built < s.Realm.Line.Count - 1 && (s.Realm.Line[^1].Gift != Gift.Weak || s.Realm.Line[^1].Aim == Aim.Build) && _rng.Chance(Math.Min(0.12, s.People / 2_000_000) * (s.Realm.Line[^1].Aim == Aim.Build ? 5 : 1)))
         {
             double craft = _craft[seat];
             // Where the busiest of its rivers in dry country could water more than it does.
@@ -268,6 +279,7 @@ public sealed partial class HistoryMaker
             };
             Build(s, what, SomeYear(), what == Work.Canal ? river : seat);
         }
+        Achieve(s);
     }
 
     private void Build(State s, Work what, int year, int cell)
@@ -387,8 +399,8 @@ public sealed partial class HistoryMaker
         else if ((rebels.Count < 4 && !town) || Muster(rebels.Sum(cell => _people[cell] + (20 * _market[cell])), rebels.Count, _craft[c]) < Strength(s, c))
         {
             // Too weak: put down, as most are.
-            double dead = 0.05 * rebels.Sum(cell => _people[cell]);
-            rebels.ForEach(cell => (_unrest[cell], _people[cell]) = (0.2, 0.95 * _people[cell]));
+            double dead = 0.015 * rebels.Sum(cell => _people[cell]);
+            rebels.ForEach(cell => (_unrest[cell], _people[cell]) = (0.2, 0.985 * _people[cell]));
             if (dead > 500)
             {
                 _revolts.Add(new Revolt(SomeYear(), c, s.Number, reason, (int)dead));
@@ -397,6 +409,8 @@ public sealed partial class HistoryMaker
         else
         {
             State born = Found(town ? c : rebels.MaxBy(cell => _people[cell]), s.Number, reason);
+            Feel(born, s.Number, -0.5, Wrong.Rule);
+            Feel(s, born.Number, -0.5, Wrong.Rebellion);
             born.Realm.Order = town && rebels.Count < 10 ? Order.Republic : Order.Crown;
             foreach (int cell in rebels)
             {

@@ -141,7 +141,6 @@ ${pastLibrary}
 vec4 size, made;
 bool old = false;
 int ruin = 0; // 1 fallen in since people left, 2 burnt, -1 being built, -2 with stones out of ruins near by
-uniform sampler2D uOnce; // uPast 120 years ago; the share of the houses burnt in the last 40 years in place of the woods
 // Works them out from the state of the land in 'past', and returns how much of it stands, 0 to 1.
 float raised(vec4 past) {
 	(size = aSize, made = aMade, old = false);
@@ -213,7 +212,9 @@ float raised() {
 		// Raiders burn some villages and leave others; a city burns house by house.
 		if (aSince.x < 1.5 ? luck < min(once.b, 0.8) : luck < 0.85 && fract(aSince.x * 0.618) < once.b) ruin = 2;
 	} else {
+		// Whoever leaves takes the beams along, and neighbours fetch the stones: few are left standing.
 		stands = once.r > 0.0 ? raised(once) : 0.0;
+		if (luck > (made.x > 1.5 && made.x < 3.5 ? 0.25 : 0.08)) return 0.0;
 		ruin = 1;
 	}
 	if (ruin == 0 && stands > 0.0 && aSize.w < 1.5 && size.w < 1.5 && fract(aGround.x * 61.7 + floor(uYear / 10.0) * 0.618) < 0.03) ruin = -1;

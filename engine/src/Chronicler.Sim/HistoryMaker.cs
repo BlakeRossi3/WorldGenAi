@@ -30,6 +30,7 @@ public sealed partial class HistoryMaker
     {
         _world = world;
         (_rng, _cradle) = (WorldRng.Derive(world.Seed.Key, "history"), WorldRng.Derive(world.Seed.Key, "houses"));
+        _heart = WorldRng.Derive(world.Seed.Key, "hearts");
         int n = world.CellCount;
         _dry = [.. Enumerable.Range(0, n).Select(c => world.Water.Cover[world.RegionOfCell(c)] == Water.Land)];
         _at = [.. Enumerable.Range(0, n).Select(c => world.Mesh.RegionPosition(world.RegionOfCell(c)))];

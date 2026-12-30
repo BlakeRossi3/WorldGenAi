@@ -36,6 +36,11 @@ public sealed partial class HistoryMaker
         Ruler last = line[^1];
         last.Death = how;
         last.Brood.RemoveAll(child => child.Born > year);
+        if (how == Death.Battle && _raging.Find(w => Side(w, s.Number) != 0) is War war)
+        {
+            last.By = Side(war, s.Number) > 0 ? war.Defender : war.Attacker;
+            Feel(s, last.By, -0.5, Wrong.Slain);
+        }
         if (last.Gift == Gift.Warrior && _craft[s.Seat] < 3.4 && _rng.Chance(0.06))
         {
             Build(s, Work.Mound, year, s.Seat);
@@ -43,6 +48,7 @@ public sealed partial class HistoryMaker
         if (s.Realm.Order != Order.Crown)
         {
             Crown(s, year, Kin.Chosen, Reason.None);
+            Blamed();
             return;
         }
         if (last.Parent >= 0 && line[last.Parent].Brood.Find(child => child.Born == last.Born) is Child self)
@@ -75,17 +81,26 @@ public sealed partial class HistoryMaker
         else if (s.Neighbours.Select(n => _realms[n]).FirstOrDefault(n => n.Size > s.Size && n.Realm.Order == Order.Crown && n.Creed == s.Creed && !AtWar(n.Number, s.Number) && Since(_wed, s.Number, n.Number) < 80) is State heir)
         {
             Join(s, heir);
+            return;
         }
         else
         {
             Crown(s, year, Kin.None, Reason.None);
             Dispute(0.7);
         }
+        Blamed();
 
+        void Blamed()
+        {
+            if (how == Death.Murder)
+            {
+                Blame(s, last, line[^1]);
+            }
+        }
         void Dispute(double chance) => s.Contested = _rng.Chance(chance) ? year + 20 : s.Contested;
     }
 
-    // Houses marry their neighbours', and do not fight them for a generation.
+    // Houses marry their neighbours', and are friends for it.
     private void Marry(State s)
     {
         if (s.Realm.Order != Order.Crown || s.Neighbours.Count == 0)
@@ -98,6 +113,8 @@ public sealed partial class HistoryMaker
         {
             (bride.To, bride.Wed) = (other.Number, Math.Min(SomeYear(), bride.Died));
             _wed[(Math.Min(s.Number, other.Number), Math.Max(s.Number, other.Number))] = _year;
+            Feel(s, other.Number, 0.4);
+            Feel(other, s.Number, 0.4);
         }
     }
 }

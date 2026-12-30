@@ -1,10 +1,12 @@
 <script lang="ts">
-	import { told, type Happening } from '#lib/data/chronicle.ts';
+	import { tell as words, told, type Happening } from '#lib/data/chronicle.ts';
+	import type { Story } from '#lib/data/stories.ts';
 	import { armsOf, SHIELDS } from '#lib/data/arms.ts';
-	import { AGES, seatOf, type History, type Moment } from '#lib/data/history.ts';
+	import { AGES, dated, seatOf, type History, type Moment } from '#lib/data/history.ts';
 	import Arms from './Arms.svelte';
 	import Card from './Card.svelte';
 	import Lands from './Lands.svelte';
+	import Tales from './Tales.svelte';
 
 	/** What happened in the age shown, or to one realm; each line takes you there. */
 	let {
@@ -15,7 +17,9 @@
 		close,
 		turn,
 		tell,
-		visit
+		visit,
+		great,
+		play
 	}: {
 		history: History;
 		all: Happening[];
@@ -28,9 +32,17 @@
 		/** Opens a realm's chronicle. */
 		tell: (realm: number) => void;
 		visit: (happening: Happening) => void;
+		/** The world's great stories, and what plays one. */
+		great: Story[];
+		play: (story: Story) => void;
 	} = $props();
 
 	const { year } = $derived(now);
+	/** To 50 years, as people count them. */
+	const roughly = (year: number) => {
+		const off = Math.round((year - history.dawn) / 50) * 50;
+		return history.dawn + (off || 50);
+	};
 	const age = $derived(history.ages.findLastIndex((from) => from <= year));
 	const lines = $derived(
 		realm < 0
@@ -53,6 +65,7 @@
 			/>
 		{/if}
 	{/snippet}
+	{#if realm < 0}<Tales stories={great} {play} />{/if}
 	{#if realm < 0 && history.doc.realms.length}
 		<Lands {history} {year} {turn} {tell} />
 	{/if}
@@ -66,8 +79,10 @@
 		{#each lines as line (line)}
 			<li class:past={line.year <= year}>
 				<button type="button" class:song={line.song} onclick={() => visit(line)}>
-					<b>{line.song ? `about ${Math.round(line.year / 50) * 50}` : line.year}</b>
-					{(!line.song && line.sides?.[realm]) || line.text}
+					<b>
+						{line.song ? `about ${dated(history, roughly(line.year))}` : dated(history, line.year)}
+					</b>
+					{words(line, year, realm)}
 				</button>
 			</li>
 		{/each}

@@ -1,7 +1,7 @@
 import { armsOf, HOLY, layers, SHIELD, SHIELDS, SIGNS, type Arms } from '#lib/data/arms.ts';
 import type { WorldDocument } from '#lib/data/contract.ts';
-import { seatOf, type History, type Moment } from '#lib/data/history.ts';
-import type { Town } from '#lib/data/world.ts';
+import { dated, seatOf, type History, type Moment } from '#lib/data/history.ts';
+import { cellOf, type Town } from '#lib/data/world.ts';
 import type { Armies } from './army.ts';
 import type { Camera } from './camera.ts';
 import { mainland, neighbours } from './cells.ts';
@@ -240,7 +240,7 @@ export class MapLabels {
 	private realms: { name: Name; arc: Arc; arms?: Arms }[] = [];
 	private camps: { x: number; y: number; up: number; people: number; fires: boolean }[] = [];
 	private burning: { x: number; y: number; up: number }[] = [];
-	private fields: { x: number; y: number; up: number; year: number; number: number }[] = [];
+	private fields: { x: number; y: number; up: number; year: string; number: number }[] = [];
 	private markets: { x: number; y: number; up: number }[] = [];
 	private forts: { x: number; y: number; up: number; number: number }[] = [];
 	private now?: Moment;
@@ -291,15 +291,7 @@ export class MapLabels {
 			name ? [{ name: new Name(name, halfway(points) >= 3 ? 15 : 13, water), points }] : []
 		);
 		void towns.then((all) => {
-			// The country of a port's town may have its middle nearer to the sea's.
-			const away = ({ x, y }: Town, c: number) =>
-				mesh.water[c] ? Infinity : Math.hypot(mesh.sites[2 * c] - x, mesh.sites[2 * c + 1] - y);
-			const nearest = (town: Town) => {
-				let cell = 0;
-				for (let c = 1; c < mesh.cellCount; c++) if (away(town, c) < away(town, cell)) cell = c;
-				return cell;
-			};
-			this.everyTown = all.map((town) => ({ ...town, cell: nearest(town) }));
+			this.everyTown = all.map((town) => ({ ...town, cell: cellOf(mesh, town) }));
 			this.towns = all;
 			this.settle();
 			this.drawn = '';
@@ -361,7 +353,11 @@ export class MapLabels {
 				({ battle: [year, , dead] }) => dead > GREAT && year <= now.year && year > now.year - TOLD
 			)
 			.sort((a, b) => b.battle[2] - a.battle[2])
-			.map(({ battle: [year, cell], number }) => ({ ...spot(cell), year, number }));
+			.map(({ battle: [year, cell], number }) => ({
+				...spot(cell),
+				year: dated(history, year),
+				number
+			}));
 		this.shrines = doc.faiths
 			.filter((f) => f.founded <= now.year && history.pilgrims(f, now.year) > WALKED)
 			.map(({ cell, reveres }) => ({ ...spot(cell), sign: HOLY[reveres] }));

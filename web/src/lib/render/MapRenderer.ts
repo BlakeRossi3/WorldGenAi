@@ -422,7 +422,24 @@ export class MapRenderer {
 
 	/** Flies to map point (x, y): close enough to see the country around it, or as close as `mpp` metres a pixel, looking across. */
 	visit(x: number, y: number, mpp?: number): void {
-		this.controls?.flyTo(mpp ? { x, y, mpp, pitch: TILTED } : { x, y, mpp: 500 });
+		this.controls?.travel({ x, y, mpp: mpp ?? 500, pitch: mpp ? TILTED : 0 });
+	}
+
+	/** Flies to (x, y) for a story: the place stands above the words at the foot of the screen. From `mpp` 100 on it is a map more than a view. */
+	stage(x: number, y: number, mpp: number, bearing: number): void {
+		const { height, metresPerUnit } = this.camera!;
+		const pitch = mpp < 100 ? TILTED : TILTED / 2;
+		const down = (0.14 * height * mpp) / Math.cos(pitch) / metresPerUnit;
+		this.controls!.travel({
+			...{ x: x - Math.sin(bearing) * down, y: y + Math.cos(bearing) * down },
+			...{ mpp, pitch, bearing }
+		});
+	}
+
+	/** Turns the view slowly from now on, `speed` radians a second, until something else moves it. */
+	drift(speed: number): void {
+		if (this.controls && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+			this.controls.drift = speed;
 	}
 
 	/** The cell under screen point (x, y), or -1 off the map. */

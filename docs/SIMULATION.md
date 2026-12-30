@@ -190,6 +190,14 @@ gives reigns of 14.7 years and 15% murdered. Europe's kings from 600 to 1800 rul
 The further off an heir, or the younger, the more often others claim the throne. For 20 years then the realm
 fights with 70% of its strength, its regions are readier to leave, and neighbours may come for the crown. Where no one is left, a ruler who married into the house can inherit the realm.
 
+### What rulers want, and whom they hate
+A ruler who has settled in wants something: to keep what there is, to rule more, to leave a great work, rich markets, an end to a tribute, the holy place of their faith, one realm for all who speak their tongue, safety from a stronger neighbour, or revenge.
+Which of them follows from who they are (brave, wise, pious) and from what lies around them. Few get it: of 104,000 rulers in six worlds 8% of those who swore revenge had it, 9% of those who wanted to be free of a lord, 7% finished their great work and 2% won much land.
+What a parent swore and left undone, a child or sibling takes up six times in ten (*ours*). That is how a feud outlives those who began it.
+
+Houses also **remember** each other, from hatred to friendship: a marriage or help in a war brings them closer; land taken, a seat sacked, a ruler killed in battle or murdered, a friend who did not come or who attacked, drive them apart. It cools with the years, and heirs of the blood keep most of it.
+Friends attack each other seldom, less so under a ruler of honour, but one war in ten was begun against a friend all the same. Four murders in ten have a murderer: who took the throne by it, or an enemy without honour. Of the others no one ever knew.
+
 ### Where the seat is
 A realm rules from one town. When that falls and the rest holds out, the seat goes to its greatest town left. A new ruler may also move it: one in five of those with a realm of 8 cells or more and a town to choose from looks for a better one (*ours*),
 and takes it if armies and raiders keep coming to the old one and leave the new one alone, if it is much nearer to most of the people, or if far more trade goes through it. Over 24 worlds seats moved 4,229 times: 44% because the old one fell, 27% to
@@ -236,7 +244,7 @@ From the first villages on lords bind farmers: the more so the more land there i
 end (8 to 36%). About half of England's country people were not in 1300. Historians argue whether scarce hands make people less free or more; we follow Domar, who says less.
 
 ### Risings
-Where a rising is too weak it is put down, and one in twenty dies. The median world has 622 with over 500 dead, against 466 regions that got away and 318 rulers overthrown. Half are over the distance to the seat, then faith, misrule and hunger; hardly any over serfdom alone.
+Where a rising is too weak it is put down, and three in two hundred die (*ours*; until engine 0.74.0 one in twenty, which made risings deadlier than all wars; the German peasants' war of 1524 to 1526 killed some 100,000, and there was one like it in centuries). In six worlds they now kill a quarter as many as wars do. The median world has 622 with over 500 dead, against 466 regions that got away and 318 rulers overthrown. Half are over the distance to the seat, then faith, misrule and hunger; hardly any over serfdom alone.
 
 ### Who wrote it down
 Before a people can write, the chronicle gives rough years and says that songs tell of it. A realm that writes has its own chronicle: its wars are just, its losses honourable, and it kills three times as many as really died.

@@ -1,19 +1,25 @@
 <script lang="ts">
 	import type { WorldDocument } from '#lib/data/contract.ts';
 	import { happenings, news, type Happening } from '#lib/data/chronicle.ts';
-	import { AGES, count, placeOf, yearAt, type History } from '#lib/data/history.ts';
-	import { loadSpot } from '#lib/data/world.ts';
+	import { AGES, count, dated, placeOf, yearAt, type History } from '#lib/data/history.ts';
+	import { stories, type Story } from '#lib/data/stories.ts';
+	import { cellOf, loadSpot, loadTowns, type Town } from '#lib/data/world.ts';
 	import type { MapRenderer } from '#lib/render/MapRenderer.ts';
+	import Card from './Card.svelte';
 	import Chronicle from './Chronicle.svelte';
 	import Family from './Family.svelte';
+	import Film from './Film.svelte';
 	import Place from './Place.svelte';
+	import Tales from './Tales.svelte';
 
 	let {
 		world,
 		history,
 		renderer,
+		fresh,
 		year = $bindable(),
-		cell = $bindable()
+		cell = $bindable(),
+		film = $bindable()
 	}: {
 		world: WorldDocument;
 		history: History;
@@ -21,23 +27,49 @@
 		year: number;
 		/** The cell asked about, or -1. */
 		cell: number;
+		/** Whether to begin with the stories. */
+		fresh: boolean;
+		/** The story being told. */
+		film: Story | null;
 	} = $props();
 
-	/** Seconds an age takes to play. */
-	const PACE = 14;
+	/** Seconds all of it takes to play. */
+	const PACE = 90;
 	let playing = $state(false);
-	const { doc, ages } = $derived(history);
+	const { doc, ages, dawn } = $derived(history);
 	const { sites } = $derived(world.mesh);
 	const now = $derived(history.at(year));
+	const marks = $derived(
+		ages
+			.map(
+				(from) =>
+					`linear-gradient(var(--ink), var(--ink)) ${100 * placeOf(history, from)}% 0 / 1px 100% no-repeat`
+			)
+			.join()
+	);
 	const age = $derived(ages.findLastIndex((from) => from <= year));
 	const alive = $derived(now.people.reduce((sum, n) => sum + n, 0));
-	const all = $derived(happenings(history, history.first));
+	let towns = $state.raw(new Map<number, Town>());
+	$effect(() => {
+		void loadTowns(world.seed).then(
+			(all) => (towns = new Map(all.map((t) => [cellOf(world.mesh, t), t])))
+		);
+	});
+	const names = $derived(new Map([...towns].map(([c, t]) => [c, t.name])));
+	const all = $derived(happenings(history, history.first, names));
 	const headline = $derived(news(all, ages, year));
 	const warmth = $derived(doc.warmth[Math.floor(year / doc.frame)]);
 	/** The realm whose chronicle is open, -1 for the world's, or null. */
 	let chronicle = $state<number | null>(null);
 	/** The realm whose family tree is open, or -1. */
 	let family = $state(-1);
+
+	const great = $derived(towns.size ? stories(history, names) : []);
+	let offered = $derived(fresh);
+	const play = (story: Story) => {
+		[playing, offered, cell, chronicle, family] = [false, false, -1, null, -1];
+		film = story;
+	};
 
 	/** Goes to a cell, or right up to a `spot` there, as loadSpot takes it. */
 	async function go(cell: number, spot?: string) {
@@ -53,7 +85,7 @@
 		let last = performance.now();
 		const timer = setInterval(() => {
 			const time = performance.now();
-			place = Math.min(1, place + (time - last) / 1000 / PACE / ages.length);
+			place = Math.min(1, place + (time - last) / 1000 / PACE);
 			last = time;
 			year = yearAt(history, place);
 			if (place === 1) playing = false;
@@ -62,7 +94,17 @@
 	});
 </script>
 
-{#if family >= 0}
+{#if film}
+	<Film
+		story={film}
+		seed={world.seed}
+		{history}
+		{towns}
+		{renderer}
+		bind:year
+		close={() => (film = null)}
+	/>
+{:else if family >= 0}
 	<Family {history} {now} realm={family} close={() => (family = -1)} />
 {:else if chronicle !== null}
 	<Chronicle
@@ -76,6 +118,8 @@
 			year = to;
 		}}
 		tell={(realm: number) => (chronicle = realm)}
+		{great}
+		{play}
 		visit={(h: Happening) => {
 			playing = false;
 			year = Math.min(doc.years, Math.ceil(h.year / doc.step) * doc.step);
@@ -96,8 +140,12 @@
 			cell = -1; // out of the way
 		}}
 	/>
+{:else if offered && great.length}
+	<Card title="Stories of this world" label="Stories" close={() => (offered = false)}>
+		<Tales stories={great} {play} />
+	</Card>
 {/if}
-<div class="time" role="group" aria-label="Time">
+<div class="time" class:film role="group" aria-label="Time">
 	<button
 		type="button"
 		onclick={() => (playing = !playing)}
@@ -109,7 +157,11 @@
 	</button>
 	<div class="when">
 		<p>
-			<strong>Year {year.toLocaleString('en-US')}</strong>
+			<strong>
+				{#if year > dawn}Year {(year - dawn).toLocaleString('en-US')}{:else}{(
+						dawn - year
+					).toLocaleString('en-US')} years before the realms{/if}
+			</strong>
 			<span>
 				{AGES[age].age}{#if Math.abs(warmth) > 0.4}, {warmth < 0 ? 'cold' : 'warm'} years{/if} · {count(
 					alive
@@ -126,9 +178,9 @@
 				playing = false;
 				year = yearAt(history, e.currentTarget.valueAsNumber);
 			}}
-			style:--ages={ages.length}
+			style:--ages={marks}
 			aria-label="Year"
-			aria-valuetext="Year {year}, {AGES[age].age}"
+			aria-valuetext="Year {dated(history, year)}, {AGES[age].age}"
 		/>
 		<button
 			type="button"
@@ -142,6 +194,9 @@
 </div>
 
 <style>
+	.film {
+		visibility: hidden;
+	}
 	.time {
 		position: absolute;
 		color: var(--ink);
@@ -225,20 +280,12 @@
 	input::-webkit-slider-runnable-track {
 		height: 0.7rem;
 		border-bottom: 2px solid var(--ink);
-		background: repeating-linear-gradient(
-			90deg,
-			var(--ink) 0 1px,
-			transparent 1px calc(100% / var(--ages))
-		);
+		background: var(--ages);
 	}
 	input::-moz-range-track {
 		height: 0.7rem;
 		border-bottom: 2px solid var(--ink);
-		background: repeating-linear-gradient(
-			90deg,
-			var(--ink) 0 1px,
-			transparent 1px calc(100% / var(--ages))
-		);
+		background: var(--ages);
 	}
 	input::-webkit-slider-thumb {
 		appearance: none;

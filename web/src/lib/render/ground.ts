@@ -175,6 +175,7 @@ struct Ground {
 	float arid;   // 0 where grass grows .. 1 desert
 	float wash;   // m above the dry bed of its brook, in a desert
 	float use;    // how much people use it: 0 wild .. 0.7 all fields .. 1 built up
+	float waste;  // whether houses stood here not long ago, 0..1
 	float road;   // pixels from a road, 8 at most
 	float mined;  // 1 at a mine
 	float paved;  // 1 where a realm has paved the roads between its towns
@@ -234,6 +235,8 @@ Ground ground() {
 	vec4 past = texture(uPast, g.m / uBounds);
 	float rank = 255.0 * texelFetch(uUsed, ivec2(min(vUV, 0.999) * 256.0), 0).a, k = grown(rank, past) * (1.0 - uWild);
 	g.use = useNow(used.r, rank, k);
+	// Where houses stood 120 years ago and none do now, nettles grow over their floors.
+	g.waste = used.r > 0.7 && g.use < 0.71 ? sm((useNow(used.r, rank, grown(rank, texture(uOnce, g.m / uBounds)) * (1.0 - uWild)) - 0.72 + 0.12 * mosaic(g.m, 90.0, 62)) / 0.12) : 0.0;
 	g.mined = rank > 250.5 && rank < 254.5 ? 1.0 : 0.0;
 	g.road = mix(8.0, 255.0 / 32.0 * used.g, smoothstep(0.0, 0.05, used.r > 0.7 && g.use < 0.71 && abs(rank - 1.0) > 0.5 ? 0.0 : k));
 	g.paved = used.r < 0.71 || rank < 1.5 ? uHere.y : 0.0;
@@ -265,7 +268,7 @@ float rocky(Ground g) {
 
 // Share of the ground that is fields: vegetation.ts tilled(), and its mean where it is too small to see.
 float tilled(Ground g) {
-	float share = min(g.use / 0.7, 1.0);
+	float share = min(g.use / 0.7, 1.0) * (1.0 - sm((g.use - 0.7) / 0.02)) * (1.0 - g.waste); // no one ploughs between houses
 	if (share == 0.0) return 0.0;
 	float edge = 0.65 * vnoise(g.m / 500.0, 50) + 0.35 * vnoise(g.m / 170.0, 51);
 	return mix(share, sm((1.2 * share - 0.1 - edge) / 0.05 + 0.5), smoothstep(2.0, 5.0, 500.0 / mpp));
@@ -286,7 +289,7 @@ float canopy(Ground g, bool beach, float mangal, float washed) {
 	c = max(c, 0.24 * g.arid * sat(g.metres) * (1.0 - sm((g.wash - 1.0) / 5.0))) * (1.0 - g.sand);
 	c += 1.2 * c * (1.0 - c) * clamp(2.0 * g.grad.y, -0.5, 0.5);
 	c *= 1.0 - 0.6 * marsh(g) * (1.0 - mangal);
-	c = mix(c * (1.0 - tilled(g)), 0.07, sm((g.use - 0.7) / 0.1)); // in yards and gardens a few
+	c = mix(c * (1.0 - tilled(g)) * (1.0 - 0.8 * g.waste), 0.07, sm((g.use - 0.7) / 0.1)); // in yards and gardens a few
 	return c * (1.0 - washed) * sm((g.t - 1.0) / 3.0) * (1.0 - sm((g.slope - 0.7) / 0.7)) * (1.0 - sm(g.snow / 0.3));
 }
 
@@ -559,6 +562,7 @@ vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 		c = mix(c, mix(crop, grazed(crop, g), 0.45) * (1.0 + 0.12 * patchy), 0.9 * farmed);
 		c = mix(c, canopyColour(g), 0.8 * farmed * hedge);
 		c = mix(c, vec3(0.27, 0.38, 0.39), 0.9 * sm(2.0 * farmed) * ditch);
+		c = mix(c, vec3(0.55, 0.56, 0.36) * (1.0 + 0.3 * mosaic(g.m, 14.0, 61)), 0.5 * g.waste);
 		vec3 trodden = town(g, shade);
 		c = mix(c, g.mined > 0.0 ? trodden : grazed(trodden, g), built);
 	}
@@ -731,8 +735,8 @@ export class Painter {
 		private readonly map: MapInfo,
 		private readonly shared: Shared
 	) {
-		const { uFoliage, uSeason, uPast, uBounds, uHere } = shared;
-		Object.assign(this.material.uniforms, { uFoliage, uSeason, uPast, uBounds, uHere });
+		const { uFoliage, uSeason, uPast, uOnce, uBounds, uHere } = shared;
+		Object.assign(this.material.uniforms, { uFoliage, uSeason, uPast, uOnce, uBounds, uHere });
 	}
 
 	/** Paints tile (z, x, y) into its textures. */

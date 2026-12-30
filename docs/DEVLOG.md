@@ -1766,3 +1766,18 @@ mangroves, in sheltered inlets and by lakes.
 **Limits**: no arches or overhangs, which a height map cannot hold. From far off a wall can look ragged at its foot. A lagoon cut off from the sea can have high cliffs round it too.
 
 ![World 42 twice, and a cliff-top town in world 7](devlog/2026-12-30-cliffs.jpg)
+
+## 2026-12-30 (session 7, continued) — Rulers with grudges, and stories worth telling
+
+Engine 0.74.0, contract 27. Blake wants depth: "Not new things but improving what's already there", and asked whether 10,000 years "drowns out the story". It did. What he said and how it gets done is in [PLAN-depth](PLAN-depth.md), one step at a time.
+
+- **The calendar** counts from the first realm. The wild years before it are a short prologue on the slider.
+- **Rulers** want something, remember who wronged their house, and pass both on (SIM-HEARTS, D-097). In six worlds one war in ten was begun against a friend.
+- **Stories** (WEB-STORY, D-098): the three best of each world, on a card when it opens and in the chronicle. Each plays as a film: the camera flies from place to place while the year turns.
+- **Text that makes sense**: Blake read the first stories and found that "some things just don't make sense or maybe they are lacking context". All of it was rewritten, stories, events and place cards: who, where, why, and how it ended. One real mistake came to light: wars that avenged a ruler who was still alive.
+- **No fields under houses** (RENDER-046): the plough reached into the outer streets, and suburbs left by their people stood as ruins on fresh fields. Now nothing is ploughed between houses, and a left suburb is rough grass with a few ruins.
+- **Risings** killed more people than all wars together. They kill three in two hundred now, not one in twenty.
+
+**Goldens**: histories change by design; tiles and terrain only by version.
+
+**Limits**: the stories are templates, so two worlds with the same kind of story share sentences.

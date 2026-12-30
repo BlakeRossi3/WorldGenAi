@@ -78,6 +78,7 @@ export const pastLibrary = /* glsl */ `
 uniform float uYear;
 uniform vec4 uHere; // see space.ts
 uniform sampler2D uPast; // share of the land settled (below 0, of the villages' sites with a camp), craft / 5, woods left, how much of a town is built
+uniform sampler2D uOnce; // the same 120 years ago; the share of the houses burnt in the last 40 years in place of the woods
 // How far the place of this rank (tiles.ts) has grown, 0 not yet founded to 1; roads between towns (255) come with carts.
 float grown(float rank, vec4 past) {
 	if (rank < 1.5) return past.a;

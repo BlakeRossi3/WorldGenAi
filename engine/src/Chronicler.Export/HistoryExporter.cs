@@ -19,8 +19,8 @@ public static class HistoryExporter
         ArgumentNullException.ThrowIfNull(history);
         var document = new HistoryDocument(History.Years, History.Frame, History.Step, [.. history.Warmth],
             [.. history.Realms.Select(r => new RealmInfo(r.Name, r.Seat, r.Folk, r.Founded, r.Parent, (int)r.Reason, r.Ended, (int)r.Fate, r.By, (int)r.Why, (int)r.Order, (int)r.Renown, [.. r.Moves.Select(m => new MoveInfo(m.Year, m.Cell, (int)m.Reason))],
-                [.. r.Rulers.Select(q => new RulerInfo(q.Name, q.From, q.Born, (int)q.Kin, (int)q.Gift, q.Faith, (int)q.Rose, (int)q.Death, q.Tax, q.Parent, [.. q.Children.SelectMany(k => new[] { k.Born - q.Born, k.Died - k.Born })]))]))],
-            [.. history.Wars.Select(w => new WarInfo(w.Attacker, w.Defender, w.From, w.To, (int)w.Reason, w.Won, w.Dead, w.Hired, w.Greatest is Battle b ? [b.Year, b.Cell, b.Dead] : [], [.. w.With], [.. w.Against]))],
+                [.. r.Rulers.Select(q => new RulerInfo(q.Name, q.From, q.Born, (int)q.Kin, (int)q.Gift, q.Faith, (int)q.Rose, (int)q.Death, q.Tax, q.Parent, [.. q.Children.SelectMany(k => new[] { k.Born - q.Born, k.Died - k.Born })], (int)q.Aim, q.Target, q.Sworn, q.Done, q.By))]))],
+            [.. history.Wars.Select(w => new WarInfo(w.Attacker, w.Defender, w.From, w.To, (int)w.Reason, w.Won, w.Dead, w.Hired, w.Greatest is Battle b ? [b.Year, b.Cell, b.Dead] : [], [.. w.With], [.. w.Against], (int)w.Wrong, w.Since, w.Broken))],
             [.. history.Realms.SelectMany((r, realm) => r.Rulers.SelectMany((q, ruler) => q.Children.Select((k, child) => (k, child)).Where(x => x.k.To >= 0).Select(x => new WeddingInfo(x.k.Wed, realm, ruler, x.child, x.k.To))))],
             [.. history.Bonds.Select(b => new BondInfo(b.Vassal, b.Lord, b.From, b.To))],
             [.. history.Revolts.Select(r => new RevoltInfo(r.Year, r.Cell, r.Realm, (int)r.Reason, r.Dead))],

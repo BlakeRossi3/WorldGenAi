@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { armsOf, SHIELDS } from '#lib/data/arms.ts';
-	import { seatOf, type History, type Moment } from '#lib/data/history.ts';
+	import { dated, seatOf, type History, type Moment } from '#lib/data/history.ts';
 	import { houses, type Member } from '#lib/data/house.ts';
 	import Arms from './Arms.svelte';
 	import Card from './Card.svelte';
@@ -14,6 +14,7 @@
 	}: { history: History; now: Moment; realm: number; close: () => void } = $props();
 
 	const { doc } = $derived(history);
+	const date = (year: number) => dated(history, year);
 	const { rulers, name, ended } = $derived(doc.realms[realm]);
 	const year = $derived(Math.min(now.year, ended));
 	const all = $derived(
@@ -28,8 +29,8 @@
 	const told = (k: number) => {
 		const { from, born, death } = rulers[k];
 		const next = rulers[k + 1]?.from ?? ended;
-		if (next > year || death === 4) return `born ${born}, rules since ${from}`;
-		return `${born}–${death === 3 ? '' : next}, ruled from ${from} and ${ENDS[death]}${death === 3 ? ` in ${next}` : ` aged ${next - born}`}`;
+		if (next > year || death === 4) return `born ${date(born)}, rules since ${date(from)}`;
+		return `${date(born)}–${death === 3 ? '' : date(next)}, ruled from ${date(from)} and ${ENDS[death]}${death === 3 ? ` in ${date(next)}` : ` aged ${next - born}`}`;
 	};
 	const brood = ({ others, young }: Member) =>
 		[
@@ -49,8 +50,9 @@
 					<span>{told(member.ruler)}</span>
 				{:else}
 					<span>
-						A child, born {member.born}, married into the house of {doc.realms[member.wed!.to].name}
-						in {member.wed!.year}
+						A child, born {date(member.born)}, married into the house of {doc.realms[member.wed!.to]
+							.name}
+						in {date(member.wed!.year)}
 					</span>
 				{/if}
 				{#if brood(member)}<span class="others">{brood(member)}</span>{/if}

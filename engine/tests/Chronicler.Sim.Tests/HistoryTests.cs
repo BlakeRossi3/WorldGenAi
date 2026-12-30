@@ -317,4 +317,31 @@ public class HistoryTests
         }
         return rulers;
     }
+
+    [Fact]
+    public void Oaths_pass_from_parent_to_child_and_houses_remember_what_was_done_to_them()
+    {
+        int kept = 0, revenge = 0;
+        foreach (History history in Histories)
+        {
+            Assert.All(history.Realms, (realm, number) => Assert.All(realm.Rulers, (ruler, k) =>
+            {
+                Assert.True(ruler.Target != number && ruler.Target < history.Realms.Count && (ruler.Done == 0 || ruler.Done >= ruler.From), $"{ruler}");
+                Assert.True(ruler.By < 0 || ruler.Death is Death.Battle or Death.Murder, $"{ruler}");
+                if (ruler.Sworn > 0)
+                {
+                    Ruler before = realm.Rulers[k - 1];
+                    Assert.Equal((before.Aim, before.Target, before.Sworn + 1, 0), (ruler.Aim, ruler.Target, ruler.Sworn, before.Done));
+                    kept += ruler.Done > 0 ? 1 : 0;
+                }
+            }));
+            // No one goes to war for revenge who has nothing to avenge.
+            War[] avenging = [.. history.Wars.Where(w => w.Reason == Reason.Revenge)];
+            Assert.True(avenging.Count(w => w.Wrong != Wrong.None && w.Since <= w.From) > 0.95 * avenging.Length);
+            Assert.All(history.Wars.Where(w => w.Broken), w => Assert.Equal(Wrong.None, w.Wrong));
+            revenge += avenging.Length;
+        }
+        Assert.InRange(kept, 20, 2000);
+        Assert.InRange(revenge, 50, 2000);
+    }
 }

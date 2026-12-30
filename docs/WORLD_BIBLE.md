@@ -47,10 +47,9 @@ Geography is the first cause of history. Every cell carries terrain-derived numb
 - Active volcanoes erupt rarely, burying holdings and leaving rich soil.
 AI decisions cite these factors in their logged causes ("seized the valley for its harvests").
 
-**Landmark magic (Blake's proposal, not yet decided):** rare characters bound to a landmark, e.g. a lava mage living in
-an active volcano who can make it erupt to help allies. Open questions for Blake before M4: how common is magic
-(one per world? per landmark?); is it known to all or legendary; can it be killed or inherited; which landmarks
-(volcano, deep forest, reef, peak)? Until decided, eruptions are natural events only.
+**No magic, but tales of magic (Blake, 2026-12-30).** Nothing supernatural ever happens: volcanoes erupt by themselves. But people tell of it, as they did in medieval Europe: of a
+sleeper under the hill, a dead ruler in the hall, a woman in grey who knocks before the plague. What is only told says so ("They say") and stands apart from what happened.
+The mood is that of old chronicles and hard thrones: oaths that outlive those who swore them, friends who turn, murder for a crown, realms that forget how they began. Never a name, term or line from an existing setting.
 
 ## Time (M4)
 *Since 2026-12-29 ([PLAN-time](PLAN-time.md), [SIMULATION](SIMULATION.md)): history runs 10,000 years from the first wanderers to the high age, decided by decades; the seasons and ~500

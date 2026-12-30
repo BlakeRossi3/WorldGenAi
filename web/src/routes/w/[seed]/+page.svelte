@@ -8,6 +8,7 @@
 	import { loadWorld } from '#lib/data/world.ts';
 	import type { MapRenderer, View } from '#lib/render/MapRenderer.ts';
 	import type { Season } from '#lib/render/seasons.ts';
+	import type { Story } from '#lib/data/stories.ts';
 	import Timeline from '#lib/Timeline.svelte';
 	import type { PageProps } from './$types';
 
@@ -26,6 +27,8 @@
 	let history = $state.raw<History | null>(null);
 	let year = $state(0);
 	let cell = $state(-1); // the one asked about
+	let film = $state.raw<Story | null>(null);
+	let fresh = $state(false); // no place was linked to
 
 	$effect(() => renderer?.setMeshVisible(showMesh));
 	$effect(() => {
@@ -64,6 +67,7 @@
 			let current: MapRenderer | undefined;
 			let disposed = false;
 			const start = remembered();
+			fresh = !start;
 			void loadHistory(world.seed, world.mesh).then((all) => {
 				if (disposed || !all) return;
 				year = Math.min(all.doc.years, Math.max(0, start?.[5] ?? all.doc.years));
@@ -107,7 +111,7 @@
 	<title>World {data.seed} · Chronicler</title>
 </svelte:head>
 
-<div class="world">
+<div class="world" class:film>
 	{#snippet charting()}
 		<div class="status" role="status">
 			<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18" /></svg>
@@ -128,7 +132,7 @@
 		></div>
 		{#if !charted}{@render charting()}{/if}
 		{#if history && renderer && charted}
-			<Timeline world={doc} {history} {renderer} bind:year bind:cell />
+			<Timeline world={doc} {history} {renderer} {fresh} bind:year bind:cell bind:film />
 		{/if}
 		<div class="view">
 			<button
@@ -201,6 +205,9 @@
 		position: fixed;
 		inset: 0;
 		background: var(--sea);
+	}
+	.film > :is(.view, header) {
+		display: none;
 	}
 	.map {
 		position: absolute;

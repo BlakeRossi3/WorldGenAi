@@ -13,6 +13,31 @@ export interface Limits {
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 /** The key pressed; = is + without Shift. */
 const key = (e: KeyboardEvent) => e.key.toLowerCase().replace('=', '+');
+/**
+ * The way from one view to another that feels smoothest (van Wijk and Nuij, 2003): out far enough to see both, over, and in again. `wide` are the
+ * widths of the first and last views and `far` the distance between them, in the same measure. Gives how long the way is, and at any
+ * point of it the width and how far along the distance one is.
+ */
+export function voyage([from, to]: [number, number], far: number) {
+	const RHO = 1.3; // how much it likes to zoom rather than to slide
+	if (far < 1e-3 * Math.min(from, to))
+		return {
+			length: Math.abs(Math.log(to / from)) / RHO,
+			at: (s: number) => [from * Math.exp((to < from ? -1 : 1) * RHO * s), 1]
+		};
+	const lean = (width: number, sign: number) => {
+		const b = (to * to - from * from + sign * RHO ** 4 * far * far) / (2 * width * RHO ** 2 * far);
+		return Math.log(-b + Math.sqrt(b * b + 1));
+	};
+	const [r0, r1] = [lean(from, 1), lean(to, -1)];
+	return {
+		length: (r1 - r0) / RHO,
+		at: (s: number) => [
+			(from * Math.cosh(r0)) / Math.cosh(RHO * s + r0),
+			((from / RHO ** 2) * (Math.cosh(r0) * Math.tanh(RHO * s + r0) - Math.sinh(r0))) / far
+		]
+	};
+}
 /** The turn from angle `b` to `a`, the short way round. */
 export const turn = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
@@ -42,6 +67,9 @@ export class Controls {
 		to: Partial<Record<'mpp' | 'pitch' | 'bearing' | 'x' | 'y', number>>;
 		t: number;
 	} | null = null;
+	private journey: { at: (part: number) => void; seconds: number; t: number } | null = null;
+	/** How fast the view turns by itself, radians a second. */
+	drift = 0;
 	private readonly keys = new Set<string>();
 	private readonly abort = new AbortController();
 
@@ -69,7 +97,7 @@ export class Controls {
 			if (e.ctrlKey || e.metaKey || e.altKey) return;
 			if (/^(Arrow\w+|[-+=qerf])$/i.test(e.key)) {
 				this.keys.add(key(e));
-				this.flight = null;
+				this.halt();
 				e.preventDefault();
 			}
 		});
@@ -79,19 +107,51 @@ export class Controls {
 
 	/** Whether anything is moving the view, or about to. */
 	get busy(): boolean {
-		return this.pointers.size + this.keys.size > 0 || this.flight !== null || this.zoom.left !== 0;
+		return (
+			this.pointers.size + this.keys.size > 0 ||
+			this.flight !== null ||
+			this.journey !== null ||
+			this.drift !== 0 ||
+			this.zoom.left !== 0
+		);
 	}
 
 	/** Zooms in by `steps` powers of two, smoothly, about screen point (x, y). */
 	zoomBy(steps: number, x = this.camera.width / 2, y = this.camera.height / 2): void {
-		this.flight = null;
+		this.flight = this.journey = null;
+		this.drift = 0;
 		this.zoom = { left: this.zoom.left + steps, x, y };
 	}
 
 	/** Eases the camera to new values of any of its fields. */
 	flyTo(to: NonNullable<Controls['flight']>['to']): void {
+		this.halt();
 		this.flight = { to, t: 0 };
-		this.glide.x = this.glide.y = this.zoom.left = 0;
+	}
+
+	/** Travels to a view as a bird would, in 2 to 7 seconds. */
+	travel(to: { x: number; y: number; mpp: number; pitch: number; bearing?: number }): void {
+		const c = this.camera;
+		const { x, y, pitch, bearing } = c;
+		const wide = c.width / c.metresPerUnit;
+		const way = voyage([c.mpp * wide, to.mpp * wide], Math.hypot(to.x - x, to.y - y));
+		const round = turn(to.bearing ?? bearing, bearing);
+		this.halt();
+		this.journey = {
+			t: 0,
+			seconds: clamp(way.length * 0.9, 2, 7),
+			at: (part) => {
+				const [w, u] = way.at(part * way.length);
+				[c.mpp, c.x, c.y] = [w / wide, x + (to.x - x) * u, y + (to.y - y) * u];
+				[c.pitch, c.bearing] = [pitch + (to.pitch - pitch) * part, bearing + round * part];
+			}
+		};
+	}
+
+	/** Stops all that moves the view by itself. */
+	halt(): void {
+		this.flight = this.journey = null;
+		this.drift = this.glide.x = this.glide.y = this.zoom.left = 0;
 	}
 
 	/** Advances glides, zooms and flights by `dt` seconds. */
@@ -120,6 +180,13 @@ export class Controls {
 				c[k] += (v - c[k]) * f;
 			if (f === 1) this.flight = null;
 		}
+		if (this.journey) {
+			const { at, seconds } = this.journey;
+			const t = Math.min(1, (this.journey.t += dt) / seconds);
+			at(t * t * (3 - 2 * t));
+			if (t === 1) this.journey = null;
+		}
+		c.bearing += this.drift * dt;
 		if (this.keys.size) {
 			const k = (plus: string, minus: string) =>
 				Number(this.keys.has(plus)) - Number(this.keys.has(minus));
@@ -167,8 +234,7 @@ export class Controls {
 		this.host.setPointerCapture(e.pointerId);
 		this.pointers.set(e.pointerId, this.at(e));
 		this.turning = e.button === 2 || e.ctrlKey || e.shiftKey;
-		this.glide.x = this.glide.y = this.zoom.left = 0;
-		this.flight = null;
+		this.halt();
 		this.startPair();
 	}
 

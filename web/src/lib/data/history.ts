@@ -63,6 +63,8 @@ export class History {
 	readonly doc: HistoryDocument;
 	/** The first year of each of AGES, for as many as anyone reached. */
 	readonly ages: number[] = [];
+	/** The year before the first realm: years are counted from here, and before it back from here. */
+	readonly dawn: number;
 	/** The first year. */
 	readonly first: Moment;
 	/** The most people who ever lived in each cell. */
@@ -113,6 +115,10 @@ export class History {
 			for (let c = 0; c < cells; c++)
 				while (this.fields[1][c * this.frames + frame] >= 25 * this.ages.length)
 					this.ages.push(frame * this.doc.frame);
+		const { realms, step } = this.doc;
+		this.dawn = realms.length
+			? Math.floor((Math.min(...realms.map((r) => r.founded)) - 1) / step) * step
+			: 0;
 		this.first = this.at(0);
 		this.most = Float32Array.from(
 			{ length: cells },
@@ -186,6 +192,15 @@ export class History {
 		const out = new Array<number>(this.frames).fill(0);
 		this.fields[0].forEach((b, i) => (out[i % this.frames] += (b / 0.8) ** 2));
 		return out;
+	}
+
+	/** Who ruled `cell` from when, in order; -1 for no one. */
+	masters(cell: number): { year: number; realm: number }[] {
+		const { from, year, to } = this.realms;
+		return Array.from({ length: from[cell + 1] - from[cell] }, (_, i) => ({
+			year: year[from[cell] + i] * this.doc.step,
+			realm: to[from[cell] + i]
+		}));
 	}
 
 	/** Whose `cell` was before what happened there in `year`, and after it. */
@@ -276,27 +291,6 @@ export function walls(doc: HistoryDocument): Map<number, number> {
 /** Years a town takes to wall itself. */
 const BUILT = 10;
 
-/** Why a war was begun, a region broke away or a ruler fell: by the contract's numbers. */
-export const REASONS = [
-	'',
-	'land',
-	'timber',
-	'metal',
-	'faith',
-	'glory',
-	'revenge',
-	'hunger',
-	'the distance to its seat',
-	'its memory of conquest',
-	'misrule',
-	'a disputed throne',
-	'their own tongue',
-	'freedom from tribute',
-	'its markets',
-	'taxes',
-	'serfdom',
-	'safety'
-];
 export const RENOWN = [
 	'its grain',
 	'its herds and horses',
@@ -456,19 +450,27 @@ export function count(n: number): string {
 	return (+n.toPrecision(n >= 1000 ? 3 : 2)).toLocaleString('en-US', { maximumFractionDigits: 0 });
 }
 
-/** Where `year` lies on the slider, from 0 to 1. The ages have equal shares of it, for they grow shorter as more happens. */
-export function placeOf({ ages, doc }: Pick<History, 'ages' | 'doc'>, year: number): number {
-	const age = ages.findLastIndex((from) => from <= year);
-	const next = ages[age + 1] ?? doc.years;
-	return (age + (year - ages[age]) / Math.max(1, next - ages[age])) / ages.length;
+/** A year as people write it. */
+export const dated = ({ dawn }: Pick<History, 'dawn'>, year: number): string =>
+	year > dawn ? `${year - dawn}` : `${dawn - year} before the realms`;
+
+/** How much of the slider the years before the first realm have: they are over half of all, and little happens in them. */
+const PROLOGUE = 0.15;
+
+/** Where `year` lies on the slider, from 0 to 1. */
+export function placeOf({ dawn, doc }: Pick<History, 'dawn' | 'doc'>, year: number): number {
+	return year < dawn
+		? (PROLOGUE * year) / dawn
+		: PROLOGUE + ((1 - PROLOGUE) * (year - dawn)) / (doc.years - dawn);
 }
 
 /** The year at a place on the slider, to the step history moves by. */
-export function yearAt({ ages, doc }: Pick<History, 'ages' | 'doc'>, place: number): number {
-	const age = Math.min(ages.length - 1, Math.floor(place * ages.length));
-	const next = ages[age + 1] ?? doc.years;
-	const year = ages[age] + (place * ages.length - age) * (next - ages[age]);
-	return Math.min(doc.years, Math.round(year / doc.step) * doc.step);
+export function yearAt({ dawn, doc }: Pick<History, 'dawn' | 'doc'>, place: number): number {
+	const year =
+		place < PROLOGUE
+			? (place / PROLOGUE) * dawn
+			: dawn + ((place - PROLOGUE) / (1 - PROLOGUE)) * (doc.years - dawn);
+	return Math.round(year / doc.step) * doc.step;
 }
 
 /** What homes are by age, and the trees one takes. */

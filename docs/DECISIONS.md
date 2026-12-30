@@ -669,3 +669,11 @@ at 0.88 or less. Only from 6 m a pixel inwards: from higher a mirrored look clim
 A cliff is made where the ground crosses the sea's level: within a metre or few above it, the height climbs to the cliff's and fades out over the hills behind (`Cliff` in `TerrainDetail.Tiles.cs`). So the chart, the cells and the history keep their coast, valleys
 cut through to the sea, and it costs some noise only near the sea. Rocks off the shore are broad cones: pillars thinner than a few of the mesh's squares drew as posts with water up their sides. Where a wall is steeper than the mesh can follow, its lowest triangles
 reach out over the water; the shaders draw those as rock (`walled` in `space.ts`).
+
+## D-097 Rulers remember (2026-12-30)
+Wars had causes, but no one behind them. Now each pair of neighbouring houses has one number, from hatred to friendship, and the worst wrong it remembers; each ruler has one aim (`HistoryMaker.Hearts.cs`, stream "hearts"). Both weigh on what the simulation
+decided already (whom to attack, whom to help, whom to murder), so nothing is scripted. Turned down: characters with many traits and relations between single people, which no one could follow over 100,000 rulers.
+
+## D-098 Stories are found, not written (2026-12-30)
+A history of 10,000 years drowns its own best parts. So the web looks through it for seven kinds of story (a fall, a feud, an oath, a throne of knives, a betrayal, a town many wanted, a plague), scores each against what is usual for its kind, and tells the best three (`stories.ts`). The words are templates
+filled with facts; only the last line, which begins with "They say", is made up. Each chapter has a place and a year, and `Film.svelte` flies there. The calendar counts from the first realm (`dated`), and the wild years before it have 15% of the slider. The engine still counts from the first campfire. Turned down: text by a language model as a need, since a world must be whole without a key.

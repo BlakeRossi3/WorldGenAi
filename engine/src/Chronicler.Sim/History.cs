@@ -17,7 +17,7 @@ public enum Reason : byte
     Faith,
     /// <summary>A ruler who loved war.</summary>
     Glory,
-    /// <summary>Land taken within living memory.</summary>
+    /// <summary>What the other's house once did to theirs (<see cref="Wrong"/>).</summary>
     Revenge,
     /// <summary>Harvests failed.</summary>
     Hunger,
@@ -41,6 +41,8 @@ public enum Reason : byte
     Bondage,
     /// <summary>Armies and raiders came too often.</summary>
     Safety,
+    /// <summary>To bring all who speak one tongue under one ruler.</summary>
+    Unity,
 }
 
 /// <summary>What a realm came to.</summary>
@@ -137,6 +139,54 @@ public enum Gift : byte
     Weak,
 }
 
+/// <summary>What a ruler wants most.</summary>
+public enum Aim : byte
+{
+    /// <summary>They ruled too short a time for anyone to know.</summary>
+    None,
+    /// <summary>To keep what they have.</summary>
+    Keep,
+    /// <summary>To make another pay for what it did.</summary>
+    Vengeance,
+    /// <summary>To rule more than they were left: a tenth, and some land besides.</summary>
+    Conquest,
+    /// <summary>To leave a great work behind.</summary>
+    Build,
+    /// <summary>To see their markets grow by half.</summary>
+    Riches,
+    /// <summary>To pay tribute no longer.</summary>
+    Freedom,
+    /// <summary>To hold the place where their faith began.</summary>
+    HolyPlace,
+    /// <summary>To join another realm of their people to their own.</summary>
+    Unity,
+    /// <summary>To be safe from a stronger neighbour.</summary>
+    Safety,
+}
+
+/// <summary>What one house did to another, the worst last.</summary>
+public enum Wrong : byte
+{
+    /// <summary>Nothing.</summary>
+    None,
+    /// <summary>It ruled them, until they broke away.</summary>
+    Rule,
+    /// <summary>It took land.</summary>
+    Land,
+    /// <summary>It broke away.</summary>
+    Rebellion,
+    /// <summary>It was a friend, and did not come when the other was attacked.</summary>
+    Abandoned,
+    /// <summary>Its army killed their ruler.</summary>
+    Slain,
+    /// <summary>It took their seat.</summary>
+    Sack,
+    /// <summary>It was a friend, and attacked them.</summary>
+    Betrayal,
+    /// <summary>It had their ruler murdered.</summary>
+    Murder,
+}
+
 /// <summary>What a faith reveres: whatever is great where it began.</summary>
 public enum Reveres : byte
 {
@@ -179,6 +229,21 @@ public sealed record Ruler(string Name, int From, int Born, Kin Kin, Gift Gift, 
 
     /// <summary>Their children, eldest first.</summary>
     public IReadOnlyList<Child> Children => Brood;
+
+    /// <summary>What they want most.</summary>
+    public Aim Aim { get; internal set; }
+
+    /// <summary>The realm it is about, or -1.</summary>
+    public int Target { get; internal set; } = -1;
+
+    /// <summary>How many rulers before them wanted it and died without it.</summary>
+    public int Sworn { get; internal set; }
+
+    /// <summary>The year they got it, or 0.</summary>
+    public int Done { get; internal set; }
+
+    /// <summary>The realm that killed them, in battle or by murder; their own if their kin did; or -1.</summary>
+    public int By { get; internal set; } = -1;
 
     internal List<Child> Brood { get; } = [];
 }
@@ -264,6 +329,15 @@ public sealed record War(int Attacker, int Defender, int From, Reason Reason)
 
     /// <summary>How many died of it.</summary>
     public int Dead { get; internal set; }
+
+    /// <summary>The worst the attacker held against the defender when it began.</summary>
+    public Wrong Wrong { get; internal init; }
+
+    /// <summary>The year that was done, or 0.</summary>
+    public int Since { get; internal init; }
+
+    /// <summary>Whether the attacker was the defender's friend until then.</summary>
+    public bool Broken { get; internal init; }
 
     /// <summary>The most soldiers for hire that one side paid.</summary>
     public int Hired { get; internal set; }

@@ -5,6 +5,7 @@ import { legends } from './legends.ts';
 /** A history of two cells 10 units apart and one far off, where `lived` says who stayed. */
 const past = (lived: () => boolean, more: object) =>
 	({
+		dawn: 0,
 		mesh: { sites: [0, 0, 10, 0, 500, 0] },
 		doc: { disasters: [], lakes: [], wars: [], monuments: [], realms: [], ...more },
 		lived,

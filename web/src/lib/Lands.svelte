@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { count, type History } from '#lib/data/history.ts';
+	import { count, dated, type History } from '#lib/data/history.ts';
 	import { lands, type Band } from '#lib/data/lands.ts';
 	import { REALMS } from '#lib/render/palette.ts';
 
@@ -86,9 +86,10 @@
 				<text class="name" {x} y={y + 3.5}>{name}</text>
 			{/each}
 			{#each [...Array(10).keys()].map((k) => 1000 * k) as tick (tick)}
-				{#if across(tick) > 14}
-					<path class="tick" d="M{across(tick)} {H}v3" />
-					<text class="year" x={across(tick)} y={H + 13}>{tick.toLocaleString('en-US')}</text>
+				{@const at = across(history.dawn + tick)}
+				{#if at > 14 && at < W}
+					<path class="tick" d="M{at} {H}v3" />
+					<text class="year" x={at} y={H + 13}>{tick.toLocaleString('en-US')}</text>
 				{/if}
 			{/each}
 			<path class="axis" d="M0 {H}H{W}" />
@@ -113,7 +114,7 @@
 		/>
 	</div>
 	<figcaption>
-		<b>{(Math.round(shown / doc.step) * doc.step).toLocaleString('en-US')}</b>: {count(people)} people,
+		<b>{dated(history, Math.round(shown / doc.step) * doc.step)}</b>: {count(people)} people,
 		{standing.length}
 		{standing.length === 1 ? 'realm' : 'realms'}
 		<ul>
@@ -131,9 +132,9 @@
 	{#each greatest as { realm, most, peak } (realm)}
 		{@const { name, founded, ended, fate, by } = doc.realms[realm]}
 		<button type="button" onclick={() => tell(realm)}>
-			<i style:background={ink(realm)}></i><b>{name}</b>, {founded.toLocaleString('en-US')} to {fate
-				? ended.toLocaleString('en-US')
-				: 'today'}: {share(most)} of the land in {years[peak].toLocaleString('en-US')}{fate
+			<i style:background={ink(realm)}></i><b>{name}</b>, {dated(history, founded)} to {fate
+				? dated(history, ended)
+				: 'today'}: {share(most)} of the land in {dated(history, years[peak])}{fate
 				? `, then ${FATES[fate]}${fate === 2 ? '' : ` ${doc.realms[by].name}`}`
 				: ''}
 		</button>

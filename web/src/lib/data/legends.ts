@@ -1,4 +1,4 @@
-import { count, WORKS, type History } from './history.ts';
+import { count, dated, WORKS, type History } from './history.ts';
 
 /** A tale told at a place, and what is behind it. */
 export interface Legend {
@@ -34,7 +34,7 @@ export function legends(history: History, cell: number, year: number, most = 2):
 		const tale = tales[(when + where) % tales.length];
 		found.push({
 			tale,
-			truth: `In ${when} ${truth}`,
+			truth: `In ${dated(history, when)} ${truth}`,
 			weight: weight / (1 + far / 15),
 			kind: tales[0]
 		});
@@ -51,7 +51,7 @@ export function legends(history: History, cell: number, year: number, most = 2):
 			tell(
 				...([when, where, 7, `a city was stormed and burnt${lost}`] as const),
 				'The richest city in the world stood here. It turned a beggar away at the gate, and by morning it was ashes.',
-				'Every house in the city had a golden roof, and the sea came for it, though the sea is far away.',
+				'Every house in the city had a golden roof. The sun grew jealous, and set them all alight.',
 				'They say a child let the enemy in, for a promise of honey, and still knocks at doors on windy nights.',
 				'The city never fell. Its gates sank into the ground, and on one night a year they open.'
 			);
