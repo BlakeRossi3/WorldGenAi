@@ -659,3 +659,8 @@ Turned down: a game engine or three.js's effect library (each wants its own mate
 ## D-094 Rocks of their own, caves found by the engine (2026-12-30)
 Caves are not in the terrain tiles: height fields hold no overhangs. The engine walks down the steepest slopes of a cell and gives the sharpest foot (`CaveFor`, stream "caves"); the web sets a crag there, a rough ball with a
 hollow in its east side (`rocks.ts`). The stones of rings and graves are the same shape, stretched. Boxes, as houses are made of, looked like bunkers. Real names of places are refused as invented ones were (`NamingLanguage.Real`).
+
+## D-095 The rock's relief says where snow lies; water mirrors the finished picture (2026-12-30)
+The paint of a tile is made from straight above and smears down walls. In a tilted view a wall takes from it only the lightest and the darkest colour round about, and the relief of the rock texture chooses between them, sharp-edged: games call it a
+height blend. It goes by the camera's tilt, not each pixel's, else a flat view changes towards its edges. Reflections are traced through the picture and its depth (`finish.ts`), for water pixels alone, which are told by an alpha above 0.9; land stays
+at 0.88 or less. Only from 6 m a pixel inwards: from higher a mirrored look climbs over all but the highest peaks. Never `textureGrad` in the ground's shader: drawn in software it made a frame some 40% slower than plain reads of the same texture (1,433 against 1,000 to 1,033 ms).

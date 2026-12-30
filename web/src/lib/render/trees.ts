@@ -206,6 +206,7 @@ const crownVertex = /* glsl */ `${vertexHead}
 ${seasonLibrary}
 flat out float vLeafless;
 flat out float vSnow;
+flat out float vOpen; // 0 to 1 as it gives way to the eye
 out vec3 vAt;      // on the crown, metres east, south and up from the tree's foot
 out vec3 vNormal;
 out vec2 vCorner;  // on a bough, -1 to 1 across it
@@ -219,6 +220,8 @@ void main() {
 	gl_Position = place(uCorner + aTree.xy, aGround);
 	float stands = standing(), grown = grownHere() * abs(stands);
 	if (grown == 0.0) return;
+	// Trees close to the eye give way, and right above the ground all before what is looked at; to the sun none do.
+	vOpen = uCast.w > 0.0 ? 0.0 : max(smoothstep(0.8, 0.74, vAway) * smoothstep(62.0, 52.0, uDist), smoothstep(0.5, 0.44, vAway));
 	float now = aYear.x - uSeason.x * aYear.y;
 	vLeafless = min(aYear.z, 1.0) * leafless(now);
 	vSnow = snowed(now, 1000.0);
@@ -264,7 +267,7 @@ void main() {
 		if (!palm) {
 			// No crown is round: boughs reach further on some sides.
 			float turn = atan(dir.y, dir.x + 1e-5), a = aLook.y * 90.0;
-			wide *= 1.0 + (shape == 0 || shape == 5 ? 0.06 : 0.13) * (sin(2.0 * turn + a + 3.0 * u) + sin(3.0 * turn + 1.7 * a - 4.0 * u));
+			wide *= 1.0 + (shape == 0 || shape == 5 ? 0.06 : 0.2) * (sin(2.0 * turn + a + 3.0 * u) + sin(3.0 * turn + 1.7 * a - 4.0 * u));
 		}
 		at = vec3(dir * wide * R, H - deep * down);
 		if (aBough.z > 0.0) {
@@ -284,15 +287,15 @@ void main() {
 				size = vWide * vec2(max(far, 0.6), 0.7);
 				at.xy *= 0.5;
 			} else {
-				size *= shape == 5 ? 0.8 : 1.0;
-				at = mix(vec3(0.0, 0.0, H - 0.5 * deep), at, (shape == 5 ? 0.8 : 0.72) + 0.3 * fract(own * 7.3));
+				if (shape == 5) size *= vec2(0.7, 1.1);
+				at = mix(vec3(0.0, 0.0, H - 0.5 * deep), at, (shape == 5 ? 0.66 : 0.68) + (shape == 5 ? 0.2 : 0.38) * fract(own * 7.3));
 			}
 			// However tall and slim the tree, its boughs leave no gaps.
 			if (shape == 0 || shape == 5) size.y = max(size.y, 0.2 * deep * aBough.z * aBough.z);
 			at += aBough.x * size.x * across + aBough.y * size.y * along;
 		} else if (leafy) {
-			float core = (shape == 1 || shape == 3 ? 0.4 : shape == 0 ? 0.4 : 0.66) * (1.0 - 0.7 * vLeafless);
-			at = mix(vec3(0.0, 0.0, H - 0.5 * deep), at, vec3(core, core, shape == 0 ? 0.97 : core));
+			float core = (shape == 1 || shape == 3 || shape == 0 ? 0.4 : shape == 5 ? 0.78 : 0.66) * (1.0 - 0.7 * vLeafless);
+			at = mix(vec3(0.0, 0.0, H - 0.5 * deep), at, vec3(core, core, shape == 0 || shape == 5 ? 0.97 : core));
 		}
 		at.xy += crownOffset();
 	}
@@ -321,6 +324,7 @@ flat in float vBloom;
 flat in float vTrunk;
 flat in float vLeafless;
 flat in float vSnow;
+flat in float vOpen;
 uniform sampler2D uFoliage;
 uniform mat4 viewMatrix;
 uniform vec4 uCast;
@@ -378,9 +382,7 @@ float palm(vec2 p, int shape, inout vec3 n, inout vec3 colour, inout float tone)
 }
 
 void main() {
-	// Right above the ground, trees close to the eye give way, grain by grain.
-	float open = smoothstep(0.75, 0.68, vAway) * smoothstep(62.0, 52.0, uDist);
-	if (open > fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))))) discard;
+	if (vOpen > fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))))) discard;
 	if (vTrunk > 1.5) {
 		// Bark, and on top the pale wood with its rings.
 		float r = length(vAt.xy) / vNormal.z, top = step(0.49, vAt.z);
@@ -420,7 +422,7 @@ void main() {
 		float low = smoothstep(0.3, 1.0, vDown);
 		tone = (0.9 + 0.2 * fract(7.3 * dot(vNormal, vec3(3.1, 5.7, 1.9)) + vSeed * 9.0)) * (0.9 + 0.2 * leaf.w);
 		sky = (0.3 + leaf.z) * (1.0 - 0.6 * low);
-		sun = smoothstep(0.05, 0.45, leaf.z) * (1.0 - 0.45 * low);
+		sun = smoothstep(0.05, 0.45, leaf.z) * (1.0 - 0.35 * low);
 		colour *= mix(vec3(0.8, 0.88, 0.95), vec3(1.2, 1.16, 0.9), smoothstep(0.15, 0.65, leaf.z)); // young leaves at the tips are lighter and yellower
 		if (vBloom > 0.5) {
 			int b = int(vBloom + 0.5);
@@ -429,7 +431,7 @@ void main() {
 		}
 	} else {
 		// The foliage on each of three sides, by how squarely it faces them: no side is ever stretched.
-		vec3 w = pow(abs(n), vec3(4.0)), q = vAt / ${FOLIAGE}.0 + vSeed * vec3(37.0, 53.0, 71.0);
+		vec3 w = pow(abs(n), vec3(4.0)), q = (shape == 5 ? vec3(4.0, 4.0, 1.5) : vec3(1.0)) * vAt / ${FOLIAGE}.0 + vSeed * vec3(37.0, 53.0, 71.0);
 		vec4 leaf = (w.z * texture(uFoliage, q.xy) + w.x * texture(uFoliage, q.yz) + w.y * texture(uFoliage, q.xz)) / (w.x + w.y + w.z);
 		if (shape == 10) {
 			// Boulder: a lump in broken faces, with lichen.
@@ -441,6 +443,10 @@ void main() {
 			bool spire = shape == 0 || shape == 5;
 			sun = (spire ? 0.9 : 0.35) * smoothstep(0.2, 0.6, leaf.z);
 			sky = 0.2 + (spire ? 1.0 : 0.8) * leaf.z * leaf.z;
+			if (spire) {
+				n = normalize(n - 2.4 * (leaf.x - 0.5) * vec3(-n.y, n.x, 0.0) - vec3(0.0, 0.0, 1.6 * (leaf.y - 0.5)));
+				tone = 0.7 + 0.7 * leaf.z;
+			}
 		}
 	}
 	if (uCast.w > 0.0) {
@@ -454,6 +460,10 @@ void main() {
 	if (alpha < 0.12) discard;
 	// Leaves let some light through, so a crown's far side isn't black.
 	float face = shape == 10 ? dot(n, SUN) : (dot(n, SUN) + 0.45) / 1.45;
+	// Looking towards the sun, the thin edges of a crown glow.
+	float glow = vWide > 0.0 ? pow(max(-dot(normalize(vView), SUN), 0.0), 3.0) * dot(vCorner, vCorner) * (1.0 - vSnow) : 0.0;
+	colour = mix(colour, colour * vec3(1.35, 1.45, 0.6), min(glow, 1.0));
+	face = max(face, 0.9 * glow);
 	// Alpha becomes the share of the pixel's samples covered, so crowns need no sorting.
 	outColour = vec4(air(shown(lit(colour * tone, daylight(face, n.z, sun, sky), vec3(0.0))), vMpp), alpha);
 }

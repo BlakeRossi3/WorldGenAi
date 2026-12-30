@@ -166,7 +166,7 @@ void main() {
 		// Reeds where it is still wet, sedge and grass around them.
 		float wet = smoothstep(0.1, 0.5, noiseAt(vAt, 64.0) + 0.5 * noiseAt(vAt, 16.0) + 0.02 * deep - 0.3);
 		vec3 c = mix(vec3(0.45, 0.49, 0.27), vec3(0.5, 0.47, 0.3), wet) * (0.95 + 0.3 * seenNoise(vAt, 16.0) + 0.3 * seenNoise(vAt, 4.0) + 0.25 * seenNoise(vAt, 1.0));
-		outColour = vec4(air(shown(lit(c, daylight(SUN.z, 1.0, 1.0, 1.0), vec3(0.0)) * clouds(vAt)), uMpp), 1.0);
+		outColour = vec4(air(shown(lit(c, daylight(SUN.z, 1.0, 1.0, 1.0), vec3(0.0)) * clouds(vAt)), uMpp), 0.88);
 		return;
 	}
 	// Silt from the river clouds it; the drowned slopes show through at the edge.
@@ -204,7 +204,7 @@ ${library}
 ${airLibrary}
 void main() {
 	vec3 n = normalize(vNormal), c = uTint * (0.75 + 0.25 * smoothstep(0.0, 1.0, vUp));
-	outColour = vec4(air(shown(lit(c, daylight(dot(n, SUN), n.z, 1.0, 0.9), vec3(0.0))), uMpp), 1.0);
+	outColour = vec4(air(shown(lit(c, daylight(dot(n, SUN), n.z, 1.0, 0.9), vec3(0.0))), uMpp), 0.88);
 }
 `;
 
@@ -265,7 +265,7 @@ void main() {
 	vec3 trees = vec3(0.23, 0.33, 0.14) * (0.95 + 0.9 * seenNoise(vAt.xy, 8.0) + 0.9 * seenNoise(vAt.xy, 4.0) + 0.6 * seenNoise(vAt.xy, 2.0) + 0.3 * noiseAt(vAt.xy, 32.0));
 	c = mix(c, mix(grass, trees, woods), green);
 	c = lit(c, daylight(dot(n, SUN), n.z, 1.0, 0.9), vec3(0.0));
-	outColour = vec4(air(shown(c * clouds(vAt.xy)), uMpp), 1.0);
+	outColour = vec4(air(shown(c * clouds(vAt.xy)), uMpp), 0.88);
 }
 `;
 

@@ -33,6 +33,9 @@ deep and blue, never black.
 Like a game's (RENDER-038 to 040): trees and houses throw real shadows, corners and the foot of walls lie in soft shade, corn and tall grass stand up in the ground's own colour, and the picture gets a gentle film curve. Heaps of cloud hang
 over their shadows in a tilted view, never before what you look at. All of it a touch: no haze of bloom, no black shade, no teal and orange. Houses of one street differ in plaster, wear and roof.
 
+Grain (RENDER-041): from 12 m a pixel inwards there is always something small to see: turf, drifts of snow long across the wind, facets of rock. Snow and turf meet rock at a ragged, sharp edge, never a blur. Water mirrors trees and houses
+close by; mist lies unbroken along a river. Trees right before the eye give way.
+
 Shine (RENDER-029): snow, bare rock and sand the waves have just left mirror the sun and our own sky, each by its roughness; grass, soil and leaves are matt
 (shine turned treetops to grey dust). Light brighter than a screen can show rolls off to white. Rock's relief is a normal map, seen from a few to a few dozen pixels a block.
 

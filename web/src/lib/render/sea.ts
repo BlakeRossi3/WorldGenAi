@@ -179,7 +179,9 @@ void main() {
 	float gust = mix(0.8, 0.3 + 1.1 * clamp(2.0 * weather(m - WIND * uTime * 6.0).a - 0.5, 0.0, 1.0), smoothstep(104.0, 50.0, mpp));
 	float hidden, crest;
 	vec2 slope = waveSlope(m, depth, lake, gust, hidden, crest);
-	vec3 n = normalize(vec3(-slope, 1.0));
+	// Seen along the water, crests hide the troughs behind them: less of each wave's slope shows, or the far sea is all stripes.
+	float along = smoothstep(0.55, 0.1, view.z) * smoothstep(0.5, 3.0, mpp);
+	vec3 n = normalize(vec3(-slope * (1.0 - 0.65 * along), 1.0));
 	float roughness = 0.0012 + hidden * (1.0 + 0.5 * slick);
 
 	vec4 paint = texture(uPaint, vUV);

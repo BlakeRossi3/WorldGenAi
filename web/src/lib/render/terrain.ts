@@ -73,6 +73,7 @@ uniform sampler2D uUsed;
 uniform vec3 uRectOld;
 uniform float uFade;
 uniform float uMpp;
+uniform mat4 viewMatrix;
 uniform float uClose; // 1 on the finest tiles, which carry what the ground is made of
 uniform vec2 uWave;
 uniform vec4 uPatch;
@@ -93,6 +94,18 @@ ${treeLibrary}
 ${rockLibrary}
 ${stoneLibrary}
 ${quarryLibrary}
+
+// Turf at w: how it tilts, its shade, and how dry it is, each about 0. Its picture is laid twice as large each time the
+// ground is seen from twice as far, so that there is always a grain to it and it never shows its repeating.
+vec4 turfAt(vec2 w) {
+	float level = max(0.0, log2(24.0 * mpp)), wide = ${TURF}.0 * exp2(floor(level));
+	// Mostly one of the two is enough.
+	float t = smoothstep(0.35, 0.65, fract(level));
+	vec4 turf = vec4(-0.5, -0.5, -0.35, -0.5);
+	if (t < 1.0) turf += (1.0 - t) * texture(uTurf, w / wide, -0.5);
+	if (t > 0.0) turf += t * texture(uTurf, 0.5 * w / wide, -0.5);
+	return turf;
+}
 
 // The ground's grain from about a metre a pixel inwards (RENDER-015): its colour, and how it tilts the
 // surface. k: stones, turf, snow.
@@ -116,15 +129,12 @@ vec3 closeUp(vec3 c, vec3 k, vec2 w, inout vec3 tilt) {
 		tone *= 1.0 + k.x * 0.3 * (seenNoise(w, 0.25) + seenNoise(w, 1.0));
 	}
 	if (k.y > 0.02) {
-		// Turf: tussocks and tufts, dry and yellow in patches, and flowers in the green. Its picture is laid twice as large each
-		// time the ground is seen from twice as far, so that there is always a grain to it and it never shows its repeating.
+		// Turf: tussocks and tufts, dry and yellow in patches, and flowers in the green.
 		vec2 bend = vec2(noiseAt(w, 8.0), noiseAt(w + 31.0, 8.0));
-		float level = max(0.0, log2(24.0 * mpp)), wide = ${TURF}.0 * exp2(floor(level));
 		vec4 clump = texture(uFoliage, mat2(0.8, 0.6, -0.6, 0.8) * w / 23.0 + 0.12 * bend) - 0.5;
-		vec2 at = w + 0.7 * bend;
-		vec4 turf = mix(texture(uTurf, at / wide, -0.5), texture(uTurf, 0.5 * at / wide, -0.5), fract(level)) - vec4(0.5, 0.5, 0.35, 0.5);
+		vec4 turf = turfAt(w + 0.7 * bend);
 		float near = k.y * smoothstep(0.5, 0.1, mpp);
-		turf *= k.y * mix(0.35, 1.7, smoothstep(0.6, 0.08, mpp));
+		turf *= k.y * mix(0.6, 1.7, smoothstep(0.6, 0.08, mpp));
 		bump += turf.xy + 0.8 * near * (mat2(0.8, -0.6, 0.6, 0.8) * clump.xy);
 		tone *= 1.0 + turf.z + 0.35 * near * clump.z + 0.2 * k.y * bend.x;
 		c = mix(c, c * vec3(1.12, 1.03, 0.85), clamp(2.0 * turf.w, 0.0, 1.0));
@@ -153,11 +163,26 @@ vec3 closeUp(vec3 c, vec3 k, vec2 w, inout vec3 tilt) {
 }
 
 // Bare rock, drawn on the face itself: on level ground over east and south, on walls over height and east or south. In a
-// tilted view the paint, made from above, is stretched down the walls, so only its broad colour is taken there.
+// tilted view the paint, made from above, is stretched down the walls, so only its broad colours are taken there: the lightest and
+// the darkest round about, snow and stone or turf and stone, and the rock's own relief says which of them lies where, with a sharp edge.
 vec3 rock(vec3 c, float firm, inout float bare, vec2 w, inout vec3 tilt) {
-	float wall = firm * smoothstep(0.65, 0.9, length(vRise));
-	if (vView.z < 0.96 * length(vView) && mpp < 90.0 && wall > 0.0) {
-		c = mix(c, textureLod(uPaint, vUV, 4.0).rgb, 0.9 * wall);
+	float steep = length(vRise), wall = firm * smoothstep(0.65, 0.9, steep);
+	float leaning = smoothstep(0.98, 0.75, viewMatrix[2][2]) * smoothstep(0.4, 0.7, steep) * smoothstep(90.0, 60.0, mpp); // the camera
+	bool tilted = leaning > 0.0;
+	vec3 light = c, dark = c;
+	float share = 0.5;
+	if (tilted) {
+		wall = max(wall, firm * leaning);
+		vec3 broad = vec3(0.0);
+		for (int k = 0; k < 3; k++) {
+			vec3 near = textureLod(uPaint, vUV + ${(12 / PAINT).toFixed(4)} * (k == 0 ? vec2(0.0, 1.0) : vec2(k == 1 ? 0.87 : -0.87, -0.5)), 2.0).rgb;
+			broad += near / 3.0;
+			if (k == 0 || near.g > light.g) light = near;
+			if (k == 0 || near.g < dark.g) dark = near;
+		}
+		share = (broad.g - dark.g) / max(light.g - dark.g, 0.02);
+		leaning *= 0.9 * firm;
+		c = mix(c, broad, leaning);
 		bare = max(bare, wall * (1.0 - smoothstep(0.0, 0.06, c.g - max(c.r, c.b))) * (1.0 - smoothstep(0.6, 0.8, c.b)));
 	}
 	if (bare < 0.02) return c;
@@ -170,6 +195,7 @@ vec3 rock(vec3 c, float firm, inout float bare, vec2 w, inout vec3 tilt) {
 	if (wall < 1.0) { vec3 f = (1.0 - wall) * facets(w, pixel); lean.xy += f.xy; tone += f.z; }
 	if (wall * east > 0.0) { vec3 f = wall * east * facets(vec2(w.y, 0.7 * vHigh), pixel); lean.yz += f.xy; tone += f.z; }
 	if (wall * east < wall) { vec3 f = wall * (1.0 - east) * facets(vec2(w.x, 0.7 * vHigh), pixel); lean.xz += f.xy; tone += f.z; }
+	if (tilted) c = mix(c, mix(dark, light, smoothstep(-0.12, 0.12, share - 0.5 - 1.6 * tone + 0.8 * lean.z)), leaning);
 	tilt += 3.2 * bare * lean;
 	return c * (1.0 + 1.4 * bare * tone);
 }
@@ -213,6 +239,13 @@ void main() {
 	else c = rock(c, paint.a, bare, w, tilt);
 	float close = hidden ? 0.0 : uClose * (1.0 - smoothstep(0.7, 1.3, mpp));
 	if (close > 0.0) c = closeUp(c, close * vec3(matter.g, max(0.0, 1.0 - snow - pool - max(matter.r, matter.g)), snow), w, tilt);
+
+	// Further out a grain of turf, scrub and treetops goes on, ever fainter.
+	float grain = (hidden ? 0.0 : 0.7) * (1.0 - close) * (1.0 - max(bare, snow)) * smoothstep(12.0, 3.0, mpp);
+	if (grain > 0.01) c *= 1.0 + grain * turfAt(w).z;
+	// And wind packs snow in drifts, long across it.
+	float drift = snow * (1.0 - bare) * (1.0 - close) * smoothstep(40.0, 10.0, mpp);
+	if (drift > 0.05) tilt.xy += 1.1 * drift * vec2(0.92, 0.39) * turfAt(vec2(dot(w, vec2(0.92, 0.39)), 0.2 * dot(w, vec2(-0.39, 0.92)))).x;
 
 	// The paint is lit as the tile's slopes lie. Here the light changes by how the grain tilts them, and shines off (RENDER-029).
 	float gloss = max(max(snow, damp), 0.6 * bare);

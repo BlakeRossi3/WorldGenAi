@@ -114,10 +114,58 @@ void main() {
 }
 `;
 
+/** Metres a pixel from which water mirrors only the sky (water.ts). */
+const MIRRORS = 6;
+
+/** What water mirrors of the picture itself, by following the look on from it. */
+const mirrorLibrary = /* glsl */ `
+uniform float uMirror, uTime;
+uniform mat4 uEye; // from the eye's space to the scene's
+uniform vec2 uAt;  // the point looked at, metres east and south (periodic)
+// The light l of water at p, with what it mirrors.
+vec3 mirrored(vec3 l, vec3 p) {
+	vec3 east = vec3(uEye[0].x, uEye[1].x, uEye[2].x), north = vec3(uEye[0].y, uEye[1].y, uEye[2].y), up = vec3(uEye[0].z, uEye[1].z, uEye[2].z);
+	vec2 w = (uEye * vec4(p, 1.0)).xy + uAt * vec2(1.0, -1.0);
+	// Ripples pull the picture up and down.
+	float wide = max(1.0, -p.z / 60.0);
+	vec2 q = w / wide;
+	vec2 lap = vec2(sin(1.7 * q.x + 0.9 * q.y + 1.3 * uTime) + sin(4.1 * q.x - 2.3 * q.y - 2.1 * uTime), sin(1.9 * q.y - 0.6 * q.x + 1.1 * uTime) + sin(4.7 * q.y + 1.7 * q.x + 1.9 * uTime));
+	vec3 look = normalize(p), n = normalize(up + 0.012 * (lap.x * east + lap.y * north));
+	vec3 way = reflect(look, n);
+	way -= min(dot(way, up) - 0.01, 0.0) * up;
+	float t = 0.0, pace = -p.z * 0.012;
+	for (int k = 0; k < 24; k++) {
+		float last = t;
+		t += pace * (k == 0 ? 0.3 + grain(gl_FragCoord.xy) : 1.0);
+		vec3 at = p + t * way;
+		vec2 uv = 0.5 - 0.5 * at.xy / (at.z * uLens.xy);
+		if (at.z > -uLens.z || uv.x < 0.0 || uv.x > 1.0 || uv.y > 1.0 || uv.y < 0.0) break;
+		float behind = -at.z - away(uv);
+		// More water is no more than what the rays skim over.
+		if (behind > 0.0 && behind < 3.0 * pace && textureLod(uFrom, uv, 0.0).a < 0.9) {
+			for (int i = 0; i < 4; i++) {
+				float half_ = 0.5 * (last + t);
+				at = p + half_ * way;
+				if (-at.z > away(0.5 - 0.5 * at.xy / (at.z * uLens.xy))) t = half_; else last = half_;
+			}
+			at = p + t * way;
+			uv = 0.5 - 0.5 * at.xy / (at.z * uLens.xy);
+			vec3 c = beyond(textureLod(uFrom, uv, 0.0).rgb);
+			vec2 edge = smoothstep(vec2(0.0), vec2(0.08), min(uv, 1.0 - uv));
+			float much = 0.02 + 0.98 * pow(1.0 - max(dot(-look, n), 0.0), 3.0);
+			return mix(l, 0.9 * c * c, uMirror * much * edge.x * edge.y);
+		}
+		pace *= 1.2;
+	}
+	return l;
+}
+`;
+
 /** Puts it all together. */
 const finishFragment = /* glsl */ `${header}
 ${lightLibrary}
 ${depthLibrary}
+${mirrorLibrary}
 uniform sampler2D uShade, uGlow, uClouds;
 uniform float uShare, uDist, uCloudy;
 uniform highp sampler2DShadow uSunMap;
@@ -154,9 +202,11 @@ void main() {
 	vec3 l = beyond(c);
 	l *= l;
 	if (-p.z < 0.9 * uLens.w) {
+		float water = smoothstep(0.9, 1.0, from.a);
+		if (uMirror > 0.0 && water > 0.0) l = mix(l, mirrored(l, p), water);
 		// Seen through less and less air the nearer it is.
 		float clear = exp(-0.22 * max(0.0, -p.z / uDist - 1.1));
-		vec3 kept = mix(vec3(from.a) * vec3(0.94, 1.0, 1.1), vec3(1.0), sunlit(p));
+		vec3 kept = mix(vec3(mix(from.a, 1.0, water)) * vec3(0.94, 1.0, 1.1), vec3(1.0), sunlit(p));
 		float sky = mix(1.0, texture(uShade, vUV).r, uShare);
 		kept *= mix(vec3(sky), pow(vec3(sky), vec3(0.85, 1.0, 1.05)), 0.7);
 		l *= mix(vec3(1.0), kept, clear * (1.0 - 0.8 * uNight * smoothstep(0.2, 0.7, max(l.r, l.g))));
@@ -181,7 +231,8 @@ void main() {
  * shadows (sun.ts), the shade in corners and the light spilling from what is brighter than white (RENDER-030); then all of
  * it goes on the canvas at full sharpness, however coarsely the scene was drawn.
  *
- * What is drawn leaves in the alpha which share of its light stays where the sun is hidden, 1 if that is all the same.
+ * What is drawn leaves in the alpha which share of its light stays where the sun is hidden; above 0.9 it is water, which
+ * keeps all, and mirrors what stands around it (RENDER-041).
  */
 export class Finish {
 	private readonly size = new Vector2();
@@ -216,6 +267,7 @@ export class Finish {
 			uShare: { value: 0 },
 			uClouds: { value: this.clouds[0].texture },
 			uCloudy: { value: 0 },
+			uMirror: { value: 0 },
 			uEye: { value: new Matrix4() },
 			uAt: { value: [0, 0] }
 		};
@@ -265,10 +317,13 @@ export class Finish {
 				easel.paint(passes.blur, a);
 			}
 		}
+		uniforms.uEye.value.copy(view.matrixWorld);
+		uniforms.uAt.value = wrapped(x * metresPerUnit, y * metresPerUnit);
+		uniforms.uMirror.value =
+			Math.min(1, Math.max(0, 3 * camera.pitch - 1.5)) *
+			Math.min(1, Math.max(0, 2 - (2 * camera.mpp) / MIRRORS));
 		uniforms.uCloudy.value = cloudiness(camera);
 		if (uniforms.uCloudy.value > 0) {
-			uniforms.uEye.value.copy(view.matrixWorld);
-			uniforms.uAt.value = wrapped(x * metresPerUnit, y * metresPerUnit);
 			easel.paint(passes.clouds, this.clouds[1]);
 			uniforms.uFrom.value = this.clouds[1].texture;
 			easel.paint(passes.box, this.clouds[0]);

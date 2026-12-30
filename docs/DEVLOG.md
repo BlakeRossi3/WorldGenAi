@@ -1655,3 +1655,22 @@ Every one of the 139 items of SIMULATION.md was marked "In", but four with a "bu
 **Next**: graphics again: snow, cypresses, reflections; then a look at many worlds.
 
 ![A band before its cave in year 3000, by day and at dusk; the place of Kirnen in world 7 in year 7500 and in year 9900](devlog/2026-12-30-caves.jpg)
+
+## 2026-12-30 (session 7, continued) — Land with a grain, water that mirrors
+
+The third round of graphics (RENDER-041, D-095). Web only.
+
+- **Rock on walls** is crisp in a tilted view: the relief of the rock decides where snow and turf lie, with a ragged edge. Before, the paint of the map ran down the slopes in smears.
+- **A grain from further out**: turf from 12 m a pixel, wind-blown drifts on snow from 40.
+- **Water mirrors** the trees, banks and houses beside it, nearer than 6 m a pixel.
+- **Mist lies unbroken** along rivers. It skipped steep ground, so also a river's own banks, which showed as black dashes in white valleys.
+- **Trees right before the eye step aside**, each as a whole. The sun glows through the edges of crowns, and cypresses are spires with a surface, not smooth cones.
+- **The far sea** is no longer striped.
+**Cost** a frame with software graphics, against the last version side by side (only the ratios mean anything): a wood +17%, the river below +13%, the city about +9%, snowy peaks +38%. Taken apart, more than half of what the peaks cost more was extra looks
+at pictures for rock and snow. A graphics card should do those fast, but none was here to prove it. On a slow device the shade and the glow go first, then sharpness, as before.
+
+**Limits**: a tree half-way through giving way is a dotted one. Only what is in the picture can be mirrored. Not tried on a real graphics card or phone.
+
+**Next**: towns and fields at middle heights; then a look at many worlds.
+
+![A river in world 42; peaks in world 3; mist over a coast of world 11; a coast from above; under the crowns by the same river; Kirnen](devlog/2026-12-30-graphics-4.jpg)

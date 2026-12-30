@@ -123,7 +123,7 @@ vec3 daylight(float facing, float up, float sun, float sky) {
 }
 
 // What share of it stays where something hides the sun (finish.ts).
-float unsunned(float facing, float up, float sun, float sky) { return daylight(0.0, up, 0.0, sky).g / daylight(facing, up, sun, sky).g; }
+float unsunned(float facing, float up, float sun, float sky) { return min(daylight(0.0, up, 0.0, sky).g / daylight(facing, up, sun, sky).g, 0.88); }
 
 // The same scene at another hour (RENDER-033): at dusk the light is low and red and the shade blue; at night the moon stands
 // where the sun stood, and by so little light the eye sees hardly any colour, and what it sees is blue.
