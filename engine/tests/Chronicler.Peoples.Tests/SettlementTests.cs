@@ -217,6 +217,23 @@ public class SettlementTests
     }
 
     [Fact]
+    public void Caves_open_at_the_foot_of_steep_slopes()
+    {
+        int found = 0;
+        for (int number = 0; number < Detail.World.CellCount; number += 97)
+        {
+            if (People.CaveFor(number, Detail.World.Mesh.RegionPosition(Detail.World.RegionOfCell(number))) is (WorkSite cave, Vec2 front))
+            {
+                found++;
+                double foot = Detail.SiteAt(cave.At.X, cave.At.Y, close: true).Metres;
+                Assert.True(Detail.SiteAt((2 * cave.At.X) - front.X, (2 * cave.At.Y) - front.Y, close: true).Metres > foot + 1.5);
+                Assert.InRange(Detail.SiteAt(front.X, front.Y, close: true).Metres, foot - 4.9, foot + 0.7);
+            }
+        }
+        Assert.True(found > 5, $"{found} caves");
+    }
+
+    [Fact]
     public void Landslides_dam_valleys_that_hold_their_water_and_drown_no_village()
     {
         GeneratedWorld world = Detail.World;

@@ -30,6 +30,9 @@ Light (RENDER-022): a slightly warm sun in the north-west, 35° up, a blue sky o
 ground, added up in linear light. Hills cast shadows to the south-east (RENDER-021), and valleys and gorges see less sky: shade is
 deep and blue, never black.
 
+Like a game's (RENDER-038 to 040): trees and houses throw real shadows, corners and the foot of walls lie in soft shade, corn and tall grass stand up in the ground's own colour, and the picture gets a gentle film curve. Heaps of cloud hang
+over their shadows in a tilted view, never before what you look at. All of it a touch: no haze of bloom, no black shade, no teal and orange. Houses of one street differ in plaster, wear and roof.
+
 Shine (RENDER-029): snow, bare rock and sand the waves have just left mirror the sun and our own sky, each by its roughness; grass, soil and leaves are matt
 (shine turned treetops to grey dust). Light brighter than a screen can show rolls off to white. Rock's relief is a normal map, seen from a few to a few dozen pixels a block.
 

@@ -68,6 +68,8 @@ export class History {
 	/** The most people who ever lived in each cell. */
 	readonly most: Float32Array;
 	/** Which of REALMS' colours each realm is drawn in. */
+	/** Which towns have walls, and since when (walls). */
+	readonly walls: Map<number, number>;
 	readonly hues: number[];
 	/** The year the first of them wrote. */
 	private readonly writing: number;
@@ -122,6 +124,7 @@ export class History {
 				2
 		);
 		this.hues = hues(this.doc.realms, mesh.sites);
+		this.walls = walls(this.doc);
 	}
 
 	at(year: number): Moment {
@@ -253,6 +256,25 @@ export const rulerOf = (realm: RealmInfo, year: number) =>
 /** The cell a realm was ruled from in a year. */
 export const seatOf = ({ moves, seat }: Pick<RealmInfo, 'moves' | 'seat'>, year: number) =>
 	moves.findLast((m) => m.year <= year)?.cell ?? seat;
+
+/** Every cell that was ever ruled from or traded in, and the year its town had walls: once war had come to the realm ruled from there, the town had been stormed, or a ruler was known for them; Infinity if never. */
+export function walls(doc: HistoryDocument): Map<number, number> {
+	const out = new Map<number, number>();
+	const wall = (cell: number, year = Infinity) =>
+		out.set(cell, Math.min(year, out.get(cell) ?? Infinity));
+	doc.realms.forEach((realm) =>
+		[realm, ...realm.moves].forEach((at) => wall('seat' in at ? at.seat : at.cell))
+	);
+	doc.markets.forEach(({ cell }) => wall(cell));
+	for (const { attacker, defender, with: friends, against, from } of doc.wars)
+		for (const realm of [attacker, defender, ...friends, ...against])
+			wall(seatOf(doc.realms[realm], from), from + BUILT);
+	for (const { what, cell, year } of doc.monuments) if (what === 3) wall(cell, year);
+	for (const { blow, cell, year } of doc.disasters) if (blow === 5) wall(cell, year + BUILT);
+	return out;
+}
+/** Years a town takes to wall itself. */
+const BUILT = 10;
 
 /** Why a war was begun, a region broke away or a ruler fell: by the contract's numbers. */
 export const REASONS = [

@@ -42,6 +42,8 @@ export type Shared = Record<
 		uMotif: IUniform<number>;
 		/** Of the place looked at: whether the nearest seam of coal is dug, its realm has paved its roads, and canals were dug near by (0 or 1); and what share of the pilgrims that a road can hold walk there, or 2 if an army lies before the town. */
 		uHere: IUniform<number[]>;
+		/** Whether the town nearest to it has walls. */
+		uWalled: IUniform<number>;
 		/** While the sun's shadows are drawn (sun.ts): where the eye is, and 1; else 0. */
 		uCast: IUniform<number[]>;
 	};

@@ -97,6 +97,7 @@ Look:
 - [x] RENDER-039 Standing grass and corn — AC: close up, grass, corn in its rows and hedges stand up from the ground in its own colour, thin out with distance, and sway. *Done 2026-12-30.*
 - [x] RENDER-040 Clouds you can fly through — AC: in a tilted view heaps of cloud stand over their shadows, never before what you look at; none over the flat map. *Done 2026-12-30.*
 - [x] TIME-061 Towns where the history has them — AC: nine in ten places that were a seat or market of people in villages or better have a town in their cell; its size follows the most people it had; names follow the year. *Done 2026-12-30 (D-092, engine 0.69.0).*
+- [x] TIME-062 What the list still left out — AC: caves with people of the first age in them, that the chronicle and the card lead to; grains that differ by climate; town walls only where war or a ruler gave cause; no place named like a well-known real one. *Done 2026-12-30, engine 0.70.0 (D-094).*
 - [ ] PERF-007 Cheaper ground close up — AC: seed 1 at `738,492,0.6,62,20` takes a quarter less time a frame; three quarters of it is the ground's shader.
 - [x] WG-041 Towns out of the water, and no false shade — AC: no town's middle under water close up; no level ground in shade without a hill to cast it. *Done 2026-12-27 (engine 0.47.0).*
 - [x] WG-042 No slabs of ice on high plains — AC: worlds 8, 99 and 123456 show mountains and valley glaciers, no straight edges. *Done 2026-12-27 (engine 0.48.0).*

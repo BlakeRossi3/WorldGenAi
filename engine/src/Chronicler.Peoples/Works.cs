@@ -87,6 +87,39 @@ public sealed partial class Settlements
         return null;
     }
 
+    /// <summary>
+    /// A cave at the foot of a cliff or a steep slope of the <paramref name="number"/>th cell, near <paramref name="cell"/>, and a point in front of it; null if there is none.
+    /// </summary>
+    public (WorkSite Cave, Vec2 Front)? CaveFor(int number, Vec2 cell)
+    {
+        ulong key = StableHash.Combine(StableHash.Combine(_world.Seed.Key, "caves"), (ulong)number);
+        var rng = new Pcg32(key, key ^ 1);
+        // Down from the steepest slopes to where each ends.
+        IEnumerable<Vec2> slopes = Enumerable.Range(0, 64).Select(_ => new Vec2(cell.X + rng.NextDouble(-Around, Around), cell.Y + rng.NextDouble(-Around, Around)))
+            .Select(at => (At: at, Site: _detail.SiteAt(at.X, at.Y))).Where(spot => spot.Site.Dry && spot.Site.Slope > 0.15).OrderByDescending(spot => spot.Site.Slope).Take(5).Select(spot => spot.At);
+        const double Step = 12;
+        (WorkSite Cave, Vec2 Front)? best = null;
+        double sharpest = 0.1;
+        foreach (Vec2 slope in slopes)
+        {
+            Vec2 at = slope;
+            Site site = _detail.SiteAt(at.X, at.Y, true);
+            double back = 0;
+            for (int k = 0; k < 25 && Clear(site) && site.Slope > 0.05; k++)
+            {
+                var front = new Vec2(at.X - (site.East / site.Slope * Step / Unit), at.Y - (site.South / site.Slope * Step / Unit));
+                Site next = _detail.SiteAt(front.X, front.Y, true);
+                double fore = (site.Metres - next.Metres) / Step;
+                if (back - (fore / 2) > sharpest && back > 0.2 && fore is > -0.05 and < 0.4)
+                {
+                    (sharpest, best) = (back - (fore / 2), (new WorkSite(at, Walls.Stone, Celsius(at, site), site.Rain), front));
+                }
+                (at, site, back) = (front, next, fore);
+            }
+        }
+        return best is (WorkSite cave, _) && !Peopled(cave.At) ? best : null;
+    }
+
     private static bool Clear(Site site) => site.Dry && site.Metres > 5 && site.Brook > 3 && site.Bank > 25;
 
     private bool Peopled(Vec2 at)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CellMesh, HistoryDocument } from './contract.ts';
 import { happenings, news, told } from './chronicle.ts';
-import { ages, count, History, hues, placeOf, seatOf, trades, yearAt } from './history.ts';
+import { ages, count, History, hues, placeOf, seatOf, trades, yearAt, walls } from './history.ts';
 
 /** A world of two cells over 200 years: the second is settled, comes to farm, and is ruled from year 150. */
 const history = () => {
@@ -168,4 +168,27 @@ describe('ages', () => {
 		expect(ages(3, false).children).toBeGreaterThan(30);
 		expect(ages(3, false).elders).toBeGreaterThan(3);
 	});
+});
+
+it('walls towns that war has come near, or whose ruler built walls', () => {
+	const doc = {
+		realms: [
+			{ seat: 1, moves: [{ year: 180, cell: 2 }] },
+			{ seat: 3, moves: [] }
+		],
+		wars: [{ attacker: 0, defender: 0, with: [], against: [], from: 160 }],
+		markets: [{ cell: 4 }, { cell: 5 }],
+		monuments: [
+			{ what: 3, cell: 1, year: 150 },
+			{ what: 0, cell: 3, year: 150 }
+		],
+		disasters: [{ blow: 5, cell: 5, year: 200 }]
+	} as unknown as HistoryDocument;
+	expect([...walls(doc)].sort()).toEqual([
+		[1, 150],
+		[2, Infinity],
+		[3, Infinity],
+		[4, Infinity],
+		[5, 210]
+	]);
 });

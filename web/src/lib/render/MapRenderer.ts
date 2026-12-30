@@ -151,6 +151,7 @@ export class MapRenderer {
 			uDyes: { value: [...WOOL, ...WOOL] },
 			uMotif: uniform(0),
 			uHere: { value: [0, 0, 0, 0] },
+			uWalled: uniform(1),
 			uCast: { value: [0, 0, 0, 0] }
 		};
 		this.uniforms = shared;
@@ -409,6 +410,10 @@ export class MapRenderer {
 		const siege = doc.disasters.some((d) => besieged(history, d, year) && far(d) < CELL);
 		const others = siege ? 2 : Math.max(0, ...pilgrims);
 		this.uniforms.uHere.value = [+dug, +paved, +watered, others];
+		const [, since] = [...history.walls]
+			.map(([cell, since]) => [far({ cell }), since])
+			.reduce((a, b) => (b[0] < a[0] ? b : a), [1.6 * CELL, Infinity]);
+		this.uniforms.uWalled.value = Number(since <= year);
 		const who = folk[cell];
 		const customs = doc.folks[who] && customsOf(doc, mesh, who);
 		this.uniforms.uDyes.value = customs ? customs.dyes.flatMap(colour) : [...WOOL, ...WOOL];

@@ -2,6 +2,9 @@ import { expect, it } from 'vitest';
 import type { History, Moment } from '#lib/data/history.ts';
 import {
 	CAMP,
+	CAVE,
+	caves,
+	LAIR,
 	FIELD,
 	FORT,
 	HARBOUR,
@@ -97,4 +100,19 @@ it('keeps a camp clear of the woods, with its stone throwers on the side of the 
 	const camp = layout(CAMP, 2, true, 0, 17);
 	for (const { x, y, size } of camp) expect(Math.hypot(x, y) + size[0] / 2).toBeLessThan(75);
 	expect(camp.length).toBeGreaterThan(layout(CAMP, 2, false, 0, 17).length);
+});
+
+it('lets bands of wanderers live in caves by turns, until they farm', () => {
+	const now = (year: number, craft: number) =>
+		({ year, craft: [craft, craft], people: [40, 0] }) as unknown as Moment;
+	const lived = (craft: number) =>
+		Array.from({ length: 50 }, (_, k) => caves(now(20 * k, craft), (cell) => cell === 0)).map(
+			([cave, other]) => (expect(other).toBeUndefined(), Number(cave.what === LAIR))
+		);
+	const times = lived(0.5).reduce((a, b) => a + b, 0);
+	expect(times).toBeGreaterThan(20);
+	expect(times).toBeLessThan(45);
+	expect(lived(1)).not.toContain(1);
+	for (const what of [CAVE, LAIR])
+		for (const { x, y } of layout(what, 2, false, 0, 17)) expect(Math.hypot(x, y)).toBeLessThan(22);
 });

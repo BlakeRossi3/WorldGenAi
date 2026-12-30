@@ -26,6 +26,7 @@
 	import { GROWN } from '#lib/data/house.ts';
 	import { customsOf, MOTIFS } from '#lib/data/customs.ts';
 	import { legends } from '#lib/data/legends.ts';
+	import { loadSpot } from '#lib/data/world.ts';
 	import Wares from './Wares.svelte';
 	import Arms from './Arms.svelte';
 	import Card from './Card.svelte';
@@ -271,6 +272,16 @@
 					(100 * now.trees[cell]) / history.first.trees[cell]
 				)}% of the old forest{:else}hardly any grow here{/if}
 		</dd>
+		{#await loadSpot(world.seed, `caves/${cell}`) then [cave]}
+			{#if cave}
+				<dt>Cave</dt>
+				<dd>
+					<button type="button" class="there" onclick={() => visit(`caves/${cell}`)}>
+						at the foot of a slope
+					</button>{age ? '' : '; bands live in such ones for some years, and move on'}
+				</dd>
+			{/if}
+		{/await}
 		{#each mines as mine (mine)}
 			<dt>Mine</dt>
 			<dd>{METALS[mine.metal]}, since {mine.opened}</dd>

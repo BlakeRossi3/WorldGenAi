@@ -201,6 +201,24 @@ app.MapGet("/api/worlds/{seed}/camps/{number:int}", (string seed, int number, Ht
         : Array.Empty<double>());
 });
 
+// Where a cave is in one of the map's cells, by its number: as for a work, then x, y of a point in front of it.
+app.MapGet("/api/worlds/{seed}/caves/{number:int}", (string seed, int number, HttpContext http) =>
+{
+    if (!WorldSeed.TryParse(seed, out WorldSeed worldSeed))
+    {
+        return BadSeed();
+    }
+    (_, Lazy<GeneratedWorld> world, _, Lazy<Settlements> people, _) = Recall(worldSeed);
+    if (number < 0 || number >= world.Value.CellCount)
+    {
+        return Results.NotFound();
+    }
+    Cacheable(http, $"{worldSeed}-cave-{number}");
+    return Results.Ok(people.Value.CaveFor(number, world.Value.Mesh.RegionPosition(world.Value.RegionOfCell(number))) is (WorkSite cave, Vec2 front)
+        ? [cave.At.X, cave.At.Y, (int)cave.Walls, cave.Celsius, cave.Rain, front.X, front.Y]
+        : Array.Empty<double>());
+});
+
 // A stretch of the road between towns nearest to a point of the map, for an army to march along: x, y of its points (map units). Empty if none is near by.
 app.MapGet("/api/worlds/{seed}/roads/{x:int}/{y:int}", (string seed, int x, int y, HttpContext http) =>
 {

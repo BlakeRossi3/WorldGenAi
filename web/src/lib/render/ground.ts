@@ -355,14 +355,19 @@ vec3 fields(Ground g, out float hedge, out float ditch, out float pool, out vec4
 	vec2 in_ = vec2(fract(p.x / wide + hash(id, int(row), 54)) * wide, fract(p.y / DEEP) * DEEP); // metres into the furlong
 	float pick = hash(id + int(column), int(row), 55);
 	float lush = sat((g.t - 18.0) / 5.0) * sat((g.rain - 1100.0) / 400.0);
-	vec3 wheat = mix(vec3(0.68, 0.6, 0.37), vec3(0.56, 0.57, 0.27), lush), green = vec3(0.45, 0.5, 0.29);
+	vec3 wheat = mix(vec3(0.68, 0.6, 0.37), vec3(0.56, 0.57, 0.27), lush), green;
+	// A great field has one kind of each: rye for wheat where it is cold; barley, oats where it is cool and wet, and millet where it is hot.
+	float sort = fract(11.7 * own_);
+	bool rye = sort < sat((12.0 - g.t) / 6.0), millet = sort < sat((g.t - 14.0) / 5.0), oats = sort > 1.0 - sat((13.0 - g.t) / 6.0) * sat((g.rain - 500.0) / 300.0);
+	if (rye) wheat = vec3(0.65, 0.62, 0.45);
+	green = millet ? vec3(0.5, 0.45, 0.25) : oats ? vec3(0.52, 0.55, 0.37) : vec3(0.56, 0.56, 0.31);
 	vec3 plough = mix(vec3(0.51, 0.44, 0.33), vec3(0.45, 0.38, 0.28), lush), graze = vec3(0.47, 0.51, 0.31);
 	if (uSeason.y != 0.0 && g.t < 18.0) { // the wheat is up in winter and spring, and the spring corn stands as stubble after it
 		wheat = uSeason.y < 0.0 ? vec3(0.4, 0.52, 0.25) : uSeason.x < 1.0 ? plough : mix(plough, green, 0.4);
 		green = uSeason.y > 0.0 && uSeason.x < 1.0 ? vec3(0.62, 0.55, 0.39) : plough;
 	}
 	vec3 crop = pick < 0.38 ? wheat : pick < 0.62 ? green : pick < 0.76 ? plough : graze;
-	float stands = pick < 0.38 ? (uSeason.y == 0.0 ? 0.95 : uSeason.y < 0.0 ? 0.4 : 0.12) : pick < 0.62 ? (uSeason.y == 0.0 ? 0.55 : 0.12) : pick < 0.76 ? 0.0 : 0.15;
+	float stands = pick < 0.38 ? (uSeason.y == 0.0 ? (rye ? 1.05 : 0.8) : uSeason.y < 0.0 ? 0.4 : 0.12) : pick < 0.62 ? (uSeason.y == 0.0 ? (millet ? 0.7 : 0.5) : 0.12) : pick < 0.76 ? 0.0 : 0.15;
 	sward = vec4(0.5 + 0.5 * vec2(cos(turn), sin(turn)), stands * (0.85 + 0.3 * hash(id + int(column), int(row), 57)), step(pick, 0.76));
 	float strip = hash(int(floor(p.x / 14.0)), int(row) + id, 52) - 0.5;
 	crop *= 1.0 + 0.2 * strip * resolved(14.0) + (pick < 0.76 ? 0.07 : 0.0) * sin(0.8976 * p.x) * resolved(7.0);

@@ -133,6 +133,7 @@ uniform vec2 uOrigin; // the same as shares of the map
 uniform vec2 uBounds; // width and height of the map, metres
 uniform float uGrown; // 0 to 1 as they rise out of the ground
 uniform float uNight;
+uniform float uWalled;
 ${seasonLibrary}
 ${placeLibrary}
 ${pastLibrary}
@@ -176,6 +177,8 @@ float raised(vec4 past) {
 		made.xy = vec2(walls == 4 ? 4.0 : 1.0, covered == 5 ? 5.0 : 0.0);
 		return craft < 3.0 ? 0.0 : stands;
 	}
+	// The ring about a town, not its castle (Plans.cs).
+	if (uWalled < 0.5 && (kind == 4 && abs(size.y - 2.6) > 0.05 || kind == 5 && abs(size.x - 8.0) + abs(size.y - 8.0) > 0.1)) return 0.0;
 	if (kind == 4 && craft < 3.9) {
 		size.z *= 0.6;
 		made.x = walls == 4 ? 4.0 : 1.0; // a palisade

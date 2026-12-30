@@ -4,7 +4,10 @@ import type { History, Moment } from '#lib/data/history.ts';
 import { loadSpot } from '#lib/data/world.ts';
 import { houseMeshes, type Houses } from './buildings.ts';
 import type { Camera } from './camera.ts';
+import { hash } from './cells.ts';
+import { lifeMeshes, type Life, WORKER } from './life.ts';
 import { snowline } from './prepare.ts';
+import { ROCK_STRIDE, rockMeshes, type Rocks } from './rocks.ts';
 import { swing } from './seasons.ts';
 import type { Shared } from './space.ts';
 import { dryLimit } from './vegetation.ts';
@@ -21,6 +24,8 @@ export const [STONES, MOUND, TEMPLE, CANAL, ROAD, HARBOUR, LIBRARY, FORT] = [
 ];
 /** What isn't among them: a battlefield in the year of its battle (battle.ts), and the camp of an army before a city. */
 export const [FIELD, CAMP] = [100, 101];
+/** A cave, and one where wanderers live now. */
+export const [CAVE, LAIR] = [102, 103];
 /** The dead a battle takes to be shown, and to have a mound raised over them. */
 const [FOUGHT, GREAT] = [100, 1000];
 /** Years a fort is manned; and those one of wood and earth can still be seen after that. */
@@ -46,9 +51,11 @@ export interface Part {
 	roof: number;
 }
 
-const [COTTAGE, HOUSE, HALL, WALL, TOWER, KEEP, SLAB, ROCK, TURF, TENT, FIRE, ARM] = [
-	0, 1, 2, 4, 5, 6, 8, 12, 14, 21, 23, 24
+const [COTTAGE, HOUSE, HALL, WALL, TOWER, KEEP, SLAB, ROCK, TURF, TENT, FIRE, ARM, MOUTH] = [
+	0, 1, 2, 4, 5, 6, 8, 12, 14, 21, 23, 24, 37
 ];
+/** Where the fire before a cave burns, metres out from its mouth and to the side. */
+const HEARTH = [7, 1];
 const [LOG, STONE] = [1, 2];
 const [THATCH, FLAT] = [0, 5];
 
@@ -159,7 +166,20 @@ export function layout(
 		for (let k = 0; k < 7; k++) put([2.6 * (k - 3), 15, 1], 0, [0.9, 0.9, 5], SLAB, STONE);
 		put([0, 15, 6], 0, [18, 1.6, 0.8], SLAB, STONE);
 	} else if (what === FIELD) return parts;
-	else if (what === CAMP) {
+	else if (what === CAVE || what === LAIR) {
+		// A crag that opens to the east; what fell from it lies before it.
+		put([-8, 0, 0], 0, [26, 31, 9.5], MOUTH);
+		for (let k = 0; k < 9; k++) {
+			const wide = 0.5 + 2.2 * random(k + 30) ** 3;
+			const [x, y] = [4 + 9 * random(k + 10), 24 * (random(k + 20) - 0.5)];
+			if (Math.hypot(x - HEARTH[0], y - HEARTH[1]) > 4)
+				put([x, y, 0], random(k), [wide, 0.8 * wide, 0.6 * wide], ROCK);
+		}
+		if (what === LAIR) {
+			put([HEARTH[0], HEARTH[1], 0], random(7), [1.2, 1.2, 0.15], FIRE, LOG, THATCH);
+			put([8, -8, 0], random(8), [4.4, 4, 0.12], TENT);
+		}
+	} else if (what === CAMP) {
 		// Tents in rows behind a fence of stakes, and the leaders' larger ones; the city lies to the east.
 		for (let k = 0; k < 42; k++) {
 			const [row, place] = [Math.floor(k / 14), k % 14];
@@ -304,7 +324,19 @@ export function standing(history: History, now: Moment): Standing[] {
 	return [...battles, ...camps, ...works];
 }
 
-/** The way a work faces, turns from east to south: an army's camp towards its city, the others anywhere. */
+/** Those of the caves in cells `near` by where bands of wanderers live in some year, and the others; a band stays for some 20 years. */
+export function caves(now: Moment, near: (cell: number) => boolean): Standing[] {
+	return Array.from(now.people).flatMap((people, cell) => {
+		if (!near(cell)) return [];
+		const turn = (hash(cell, 0, 95) >>> 0) / 2 ** 32 + Math.floor(now.year / 20) * 0.618;
+		const lived = now.craft[cell] < 0.9 && turn % 1 < Math.min(0.85, people / 60);
+		const what = lived ? LAIR : CAVE;
+		const plain = { reveres: 0, stoneAge: false, ruin: 0 };
+		return [{ ...plain, spot: `caves/${cell}`, number: cell, cell, what }];
+	});
+}
+
+/** The way a work faces, turns from east to south: an army's camp towards its city, a cave out of its cliff, the others anywhere. */
 export function turnOf([x, y, , , , east, south]: number[], number: number): number {
 	return east === undefined
 		? (0.618 * number) % 1
@@ -317,7 +349,11 @@ export class Works {
 	readonly sites = new Map<string, number[]>();
 	private asking = false;
 	private works: Standing[] = [];
+	private now?: Moment;
 	private houses?: Houses;
+	private rocks?: Rocks;
+	/** Those who sit by the fires before the caves. */
+	private folk?: Life;
 	private anchor = [0, 0];
 	private shown = '';
 
@@ -330,6 +366,7 @@ export class Works {
 	/** Shows them as they were at one moment of `history`. */
 	tell(history: History, now: Moment): void {
 		this.works = standing(history, now);
+		this.now = now;
 	}
 
 	/** Places those near the point looked at for a frame, asks the engine for spots it needs, and clears the woods from them (uWorks). */
@@ -342,9 +379,12 @@ export class Works {
 		if (camera.mpp > ASKED) return;
 		const reach = (1.5 * camera.distance) / metres + 1;
 		const away = (x: number, y: number) => Math.hypot(x - camera.x, y - camera.y);
-		const near = this.works.filter(
-			({ cell }) => away(mesh.sites[2 * cell], mesh.sites[2 * cell + 1]) < reach + 10
-		);
+		const beside = (cell: number) =>
+			away(mesh.sites[2 * cell], mesh.sites[2 * cell + 1]) < reach + 10;
+		const near = [
+			...this.works.filter(({ cell }) => beside(cell)),
+			...(this.group.visible && this.now ? caves(this.now, beside) : [])
+		];
 		// One at a time: the ground comes first.
 		const next = near
 			.filter(({ spot, what }) => !this.sites.has(spot) && (what === FORT || camera.mpp < 4 * SEEN))
@@ -370,7 +410,7 @@ export class Works {
 			.slice(0, MOST);
 		seen.slice(0, CLEARED).forEach(({ site: [x, y], ruin, what }, k) => {
 			// Woods close in on what no one keeps.
-			const clear = what >= FIELD ? 90 : what === FORT && !ruin ? 75 : 45;
+			const clear = what >= CAVE ? 22 : what >= FIELD ? 90 : what === FORT && !ruin ? 75 : 45;
 			room.splice(3 * k, 3, (x - camera.x) * metres, (y - camera.y) * metres, clear);
 		});
 		const key = seen
@@ -381,28 +421,59 @@ export class Works {
 			.join(';');
 		if (key !== this.shown) {
 			this.shown = key;
-			this.houses?.destroy();
+			this.destroy();
 			this.group.clear();
-			this.houses = undefined;
+			this.houses = this.rocks = this.folk = undefined;
 			if (seen.length) {
 				this.anchor = seen[0].site;
-				const rows = seen.flatMap((work) => this.raise(work, metres));
-				this.houses = houseMeshes(this.shared, Float32Array.from(rows));
-				this.group.add(this.houses.group);
+				const parts = seen.flatMap((work) => this.raise(work, metres));
+				const stones = parts.filter((part) => part.length === ROCK_STRIDE);
+				const built = parts.filter((part) => part.length > ROCK_STRIDE);
+				this.houses = houseMeshes(this.shared, Float32Array.from(built.flat()));
+				this.rocks = rockMeshes(this.shared, stones);
+				this.group.add(this.houses.group, this.rocks.group);
+				const folk = seen.flatMap((work) => (work.what === LAIR ? this.gather(work, metres) : []));
+				if (folk.length) {
+					this.folk = lifeMeshes(this.shared, Float32Array.from(folk));
+					this.group.add(this.folk.group);
+				}
 			}
 		}
-		if (this.houses)
-			this.houses.uniforms.uCorner.value = [
-				(this.anchor[0] - camera.x) * metres,
-				(this.anchor[1] - camera.y) * metres
+		for (const shown of [this.houses, this.rocks, this.folk])
+			if (shown)
+				shown.uniforms.uCorner.value = [
+					(this.anchor[0] - camera.x) * metres,
+					(this.anchor[1] - camera.y) * metres
+				];
+		if (this.folk)
+			this.folk.uniforms.uOrigin.value = [
+				this.anchor[0] / this.world.map.width,
+				this.anchor[1] / this.world.map.height
 			];
 	}
 
-	/** The buildings of a work, as raise gives those of a tile. */
+	/** A band around the fire before their cave, as populate gives those of a tile. */
+	private gather({ number, site }: Standing & { site: number[] }, metres: number): number[] {
+		const turned = 2 * Math.PI * turnOf(site, number);
+		const [e, s] = [Math.cos(turned), Math.sin(turned)];
+		const luck = (k: number) => (hash(k, number, 96) >>> 0) / 2 ** 32;
+		return Array.from({ length: 7 + Math.floor(6 * luck(0)) }, (_, k) => {
+			const [turn, far] = [k * 2.4 + luck(k + 20), 1.9 + 2.6 * luck(k + 40)];
+			const [out, side] = [HEARTH[0] + far * Math.cos(turn), HEARTH[1] + far * Math.sin(turn)];
+			const [east, south] = [e * out - s * side, s * out + e * side];
+			const [x, y] = [site[0] + east / metres, site[1] + south / metres];
+			const ground = this.heightAt(x, y);
+			const spot = [(x - this.anchor[0]) * metres, (y - this.anchor[1]) * metres];
+			const to = [-Math.cos(turn + turned), -Math.sin(turn + turned)];
+			return [...spot, ...to, ground, ground, WORKER, luck(k + 60), 0, -1, 1, 1];
+		}).flat();
+	}
+
+	/** The buildings of a work, as raise gives those of a tile, and its rocks (rocks.ts). */
 	private raise(
 		{ what, reveres, stoneAge, ruin, robbed, number, site }: Standing & { site: number[] },
 		metres: number
-	): number[] {
+	): number[][] {
 		const [x, y, walls, celsius, rain] = site;
 		const line = snowline(this.world.map, y);
 		const turned = turnOf(site, number);
@@ -422,24 +493,32 @@ export class Works {
 		);
 		const parts = layout(what, walls, stoneAge, reveres, number);
 		const left = robbed ? footings(parts) : parts;
-		return left.flatMap((part, k) => {
+		return left.map((part, k) => {
 			const [east, south] = [e * part.x - s * part.y, s * part.x + e * part.y];
 			const foot =
 				part.up || part.size[0] > 25
 					? level + part.up / this.shared.uLift.value
 					: this.heightAt(x + east / metres, y + south / metres);
-			return [
+			const spot = [
 				...[(x - this.anchor[0]) * metres + east, (y - this.anchor[1]) * metres + south],
 				...way(part.turn),
-				...part.size,
-				...[part.kind, (0.37 * k + turned) % 1, foot, 0, 0, 1, 1],
+				...part.size
+			];
+			const look = (0.37 * k + turned) % 1;
+			if (part.kind === ROCK || part.kind === MOUTH)
+				return [...spot, Number(part.kind === MOUTH), look, foot, 0, dry, Number(what === LAIR)];
+			return [
+				...spot,
+				...[part.kind, look, foot, 0, 0, 1, 1],
 				...[celsius, swing(line, rain), part.walls, part.roof, 0, dry],
-				...[256, [SLAB, ROCK, TURF].includes(part.kind) ? 0 : ruin]
+				...[256, [SLAB, ROCK, TURF, MOUTH].includes(part.kind) ? 0 : ruin]
 			];
 		});
 	}
 
 	destroy(): void {
 		this.houses?.destroy();
+		this.rocks?.destroy();
+		this.folk?.destroy();
 	}
 }

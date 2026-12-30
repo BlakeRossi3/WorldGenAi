@@ -33,6 +33,12 @@ public sealed class NamingLanguage
         "mordor", "gondor", "rohan", "arda", "arnor", "moria", "erebor", "eriador", "numenor", "lorien", "beleriand", "doriath", "gondolin", "valinor", "sauron", "melkor", "shire", "narnia", "hyrule", "tamriel", "skyrim", "morrowind", "cyrodiil",
         "azeroth", "kalimdor", "lordaeron", "draenor", "faerun", "toril", "krynn", "eberron", "golarion", "roshar", "scadrial", "elantris", "kaladin", "pern", "dune", "arrakis", "caladan", "thedas", "ferelden", "orlais", "tevinter", "rivain", "andor", "illian", "ravka", "novigrad", "temeria", "redania", "cintra", "nilfgaard"];
 
+    // Real countries, cities, rivers and mountains that everyone knows.
+    private static readonly HashSet<string> Real = ["rome", "roma", "paris", "london", "berlin", "madrid", "milan", "turin", "genoa", "siena", "pisa", "naples", "vienna", "prague", "dresden", "bonn", "bern", "basel", "geneva", "lyon", "nantes", "lille", "tours", "ghent", "delft", "oslo", "bergen", "malmo", "riga", "kiev", "minsk", "sofia", "athens", "sparta", "corinth", "troy", "malta", "crete",
+        "corfu", "samos", "delos", "cairo", "luxor", "tunis", "dakar", "accra", "lagos", "nairobi", "mecca", "medina", "petra", "tyre", "sidon", "basra", "delhi", "agra", "lima", "quito", "miami", "dallas", "denver", "seoul", "busan", "tokyo", "osaka", "kyoto", "nara", "hanoi", "manila", "sumer", "akkad", "assur", "babylon", "susa",
+        "iran", "iraq", "oman", "yemen", "syria", "sudan", "mali", "niger", "chad", "kenya", "ghana", "togo", "benin", "gabon", "angola", "india", "nepal", "tibet", "china", "japan", "korea", "laos", "burma", "peru", "chile", "cuba", "haiti", "spain", "france", "italy", "greece", "norway", "sweden", "russia", "poland", "serbia", "samoa", "tonga", "fiji",
+        "nile", "tiber", "rhine", "rhone", "loire", "seine", "elbe", "oder", "volga", "danube", "ganges", "indus", "tigris", "jordan", "thames", "severn", "sinai", "etna", "athos", "ararat", "andes", "alps", "asia", "texas", "maine", "nevada", "dover", "kent", "devon", "essex", "wales", "leon", "murcia", "toledo", "malaga", "roman", "norman", "saxon", "slav", "israel", "judea", "sahara"];
+
     // What no place should be called: plain English words, and what stands below as any part of a name.
     private static readonly HashSet<string> Plain = ["this", "thin", "than", "then", "them", "they", "that", "there", "these", "those", "limo", "door", "none", "some", "come", "more", "less", "same", "name", "time", "like", "love", "hair", "tire", "tired", "over", "even", "ever", "never", "dead", "diet", "liar", "moron", "loser", "potato", "tomato", "video", "radio", "piano", "taxi", "pizza"];
     private static readonly string[] Unfit = ["kike", "shit", "anus", "anal", "rape", "nazi", "penis", "semen", "slut", "turd", "arse", "dildo", "negro", "nigr", "dumbo", "server", "homo", "porn", "tits", "fart", "cunt", "bastard"];
@@ -63,7 +69,7 @@ public sealed class NamingLanguage
     }
 
     /// <summary>
-    /// A new name, capitalized, never one this language gave before or a well-known fictional name. With a
+    /// A new name, capitalized, never one this language gave before or a well-known real or fictional one. With a
     /// <paramref name="key"/> it contains the language's morpheme for that meaning ("mountain", "fire").
     /// </summary>
     public string Name(string? key = null)
@@ -71,7 +77,7 @@ public sealed class NamingLanguage
         for (int attempt = 0; ; attempt++)
         {
             string sounds = Word(key), name = Spell(sounds);
-            if (Allowed(sounds) && name.Length is >= 4 and <= 9 && !Taken.Contains(name) && !Plain.Contains(name) && !Unfit.Any(name.Contains) && _names.Add(name) || attempt == 999)
+            if (Allowed(sounds) && name.Length is >= 4 and <= 9 && !Taken.Contains(name) && !Real.Contains(name) && !Plain.Contains(name) && !Unfit.Any(name.Contains) && _names.Add(name) || attempt == 999)
             {
                 return char.ToUpperInvariant(name[0]) + name[1..];
             }

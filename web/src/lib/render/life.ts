@@ -263,6 +263,7 @@ uniform vec2 uOrigin; // the same as shares of the map
 uniform vec2 uBounds; // width and height of the map, metres
 uniform float uTime;
 uniform float uNight;
+uniform float uWalled;
 uniform vec2 uSeason; // see seasons.ts
 ${placeLibrary}
 ${pastLibrary}
@@ -274,7 +275,7 @@ bool present(int kind, float own, vec4 past) {
 	if (kind == ${BOAT}) return past.r > 0.04 + 0.4 * own && craft > 0.9;
 	if (kind == ${DANCER}) return craft > 0.9 && grown(aSince.x, past) > aSince.y && (uSeason.y == 0.0 || uSeason.x > 0.5 ? uNight > 0.3 : uNight < 0.6);
 	if (kind == ${BUYER}) return craft > ${FAIRS.toFixed(1)} && grown(aSince.x, past) > aSince.y && uSeason.y > 0.5 && uSeason.x < 0.5 && uNight < 0.6;
-	if (kind == ${GUARD}) return craft > 2.6 && own < (uHere.w > 1.5 ? 1.0 : 0.1) && grown(aSince.x, past) > aSince.y; // a few on watch, all in a siege
+	if (kind == ${GUARD}) return uWalled > 0.5 && craft > 2.6 && own < (uHere.w > 1.5 ? 1.0 : 0.1) && grown(aSince.x, past) > aSince.y; // a few on watch, all in a siege
 	if (kind == ${FELLER}) return uNight < 0.35 && craft > 0.9 && grown(aSince.x, past) > 0.3 && past.b > aSince.y && fract(aWho.w * 91.7 + floor(uYear / 10.0) * 0.0309) > 0.97;
 	if (kind == ${PILGRIM}) return uNight < 0.35 && uHere.w < 1.5 && own < uHere.w && grown(aSince.x, past) > aSince.y; // near a holy place
 	if (kind < 2 && uNight > 0.35 + 0.5 * own) return false; // gone home

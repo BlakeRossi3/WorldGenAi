@@ -1636,3 +1636,22 @@ On a slow device the shade and the glow go first, then sharpness, as before.
 ![Before and after: Kirnen in world 7, the coast at Muskin, a dry wood](devlog/2026-12-30-graphics.jpg)
 ![A lagoon near Kreli, wheat at Muskin, mountains in world 42, rice fields at dusk](devlog/2026-12-30-graphics-2.jpg)
 ![Kirnen; Kreli at dusk; meadow and rice in world 42; the open sea in world 1](devlog/2026-12-30-graphics-3.jpg)
+
+## 2026-12-30 (session 7, continued) — Cavemen, and what the list still left out
+
+Every one of the 139 items of SIMULATION.md was marked "In", but four with a "but". Those are closed. Engine 0.70.0, D-094.
+
+- **Caves.** "They should start as cavemen": now they do. At the foot of steep slopes a crag opens into a cave. In the first age bands live in them by turns, around a fire, with one tent beside it; later the caves stand empty. The chronicle's first
+  fire and the card of a place lead to one, where there is one.
+- **Real rock** in place of boxes, also for stone rings and graves.
+- **Grains differ**: wheat, rye, barley, oats and millet, by warmth and rain, each with its colour and height.
+- **Town walls have a reason**: war came to the realm, the town was stormed, or a ruler was known for them. Market towns that war never reached are open.
+- **No more Rome** in world 7: names of well-known real places are refused, as those of invented ones were.
+
+**Goldens**: worlds and histories change by names alone; the figures of the histories of worlds 1 to 3 are the same as before, and so are the tiles.
+
+**Limits**: at most one cave to a map cell of 15 km, and flat country has none. Finding one takes the engine up to half a second. Walls, like paved roads and dyes, go by the place looked at: two towns in one view share them.
+
+**Next**: graphics again: snow, cypresses, reflections; then a look at many worlds.
+
+![A band before its cave in year 3000, by day and at dusk; the place of Kirnen in world 7 in year 7500 and in year 9900](devlog/2026-12-30-caves.jpg)

@@ -288,6 +288,7 @@ export function happenings(history: History, first: Moment): Happening[] {
 			year: founded,
 			cell,
 			weight: 1500,
+			spot: parent < 0 ? `caves/${cell}` : undefined,
 			text:
 				parent < 0
 					? `The ${name}, the first people, light their fires`

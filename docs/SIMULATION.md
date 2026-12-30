@@ -84,9 +84,18 @@ Of 100 people who farm (shown when you tap a place; *ours*, from the rule that m
 | Build, weave, smith | 1 | 4 | 8 | 11 | 14 |
 | Trade, bear arms, pray, rule | 1 | 4 | 6 | 9 | 11 |
 
+### Caves
+At the foot of a steep slope a crag may open into a cave: one to each cell of the map at most, where the ground drops off sharply enough. Bands of wanderers live in them by turns, some 20 years at a time, the more often the more people the
+country has, until they farm (*ours*). Afterwards the caves stay empty. The first people's fire in the chronicle leads to one, if there is one near by; so does the card of a place.
+
+### Town walls
+Every town had them here once; now the history decides. A place that was ruled from or traded in walls itself within ten years after war has come to the realm ruled from there, or after it was stormed, or when a ruler is known for walls: a palisade
+from about the time of strongholds, stone in the high age. Market towns that war never reached stay open, as many in England did (*ours*, the rule).
+
 ### Work close up
 - **Charcoal burners** in the woods: at one village in three, at towns and at mines, where there is timber. Two heaps smoulder under turf, 6 to 9 m wide; a village's heap in a modern handbook is about 4 m. Black rings show where older ones stood.
 - **Salt**: on warm, dry shores some 40 shallow pans, 14 by 9 m, that the sun dries up to a white crust; at brine springs three long boiling houses with a furnace and stacks of logs each. Sizes are *ours*.
+- **Grain**: a great field grows one kind of winter corn and one of spring corn. Wheat; more rye the colder it is below 12 °C; barley, oats where it is cool and wet, millet from 14 °C up, all of it at 19 (*ours*). Rye stands tallest, barley and oats lowest.
 - **Rice** where it is hotter than 20 °C and wetter than 650 mm, near those limits on some great fields only: small plots in steps that keep to the slope, some under water. Ditches in place of hedges where canals were dug.
 - **Furnaces** at every mine, 2.1 m high: a bloomery was 1 m or more.
 - **Brick kilns and clay pits** full of water, where people build with brick.
@@ -281,7 +290,7 @@ A tenth of the fields' silt reaches the sea (*ours*), if no lake lies on the way
   hear under the water are a tale told of lakes all over Europe; at Curon they are still heard, though they were taken away before the flood.
 
 ## 2. What comes out
-Worlds 1 to 24, engine 0.68.0 (0.69.0 plays the same histories), nothing re-rolled. `dotnet run -c Release --project src/Chronicler.Cli -- histories` plays them out in some five minutes and prints this:
+Worlds 1 to 24, engine 0.68.0 (0.69.0 and 0.70.0 play the same histories), nothing re-rolled. `dotnet run -c Release --project src/Chronicler.Cli -- histories` plays them out in some five minutes and prints this:
 
 | | Middle | Lowest | Highest |
 |---|---|---|---|
@@ -363,7 +372,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 26. Herds that fit the land: reindeer, goats, horses, pigs, camels. **In**
 27. Wild animals you can see, gone where people settle. **In**, close up
 28. Flocks and herds on the pastures. **In**, close up
-29. Crops by climate: wheat, barley, rye, millet, rice. **In** as words; close up rice has fields of its own, the other grains look alike
+29. Crops by climate: wheat, barley, oats, rye, millet, rice. **In**, close up each with its colour and height
 30. Vines, olives, orchards. **In**, close up
 31. Ploughs, then heavy ploughs, watermills and windmills. **In**, the mills close up
 32. Fishing boats and drying racks. **In**, close up, with sails from the third age
@@ -389,10 +398,10 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 
 47. Six ages, thought of where many live together, learnt from neighbours. **In**
 48. Craft that is lost when a realm falls. **In**
-49. Homes of each age: tents of hides, huts, longhouses, halls, houses, castles. **In**; no caves yet, the first people only have tents
+49. Homes of each age: tents of hides, huts, longhouses, halls, houses, castles. **In**, with caves in the hills for the first people
 50. A house that takes its trees from the wood beside it. **In**, close up: bare frames, and stumps in the wood
 51. Towns that grow outwards, and shrink. **In**, close up
-52. Great works a realm is known for: walls, temples, roads, canals, harbours, libraries. **In**; a harbour on the sea has a light for its ships; most towns have walls close up, whether the history built them or not
+52. Great works a realm is known for: walls, temples, roads, canals, harbours, libraries. **In**; a harbour on the sea has a light for its ships
 53. Clothes, pots and patterns of each people. **In**, on the card and close up
 54. Writing, and what is only known once someone writes it down. **In**, in the chronicle
 55. Discoveries with a year and a place, from the plough to the blast furnace. **In**
@@ -443,7 +452,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 
 **Trade**
 
-91. Roads that follow trade. **In** on the whole map; close up they still run from village to village
+91. Roads that follow trade. **In** on the whole map; close up the great ones join the towns, which stand where the markets were, and lanes the villages
 92. Markets and ports that open where trade passes, and close when it goes elsewhere. **In**
 93. Coins, once there is silver. **In**
 94. Goods that travel, and towns that live on them. **In**

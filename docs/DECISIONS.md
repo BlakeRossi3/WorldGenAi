@@ -655,3 +655,7 @@ share of their light stays without the sun, so no second pass over the scene is 
 A shadow map is kept while the view stays on what it covers and drawn anew only when it leaves that, or when tiles arrive: drawing both every frame made a city's frame two thirds longer. So what moves (people, sails) casts none in it, and people keep their flat shadows.
 Clouds are marched through at a third of the sharpness, over the very shadows the ground already had; none stand over a map seen from straight above or before what you look at. Grass and corn are cards where the ground's own picture says they grow, in its colour (a third painted texture on the finest tiles).
 Turned down: a game engine or three.js's effect library (each wants its own materials, and ours are all our own); shadows drawn every frame. Only the web changed; the engine and its goldens did not.
+
+## D-094 Rocks of their own, caves found by the engine (2026-12-30)
+Caves are not in the terrain tiles: height fields hold no overhangs. The engine walks down the steepest slopes of a cell and gives the sharpest foot (`CaveFor`, stream "caves"); the web sets a crag there, a rough ball with a
+hollow in its east side (`rocks.ts`). The stones of rings and graves are the same shape, stretched. Boxes, as houses are made of, looked like bunkers. Real names of places are refused as invented ones were (`NamingLanguage.Real`).
