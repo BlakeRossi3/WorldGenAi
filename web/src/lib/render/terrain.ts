@@ -98,7 +98,7 @@ ${quarryLibrary}
 // surface. k: stones, turf, snow.
 vec3 closeUp(vec3 c, vec3 k, vec2 w, inout vec3 tilt) {
 	vec4 sward = texture(uSward, vUV);
-	float sown = sward.a * smoothstep(0.02, 0.1, max(k.y, k.x));
+	float sown = smoothstep(0.35, 0.9, sward.a) * smoothstep(0.02, 0.1, max(k.y, k.x));
 	k.y *= 1.0 - 0.75 * sown;
 	vec2 bump = vec2(0.0);
 	float tone = 1.0;
@@ -116,22 +116,23 @@ vec3 closeUp(vec3 c, vec3 k, vec2 w, inout vec3 tilt) {
 		tone *= 1.0 + k.x * 0.3 * (seenNoise(w, 0.25) + seenNoise(w, 1.0));
 	}
 	if (k.y > 0.02) {
-		// Turf: tussocks and tufts, dry and yellow in patches, and flowers in the green. Each picture of it goes before it is
-		// small enough to be seen repeating.
+		// Turf: tussocks and tufts, dry and yellow in patches, and flowers in the green. Its picture is laid twice as large each
+		// time the ground is seen from twice as far, so that there is always a grain to it and it never shows its repeating.
 		vec2 bend = vec2(noiseAt(w, 8.0), noiseAt(w + 31.0, 8.0));
-		vec4 blades = texture(uTurf, w / ${TURF}.0 + 0.3 * bend, -0.5) - vec4(0.5, 0.5, 0.35, 0.5);
-		vec4 tuft = texture(uTurf, mat2(0.6, -0.8, 0.8, 0.6) * w / ${3 * TURF}.0 + 0.3 * bend, -0.5) - vec4(0.5, 0.5, 0.35, 0.5);
+		float level = max(0.0, log2(24.0 * mpp)), wide = ${TURF}.0 * exp2(floor(level));
 		vec4 clump = texture(uFoliage, mat2(0.8, 0.6, -0.6, 0.8) * w / 23.0 + 0.12 * bend) - 0.5;
-		blades *= k.y * smoothstep(0.2, 0.06, mpp);
-		tuft *= k.y * smoothstep(0.5, 0.15, mpp);
-		bump += 1.1 * blades.xy + 0.9 * tuft.xy + 0.8 * k.y * (mat2(0.8, -0.6, 0.6, 0.8) * clump.xy);
-		tone *= 1.0 + 1.1 * blades.z + 0.8 * tuft.z + k.y * (0.35 * clump.z + 0.3 * bend.x);
-		c = mix(c, c * vec3(1.12, 1.03, 0.85), clamp(1.5 * (blades.w + tuft.w), 0.0, 1.0));
+		vec2 at = w + 0.7 * bend;
+		vec4 turf = mix(texture(uTurf, at / wide, -0.5), texture(uTurf, 0.5 * at / wide, -0.5), fract(level)) - vec4(0.5, 0.5, 0.35, 0.5);
+		float near = k.y * smoothstep(0.5, 0.1, mpp);
+		turf *= k.y * mix(0.35, 1.7, smoothstep(0.6, 0.08, mpp));
+		bump += turf.xy + 0.8 * near * (mat2(0.8, -0.6, 0.6, 0.8) * clump.xy);
+		tone *= 1.0 + turf.z + 0.35 * near * clump.z + 0.2 * k.y * bend.x;
+		c = mix(c, c * vec3(1.12, 1.03, 0.85), clamp(2.0 * turf.w, 0.0, 1.0));
 		float green = smoothstep(0.02, 0.09, c.g - c.r);
 		c = mix(c, c * vec3(1.1, 1.03, 0.9), k.y * smoothstep(0.0, 0.35, noiseAt(w, 24.0) + 0.35 * clump.z));
 		vec2 i = floor(w / 0.8);
 		vec2 h = hash22(i);
-		float bloom = green * k.y * step(0.55, h.x) * smoothstep(0.1, 0.35, noiseAt(w, 16.0)) * resolved(0.4);
+		float bloom = green * k.y * step(sward.a, 0.1) * step(0.55, h.x) * smoothstep(0.1, 0.35, noiseAt(w, 16.0)) * resolved(0.4);
 		float petal = smoothstep(0.1, 0.05, length(w / 0.8 - i - 0.5 - 0.35 * h.yx));
 		c = mix(c, h.y > 0.3 ? vec3(0.92, 0.88, 0.7) : h.y > -0.3 ? vec3(0.9, 0.75, 0.22) : vec3(0.62, 0.45, 0.75), bloom * petal);
 	}

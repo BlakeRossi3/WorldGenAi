@@ -84,7 +84,7 @@ precision highp int;
 in vec2 vUV;
 layout(location = 0) out vec4 outColour;
 layout(location = 1) out vec4 outMatter;
-layout(location = 2) out vec4 outSward; // what grows on it: rg across its rows, b its height / 1.6 m, a whether it stands in rows
+layout(location = 2) out vec4 outSward; // what grows on it: rg across its rows, b its height / 1.6 m, a whether it stands in rows: 1, or was sown at all: 0.3
 uniform sampler2D uElev; // heights, metres, border included; over water, its surface
 uniform sampler2D uWet;  // r ocean, g lake (0 or 1), b sqrt(depth / 1250 m) (on land: blown sand), a rain / 16 mm
 uniform sampler2D uNear; // r metres above drainage, g decimetres from a river's water (255: far), b shadow of the hills, a sky seen
@@ -397,6 +397,7 @@ vec3 fields(Ground g, out float hedge, out float ditch, out float pool, out vec4
 		pool = own < flooded ? (1.0 - 0.6 * own / flooded) * smoothstep(1.0, 1.6, bank) * resolved(9.0) : 0.0;
 		crop = mix(crop, mix(mix(afar, grown_, 0.6), paddy, resolved(9.0)), rice);
 		sward.b = own < flooded ? 0.2 * own / flooded : ripe ? 0.8 : 0.3 + 0.5 * own;
+		sward.a = 0.3; // set out by hand, not ploughed
 		hedge *= 1.0 - rice;
 	}
 	return crop;
@@ -537,7 +538,7 @@ vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 		vec4 sown;
 		vec3 crop = fields(g, hedge, ditch, pool, sown);
 		sown.b = mix(sown.b, 1.5, hedge);
-		if (farmed > 0.5) sward = sown;
+		if (farmed > 0.05) sward = sown;
 		sward.ba *= 1.0 - max(built, sm(2.0 * farmed) * ditch);
 		c = mix(c, mix(crop, grazed(crop, g), 0.45) * (1.0 + 0.12 * patchy), 0.9 * farmed);
 		c = mix(c, canopyColour(g), 0.8 * farmed * hedge);

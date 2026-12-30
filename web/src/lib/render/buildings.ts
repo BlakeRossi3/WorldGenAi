@@ -361,6 +361,7 @@ uniform float uMpp;
 uniform float uTime;
 uniform vec3 uDyes[2]; // customs.ts
 uniform vec4 uCast;
+uniform sampler2D uRock;
 ${lightLibrary}
 ${airLibrary}
 ${stoneLibrary}
@@ -509,11 +510,16 @@ void main() {
 		if (level) {
 			// Trodden mud or flagstones behind a parapet, with a hatch to climb out of.
 			vec2 in_ = 0.5 * vSize.xy - abs(vFace);
-			c = (kind < 3 ? mix(earth, vec3(0.8, 0.74, 0.62), 0.25 + 0.3 * own) : walls == 1 ? vec3(0.42, 0.35, 0.27) : 0.95 * stone) * (0.94 + 0.08 * own);
+			c = (kind < 3 ? mix(earth * mix(vec3(0.82, 0.8, 0.8), vec3(1.05, 0.98, 0.9), hash(look + 0.2)), vec3(0.86, 0.81, 0.71), own > 0.78 ? 0.8 : 0.35 * own) : walls == 1 ? vec3(0.42, 0.35, 0.27) : 0.95 * stone) * (0.94 + 0.08 * own);
 			if (kind < 3) {
 				c *= mix(1.15, 0.85, smoothstep(0.35 - 0.5 * pixel, 0.35 + 0.5 * pixel, min(in_.x, in_.y)));
 				vec2 hatch = abs(vFace - 0.25 * vSize.xy * vec2(own - 0.5, 0.6));
 				c *= 0.4 + 0.6 * smoothstep(0.55 - 0.5 * pixel, 0.55 + 0.5 * pixel, max(hatch.x, hatch.y));
+				// What people spread out up there: a rug, washing, fruit and grain to dry.
+				vec2 spread = abs(vFace + 0.25 * vSize.xy * vec2(0.6, own)) - vec2(0.9 + 0.7 * own, 0.7);
+				float what = hash(look + 0.31);
+				vec3 thing = what < 0.1 ? uDyes[0] : what < 0.17 ? uDyes[1] : what < 0.24 ? vec3(0.78, 0.6, 0.3) : vec3(0.85, 0.82, 0.75);
+				if (what < 0.32) c = mix(c, thing * (what < 0.17 ? 1.0 - 0.3 * lines(vFace.x, 0.5, 0.12, pixel) : 1.0), smoothstep(0.5 * pixel, -0.5 * pixel, max(spread.x, spread.y)));
 			}
 		} else {
 			c = roof == 0 ? (walls == 6 ? mix(vec3(0.55, 0.45, 0.29), vec3(0.4, 0.34, 0.25), own) : mix(vec3(0.62, 0.53, 0.35), vec3(0.45, 0.4, 0.32), own)) // greyer with age
@@ -546,7 +552,7 @@ void main() {
 			c = mix(vec3(0.62, 0.36, 0.26), vec3(0.55, 0.38, 0.3), own) * courses(at, 0.16, 0.32, 0.025, pixel);
 			if (lines(up, home ? storey : 4.0, 0.25, pixel) > 0.5) c *= 1.12; // a course set on edge
 		} else if (walls == 4) {
-			c = mix(earth, vec3(0.86, 0.8, 0.68), kind == 1 ? 0.5 * step(0.6, own) : 0.0) * (0.95 + 0.1 * hash(look + 0.4));
+			c = mix(earth, own > 0.9 ? vec3(0.8, 0.6, 0.45) : vec3(0.88, 0.83, 0.73), own > 0.78 ? 0.8 : 0.35 * own) * (0.95 + 0.1 * hash(look + 0.4));
 			c *= 1.0 - 0.12 * smoothstep(1.2, 0.0, up); // splashed by the rain
 			if (roof == 5) c = mix(c, vec3(0.3, 0.22, 0.15), lines(at.x, 0.9, 0.2, pixel) * step(abs(up - vSize.y + 0.55), 0.1)); // ends of the beams
 		} else if (walls == 5) c = mix(vec3(0.36, 0.36, 0.22), vec3(0.4, 0.33, 0.23), own) * (1.0 - 0.3 * lines(up, 0.24, 0.05, pixel));
@@ -611,6 +617,14 @@ void main() {
 			c = walls == 1 ? mix(c, vec3(0.6, 0.56, 0.48), 0.5) : mix(c, vec3(0.88, 0.84, 0.75), 0.55);
 			if (walls != 1 && up < 2.1 && abs(vFace.x) < 0.5) c = vec3(0.28, 0.21, 0.15);
 		} else if (vRuin == 0 && pixel < 0.6 && (walls == 1 ? up > vSize.y - abs(fract(at.x / 0.28) - 0.5) : up > vSize.y - 0.9 && lines(at.x, 1.8, 0.8, pixel) > 0.5)) discard; // battlements, or the points of a palisade
+	}
+	if (kind < 8) {
+		// Weather: patches of new plaster and old, streaks where rain runs down, tiles laid at another time, moss out of the sun.
+		if (kind > 1 && kind < 4 && vRoof < 0.5) c = mix(c, vec3(0.8, 0.75, 0.66), 0.35); // of the best stone
+		float worn = texture(uRock, vFace / 13.0 + 7.0 * vec2(own, look)).b - 0.5, streak = texture(uRock, vec2(vFace.x / 5.0, vFace.y / 40.0) + 3.0 * own).b - 0.5;
+		c *= 1.0 + 0.8 * worn + (vRoof > 0.5 ? 0.2 : 0.6) * streak;
+		if (vRoof > 0.5) c *= 0.84 + 0.3 * hash(look + 0.63);
+		if (vRoof > 0.5 && roof < 4) c = mix(c, vec3(0.33, 0.35, 0.2), clamp(0.35 - 4.0 * worn - 1.2 * dot(vNormal, SUN) - vMade.w, 0.0, 0.35));
 	}
 	if (vRuin == -1 && (vRoof > 0.5 || walls < 2 || walls > 4)) c = mix(vec3(0.66, 0.5, 0.32), vec3(0.74, 0.6, 0.42), own); // fresh from the wood
 	if (vRuin > 0) {

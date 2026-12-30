@@ -184,7 +184,7 @@ void main() {
 
 	vec4 paint = texture(uPaint, vUV);
 	vec3 body = paint.rgb;
-	if (depth < 9.0) body *= 1.0 + 0.9 * caustics(m) * exp(-depth / 3.0) * (1.0 - 0.6 * lake);
+	if (depth < 9.0) body *= 1.0 + 0.45 * caustics(m) * smoothstep(0.1, 1.2, depth) * exp(-depth / 3.0) * (1.0 - 0.6 * lake);
 	vec3 colour = shadeWater(body, n, roughness) * (1.0 + 0.05 * slick);
 	// Water roughened by waves too small to draw reflects more sky: gusts read as drifting lighter patches.
 	colour = mix(colour, SKY, clamp(hidden * 6.0, 0.0, 0.14));

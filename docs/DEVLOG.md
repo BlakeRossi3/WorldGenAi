@@ -1624,9 +1624,15 @@ Blake: "I want it to look like a modern game … genuinely beautiful." Web only;
 **Cost**, dragging the map with software graphics (no graphics card here, so only the ratios say something, and those roughly), against the last version: city +16%, fields with trees +8%, whole continent +28%, hills with clouds +32%, a wood close by +39%.
 On a slow device the shade and the glow go first, then sharpness, as before.
 
-**Limits**: not tried on a real graphics card or phone; `?fps` readings from Blake's would tell. People cast flat shadows still. Meadows some half a metre a pixel look mottled, and a great city from above is much of one colour.
+**Limits**: not tried on a real graphics card or phone; `?fps` readings from Blake's would tell. People cast flat shadows still.
 
-**Next**: those two; then the rest of the walk through the world and the open ends of the history.
+**Then**
+- **Houses differ**: limewash, ochre and bare mud, plaster patched and streaked by rain, rugs, washing and grain spread on flat roofs, moss on the shady side of tiles. The greatest halls are of the best stone, not the darkest.
+- **Meadows** at half a metre a pixel have a grain instead of a leopard's spots: the picture of turf is laid twice as large each time the ground is twice as far.
+- **Rice** stands in tufts, not in furrows; the nets of light on a shallow sea floor are fainter.
+
+**Next**: the open ends of the history; then the rest of the walk through the world.
 
 ![Before and after: Kirnen in world 7, the coast at Muskin, a dry wood](devlog/2026-12-30-graphics.jpg)
 ![A lagoon near Kreli, wheat at Muskin, mountains in world 42, rice fields at dusk](devlog/2026-12-30-graphics-2.jpg)
+![Kirnen; Kreli at dusk; meadow and rice in world 42; the open sea in world 1](devlog/2026-12-30-graphics-3.jpg)
