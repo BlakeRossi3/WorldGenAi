@@ -167,6 +167,8 @@ in float vAway;
 in float vHigh;
 in vec3 vView;
 uniform float uDist;
+// Where a cliff is steeper than the mesh can follow, its lowest triangles reach out over the sea: that is rock, not water.
+bool walled(vec4 wet, vec2 rise) { return wet.r > wet.g && vHigh > 2.0 && dot(rise, rise) > 0.25; }
 vec3 lamps = vec3(0.0); // what gives off light of its own, as it shows at night
 // Aerial perspective (RENDER-010, RENDER-018): the far view, and in a tilted one the distance, are seen through more air,
 // thickest over low country, so ranges stand out of it. It takes the blue out of the ground's light and adds its own first.

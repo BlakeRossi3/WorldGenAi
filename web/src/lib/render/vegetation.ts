@@ -114,6 +114,13 @@ const beach = (g: Ground) =>
 	g.hand > 4 &&
 	mangrove(g) < 0.5;
 
+/** Bare rock the waves wash and the spray salts, where a shore is too steep to hold sand: some metres up, the steeper the higher. */
+function rocky(g: Ground): number {
+	if (g.water !== 0 || g.metres < -1 || g.metres > 26 || g.hand <= 4) return 0;
+	const steep = smooth((g.slope - 0.15) / 0.3);
+	return steep * smooth((3 + 14 * steep + 8 * noise(g.x / 90, g.y / 90, 18) - g.metres) / 4);
+}
+
 // Species by region, from forestry and ecology references (D-022): tall dark spires in the cold north, broad domes in
 // temperate forest, cypress, olive and stone pine where it is warm and dry, palms on warm coasts and at desert water,
 // acacias on the savanna, layered rainforest with rare giant emergents, willows and poplars along rivers.
@@ -462,7 +469,8 @@ const town = (g: Ground) => smooth((g.use - 0.7) / 0.1);
 export function canopy(g: Ground): number {
 	if (g.road < 1.5) return 0;
 	if (g.water !== 0 || g.bank < 1.5) return 0;
-	if (beach(g)) return 0.3 * smooth((g.t - 20) / 3) * smooth((g.rain - 700) / 500);
+	const soil = 1 - rocky(g);
+	if (beach(g)) return 0.3 * soil * smooth((g.t - 20) / 3) * smooth((g.rain - 700) / 500);
 	const dry = dryLimit(g.t);
 	const grass = grassLimit(g.t);
 	const open = g.t < 18 ? 0.06 : 0.22;
@@ -484,6 +492,7 @@ export function canopy(g: Ground): number {
 	c = c * (1 - tilled(g)) * (1 - built) + 0.07 * built; // in yards and gardens a few
 	return (
 		c *
+		soil *
 		smooth((g.t - TREELINE + 1.5) / 3) *
 		(1 - smooth((g.slope - 0.7) / 0.7)) *
 		(1 - smooth(g.snow / 0.3))
@@ -519,7 +528,10 @@ export function cover(g: Ground): number {
 
 /** Share of the ground's lattice points where a boulder lies: many on scree and among crags, a few on cold open ground. */
 const boulders = (g: Ground) =>
-	(0.004 + 0.02 * smooth((4 - g.t) / 8) + 0.16 * band(g.slope, 0.35, 0.6, 0.7, 0.9)) *
+	(0.004 +
+		0.02 * smooth((4 - g.t) / 8) +
+		0.2 * rocky(g) +
+		0.16 * band(g.slope, 0.35, 0.6, 0.7, 0.9)) *
 	(1 - g.snow) *
 	(1 - g.sand) *
 	(1 - clamp(3 * g.use));

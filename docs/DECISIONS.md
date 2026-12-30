@@ -664,3 +664,8 @@ hollow in its east side (`rocks.ts`). The stones of rings and graves are the sam
 The paint of a tile is made from straight above and smears down walls. In a tilted view a wall takes from it only the lightest and the darkest colour round about, and the relief of the rock texture chooses between them, sharp-edged: games call it a
 height blend. It goes by the camera's tilt, not each pixel's, else a flat view changes towards its edges. Reflections are traced through the picture and its depth (`finish.ts`), for water pixels alone, which are told by an alpha above 0.9; land stays
 at 0.88 or less. Only from 6 m a pixel inwards: from higher a mirrored look climbs over all but the highest peaks. Never `textureGrad` in the ground's shader: drawn in software it made a frame some 40% slower than plain reads of the same texture (1,433 against 1,000 to 1,033 ms).
+
+## D-096 Cliffs are a curve of height, not a new shape of coast (2026-12-30)
+A cliff is made where the ground crosses the sea's level: within a metre or few above it, the height climbs to the cliff's and fades out over the hills behind (`Cliff` in `TerrainDetail.Tiles.cs`). So the chart, the cells and the history keep their coast, valleys
+cut through to the sea, and it costs some noise only near the sea. Rocks off the shore are broad cones: pillars thinner than a few of the mesh's squares drew as posts with water up their sides. Where a wall is steeper than the mesh can follow, its lowest triangles
+reach out over the water; the shaders draw those as rock (`walled` in `space.ts`).

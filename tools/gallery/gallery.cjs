@@ -22,29 +22,29 @@ const random = Array.from({ length: 24 }, () => String(Math.floor(Math.random() 
   const shots = [];
   const queue = [...fixed, ...random];
   async function worker() {
-    const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
-    let error = '';
-    page.on('console', (m) => m.text().includes('Shader Error') && (error = m.text().split('\n')[0]));
     for (let seed; (seed = queue.shift()) !== undefined; ) {
+      const page = await browser.newPage({ viewport: { width: 640, height: 400 } }); // its own, so a slow world can't hold up the next
+      let error = '';
+      page.on('console', (m) => m.text().includes('Shader Error') && (error = m.text().split('\n')[0]));
       const started = Date.now();
       let note = '';
       let failed = true;
       let image = '';
       try {
-        await page.goto(`${url}/w/${encodeURIComponent(seed)}`);
+        await page.goto(`${url}/w/${encodeURIComponent(seed)}`, { timeout: 120000 });
         await page.waitForSelector('[data-settled=true], [role=alert]', { timeout: 120000 });
         image = (await page.screenshot({ type: 'jpeg', quality: 80, timeout: 120000 })).toString('base64');
         failed = (await page.locator('[role=alert]').count()) > 0;
         note = await page.locator(failed ? '[role=alert] p' : 'header .archetype').innerText();
-        if (error) [failed, note, error] = [true, error, ''];
+        if (error) [failed, note] = [true, error];
       } catch (e) {
         note = e.message.split('\n')[0];
       }
+      await page.close();
       const ms = Date.now() - started;
       shots.push({ seed, note, ms, image, failed, random: random.includes(seed) });
       console.log(`${seed.padEnd(18)} ${String(ms).padStart(6)} ms  ${note}`);
     }
-    await page.close();
   }
   await Promise.all([worker(), worker()]); // more would starve each other where the maps are drawn in software
 

@@ -256,6 +256,13 @@ float mangrove(Ground g) {
 	return m > 0.0 ? m * sm((vnoise(g.m / 900.0, 7) - 0.55) / 0.1) : 0.0;
 }
 
+// Bare rock the waves wash: vegetation.ts rocky().
+float rocky(Ground g) {
+	if (g.water >= 0.5 || g.metres < -1.0 || g.metres > 26.0 || g.hand <= 4.0) return 0.0;
+	float steep = sm((g.slope - 0.15) / 0.3);
+	return steep * sm((3.0 + 14.0 * steep + 8.0 * vnoise(g.m / 90.0, 18) - g.metres) / 4.0);
+}
+
 // Share of the ground that is fields: vegetation.ts tilled(), and its mean where it is too small to see.
 float tilled(Ground g) {
 	float share = min(g.use / 0.7, 1.0);
@@ -265,9 +272,9 @@ float tilled(Ground g) {
 }
 
 // Mean tree cover: vegetation.ts canopy().
-float canopy(Ground g, bool beach, float mangal) {
+float canopy(Ground g, bool beach, float mangal, float washed) {
 	if (g.water >= 0.5 || g.bank < 1.5 || g.road * uPixel < 1.5 || g.ice > -6.0) return 0.0;
-	if (beach) return 0.3 * sm((g.t - 20.0) / 3.0) * sm((g.rain - 700.0) / 500.0);
+	if (beach) return 0.3 * (1.0 - washed) * sm((g.t - 20.0) / 3.0) * sm((g.rain - 700.0) / 500.0);
 	float dry = dryLimit(g.t);
 	float grass = grassLimit(g.t);
 	float open = g.t < 18.0 ? 0.06 : 0.22;
@@ -280,7 +287,7 @@ float canopy(Ground g, bool beach, float mangal) {
 	c += 1.2 * c * (1.0 - c) * clamp(2.0 * g.grad.y, -0.5, 0.5);
 	c *= 1.0 - 0.6 * marsh(g) * (1.0 - mangal);
 	c = mix(c * (1.0 - tilled(g)), 0.07, sm((g.use - 0.7) / 0.1)); // in yards and gardens a few
-	return c * sm((g.t - 1.0) / 3.0) * (1.0 - sm((g.slope - 0.7) / 0.7)) * (1.0 - sm(g.snow / 0.3));
+	return c * (1.0 - washed) * sm((g.t - 1.0) / 3.0) * (1.0 - sm((g.slope - 0.7) / 0.7)) * (1.0 - sm(g.snow / 0.3));
 }
 
 // Tree cover at m, 'hand' above its brook: vegetation.ts cover(), patterns under a few pixels across fading into their mean.
@@ -497,13 +504,13 @@ vec3 glacier(Ground g, inout float shade, out float snow) {
 
 // Land colour, unlit; what it is made of (rock, stones and sand, snow; b its share of the sun) for the close-up; its texture's shading.
 vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
-	float mangal = mangrove(g);
+	float mangal = mangrove(g), washed = rocky(g);
 	float over = g.metres - 2.5 - 4.0 * vnoise(g.m / 90.0, 18);
 	bool beach = g.metres > -1.0 && over < 0.0 && g.hand > 4.0 && mangal < 0.5 && uPixel < 200.0;
 	float t = sat((g.t + 5.0) / 30.0);
 	float bare;
 	vec3 c = grazed(grassland(g, bare), g);
-	if (beach) c = mix(c, t < 0.6 ? mix(SAND0, SAND1, t / 0.6) : mix(SAND1, SAND2, (t - 0.6) / 0.4), sm(-2.0 * over));
+	if (beach) c = mix(c, t < 0.6 ? mix(SAND0, SAND1, t / 0.6) : mix(SAND1, SAND2, (t - 0.6) / 0.4), sm(-2.0 * over) * (1.0 - washed));
 	c = mix(c, MUD, mangal);
 	// Light and dark, warm and cool patches down to a few metres.
 	float patchy = mosaic(g.m, 700.0, 130) * (1.0 - 0.4 * g.arid) * (1.0 - 0.7 * g.sand);
@@ -532,6 +539,8 @@ vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 	for (float bed = 160.0; bed > 40.0; bed *= 0.4)
 		beds += sin(6.2831853 * (g.metres / bed + 1.5 * vnoise(g.m / (12.0 * bed), 19))) * smoothstep(8.0, 20.0, bed / (mpp * max(g.slope, 0.3)));
 	stone *= 1.0 + 0.1 * (1.0 + g.arid) * beds * sat(0.2 + 2.0 * mosaic(g.m, 5000.0, 205)) + 0.35 * mosaic(g.m, 400.0, 210);
+	rock = max(rock, washed);
+	stone *= 1.0 - 0.45 * washed * lapped; // black with weed and lichen by the water
 	c = mix(c, stone, rock);
 	c = mix(c, c * 0.6 + TUNDRA * 0.3, 0.5 * scree * sat(mosaic(g.m, 90.0, 230)));
 
@@ -556,7 +565,7 @@ vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 
 	c = mix(c, SNOW * (1.0 + 0.05 * patchy), g.white * (0.95 - 0.45 * built - 0.2 * farmed));
 
-	float open = canopy(g, beach, mangal);
+	float open = canopy(g, beach, mangal, washed);
 	float wood = cover(g.m, g.hand, open) * (1.0 - 0.75 * built);
 	// Woods are felled a stretch at a time (vegetation.ts).
 	if (g.woods < 1.0) {
@@ -605,7 +614,7 @@ vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 		float snow;
 		c = mix(c, mix(glacier(g, shade, snow), SNOW, 0.85 * g.white), iced);
 	}
-	float loose = max(max(beach ? 1.0 : bare, 0.5 * max(road, built)), max(scree, gravel));
+	float loose = max(max(beach ? 1.0 - washed : bare, 0.5 * max(road, built)), max(scree, gravel));
 	float under = max(max(g.snow, g.white), iced);
 	sward.ba *= (1.0 - road) * (1.0 - under);
 	sward.a *= 1.0 - pool;

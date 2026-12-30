@@ -263,6 +263,7 @@ public sealed partial class TerrainDetail
         ground = lake < 0 ? ground : Contain(ground, lake, inLake);
         ground = Contain(ground, Heightmap.SeaLevel, inSea);
         (double silt, bool marsh, float born) = Fan(x, y, inSea > 0.5);
+        ground = lake < 0 && silt == double.MinValue ? Cliff(x, y, ground, inSea) : ground;
         born = inSea > 0.5 && ground <= Heightmap.SeaLevel && silt > ground ? born : 0;
         (marsh, ground) = (marsh && silt > ground, Math.Max(ground, silt));
         (double e, double drain, double bank) = Carve(x, y, ground, inLake > 0.5 || inSea > 0.5, lake, inLake);
@@ -272,6 +273,36 @@ public sealed partial class TerrainDetail
         return e < lake && inLake > 0.5 ? ((float)e, (float)(lake - e), Water.Lake, drain, bank, 0)
             : inSea > 0.5 && (e < Heightmap.SeaLevel || ground <= Heightmap.SeaLevel) ? ((float)e, (float)(Heightmap.SeaLevel - e), Water.Ocean, drain, bank, born)
             : ((float)e, 0, Water.Land, drain, bank, born);
+    }
+
+    // Sea cliffs (WG-043): on bold stretches of coast the sea has cut the land back to a wall. Within a metre or few above the sea
+    // the ground climbs to the cliff's height, which fades out over the hills behind, and drops off below the sea likewise. Bays
+    // in between keep their beaches, and rocks off the shore stand as stacks.
+    private double Cliff(double x, double y, double ground, double inSea)
+    {
+        double metres = (ground - Heightmap.SeaLevel) * MetresPerElevation;
+        if (inSea is < 0.05 or > 0.99 || metres is < -60 or > 700)
+        {
+            return ground;
+        }
+        Relief land = Smooth(_coarse, x, y);
+        double slope = Math.Sqrt((land.X * land.X) + (land.Y * land.Y)) * MetresPerElevation / MetresPerUnit;
+        double bold = (0.9 * _noise.Sample((x / 14) + 63.1, (y / 14) - 20.7)) + (0.7 * _noise.Sample((x / 2.6) - 18.3, (y / 2.6) + 54.9)) + Math.Min(0.5, 4 * slope);
+        double height = 150 * Ease(bold - 0.15) * Ease((inSea - 0.05) / 0.3) * (1 + (0.4 * _noise.Fractal((x / 0.35) + 9.7, (y / 0.35) + 31.3, 3)));
+        double foot = Math.Max(0.5, height * Math.Max(slope, 0.03) / 2.5);
+        if (height < 1)
+        {
+            return ground;
+        }
+        double bite = 90 * Math.Max(slope, 0.03) * _noise.Fractal((x / 0.3) - 41.2, (y / 0.3) + 66.7, 4) * Ease(height / 40) * Ease((60 - Math.Abs(metres)) / 40); // small coves, and buttresses between
+        metres += bite;
+        double rise = metres > 0 ? height * Ease(metres / foot) * (1 - Ease((metres - foot) / (2.5 * height))) : -Math.Min(25, height / 3) * Ease(-metres / foot) * (1 - Ease((-metres - foot) / 60));
+        if (metres is < 0 and > -50 && _noise.Sample((x / 1.7) + 8.8, (y / 1.7) - 91.6) is > 0.1 and double off) // rocks off some headlands
+        {
+            double peak = Math.Max(0, _noise.Sample((x / 0.32) - 77.3, (y / 0.32) + 14.9) - 0.68) / 0.3;
+            rise += (40 + height) * peak * (1 + (0.35 * _noise.Fractal((x / 0.08) + 3.1, (y / 0.08) - 6.2, 3))) * Ease((off - 0.1) / 0.1) * Ease((metres + 50) / 20) * Ease(-metres / 5);
+        }
+        return ground + ((bite + rise) / MetresPerElevation);
     }
 
     // How far (x, y) lies inside a body of water's basin, 0.5 on its edge, the edge ragged.

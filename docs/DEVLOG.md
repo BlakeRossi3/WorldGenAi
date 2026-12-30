@@ -1749,3 +1749,20 @@ A test keeps the share ploughed within 60 m of water under 3% near the towns of 
 **Limits**: from very far out (over 40 m a tile pixel) only the height rule holds. Lone farmsteads may still stand near a shore.
 
 ![A shore of world 3 before; now; now from close by](devlog/2026-12-30-shores.jpg)
+
+## 2026-12-30 (session 7, continued) — Sea cliffs
+
+Engine 0.73.0. Blake, from Acapulco: "some of the time, the land should have cliffs before the water ... Or capri italy ... You rarely have trees and grass at sea level on the shore line touching the water." Right on both counts: on open coasts waves and salt keep the lowest metres bare. Woods reach the water only where it is calm, as with
+mangroves, in sheltered inlets and by lakes.
+
+- **Cliffs** (WG-043, D-096) on bold stretches of coast, more often where high land meets the sea: of 1,500 shores tried in each of four worlds, 11 to 23% now rise over 40 m within 60 m of the water, the highest about 220 m. Small coves and buttresses break the line, bays keep their beaches, and rocks stand off some headlands.
+- **The wave zone** is bare on shores too steep for sand: rock and boulders, black by the water. Trees and turf begin above it, higher up the steeper it is.
+- **People**: ports look for a cove: 70 of the 93 in worlds 3, 7 and 42 stand under 25 m. The rest lie higher, some of them on lakes far up. Other towns may stand on the cliff tops.
+- **Water up the walls**: where a wall is steeper than the mesh, the sea was drawn onto it in patches. It is rock now.
+- **The gallery job on GitHub** failed: one page opened all 48 worlds in turn, and a slow one held up the rest. Each world gets a page of its own and two minutes to answer.
+
+**Goldens**: tiles change by design; world and history hashes only by version.
+
+**Limits**: no arches or overhangs, which a height map cannot hold. From far off a wall can look ragged at its foot. A lagoon cut off from the sea can have high cliffs round it too.
+
+![World 42 twice, and a cliff-top town in world 7](devlog/2026-12-30-cliffs.jpg)

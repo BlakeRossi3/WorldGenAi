@@ -130,6 +130,7 @@ export const seaFragment = /* glsl */ `
 precision highp float;
 precision highp int;
 in vec2 vUV;
+in vec2 vRise;
 out vec4 outColour;
 uniform sampler2D uWet;
 uniform sampler2D uPaint; // the water as it looks when flat; how much surf reaches it
@@ -169,7 +170,7 @@ void main() {
 	view = normalize(vView);
 	vec4 wet = texture(uWet, vUV);
 	float water = smoothstep(0.3, 0.7, wet.r + wet.g);
-	if (water < 0.004) discard;
+	if (water < 0.004 || walled(wet, vRise)) discard;
 	float lake = wet.g / max(wet.r + wet.g, 0.001);
 	float depth = wet.b * wet.b * 1250.0;
 	vec2 m = uWave + vUV * 256.0 * uPatch.w;

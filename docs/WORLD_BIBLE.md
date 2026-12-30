@@ -24,7 +24,8 @@ islands, middling ones and many islets, 15–40% land, as real island groups mix
 Each world has plates that drift. Where they close, ranges rise, or island arcs out at sea with volcanoes behind them; where
 they part, rifts open. Rivers then wear the land down over geological time, so ranges branch and valleys grade to the
 sea. Hard rock stands in walls; young, high and icy ranges are steeper, old ones gentler. Ice left troughs with broad floors and bowls at their heads in cold
-ranges, and broke cold coasts into fjords and skerries; warm, flat coasts are smooth.
+ranges, and broke cold coasts into fjords and skerries; warm, flat coasts are smooth. On bold stretches the sea has cut the land back to **cliffs** (WG-043), up to about
+200 m high, with coves and buttresses, rocks standing off some headlands, and beaches in the bays between.
 
 ## Landforms (WG-010..012)
 Dry countries have **sand seas** with dunes as high as 120 m across the prevailing wind, **mesas** of red rock, dry riverbeds that hold

@@ -192,7 +192,7 @@ public sealed partial class Settlements
                 if (coastal)
                 {
                     int wet = Ways.Count(way => !_detail.SiteAt(x + (0.5 * way.X), y + (0.5 * way.Y)).Dry);
-                    water = Math.Max(water, wet is >= 1 and <= 5 ? (port ? 2 : 0.8) + (0.1 * wet) : 0); // the more of a bay, the better
+                    water = Math.Max(water, wet is >= 1 and <= 5 ? (port ? 2 : 0.8) + (0.1 * wet) - Ease((site.Metres - 8) / 20) : 0); // the more of a bay, the better
                 }
                 (best, most) = score + water > most ? (spot, score + water) : (best, most);
             }

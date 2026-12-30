@@ -172,6 +172,8 @@ vec3 closeUp(vec3 c, vec3 k, vec2 w, inout vec3 tilt) {
 	return c * tone;
 }
 
+vec2 onLand; // where in the tile the ground's colours are taken from: vUV, or up the cliff from there (walled)
+
 // Bare rock, drawn on the face itself: on level ground over east and south, on walls over height and east or south. In a
 // tilted view the paint, made from above, is stretched down the walls, so only its broad colours are taken there: the lightest and
 // the darkest round about, snow and stone or turf and stone, and the rock's own relief says which of them lies where, with a sharp edge.
@@ -185,7 +187,8 @@ vec3 rock(vec3 c, float firm, inout float bare, vec2 w, inout vec3 tilt) {
 		wall = max(wall, firm * leaning);
 		vec3 broad = vec3(0.0);
 		for (int k = 0; k < 3; k++) {
-			vec3 near = textureLod(uPaint, vUV + ${(12 / PAINT).toFixed(4)} * (k == 0 ? vec2(0.0, 1.0) : vec2(k == 1 ? 0.87 : -0.87, -0.5)), 2.0).rgb;
+			vec3 near = textureLod(uPaint, onLand + ${(12 / PAINT).toFixed(4)} * (k == 0 ? vec2(0.0, 1.0) : vec2(k == 1 ? 0.87 : -0.87, -0.5)), 2.0).rgb;
+			if (near.b > near.r + 0.12) near = c; // the sea at its foot
 			broad += near / 3.0;
 			if (k == 0 || near.g > light.g) light = near;
 			if (k == 0 || near.g < dark.g) dark = near;
@@ -219,20 +222,22 @@ float windowsAt(vec2 p) {
 
 void main() {
 	mpp = vMpp;
-	vec4 paint = texture(uPaint, vUV);
-	vec3 c = paint.rgb;
 	vec4 wet = texture(uWet, vUV);
+	onLand = vUV;
+	if (walled(wet, vRise)) for (int k = 1; k < 5 && wet.r > 0.1; k++) wet = texture(uWet, onLand = vUV + float(k) / 128.0 * normalize(vRise));
+	vec4 paint = texture(uPaint, onLand);
+	vec3 c = paint.rgb;
 	if (wet.r + wet.g > 0.75) { // under water, which hides it; opaque, for a tree may hang over it
 		outColour = vec4(0.0, 0.0, 0.0, 0.6);
 		return;
 	}
 	// Beyond the drawn trees, the coarser tile's painted woods.
 	float mine = uFade * mix(1.0, treesHere(mpp), uClose);
-	if (mine < 1.0) c = mix(texture(uPaintOld, uRectOld.xy + vUV * uRectOld.z).rgb, c, mine);
+	if (mine < 1.0) c = mix(texture(uPaintOld, uRectOld.xy + onLand * uRectOld.z).rgb, c, mine);
 	c = beyond(c);
 	vec2 w = uWave + vUV * 256.0 * uPatch.w;
 	// What it is made of. Coarser tiles don't say, but nothing else is as bright as snow in the sun.
-	vec4 matter = uClose > 0.0 ? texture(uMatter, vUV) : vec4(0.0);
+	vec4 matter = uClose > 0.0 ? texture(uMatter, onLand) : vec4(0.0);
 	float pool = min(matter.r, matter.g); // rice fields under water (ground.ts)
 	matter.rg -= pool;
 	float bare = 0.0, sun = 1.0, damp = 0.0, snow = smoothstep(0.7, 0.85, c.b);

@@ -85,14 +85,15 @@ public sealed partial class TerrainDetail
         Country country = CountryAt(x, y);
         Relief ground = Base(x, y, close), detail = Detail(x, y, ground, country, default, 0, Octaves(close ? 0.02 : 0.2));
         (float e, float depth, Water cover, double drain, double bank, _) = Sample(x, y, ground.H + detail.H);
-        const double Fall = MetresPerElevation / MetresPerUnit;
+        const double Fall = MetresPerElevation / MetresPerUnit, Metre = 1 / MetresPerElevation;
         bool dry = cover == Water.Land && bank > 0 && IceLevel(x, y) < Math.Max(e, ground.H);
         if (close && cover == Water.Land && Beside(x, y, e) is ( >= 0 and double bed, >= 0 and double level, double beyond))
         {
             (e, drain, bank) = ((float)bed, drain < 0 ? level : Math.Min(drain, level), Math.Min(bank, beyond));
         }
+        double steeper = dry && _inSea[Node(x, y)] > 0 ? Fall * Math.Max(1, (Sample(x, y, ground.H + detail.H + Metre).Elevation - e) / Metre) : Fall; // on a sea cliff
         double brook = Math.Max(0, drain < 0 ? ground.Brook : Math.Min(ground.Brook, (e - drain) * MetresPerElevation));
-        return new Site(dry, (e + depth - Heightmap.SeaLevel) * MetresPerElevation, (ground.X + detail.X) * Fall, (ground.Y + detail.Y) * Fall,
+        return new Site(dry, (e + depth - Heightmap.SeaLevel) * MetresPerElevation, (ground.X + detail.X) * steeper, (ground.Y + detail.Y) * steeper,
             brook, bank * MetresPerUnit, Smooth(_rain, x, y).H, Worn(x, y));
     }
 

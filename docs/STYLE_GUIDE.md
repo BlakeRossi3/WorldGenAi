@@ -67,6 +67,7 @@ Self-hosted through Fontsource npm packages (no third-party font CDN at runtime)
   scree, then snow. Bare rock on steep faces, sooner up high; snow patchy near its line, ending raggedly on slopes over ~45°,
   blue-grey in shadow. Rock is angular blocks within blocks, drawn on the face it lies on; scree gathers in the hollows under crags; close up, wet sand and a
   faint wrack line on beaches, whose upper edge wanders in and out of the woods; white sand under warm seas, rock and kelp under cold.
+- Nothing grows where waves break (WG-043): on shores too steep for sand, bare rock and boulders for the first several metres, the steeper the higher, black by the water.
 - Woods follow the land (RENDER-023): dense and dark along brooks, thinner and yellower on dry spurs, opening into meadows with ragged
   edges. No round clearings, no even carpets.
 - Deserts (WG-034): sand from pale gold to orange by region, its dust tinting the plains around; long dunes across the wind, smooth, no grain

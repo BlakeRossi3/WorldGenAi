@@ -57,6 +57,13 @@ const share = (trees: Float32Array[], shapes: number[]) =>
 	trees.filter((t) => shapes.includes(t[4])).length / trees.length;
 
 describe('canopy', () => {
+	it('keeps off the rocks the waves wash, but not off a gentle bank or the top of a cliff', () => {
+		const wood = { t: 10, rain: 1500 };
+		expect(canopy(at({ ...wood, metres: 8, slope: 0.5 }))).toBe(0);
+		expect(canopy(at({ ...wood, metres: 8, slope: 0.05 }))).toBeGreaterThan(0.9);
+		expect(canopy(at({ ...wood, metres: 40, slope: 0.5 }))).toBeGreaterThan(0.9);
+	});
+
 	it('clears roads and fields, and leaves a village a few trees', () => {
 		const forest = { t: 10, rain: 1500 };
 		expect(canopy(at({ ...forest, road: 1 }))).toBe(0);

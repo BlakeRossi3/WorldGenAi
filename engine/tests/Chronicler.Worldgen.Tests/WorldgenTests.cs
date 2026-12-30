@@ -1012,6 +1012,33 @@ public class RiverValleyTests
 
     [Theory]
     [InlineData(3)]
+    [InlineData(7)]
+    [InlineData(42)]
+    public void Some_shores_are_cliffs_and_most_are_low(uint seed)
+    {
+        GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(seed));
+        var detail = new TerrainDetail(world);
+        var heights = new List<double>(); // of the ground 60 m or less from a shore
+        foreach (int r in Enumerable.Range(0, world.Mesh.SolidRegionCount).Where(r => r % 7 == 0 && world.Water.Cover[r] == Water.Land))
+        {
+            (Vec2 land, Vec2 sea) = (world.Mesh.RegionPosition(r), new Vec2(world.Mesh.RegionPosition(r).X + 5, world.Mesh.RegionPosition(r).Y));
+            if (!detail.SiteAt(land.X, land.Y).Dry || detail.SiteAt(sea.X, sea.Y) is not { Dry: false, Metres: 0 })
+            {
+                continue;
+            }
+            for (int k = 0; k < 16; k++)
+            {
+                var middle = new Vec2((land.X + sea.X) / 2, land.Y);
+                (land, sea) = detail.SiteAt(middle.X, middle.Y).Dry ? (middle, sea) : (land, middle);
+            }
+            heights.Add(Enumerable.Range(1, 6).Max(k => detail.SiteAt(land.X - (0.008 * k), land.Y) is { Dry: true } site ? site.Metres : 0));
+        }
+        Assert.InRange(heights.Count(h => h > 40) / (double)heights.Count, 0.04, 0.35);
+        Assert.InRange(heights.Count(h => h < 20) / (double)heights.Count, 0.5, 0.95);
+    }
+
+    [Theory]
+    [InlineData(3)]
     [InlineData(21)]
     public void Deserts_have_dunes_steep_in_the_lee_and_rock_walls(uint seed)
     {
