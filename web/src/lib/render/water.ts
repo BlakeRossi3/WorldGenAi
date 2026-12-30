@@ -321,7 +321,7 @@ void main() {
 	water *= 1.0 - dry * smoothstep(0.55, 0.95, a + 0.5 * uneven);
 	water *= 1.0 - smoothstep(50.0, 52.0, 255.0 * texture(uUsed, vUV).b); // glaciers bury it
 	water *= 1.0 - fall * smoothstep(0.75, 1.0, a + 0.3 * strands); // frayed at the sides
-	colour = misty(colour, vUV, uWave + vUV * 256.0 * uPatch.w, texture(uWet, vUV).a, 0.0);
+	colour = misty(colour, vUV, uWave + vUV * 256.0 * uPatch.w, 1.0, texture(uWet, vUV).a);
 	// What is too narrow to see from here fades out.
 	water *= mix(smoothstep(0.1, 1.5, width / mpp), 1.0, smoothstep(12.0, 15.0, width));
 	outColour = vec4(air(shown(colour), uMpp), 1.0) * water * mouth();

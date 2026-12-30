@@ -15,7 +15,7 @@ import { lightLibrary, type Shared } from './space.ts';
 import { wrapped } from './water.ts';
 
 /** The glow is worked out this many times coarser than the picture, the shade in corners and the clouds this many. */
-const [GLOW, SHADE, CLOUD] = [4, 2, 3];
+const [GLOW, SHADE, CLOUD] = [4, 2, 2];
 /** What of its light a tree keeps in the shadow of others: they write no alpha of their own (alpha to coverage). */
 const TREES = 0.5;
 

@@ -1663,9 +1663,10 @@ The third round of graphics (RENDER-041, D-095). Web only.
 - **Rock on walls** is crisp in a tilted view: the relief of the rock decides where snow and turf lie, with a ragged edge. Before, the paint of the map ran down the slopes in smears.
 - **A grain from further out**: turf from 12 m a pixel, wind-blown drifts on snow from 40.
 - **Water mirrors** the trees, banks and houses beside it, nearer than 6 m a pixel.
-- **Mist lies unbroken** along rivers. It skipped steep ground, so also a river's own banks, which showed as black dashes in white valleys.
+- **Mist along rivers**: a first try, put right in the next entry.
 - **Trees right before the eye step aside**, each as a whole. The sun glows through the edges of crowns, and cypresses are spires with a surface, not smooth cones.
 - **The far sea** is no longer striped.
+
 **Cost** a frame with software graphics, against the last version side by side (only the ratios mean anything): a wood +17%, the river below +13%, the city about +9%, snowy peaks +38%. Taken apart, more than half of what the peaks cost more was extra looks
 at pictures for rock and snow. A graphics card should do those fast, but none was here to prove it. On a slow device the shade and the glow go first, then sharpness, as before.
 
@@ -1674,3 +1675,26 @@ at pictures for rock and snow. A graphics card should do those fast, but none wa
 **Next**: towns and fields at middle heights; then a look at many worlds.
 
 ![A river in world 42; peaks in world 3; mist over a coast of world 11; a coast from above; under the crowns by the same river; Kirnen](devlog/2026-12-30-graphics-4.jpg)
+
+## 2026-12-30 (session 7, continued) — Farmland from the air, and a clear sky
+
+The fourth round of graphics (RENDER-042). Web only.
+
+- **Fields** are a patchwork from 2 to 20 m a pixel, with hedges as fine lines between them. The mustard yellow and the purple earth are gone, and so is the grain like burlap on standing corn. Beyond 10 m a pixel all this melted into mud before.
+- **Clouds** stand behind what you look at, not before it; they are whiter, frayed, and drawn at half the picture's sharpness instead of a third.
+- **Cloud shadows** come from heaps of several sizes. Before, bent noise folded over itself and drew rings on the land.
+- **From high up** clouds are made of larger heaps, not specks; dry grass is straw, not mustard; and high meadows lie between the woods and the bare rock, where all was grey scree.
+- **Mist** thins gently. It ended dead where the engine knows of no brook, which showed as black dashes in white valleys. My first cure, in the version before, was a wrong guess: it also drew grey ribbons up steep streams. Now each corner of the ground's mesh
+  works out how much gathers there, which also spares every pixel the work.
+- **Steep woods** keep their trees: the new treatment of walls blurred them.
+- **Woods and turf** are lit from the side by their own relief up to 12 m a pixel. A town too far for its houses shows its quarters.
+**Cost** a frame with software graphics, against the version before both of today's last two rounds, side by side: a wood +14%, farmland under clouds +13%, snowy peaks +37%. Two thirds of a frame of the peaks go into shading the ground, spread over many looks at pictures; no
+single one stands out. The map of materials is no longer read where there is none.
+
+**Limits**: not tried on a real graphics card or phone.
+
+**Next**: a look at many worlds (QA-004); then sunlight through mist and leaves.
+
+![Before and after: farmland around Kirnen in world 7 from 8 and 3 m a pixel](devlog/2026-12-30-graphics-5.jpg)
+
+![Mountains of world 42 from 25 and 40 m a pixel; the Kekruslis Peaks of world 7](devlog/2026-12-30-graphics-6.jpg)

@@ -28,14 +28,14 @@ const vec3 = (c: number) =>
 const colours = Object.entries({
 	SNOW: 0xe9edf2,
 	SCREE: 0x9d9a93,
-	TUNDRA: 0x8a8a6c,
+	TUNDRA: 0x7f845c,
 	DESERT0: 0xcdb489, // sand, stony ground
 	DESERT1: 0xb99d78,
 	DUNE0: 0xdcc08c,
 	DUNE1: 0xc99865,
 	SALT: 0xe8e2d6,
-	STRAW0: 0xa59d6c, // cool steppe, warm savanna
-	STRAW1: 0xbca86c,
+	STRAW0: 0xa09b72, // cool steppe, warm savanna
+	STRAW1: 0xb5a67a,
 	LUSH0: 0x6a874c, // cool meadow, tropical grass
 	LUSH1: 0x63843f,
 	FEN: 0x5b6a42,
@@ -355,13 +355,13 @@ vec3 fields(Ground g, out float hedge, out float ditch, out float pool, out vec4
 	vec2 in_ = vec2(fract(p.x / wide + hash(id, int(row), 54)) * wide, fract(p.y / DEEP) * DEEP); // metres into the furlong
 	float pick = hash(id + int(column), int(row), 55);
 	float lush = sat((g.t - 18.0) / 5.0) * sat((g.rain - 1100.0) / 400.0);
-	vec3 wheat = mix(vec3(0.68, 0.6, 0.37), vec3(0.56, 0.57, 0.27), lush), green;
+	vec3 wheat = mix(vec3(0.7, 0.63, 0.43), vec3(0.57, 0.58, 0.32), lush), green;
 	// A great field has one kind of each: rye for wheat where it is cold; barley, oats where it is cool and wet, and millet where it is hot.
 	float sort = fract(11.7 * own_);
 	bool rye = sort < sat((12.0 - g.t) / 6.0), millet = sort < sat((g.t - 14.0) / 5.0), oats = sort > 1.0 - sat((13.0 - g.t) / 6.0) * sat((g.rain - 500.0) / 300.0);
 	if (rye) wheat = vec3(0.65, 0.62, 0.45);
-	green = millet ? vec3(0.5, 0.45, 0.25) : oats ? vec3(0.52, 0.55, 0.37) : vec3(0.56, 0.56, 0.31);
-	vec3 plough = mix(vec3(0.51, 0.44, 0.33), vec3(0.45, 0.38, 0.28), lush), graze = vec3(0.47, 0.51, 0.31);
+	green = millet ? vec3(0.54, 0.54, 0.31) : oats ? vec3(0.52, 0.55, 0.37) : vec3(0.56, 0.56, 0.31);
+	vec3 plough = mix(vec3(0.53, 0.45, 0.31), vec3(0.46, 0.39, 0.27), lush), graze = vec3(0.47, 0.51, 0.31);
 	if (uSeason.y != 0.0 && g.t < 18.0) { // the wheat is up in winter and spring, and the spring corn stands as stubble after it
 		wheat = uSeason.y < 0.0 ? vec3(0.4, 0.52, 0.25) : uSeason.x < 1.0 ? plough : mix(plough, green, 0.4);
 		green = uSeason.y > 0.0 && uSeason.x < 1.0 ? vec3(0.62, 0.55, 0.39) : plough;
@@ -372,7 +372,8 @@ vec3 fields(Ground g, out float hedge, out float ditch, out float pool, out vec4
 	float strip = hash(int(floor(p.x / 14.0)), int(row) + id, 52) - 0.5;
 	crop *= 1.0 + 0.2 * strip * resolved(14.0) + (pick < 0.76 ? 0.07 : 0.0) * sin(0.8976 * p.x) * resolved(7.0);
 	float edge = min(min(min(in_.x, wide - in_.x), min(in_.y, DEEP - in_.y)), brink), rough = 2.0 * noiseAt(g.w, 16.0) + 1.2 * noiseAt(g.w, 4.0);
-	hedge = (1.0 - smoothstep(0.8, 2.2, edge + rough)) * step(0.45, hash(id + int(column), int(row), 56)) * resolved(8.0);
+	// From afar, thinner than a pixel, they still draw the country's net of lines.
+	hedge = (1.0 - smoothstep(0.8, max(2.2, 1.3 * mpp), edge + rough)) * step(0.45, hash(id + int(column), int(row), 56)) * min(1.0, 2.5 / mpp) * smoothstep(14.0, 6.0, mpp);
 	crop = mix(crop, vec3(0.5, 0.52, 0.33), (1.0 - smoothstep(1.0, 2.5, edge)) * resolved(6.0)); // a grassy balk
 	// In dry country canals bring a river's water, and ditches hand it on from field to field.
 	float dug = uHere.z * sm((1.3 * dryLimit(g.t) - g.rain) / 60.0);
@@ -382,7 +383,7 @@ vec3 fields(Ground g, out float hedge, out float ditch, out float pool, out vec4
 	// From afar each great field has one colour: they take turns at winter corn, spring corn and rest.
 	float turn_ = fract(7.3 * own_);
 	vec3 afar = mix(vec3(0.52, 0.52, 0.32), turn_ < 0.35 ? wheat : turn_ < 0.7 ? green : plough, 0.75 * smoothstep(1.5, 5.0, GREAT / mpp));
-	crop = mix(afar, crop, 0.35 * smoothstep(2.5, 6.0, DEEP / mpp) + 0.65 * smoothstep(10.0, 40.0, DEEP / mpp));
+	crop = mix(afar, crop, smoothstep(3.0, 12.0, DEEP / mpp));
 	// Where it is hot and wet, rice (crops() in history.ts), at the edge of its climate on some great fields only: small plots behind banks of earth that keep to the slope, some under water.
 	float rice = step(own_ + 0.001, sm((g.t - 20.0) / 2.0) * sm((g.rain - 650.0) / 150.0));
 	pool = 0.0;
@@ -420,6 +421,7 @@ vec3 town(Ground g, inout float shade) {
 	float own = fract(q.w * 9.1);
 	vec3 tiles = mix(vec3(0.56, 0.33, 0.23), vec3(0.5, 0.43, 0.32), max(own, sm((g.t - 16.0) / 3.0) * sm((g.rain - grassLimit(g.t)) / 200.0)));
 	tiles = mix(mix(tiles, vec3(0.42, 0.38, 0.31), sm((8.0 - g.t) / 4.0)), vec3(0.72, 0.6, 0.45), sm((1.5 - g.rain / dryLimit(g.t)) / 0.3));
+	tiles *= 1.0 + (1.0 - seen) * (0.35 * mosaic(g.m, 120.0, 55) - 0.08); // quarters of a town, crowded or full of yards
 	return mix(c, tiles, mix(0.6 * sm((g.use - 0.7) / 0.3), roof, seen));
 }
 
@@ -520,7 +522,7 @@ vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 	float steep = g.slope * (1.0 + 0.1 * log2(max(1.0, uPixel / 4.0))) + 0.22 * mosaic(g.m, 1200.0, 180) - 0.16 * g.hollow;
 	float cold = sat((4.0 - g.t) / 7.0);
 	float rock = sm((steep - 0.68 + 0.25 * cold) / 0.3) * sm((g.bank - 2.0) / 12.0) * (1.0 - g.sand); // river banks are earth
-	float scree = sm((steep - 0.42 + 0.15 * cold) / 0.25) * (1.0 - rock) * (1.0 - g.sand) * (0.35 + 0.65 * cold);
+	float scree = sm((steep - 0.62 + 0.15 * cold) / 0.3) * (1.0 - rock) * (1.0 - g.sand) * (0.35 + 0.65 * cold);
 	// What falls off the crags gathers in the hollows at their feet.
 	scree = max(scree, (1.0 - rock) * sm(3.0 * g.hollow - 0.5) * sm((steep - 0.3 + 0.1 * cold) / 0.25) * sm((8.0 - g.t) / 6.0));
 	c = mix(c, SCREE * mix(vec3(1.0), vec3(1.05, 0.98, 0.88), patchy), scree);
@@ -586,7 +588,7 @@ vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 	// Crowns, tufts and clods too small to draw one by one: a grain that is always a few pixels across.
 	float grain = 0.0;
 	for (float w = 64.0; w >= 2.0; w *= 0.5) grain += (1.0 - smoothstep(14.0, 40.0, w / mpp)) * seenNoise(g.w + w, w);
-	shade *= 1.0 + (trees ? 0.08 : 0.22) * (1.0 - 0.7 * g.snow) * (1.0 - 0.8 * g.sand) * grain;
+	shade *= 1.0 + (trees ? 0.08 : 0.22) * (1.0 - 0.7 * g.snow) * (1.0 - 0.8 * g.sand) * (1.0 - 0.6 * farmed) * grain;
 	// Roads of trodden earth: a line at least a pixel wide, the fainter the wider that is.
 	float road = (1.0 - smoothstep(0.35, 1.0, g.road)) * mix(0.35, 1.0, smoothstep(0.2, 0.7, g.craft)) * mix(0.9, 0.4, smoothstep(6.0, 150.0, uPixel)) * (1.0 - 0.5 * built * step(8.0, uPixel)) * (1.0 - 0.6 * g.white);
 	vec3 way = vec3(0.67, 0.59, 0.46);

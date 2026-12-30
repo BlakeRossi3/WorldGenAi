@@ -82,10 +82,12 @@ float cloud(vec3 p, float cover, float fray) {
 	vec2 drift = vec2(0.92, 0.39) * uDrift;
 	float over = cover * texture(uWeather, (p.xy - SUN.xy / SUN.z * p.z - drift) / ${PERIOD}.0).r;
 	if (over < 0.3) return 0.0;
-	float puffs = texture(uPuffs, vec3(p.xy - drift, p.z) / ${SPAN}.0).r;
+	// From high up small puffs would be specks, so larger ones take over.
+	vec3 at = vec3(p.xy - drift, p.z) / ${SPAN}.0;
+	float puffs = mix(texture(uPuffs, at).r, texture(uPuffs, 0.25 * at + 0.37).r, smoothstep(8000.0, 40000.0, uDist));
 	float thick = over * (1.0 - 0.75 * h * h) - 1.15 * (1.0 - puffs) - 0.08;
 	if (thick <= 0.0) return 0.0;
-	if (fray > 0.0) thick -= fray * (1.0 - texture(uPuffs, vec3(p.xy - drift, p.z) * 5.0 / ${SPAN}.0).r) * exp(-6.0 * thick); // frayed at the edge
+	if (fray > 0.0) thick -= fray * (1.0 - texture(uPuffs, 5.0 * at).r) * exp(-6.0 * thick); // frayed at the edge
 	return clamp(6.0 * thick, 0.0, 1.0) * smoothstep(0.0, 0.1, h);
 }
 
@@ -100,7 +102,7 @@ void main() {
 	to = min(to, from + 16000.0);
 	if (from >= to) return;
 	const int STEPS = 44;
-	float pace = (to - from) / float(STEPS), metres = length(ray), through = 1.0, fray = 0.3 * smoothstep(320.0, 100.0, pace * metres);
+	float pace = (to - from) / float(STEPS), metres = length(ray), through = 1.0, fray = 0.45 * smoothstep(500.0, 200.0, pace * metres);
 	float middle = smoothstep(0.9, 0.3, length((2.0 * vUV - 1.0) * vec2(uLens.x / uLens.y, 1.0)));
 	vec3 sum = vec3(0.0), way = normalize(ray);
 	float towards = dot(way, SUN), forward = 0.75 + 0.6 * pow(0.5 + 0.5 * towards, 6.0);
@@ -108,15 +110,15 @@ void main() {
 	air_ *= air_;
 	for (int k = 0; k < STEPS && through > 0.02; k++) {
 		float t = from + (float(k) + grain(gl_FragCoord.xy)) * pace, d = t / uDist;
-		// None close to the eye, and little before what is looked at.
-		float cover = uCloudy * smoothstep(0.2, 0.6, d) * (1.0 - 0.9 * middle * smoothstep(1.1, 0.9, d));
+		// They stand behind what is looked at, a few to its sides, none before it.
+		float cover = uCloudy * smoothstep(0.7, 1.3, d + 0.3 * (1.0 - middle));
 		vec3 p = eye + t * ray;
 		p.xy += uAt;
 		float thick = cloud(p, cover, fray);
 		if (thick <= 0.0) continue;
 		float above = 1.2 * cloud(p + 130.0 * SUN, cover, 0.0) + 2.4 * cloud(p + 420.0 * SUN, cover, 0.0) + 0.4 * thick;
-		float sun = max(exp(-1.3 * above), 0.4 * exp(-0.35 * above)) * forward, h = (p.z - FOOT) / DEEP;
-		vec3 c = 1.15 * SUNLIGHT * sun + mix(vec3(0.2, 0.23, 0.28), vec3(0.3, 0.37, 0.48), h);
+		float sun = max(exp(-1.1 * above), 0.55 * exp(-0.3 * above)) * forward, h = (p.z - FOOT) / DEEP;
+		vec3 c = 1.15 * SUNLIGHT * sun + mix(vec3(0.27, 0.31, 0.38), vec3(0.42, 0.5, 0.62), h);
 		c = mix(air_, c, exp(-0.2 * max(0.0, t / max(uDist, 14000.0) - 1.0) * vec3(0.8, 1.0, 1.3)));
 		float kept = exp(-0.005 * thick * pace * metres);
 		sum += through * (1.0 - kept) * c;

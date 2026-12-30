@@ -653,7 +653,7 @@ Until now the picture went straight to the canvas, so each thing drew a flat sha
 rest on top at full sharpness: real shadows of trees and houses from two maps seen from the sun (`sun.ts`), shade in corners, glow, clouds, a curve like film's. That costs the same however much is in view. The materials say in the picture's alpha which
 share of their light stays without the sun, so no second pass over the scene is needed; trees need alpha for their edges, and take one fixed share.
 A shadow map is kept while the view stays on what it covers and drawn anew only when it leaves that, or when tiles arrive: drawing both every frame made a city's frame two thirds longer. So what moves (people, sails) casts none in it, and people keep their flat shadows.
-Clouds are marched through at a third of the sharpness, over the very shadows the ground already had; none stand over a map seen from straight above or before what you look at. Grass and corn are cards where the ground's own picture says they grow, in its colour (a third painted texture on the finest tiles).
+Clouds are marched through at half the sharpness (a third until RENDER-042), over the very shadows the ground already had; none stand over a map seen from straight above or before what you look at. Grass and corn are cards where the ground's own picture says they grow, in its colour (a third painted texture on the finest tiles).
 Turned down: a game engine or three.js's effect library (each wants its own materials, and ours are all our own); shadows drawn every frame. Only the web changed; the engine and its goldens did not.
 
 ## D-094 Rocks of their own, caves found by the engine (2026-12-30)

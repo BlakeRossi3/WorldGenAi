@@ -40,6 +40,8 @@ uniform float uFade;  // 0 all older tile .. 1 all this one
 uniform float uFoot;  // where the map ends, down the tile
 out vec2 vUV;
 out vec2 vRise; // of the ground, east and south
+out float vLow; // 0 to 1, how much mist gathers here (mist.ts)
+uniform sampler2D uNear;
 ${heightLibrary}
 ${placeLibrary}
 void main() {
@@ -51,6 +53,13 @@ void main() {
 	if (uFade < 1.0) h = mix(heightAt(uElevOld, uRectOld.xy + vUV * uRectOld.z), h, uFade);
 	vec2 d = vec2(max(uRect.z / 32.0, 1.0 / 256.0), 0.0);
 	vRise = vec2(heightAt(uElev, vUV + d) - heightAt(uElev, vUV - d), heightAt(uElev, vUV + d.yx) - heightAt(uElev, vUV - d.yx)) / (512.0 * d.x * uPatch.w);
+	// Mist lies on the floors of valleys and on level ground. Worked out here it thins gently where the engine knows of no brook.
+	float rise = length(vRise), floor_ = 0.0;
+	for (int k = 0; k < 5; k++) {
+		vec2 at = vUV + 1.5 * d.x * vec2(k == 1 ? 1 : k == 2 ? -1 : 0, k == 3 ? 1 : k == 4 ? -1 : 0);
+		floor_ += 0.2 * smoothstep(210.0, 20.0, textureLod(uNear, at, 0.0).r * 255.0);
+	}
+	vLow = max(floor_, smoothstep(0.1, 0.03, rise)) * smoothstep(0.6, 0.2, rise);
 	gl_Position = place(p, h - aGrid.z * (6.0 * uPatch.w + 2.0));
 #ifdef SEA
 	gl_Position = lifted(gl_Position, uPatch.w * uLift); // over the bed, also where tiles meet
@@ -63,6 +72,7 @@ precision highp float;
 precision highp int;
 in vec2 vUV;
 in vec2 vRise;
+in float vLow;
 out vec4 outColour;
 uniform sampler2D uPaint;
 uniform sampler2D uPaintOld;
@@ -181,9 +191,10 @@ vec3 rock(vec3 c, float firm, inout float bare, vec2 w, inout vec3 tilt) {
 			if (k == 0 || near.g < dark.g) dark = near;
 		}
 		share = (broad.g - dark.g) / max(light.g - dark.g, 0.02);
-		leaning *= 0.9 * firm;
+		float stony = 1.0 - smoothstep(0.0, 0.06, broad.g - max(broad.r, broad.b)); // not wood or turf
+		leaning *= 0.9 * firm * stony;
 		c = mix(c, broad, leaning);
-		bare = max(bare, wall * (1.0 - smoothstep(0.0, 0.06, c.g - max(c.r, c.b))) * (1.0 - smoothstep(0.6, 0.8, c.b)));
+		bare = max(bare, wall * stony * (1.0 - smoothstep(0.6, 0.8, c.b)));
 	}
 	if (bare < 0.02) return c;
 	float east = smoothstep(0.44, 0.56, vRise.x * vRise.x / dot(vRise, vRise));
@@ -221,7 +232,7 @@ void main() {
 	c = beyond(c);
 	vec2 w = uWave + vUV * 256.0 * uPatch.w;
 	// What it is made of. Coarser tiles don't say, but nothing else is as bright as snow in the sun.
-	vec4 matter = texture(uMatter, vUV);
+	vec4 matter = uClose > 0.0 ? texture(uMatter, vUV) : vec4(0.0);
 	float pool = min(matter.r, matter.g); // rice fields under water (ground.ts)
 	matter.rg -= pool;
 	float bare = 0.0, sun = 1.0, damp = 0.0, snow = smoothstep(0.7, 0.85, c.b);
@@ -240,9 +251,12 @@ void main() {
 	float close = hidden ? 0.0 : uClose * (1.0 - smoothstep(0.7, 1.3, mpp));
 	if (close > 0.0) c = closeUp(c, close * vec3(matter.g, max(0.0, 1.0 - snow - pool - max(matter.r, matter.g)), snow), w, tilt);
 
-	// Further out a grain of turf, scrub and treetops goes on, ever fainter.
-	float grain = (hidden ? 0.0 : 0.7) * (1.0 - close) * (1.0 - max(bare, snow)) * smoothstep(12.0, 3.0, mpp);
-	if (grain > 0.01) c *= 1.0 + grain * turfAt(w).z;
+	// Further out a grain of turf, scrub and treetops goes on, lit from the side, ever fainter; woods are the rougher.
+	float grain = (hidden ? 0.0 : 0.4) * (1.0 - close) * (1.0 - max(bare, snow)) * smoothstep(12.0, 3.0, mpp);
+	if (grain > 0.01) {
+		vec4 turf = turfAt(w);
+		c *= 1.0 + grain * (1.0 + 3.0 * smoothstep(0.02, 0.08, c.g - c.r) * smoothstep(0.5, 0.35, c.g)) * (turf.z + 0.9 * dot(turf.xy, SUN.xy));
+	}
 	// And wind packs snow in drifts, long across it.
 	float drift = snow * (1.0 - bare) * (1.0 - close) * smoothstep(40.0, 10.0, mpp);
 	if (drift > 0.05) tilt.xy += 1.1 * drift * vec2(0.92, 0.39) * turfAt(vec2(dot(w, vec2(0.92, 0.39)), 0.2 * dot(w, vec2(-0.39, 0.92)))).x;
@@ -285,7 +299,7 @@ void main() {
 		vec4 realm = texture(uRealms, (uTile.xy + vUV * uTile.z) / uWorld) * told;
 		c = c * (1.0 - realm.a) + realm.rgb * (0.45 + 1.1 * dot(c, vec3(0.3, 0.5, 0.2)));
 	}
-	c = misty(c, vUV, w, wet.a, length(vRise)) * clouds(w);
+	c = misty(c, vUV, w, vLow, wet.a) * clouds(w);
 	vec3 lie = normalize(vec3(-vRise, 1.0));
 	outColour = vec4(air(shown(c), uMpp), unsunned(dot(lie, SUN), lie.z, sun, 1.0));
 }
@@ -357,6 +371,7 @@ export function tileTextures(tile: Prepared, size: number): TileTextures {
 		minFilter: LinearMipmapLinearFilter,
 		anisotropy: 4
 	});
+	for (const more of paint.textures.slice(1)) more.anisotropy = 1; // only colours need it
 	return {
 		elev: data(tile.elevation, size + 2 * BORDER, RedFormat, FloatType),
 		wet: data(tile.wet, size, RGBAFormat, UnsignedByteType),

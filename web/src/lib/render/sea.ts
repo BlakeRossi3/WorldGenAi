@@ -218,7 +218,7 @@ void main() {
 		float ice = frozen(vUV.y, vHigh, wet.a * 4080.0);
 		ice = smoothstep(0.0, 0.03, ice - 0.012 * depth - 0.2 * noiseAt(m, 256.0) - 0.08 * noiseAt(m, 32.0) - 0.04 * noiseAt(m, 8.0) - 0.08);
 		if (ice > 0.0) colour = mix(colour, iceAt(m), ice);
-		colour = misty(colour, vUV, m, wet.a, 0.0);
+		colour = misty(colour, vUV, m, 1.0, wet.a);
 	}
 	outColour = vec4(air(shown(colour * clouds(m)), uMpp), 1.0) * water;
 }
