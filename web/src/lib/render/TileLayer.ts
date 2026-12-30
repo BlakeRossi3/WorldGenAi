@@ -157,7 +157,7 @@ const FADE = 250;
 const [NEARLY, PATIENCE] = [3, 10000];
 /** Zoom must hold still this long (ms) before tiles are requested in earnest: few for levels passed through. */
 const SETTLE = 150;
-/** Requests in flight at once, so the tiles wanted most aren't queued behind ones that will scroll away. */
+/** Requests in flight at once, so the tiles wanted most aren't queued behind ones that will scroll away; for more, Vercel starts a second server, cold (D-103). */
 const IN_FLIGHT = 6;
 /** Zooms 0 to BASE load first and stay: there is always real terrain under the view (ZOOM-017). */
 const BASE = 2;
@@ -223,8 +223,8 @@ export class TileLayer {
 	water = false;
 	private mpp = 0;
 	private zoomedAt = 0;
-	/** How far each delta reaches in the year shown, as a share. */
-	reach: number[] = [];
+	/** How far each delta reaches in the year shown, as a share: all of it until its history is told. */
+	reach: number[];
 	/** Counts the seasons and years shown; the last of each. */
 	private moment = 0;
 	private season?: readonly number[];
@@ -239,6 +239,7 @@ export class TileLayer {
 		private readonly dpr: number
 	) {
 		this.map = world.map;
+		this.reach = Array.from({ length: world.deltas.length / 3 }, () => 1);
 		this.metres = this.map.kilometresPerUnit * 1000;
 		this.rivers = [[0], STEPS].map((steps) => new Rivers(world.rivers, this.metres, steps));
 		void loadRiverLevels(world.seed).then((levels) => {
