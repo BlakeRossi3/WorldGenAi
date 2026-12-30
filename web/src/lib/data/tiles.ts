@@ -128,6 +128,9 @@ export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 	};
 }
 
+/** How long (ms) a tile's answer may take to begin before another server is asked too: the first is then still starting, for up to 15 s (D-103). */
+const PATIENCE = 2000;
+
 /** Fetches tile (z, x, y) of a world from the engine API. */
 export async function fetchTile(
 	seed: number,
@@ -140,7 +143,10 @@ export async function fetchTile(
 ): Promise<TerrainTile> {
 	// The engine version makes the URL immutable: a new engine's tiles never come from an old cache.
 	const url = `/api/worlds/${seed}/tiles/${z}/${x}/${y}?v=${engineVersion}`;
-	const response = await fetchFn(url);
+	const first = fetchFn(url);
+	const late = new Promise<true>((resolve) => setTimeout(resolve, PATIENCE, true));
+	const slow = (await Promise.race([first, late])) === true;
+	const response = await (slow ? Promise.race([first, fetchFn(`${url}&again`)]) : first);
 	if (!response.ok) throw new Error(`Tile ${z}/${x}/${y}: HTTP ${response.status}`);
 	return decodeTile(await response.arrayBuffer(), map);
 }

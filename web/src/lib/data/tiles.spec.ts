@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { MapInfo } from './contract.ts';
-import { BORDER, BROOK, decodeTile } from './tiles.ts';
+import { BORDER, BROOK, decodeTile, fetchTile } from './tiles.ts';
 
 describe('decodeTile', () => {
 	it('undoes the elevation prediction, scales levels over the tile range to metres above the sea, then reads the planes and the buildings', () => {
@@ -102,5 +102,22 @@ describe('decodeTile', () => {
 				roof: 3
 			}
 		]);
+	});
+});
+
+describe('fetchTile', () => {
+	it('asks another server when the first does not begin to answer', async () => {
+		vi.useFakeTimers();
+		const asked = vi
+			.fn<typeof fetch>()
+			.mockReturnValueOnce(new Promise(() => {}))
+			.mockResolvedValue(new Response(null, { status: 418 }));
+		const tile = expect(fetchTile(1, 'v', {} as MapInfo, 3, 2, 1, asked)).rejects.toThrow('418');
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(asked).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(2000);
+		await tile;
+		expect(asked).toHaveBeenLastCalledWith('/api/worlds/1/tiles/3/2/1?v=v&again');
+		vi.useRealTimers();
 	});
 });

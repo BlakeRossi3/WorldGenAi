@@ -1825,5 +1825,6 @@ Blake: "the biggest issue is still rendering when zooming".
 
 **Shipped**
 - **Servers share what they find** (D-103): Vercel spreads a zoom's requests over several servers, and each new one played the whole history again before its first tile. Now the first one's towns and roads are kept in Vercel's cache for the others: 8 s to a first tile on one core instead of 17.
-- **The page wakes four servers** as it opens, asks for four tiles at once, and no longer drops requests under way.
+- **The page wakes four servers** as it opens, asks for four tiles at once, and no longer drops requests under way. A tile that no server begins to send within 2 s is asked for once more.
+- **Measured live**, from the whole map down to a town in a world never opened before, the 2.5 s of zooming included: everything sharp after 4.4 to 6.1 s (three towns). The same morning it was 14 and 21 s, and one run still hung after 58 s.
 - The terrain close up is ready some 10% sooner (5.4 s, was 6.0, on one core), with the same result to the bit. Roads are rounded to 1 cm, which is why the tiles' goldens changed; worlds and histories did not (their files name the engine version).
