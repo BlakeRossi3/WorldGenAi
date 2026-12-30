@@ -181,6 +181,21 @@ public class HistoryTests
     }
 
     [Fact]
+    public void Great_works_take_generations_and_few_grow_huge()
+    {
+        foreach (Monument work in Histories.SelectMany(h => h.Monuments))
+        {
+            int[] years = [work.Year, .. work.Raised];
+            Assert.True(work.Raised.Count == 0 || work.What is Work.Temple or Work.Fort, $"{work}");
+            Assert.All(years.Zip(years.Skip(1)), step => Assert.True(step.Second - step.First > 30, $"{work}"));
+            Assert.True(work.Robbed == 0 || work.Robbed >= years[^1], $"{work}");
+        }
+        double Share(Work what, int times) => Histories.SelectMany(h => h.Monuments).Where(m => m.What == what).Average(m => m.Raised.Count >= times ? 1.0 : 0);
+        Assert.InRange(Share(Work.Temple, 3), 0.001, 0.15);
+        Assert.InRange(Share(Work.Fort, 3), 0.001, 0.15);
+    }
+
+    [Fact]
     public void Goods_travel_from_where_they_are_had_and_ports_lie_by_the_water()
     {
         for (int k = 0; k < Histories.Length; k++)

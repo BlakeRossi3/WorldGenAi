@@ -30,12 +30,7 @@ Engine **0.74.0**. What is being worked on, in order: [PLAN-depth](PLAN-depth.md
 - Never measured on a real phone or graphics card since the 3D map came (PERF-004): Blake's `?fps` readings decide what to speed up.
 
 ## Open decisions for Blake (ask, don't assume)
-1. **Hosting for phone testing.** GitHub Pages is set to "deploy from branch `main`", which only serves the repo files
-   (README) through Jekyll; the app also needs the .NET engine API, which Pages can't run. Options offered:
-   (1) host the engine (Fly.io/Render/Azure container) + a Pages workflow for the web app — recommended;
-   (2) one container for everything, skip Pages; (3) static demo of a few pre-generated worlds, no deep zoom;
-   (4) engine in the browser via WASM (roadmap M8, big). Blake chose **local testing for now** (below) and didn't want
-   a hosting account yet.
+1. **Hosting**: decided, Vercel for the web and the engine (D-101). Blake still has to set the project's Root Directory to the repository's root.
 2. **One naming language per world** until M3 cultures exist; then each culture names its own places, which will
    rename features. Recorded in D-023 so Blake can veto.
 
@@ -93,4 +88,4 @@ Map units: 1 unit = 1.25 km.
 1. PERF-004: Blake's `?fps` readings on his phone.
 2. PERF-007: a cheaper ground shader close up, where most of a frame goes.
 3. Frozen seas in the far north (RENDER-034 stops at lakes and rivers).
-Then the hosting decision above whenever Blake wants the phone to work without the computer.
+

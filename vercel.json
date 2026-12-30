@@ -1,0 +1,21 @@
+{
+	"$schema": "https://openapi.vercel.sh/vercel.json",
+	"services": {
+		"web": {
+			"root": "web",
+			"framework": "vite",
+			"buildCommand": "npm run build",
+			"outputDirectory": "build",
+			"rewrites": [{ "source": "/w/(.*)", "destination": "/404.html" }]
+		},
+		"engine": {
+			"root": "engine",
+			"runtime": "container",
+			"entrypoint": "Dockerfile"
+		}
+	},
+	"rewrites": [
+		{ "source": "/api/(.*)", "destination": { "service": "engine" } },
+		{ "source": "/(.*)", "destination": { "service": "web" } }
+	]
+}

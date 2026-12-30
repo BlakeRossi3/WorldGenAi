@@ -48,6 +48,16 @@ export type Shared = Record<
 		uCast: IUniform<number[]>;
 	};
 
+/** GLSL: how much the ground `p` metres from the point looked at is the yard of a great work, trodden and grazed, 0 to 1. */
+export const yardLibrary = /* glsl */ `
+uniform vec3 uWorks[4];
+float yard(vec2 p) {
+	float most = 0.0;
+	for (int k = 0; k < 4; k++) if (uWorks[k].z > 40.0) most = max(most, 1.0 - smoothstep(0.86, 0.98, length(p - uWorks[k].xy) / uWorks[k].z));
+	return most;
+}
+`;
+
 /**
  * Places ground for drawing: `place(p, metres)` puts a point `p` metres east and south of the point looked at on screen,
  * leaving in vMpp the metres a device pixel covers there, in vView the way to the eye, in vAway how far off it is and in

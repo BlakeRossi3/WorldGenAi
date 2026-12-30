@@ -6,7 +6,8 @@ import type { Camera } from './camera.ts';
 import { hash } from './cells.ts';
 import { LIFE_STRIDE, lifeMeshes, RIDER, SOLDIER, WORKER, type Life } from './life.ts';
 import type { Shared } from './space.ts';
-import { CAMP, FIELD, standing, THROWERS, THROWN, turnOf } from './works.ts';
+import { CAMP, FIELD, THROWERS, THROWN } from './layouts.ts';
+import { standing, turnOf } from './works.ts';
 
 /*
  * Battles and sieges (TIME-030, D-081). In the year of a war's deadliest battle two lines of men stand on its field (works.ts), march

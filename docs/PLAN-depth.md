@@ -13,7 +13,8 @@ Status: `[ ]` open · `[~]` begun · `[x]` done · `[-]` tried and dropped, with
    drastically change in a year though. All change should be gradual. Cities with smaller villages surrounding it. I'm not saying everything should have this, but there just needs to be variety and change over time. Again, I could be wrong … ensure I'm correct with this analysis before changing things and remember to stay on the 5 tasks from before."
 7. "Also if I go to a specific year, I should be able to watch a war or mining or building or trees being cut down in real time. I don't know if that is the way it works now, but nothing should ever be still."
 8. "Start considering how someone might be able to plug a claude api key into the app to make stories and generation better without making it necessary."
-9. "Add it all to a doc and do things one at a time. Don't forget anything I said … ensure it all gets done with research and detail and high levels of effort."
+9. "I just want like realistic looking people, realistic looking grass, realistic looking trees, realistic looking brick and houses and wood and castles, and I don't think the lighting alone is going to fix that. … I feel like the textures are the issue. … think about how it's done now, think about how you can do it better, and try and get what I'm looking for." This one goes first: [PLAN-textures](PLAN-textures.md).
+10. "Add it all to a doc and do things one at a time. Don't forget anything I said … ensure it all gets done with research and detail and high levels of effort."
 
 ## The list
 ### First: what is half done
@@ -28,11 +29,11 @@ Status: `[ ]` open · `[~]` begun · `[x]` done · `[-]` tried and dropped, with
 
 ### Then: what the audits show, and what he asked for
 - [x] **D7 Growth you can see** (6). Towns that begin as a hamlet and grow outwards, in places upwards too; forests cleared from the towns outwards, and coming back.
-- [ ] **D8 Nothing jumps** (6). Everything that changes with the years eases in and out: houses, fields, walls, borders, lakes, lava, great works.
+- [~] **D8 Nothing jumps** (6). Everything that changes with the years eases in and out: houses, fields, walls, borders, lakes, lava, great works.
 - [x] **D9 Cities with their villages** (6). Villages thicker round a city and along its roads, hamlets and lone farms further out; not everywhere.
 - [ ] **D10 Rivers that move** (6). Bends that wander and are cut off over centuries, and leave oxbow lakes. Slowly.
-- [ ] **D11 Castles** (6). From a mound with a palisade to a great castle with rings of walls, by how rich and how old a realm is.
-- [ ] **D12 Great houses of faith** (6). Holy places that had centuries and the means get something huge, built over generations: you can see it half done.
+- [x] **D11 Castles** (6). From a mound with a palisade to a great castle with rings of walls, by how rich and how old a realm is.
+- [x] **D12 Great houses of faith** (6). Holy places that had centuries and the means get something huge, built over generations: you can see it half done.
 - [ ] **D13 Everything at work** (7). In any year: battles fought, stone and ore dug and carted off, houses and great works going up, trees felled one by one.
 - [ ] **D14 More kinds of world** (6, and the fourth of the six). More templates, and climate and plates that make each feel different.
 - [ ] **D15 Light** (the second of the six). Shadows that move with the sun, light thrown back by ground and walls, haze at dawn.
@@ -55,3 +56,6 @@ great works (there from one year to the next, whole), trees (a woodcutter swings
 
 **D7 and D9, after (2026-12-30, engine 0.75.0).** Trees left in the last year, middle of 6 worlds: 58%, was 82%; people and wars about as before. Fields on 21 to 32% of the busiest country of world 21, were 8 to 16%, and 16 to 19 villages to a cell, were 9 to 13. Hamlets stand up to 20 km out from a great city.
 What is still weak: from the air a city is one smooth oval of the same roofs, with neither castle nor church to be seen (D11, D12).
+
+**D11 and D12, after (2026-12-30, engine 0.76.0).** Six worlds: a temple that grew once in 20 a world (6 to 41), three times in 4 (0 to 9); castles with a second ring in 8, great castles in 6 (0 to 10). They rise course by course between scaffolds, over 40 to 120 years at the least a stage. Of D8 this does great works and
+town walls, which are built stretch after stretch; dammed lakes and borders still jump. No one is seen at work on them yet (D13).

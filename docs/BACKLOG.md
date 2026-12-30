@@ -106,6 +106,7 @@ Look:
 - [x] RENDER-046 No fields under houses (Blake, 2026-12-30) — AC: no plough or hedge between houses in any year; a left suburb is waste ground with a few ruins. *Done 2026-12-30.*
 - [x] PPL-SHORE Fields keep back from the water (Blake, 2026-12-30) — AC: a belt of meadow and wood lies between fields and the sea or a lake, wider here and narrower there; no plough on land a river floods or on its banks, but in dry country fields reach the river; under 3% of the ground within 60 m of water near towns is ploughed. *Done 2026-12-30, engine 0.72.0.*
 - [x] WG-043 Sea cliffs, as at Acapulco or Capri (Blake, 2026-12-30) — AC: 4 to 35% of sampled shores rise over 40 m within 60 m of the sea and at least half stay under 20 m, with beaches in between; no trees or grass where waves break; most ports stand low; no water drawn up a wall. *Done 2026-12-30, engine 0.73.0.*
+- [x] TIME-064 Castles and holy places that grow over generations (Blake, 2026-12-30) — AC: from palisade to rings of walls, from shrine to minster or stepped mountain, by the labour a realm had; seen half built; none by quota; a few great ones in most worlds. *Done 2026-12-30, engine 0.76.0 (D-100).*
 - [x] TIME-061 Towns where the history has them — AC: nine in ten places that were a seat or market of people in villages or better have a town in their cell; its size follows the most people it had; names follow the year. *Done 2026-12-30 (D-092, engine 0.69.0).*
 - [x] TIME-063 Plagues true to life — AC: those that kill a quarter of everyone are centuries apart and followed by weaker returns; most others stay near and kill a few in a hundred. *Done 2026-12-30, engine 0.71.0.*
 - [x] TIME-062 What the list still left out — AC: caves with people of the first age in them, that the chronicle and the card lead to; grains that differ by climate; town walls only where war or a ruler gave cause; no place named like a well-known real one. *Done 2026-12-30, engine 0.70.0 (D-094).*
@@ -209,6 +210,6 @@ see WORLD_BIBLE "Terrain shapes history" and D-015.
 - [x] DESIGN-MAGIC — *Settled by Blake 2026-12-30: no magic, only tales of it (WORLD_BIBLE).*
 
 ## Later (unsorted ideas)
-- [ ] OPS-002 Choose hosting (static web + API) and deploy a preview.
+- [~] OPS-002 Choose hosting (static web + API) and deploy a preview. Vercel, both in one project (D-101); open until a deployment has been seen to work.
 - [ ] WEB-002 Share button + Open Graph image per world.
 - [x] CORE-004 Text seeds ("dragonfall") hashed to `WorldSeed` — D-030.

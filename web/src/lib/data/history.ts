@@ -361,6 +361,16 @@ export const WORKS = [
 	'a fort where trouble comes through'
 ];
 
+/** What a temple or a fort is once it has been made greater once, twice and three times. */
+export const GREATER: Record<number, readonly string[]> = {
+	2: [
+		'a temple of stone',
+		'a high house of its faith',
+		'one of the greatest houses of faith ever built'
+	],
+	8: ['a castle of stone', 'a castle with two rings of walls', 'a castle with three rings of walls']
+};
+
 /** What the fields grow, where a year is `celsius` warm on average and brings `rain` mm. */
 export const crops = (celsius: number, rain: number): string =>
 	celsius < 5

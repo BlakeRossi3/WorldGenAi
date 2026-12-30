@@ -5,6 +5,7 @@ import {
 	REVERES,
 	rulerOf,
 	seatOf,
+	GREATER,
 	WORKS,
 	type History,
 	type Moment
@@ -271,6 +272,16 @@ export function happenings(
 					: `${realms[realm].rulers[ruler].name} of ${name(realm)} builds ${WORKS[what]}`,
 			realms: [realm]
 		})),
+		...doc.monuments.flatMap(({ what, cell, year: begun, raised }, number) =>
+			raised.map((year, k) => ({
+				spot: `works/${number}`,
+				year,
+				cell,
+				weight: [300, 900, 3000][k],
+				text: `After generations of building, the ${what === 2 ? 'temple' : 'fort'}${near(cell)} is ${GREATER[what][k]}, ${count(year - begun)} years after it was begun`,
+				realms: []
+			}))
+		),
 		...doc.monuments.flatMap(({ what, cell, realm, robbed }, number) =>
 			robbed
 				? [

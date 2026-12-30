@@ -19,6 +19,7 @@ var app = builder.Build();
 app.UseResponseCompression();
 app.UseCors(DevCors);
 
+const int Kept = 2; // some 700 MB each, and a small host has 2 GB
 var recent = new List<(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail, Lazy<Settlements> People, Lazy<History> History)>(); // the worlds last asked for, newest at the end
 (uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail> Detail, Lazy<Settlements> People, Lazy<History> History) Recall(WorldSeed seed)
 {
@@ -30,7 +31,7 @@ var recent = new List<(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail
         var detail = new Lazy<TerrainDetail>(() => new TerrainDetail(world.Value));
         var history = new Lazy<History>(() => HistoryMaker.Make(world.Value));
         var entry = at >= 0 ? recent[at] : (seed.Value, world, detail, new(() => new Settlements(detail.Value, history.Value.Centres)), history);
-        if (at >= 0 || recent.Count == 4)
+        if (at >= 0 || recent.Count == Kept)
         {
             recent.RemoveAt(Math.Max(at, 0));
         }
@@ -257,6 +258,8 @@ static IResult BadSeed() => Results.BadRequest(new { error = "Seed must be an in
 static void Cacheable(HttpContext http, string key)
 {
     http.Response.Headers.CacheControl = "public, max-age=86400";
+    // Vercel keeps answers until the next deployment, so a history is played out once for everyone (D-101).
+    http.Response.Headers["Vercel-CDN-Cache-Control"] = "max-age=31536000";
     http.Response.Headers.ETag = $"\"{EngineInfo.EngineVersion}-{key}\"";
 }
 

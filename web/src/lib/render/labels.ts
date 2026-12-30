@@ -6,7 +6,8 @@ import type { Armies } from './army.ts';
 import type { Camera } from './camera.ts';
 import { mainland, neighbours } from './cells.ts';
 import { atlas, REALMS } from './palette.ts';
-import { FORT, MANNED } from './works.ts';
+import { FORT } from './layouts.ts';
+import { MANNED } from './works.ts';
 
 /**
  * The line a feature's name follows: a parabola u = k·(t² − t2) across the feature's principal axis (dx, dy), through
@@ -367,8 +368,11 @@ export class MapLabels {
 		this.forts = doc.monuments
 			.map((work, number) => ({ ...work, number }))
 			.filter(
-				({ what, year, cell }) =>
-					what === FORT && year <= now.year && year > now.year - MANNED && now.realm[cell] >= 0
+				({ what, year, cell, raised }) =>
+					what === FORT &&
+					year <= now.year &&
+					(raised.findLast((done) => done <= now.year) ?? year) > now.year - MANNED &&
+					now.realm[cell] >= 0
 			)
 			.map(({ cell, number }) => ({ ...spot(cell), number }));
 		this.realms = [...lands]

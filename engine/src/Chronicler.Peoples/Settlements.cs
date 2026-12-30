@@ -39,10 +39,34 @@ public sealed record Settlement(string Name, SettlementKind Kind, Vec2 At, doubl
     /// <summary>How far its houses reach looking this way (a unit vector), metres: no town is round.</summary>
     public double Reach(Vec2 way)
     {
-        double Lean(int k) => (((Key >> (8 * k)) & 255) / 127.5) - 1;
-        (double x, double y) = (way.X, way.Y);
-        // An oval and a rounded triangle, each turned some way: cosine and sine of twice and three times the angle.
-        return Radius * (1 + (0.17 * ((Lean(0) * ((x * x) - (y * y))) + (Lean(1) * 2 * x * y))) + (0.08 * ((Lean(2) * ((x * x * x) - (3 * x * y * y))) + (Lean(3) * ((3 * x * x * y) - (y * y * y))))));
+        // An oval turned some way, cut to a dozen straight sides whose corners stand further out or in: walls run straight from tower to tower.
+        double Lean(int k) => (((Key >> (4 * k)) & 15) / 7.5) - 1;
+        Vec2 Corner(int k)
+        {
+            Vec2 at = Turned(k + (0.25 * Math.Round(Lean((k + 12) % 12))));
+            double far = Radius * (1 + (0.17 * ((Lean(13) * ((at.X * at.X) - (at.Y * at.Y))) + (Lean(14) * 2 * at.X * at.Y))) + (0.07 * Lean((k + 15) % 12)));
+            return new Vec2(far * at.X, far * at.Y);
+        }
+        static double Across(Vec2 a, Vec2 b) => (a.X * b.Y) - (a.Y * b.X);
+        int side = (int)(3 * Turns(way));
+        side += Across(Corner(side), way) < 0 ? -1 : Across(Corner(side + 1), way) >= 0 ? 1 : 0;
+        (Vec2 from, Vec2 to) = (Corner(side), Corner(side + 1));
+        return Across(from, to) / Across(way, new Vec2(to.X - from.X, to.Y - from.Y));
+    }
+
+    // How many quarter turns a way is from east towards south, near enough evenly.
+    internal static double Turns(Vec2 way)
+    {
+        (double x, double y, int quarter) = (way.X > 0, way.Y > 0) switch { (true, true) => (way.X, way.Y, 0), (false, true) => (way.Y, -way.X, 1), (false, false) => (-way.X, -way.Y, 2), _ => (-way.Y, way.X, 3) };
+        return quarter + (y / (1 + x));
+    }
+
+    // The way so many thirds of such a quarter from east.
+    private static Vec2 Turned(double thirds)
+    {
+        int quarter = (int)Math.Floor(thirds / 3);
+        double s = (thirds / 3) - quarter, x = (1 - (s * s)) / (1 + (s * s)), y = 2 * s / (1 + (s * s));
+        return (quarter & 3) switch { 0 => new(x, y), 1 => new(-y, x), 2 => new(-x, -y), _ => new(y, -x) };
     }
 }
 

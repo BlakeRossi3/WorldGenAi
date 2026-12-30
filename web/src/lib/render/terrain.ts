@@ -20,7 +20,14 @@ import { cellLibrary } from './cellular.ts';
 import { pastLibrary } from './past.ts';
 import { quarryLibrary, rockLibrary, stoneLibrary } from './rock.ts';
 import { seaFragment } from './sea.ts';
-import { airLibrary, heightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
+import {
+	airLibrary,
+	heightLibrary,
+	placeLibrary,
+	treeLibrary,
+	yardLibrary,
+	type Shared
+} from './space.ts';
 import { library, onWater } from './water.ts';
 
 /** Width of a tile's painted texture, pixels: two to a height sample. */
@@ -172,6 +179,7 @@ vec3 closeUp(vec3 c, vec3 k, vec2 w, inout vec3 tilt) {
 	return c * tone;
 }
 
+${yardLibrary}
 vec2 onLand; // where in the tile the ground's colours are taken from: vUV, or up the cliff from there (walled)
 
 // Bare rock, drawn on the face itself: on level ground over east and south, on walls over height and east or south. In a
@@ -250,6 +258,15 @@ void main() {
 		damp = max(pool, matter.g * smoothstep(0.9, 0.3, vHigh)); // sand the waves have just left
 	}
 	vec2 p = uPatch.xy + (vUV - uRect.xy) * 256.0 * uPatch.w, fire = p - uFire.xy;
+	float yards = mpp < 14.0 ? yard(p + 9.0 * vec2(noiseAt(w, 32.0), noiseAt(w + 71.0, 32.0))) : 0.0;
+	if (yards > 0.0) {
+		// No one ploughs around a great work: grass, worn away where most people walk.
+		pool *= 1.0 - yards;
+		damp *= 1.0 - yards;
+		matter.r *= 1.0 - yards;
+		float worn = smoothstep(0.1, 0.45, noiseAt(w, 32.0) + 0.5 * noiseAt(w, 8.0));
+		c = mix(c, mix(mix(vec3(0.42, 0.45, 0.25), vec3(0.5, 0.48, 0.31), 0.5 + noiseAt(w, 64.0)), vec3(0.58, 0.51, 0.39), 0.9 * worn), 0.92 * yards * (1.0 - snow));
+	}
 	bool hidden = nearFire(fire) && uFlame.y > 0.9 && dot(fire, fire) < 20000.0; // under the lake of lava
 	if (hidden) bare = snow = damp = 0.0;
 	else c = rock(c, paint.a, bare, w, tilt);

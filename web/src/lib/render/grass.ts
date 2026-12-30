@@ -12,7 +12,7 @@ import {
 } from 'three';
 import { cellLibrary } from './cellular.ts';
 import { material, picture, type Easel } from './easel.ts';
-import { airLibrary, heightLibrary, lightLibrary, placeLibrary } from './space.ts';
+import { airLibrary, heightLibrary, lightLibrary, placeLibrary, yardLibrary } from './space.ts';
 
 import { library } from './water.ts';
 
@@ -46,6 +46,7 @@ flat out float vKept;
 ${heightLibrary}
 ${placeLibrary}
 ${lightLibrary}
+${yardLibrary}
 void main() {
 	gl_Position = vec4(0.0);
 	vec2 spot = aSpot.xy + 0.004 * sin(aSpot.z * vec2(911.0, 1733.0)), uv = uRect.xy + spot * uRect.z;
@@ -54,6 +55,7 @@ void main() {
 	vec2 wet = textureLod(uWet, uv, 0.0).rg;
 	if (tall < 0.06 || wet.r + wet.g > 0.3) return;
 	vec2 at = uPatch.xy + spot * uPatch.z;
+	if (yard(at) > 0.5) (sward.a = 0.0, sward.b = min(sward.b, 0.15), tall = min(tall, 0.2));
 	if (sward.a > 0.5) {
 		// Corn stands in its rows.
 		vec2 across = normalize(2.0 * sward.rg - 1.0 + 1e-4);

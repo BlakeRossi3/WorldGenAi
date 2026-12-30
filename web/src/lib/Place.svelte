@@ -19,6 +19,7 @@
 		seatOf,
 		trades,
 		woodUse,
+		GREATER,
 		WORKS,
 		type History,
 		type Moment
@@ -326,14 +327,18 @@
 					)} people{/if}
 			</dd>
 		{/if}
-		{#each works as { what, year: built, realm, ruler, robbed, number } (number)}
+		{#each works as { what, year: built, realm, ruler, robbed, raised, number } (number)}
+			{@const form = raised.findLastIndex((done) => done <= year)}
 			<dt>Work</dt>
 			<dd>
 				<button type="button" class="there" onclick={() => visit(`works/${number}`)}>
 					{WORKS[what]}
 				</button>, by
-				{doc.realms[realm].rulers[ruler].name} in {date(built)}{#if robbed && robbed <= year}; its
-					stones are in people’s houses since
+				{doc.realms[realm].rulers[ruler].name} in {date(built)}{#if form >= 0}, and since {date(
+						raised[form]
+					)}
+					{GREATER[what][form]}{/if}{#if robbed && robbed <= year}; its stones are in people’s
+					houses since
 					{date(robbed)}{/if}
 			</dd>
 		{/each}

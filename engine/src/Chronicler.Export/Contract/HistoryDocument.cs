@@ -165,7 +165,8 @@ public sealed record MonumentInfo(
     [property: Description("Its cell.")] int Cell,
     [property: Description("The realm.")] int Realm,
     [property: Description("Which of its rulers.")] int Ruler,
-    [property: Description("The year people carried its stones off for their houses, or 0.")] int Robbed);
+    [property: Description("The year people carried its stones off for their houses, or 0.")] int Robbed,
+    [property: Description("The years in which it was finished in a greater form, at most three: a temple or a fort.")] int[] Raised);
 
 /// <summary>A mine.</summary>
 [Description("A mine.")]

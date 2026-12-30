@@ -618,6 +618,15 @@ public sealed record Monument(Work What, int Year, int Cell, int Realm, int Rule
 {
     /// <summary>The year people carried its stones off for their houses, or 0.</summary>
     public int Robbed { get; internal set; }
+
+    /// <summary>The years in which it was finished in a greater form, at most three: a temple or a fort.</summary>
+    public IReadOnlyList<int> Raised => Greater;
+
+    internal List<int> Greater { get; } = [];
+
+    internal double Labour { get; set; } // years of work done towards the next
+
+    internal int Last => Greater.Count > 0 ? Greater[^1] : Year;
 }
 
 /// <summary>From <paramref name="Year"/> on, map cell <paramref name="Cell"/> belongs to <paramref name="To"/> (-1: to none): a realm, a faith or a people.</summary>

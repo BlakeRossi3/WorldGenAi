@@ -107,7 +107,9 @@ export function raise(
 						: kind > 24
 							? 0.4
 							: (kind > 3 && kind < 7) || kind > 14
-								? 0.7
+								? kind < 6 && look < 255 // a town's wall goes up stretch after stretch (Plans.cs)
+									? 0.6 + 0.2 * (look / 255)
+									: 0.7
 								: clamp(0.02 + 0.9 * builtFrom(use[p] / 255, rank[p]) + 0.1 * (look / 255 - 0.5))
 				],
 				k * STRIDE
@@ -140,7 +142,7 @@ ${pastLibrary}
 // This year's building: as it is at its best, or what stood there before (TIME-020); and whether that is so.
 vec4 size, made;
 bool old = false;
-int ruin = 0; // 1 fallen in since people left, 2 burnt, -1 being built, -2 with stones out of ruins near by
+int ruin = 0; // 1 fallen in since people left, 2 burnt, -1 being built, -3 a great work as far as its walls have come, -2 with stones out of ruins near by
 // Works them out from the state of the land in 'past', and returns how much of it stands, 0 to 1.
 float raised(vec4 past) {
 	(size = aSize, made = aMade, old = false);
@@ -170,6 +172,11 @@ float raised(vec4 past) {
 		else (size = vec4(5.5 + own, 5.5 + own, 1.4, 22.0), made.x = 0.0); // a hut
 		return stands;
 	}
+	if (kind < 4 && aGround.x > 0.999) { // a part of a cathedral, which grows out of the church there was
+		float risen = smoothstep(3.9, 4.5, craft);
+		size.z *= risen;
+		return risen < 0.1 ? 0.0 : stands;
+	}
 	if (kind == 2 && craft < 4.0) {
 		// The ruler's hall, or an old god's.
 		size.xyz *= vec3(0.7, 0.8, 0.45);
@@ -177,7 +184,7 @@ float raised(vec4 past) {
 		return craft < 3.0 ? 0.0 : stands;
 	}
 	// The ring about a town, not its castle (Plans.cs).
-	if (uWalled < 0.5 && (kind == 4 && abs(size.y - 2.6) > 0.05 || kind == 5 && abs(size.x - 8.0) + abs(size.y - 8.0) > 0.1)) return 0.0;
+	if (uWalled < 0.5 && (kind == 4 || kind == 5) && aGround.x < 0.999) return 0.0;
 	if (kind == 4 && craft < 3.9) {
 		size.z *= 0.6;
 		made.x = walls == 4 ? 4.0 : 1.0; // a palisade
@@ -227,7 +234,7 @@ float raised() {
 // rain, turf flat enough to stay; tiles lie flatter in the south.
 vec2 roof(int kind) {
 	int covered = int(made.y + 0.5);
-	if (ruin > 0) return vec2(0.0, 1.0);
+	if (ruin > 0 || ruin == -3) return vec2(0.0, 1.0);
 	if (kind == 9 || kind == 10) return kind == 9 ? vec2(0.3 * size.y, 1.0) : vec2(0.75 * size.y, 0.0);
 	if (kind == 15) return made.x < 1.5 ? vec2(0.55 * size.y, 1.0) : vec2(0.4 * size.y, 0.0);
 	if (kind == 25) return vec2(size.z > 0.2 ? 0.17 * size.x : 0.0, size.z > 0.2 ? 0.0 : 1.0);
@@ -339,7 +346,7 @@ void main() {
 	vLeaves = vec4(turning(vec3(0.36, 0.46, 0.18), now, fract(aGround.x * 7.0)), leafless(now));
 	if (aNormal.x * vRoof != 0.0 && top.y == 1.0) at = vec3(0.0); // no hipped end over a gable
 	vRuin = ruin;
-	if (ruin > 0 && vRoof > 0.5) at = vec3(0.0); // open to the sky
+	if ((ruin > 0 || ruin == -3) && vRoof > 0.5) at = vec3(0.0); // open to the sky
 	vec2 off = at.x * along + at.y * across;
 	float ground = aGround.y + (kind == 8 || kind == 11 || kind == 12 || kind == 25 || kind == 28 || kind == 30 ? dot(aGround.zw, off) : 0.0); // fences, gardens and heaps lie along a slope
 	gl_Position = place(uCorner + aPlace.xy + off, ground + uGrown * stands * at.z / uLift);
@@ -386,6 +393,7 @@ void main() {
 	float look = vSize.w, own = hash(look), pixel = vMpp;
 	// Walls of a ruin end where they broke off.
 	if (vRuin > 0 && vFace.y > vSize.y * (0.35 + 0.65 * mix(hash(floor(vFace.x / 1.3) + look), hash(floor(vFace.x / 0.35) + look), 0.35))) discard;
+	if (vRuin == -3 && vFace.y > vSize.y - 1.4 * hash(floor(vFace.x / 2.6) + look)) discard; // some masons are further than others
 	if (vRuin == -1 && pixel < 0.4) {
 		// A house being built: a frame of posts and beams, or walls of stone half way up, under bare rafters.
 		bool solid = walls > 1 && walls < 5;
@@ -404,6 +412,12 @@ void main() {
 	else if (kind == 8) {
 		// Dry stone, mud, or pales on rails.
 		c = walls == 2 ? stone * courses(vFace, 0.22, 0.4, 0.05, pixel) : walls == 4 ? earth : mix(vec3(0.44, 0.35, 0.25), vec3(0.5, 0.46, 0.4), own);
+		if (walls == 2 && vSize.y > 1.0 || vRoof > 0.5 && min(vSize.x, vSize.y) > 5.0) {
+			// The terraces of a great work: dressed blocks, stained where the rain runs down, with grass in the joints.
+			vec4 worn = texture(uRock, vRoof > 0.5 ? vFace / 17.0 : vec2(vFace.x / 9.0, vFace.y / 23.0) + own);
+			c = stone * (vRoof > 0.5 ? 1.08 : 1.0) * courses(vFace, vRoof > 0.5 ? 1.4 : 0.85, 1.6, 0.07, pixel) * (0.62 + 0.76 * worn.b);
+			c = mix(c, vec3(0.36, 0.38, 0.22), 0.55 * smoothstep(0.55, 0.75, worn.b) * (1.0 - vMade.w));
+		}
 		if (walls == 0 && vRoof < 0.5 && pixel < 0.12 && lines(vFace.x, 0.22, 0.13, pixel) + lines(vFace.y + 0.1, 0.55, 0.09, pixel) < 0.5) discard;
 	} else if (kind == 9) {
 		// An awning in stripes over a counter.

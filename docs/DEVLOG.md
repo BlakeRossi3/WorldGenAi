@@ -1791,3 +1791,18 @@ Blake suspected that towns and forests hardly change over time. Measured first: 
 - Fixed: a war for faith under a ruler who had none when they came to rule broke the page (already live as 137e974). The CI's gallery had failed on 7 of 48 worlds.
 
 **Goldens** updated on purpose: engine 0.74.0 → 0.75.0. **Next**: D11 and D12, castles and great houses of faith that rise over generations; then D8, D10, D13.
+
+## 2026-12-30 (session 3) — Castles and houses of faith built over generations: D11, D12 of PLAN-depth
+Blake: "bigger grander castles, mega structures for religious communities that have the resources and exist long enough … All change should be gradual."
+
+**Shipped**
+- Temples and forts gain up to three greater forms as years of work add up (D-100): halls, abbeys and minsters, stepped mountains or fire towers by faith; castles with one, two and three rings.
+- They rise course by course between scaffolds; the woods and fields around them make room as they grow. Town walls are built stretch after stretch.
+- Capitals have a castle and a church in proportion to their size, and towns are no longer smooth ovals.
+- Found while looking: near works were fetched one a frame, and one lost request hid a work until the page was loaded again. Now six at once, and asked again when the line drops.
+
+**Goldens** updated on purpose: engine 0.75.0 → 0.76.0, contract 27 → 28 (`raised`).
+
+**Limits**: no one is seen building yet (D13). Walls are flat drawings of stone: the next step ([PLAN-textures](PLAN-textures.md)).
+
+![An abbey half built, a great castle, a stepped mountain and a capital](devlog/2026-12-30-great-works.jpg)

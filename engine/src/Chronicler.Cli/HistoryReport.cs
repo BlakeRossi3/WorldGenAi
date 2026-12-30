@@ -79,6 +79,13 @@ internal sealed class HistoryReport
         Row("Raids that killed over 150", "N0", Blows(Blow.Raid));
         Row("Eruptions", "N0", Blows(Blow.Eruption));
         Row("Forts", "N0", h.Monuments.Count(m => m.What == Work.Fort));
+        Row("Castles of stone", "N0", Raised(Work.Fort, 1));
+        Row("Castles with a second ring of walls", "N0", Raised(Work.Fort, 2));
+        Row("Great castles", "N0", Raised(Work.Fort, 3));
+        Row("Temples", "N0", h.Monuments.Count(m => m.What == Work.Temple));
+        Row("Temples made greater once", "N0", Raised(Work.Temple, 1));
+        Row("Temples made greater twice", "N0", Raised(Work.Temple, 2));
+        Row("Temples made greater three times", "N0", Raised(Work.Temple, 3));
         Row("Valleys dammed, by lava", "N0", h.Lakes.Count(l => l.Lava));
         Row("Valleys dammed, by landslides", "N0", h.Lakes.Count(l => !l.Lava));
         Row("Markets ever", "N0", h.Markets.Count);
@@ -92,6 +99,7 @@ internal sealed class HistoryReport
         Tally(_wars, h.Wars.Select(w => w.Reason));
         Tally(_goods, open.Select(m => m.Good));
 
+        int Raised(Work what, int times) => h.Monuments.Count(m => m.What == what && m.Raised.Count >= times);
         int Blows(Blow blow) => h.Disasters.Count(d => d.Blow == blow);
     }
 

@@ -40,7 +40,8 @@ import { TileLayer } from './TileLayer.ts';
 import { foliageTexture } from './trees.ts';
 import { Trade } from './trade.ts';
 import { Volcanoes } from './volcanoes.ts';
-import { besieged, CANAL, ROAD, Works } from './works.ts';
+import { CANAL, ROAD } from './layouts.ts';
+import { besieged, Works } from './works.ts';
 import { Lakes } from './lakes.ts';
 import { library, tickWater } from './water.ts';
 import { weatherTexture } from './weather.ts';
@@ -332,7 +333,7 @@ export class MapRenderer {
 				camera.height * ratio
 			);
 			if (tiles.water) waves.draw();
-			host.dataset.settled = String(settled); // for the gallery and benchmarks
+			host.dataset.settled = String(settled && works.settled); // for the gallery and benchmarks
 			table.material.uniforms.uMap.value = [
 				-camera.x * metres,
 				-camera.y * metres,

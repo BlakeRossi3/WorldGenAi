@@ -62,8 +62,18 @@ const spots = new Map<string, Promise<number[]>>();
  */
 export function loadSpot(seed: number, spot: string): Promise<number[]> {
 	const key = `${seed}/${spot}`;
-	if (!spots.has(key)) spots.set(key, loadPlaces<number>(seed, spot));
+	if (!spots.has(key)) spots.set(key, askSpot(`/api/worlds/${key}`));
 	return spots.get(key)!;
+}
+
+/** Asks again when the engine can't be reached: a castle must not be missing for good because a phone lost its signal. */
+async function askSpot(url: string): Promise<number[]> {
+	for (;;) {
+		const response = await fetch(url).catch(() => null);
+		if (response && response.status < 500)
+			return response.ok ? ((await response.json()) as number[]) : [];
+		await new Promise((again) => setTimeout(again, 3000));
+	}
 }
 
 const loadPlaces = async <T>(seed: number, what: string): Promise<T[]> => {

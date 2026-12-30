@@ -681,3 +681,12 @@ filled with facts; only the last line, which begins with "They say", is made up.
 ## D-099 People open as much land as England's did (2026-12-30)
 A head cleared 1.4 to 3 hectares, which was field and pasture alone. With fallow, rough grazing and heath England's figures for 1086 come to 4 to 6, so woods hardly shrank in 4,000 years. Now 5, 4.2 for kingdoms and 2.2 in the high age, never more than 90% of a cell; only the ploughed 40% loses soil. The tiles hold fields on
 at most 30% of the land; the rest of what is cleared shows as woods gone (`past.ts`). Villages stand 2.6 units apart, was 3.2, and near a great city a parish has a hamlet too. Turned down: a larger map. It is four to seven Englands already; it was too empty, not too small.
+
+## D-100 Great works grow with the labour people have for them (2026-12-30)
+A realm's people work on one holy place and one castle at a time. When enough years of work have gone in, it gets its next form, of three; nothing says which world gets a great one, or how many. So the biggest stand where a realm was large, pious or embattled for centuries. The web builds them from parts (`layouts.ts`), course by course,
+from the years the engine gives. Turned down: forms by the size of the realm, which would jump up and down with every war.
+
+## D-101 One Vercel project holds the web and the engine (2026-12-30)
+Blake began a Vercel project; it built `web/` alone and looked for its output in the wrong folder. The web needs the engine, which since June 2026 can run there as [a container](https://vercel.com/changelog/bring-your-dockerfile-to-vercel-functions). `vercel.json` at the root names both services and sends `/api` to the engine (`engine/Dockerfile`,
+which any host that sets `PORT` can run). The project's Root Directory must be the repository's root. Tried with 2 GB and one core, the free plan's size: five worlds one after the other stay under 1.4 GB; a new world's history takes 12 to 26 s, once, as Vercel's cache keeps the answer until the next deployment. Turned down: a second host
+for the engine (one more account), the engine in the browser (a history would take a phone minutes).

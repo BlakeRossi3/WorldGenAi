@@ -200,6 +200,7 @@ public sealed partial class HistoryMaker
         }
         Pilgrimage(income);
         Rob();
+        Enlarge();
         foreach (int c in _land)
         {
             _market[c] += 0.3 * (income[c] - _market[c]); // a town outlasts a bad war
