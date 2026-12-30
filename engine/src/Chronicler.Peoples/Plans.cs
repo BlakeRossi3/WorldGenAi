@@ -430,6 +430,10 @@ public sealed partial class Settlements
                     Clip(edges, new Vec2((at.X - middle.X) / apart, (at.Y - middle.Y) / apart), (apart / 2) - half, half);
                 }
             }
+            if (edges.Count < 3)
+            {
+                return;
+            }
             if (use == Market)
             {
                 for (double share = 0.94; share > 0; share -= 0.12)
@@ -437,7 +441,7 @@ public sealed partial class Settlements
                     Streets.Add(Paved([.. edges.Append(edges[0]).Select(edge => new Vec2(middle.X + (share * edge.From.X), middle.Y + (share * edge.From.Y)))], 7.9));
                 }
             }
-            if (use is Market or Castled || edges.Count < 3)
+            if (use is Market or Castled)
             {
                 return;
             }

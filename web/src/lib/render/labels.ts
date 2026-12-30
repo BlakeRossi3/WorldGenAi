@@ -33,8 +33,11 @@ const APART = { area: 100, town: 50, river: 60, summit: 20 };
 const TOWNS = [
 	{ size: 18, from: 8000 },
 	{ size: 16, from: 800 },
-	{ size: 14, from: 220 }
+	{ size: 14, from: 220 },
+	{ size: 13, from: 90 }
 ];
+/** Up to which place, by greatness, a town is of each of these kinds. */
+const PLACES = [1, 18, 120, Infinity];
 
 /** Realms are named from this many cells up, and only the greatest. */
 const [REALM_CELLS, REALM_NAMES] = [40, 8];
@@ -227,6 +230,8 @@ export class MapLabels {
 	private readonly metresPerUnit: number;
 	/** Summits; a volcano's name keeps off its crater, `wide` metres from the middle to beyond the rim. */
 	private points: { x: number; y: number; name: string; height: string; wide: number }[] = [];
+	/** All towns there ever were, and those of the moment told, greatest first. */
+	private everyTown: (Town & { cell: number })[] = [];
 	private towns: Town[] = [];
 	/** Where faiths began that many walk to, and the sign of each. */
 	private shrines: { x: number; y: number; up: number; sign: string }[] = [];
@@ -238,19 +243,19 @@ export class MapLabels {
 	private markets: { x: number; y: number; up: number }[] = [];
 	private forts: { x: number; y: number; up: number; number: number }[] = [];
 	private now?: Moment;
-	private last = true;
+	/** The cells realms are ruled from. */
+	private seats = new Set<number>();
 	/** What the last drawing showed; the same view needs no new one. */
 	private drawn = '';
 	/** The light of a town seen from afar. */
 	private readonly lamp = lampPicture();
 	private night = 0;
 
-	/** `summits` and `towns` as loadSummits and loadTowns give them; `cells`: which cell each map unit lies in; `sites`: where great works stand (Works); `armies`: those on the march. */
+	/** `summits` and `towns` as loadSummits and loadTowns give them; `sites`: where great works stand (Works); `armies`: those on the march. */
 	constructor(
 		private readonly world: WorldDocument,
 		summits: Promise<number[][]>,
 		towns: Promise<Town[]>,
-		private readonly cells: Uint16Array,
 		private readonly sites: Map<string, number[]>,
 		private readonly armies: Armies
 	) {
@@ -283,7 +288,17 @@ export class MapLabels {
 			name ? [{ name: new Name(name, halfway(points) >= 3 ? 15 : 13, water), points }] : []
 		);
 		void towns.then((all) => {
+			// The country of a port's town may have its middle nearer to the sea's.
+			const away = ({ x, y }: Town, c: number) =>
+				mesh.water[c] ? Infinity : Math.hypot(mesh.sites[2 * c] - x, mesh.sites[2 * c + 1] - y);
+			const nearest = (town: Town) => {
+				let cell = 0;
+				for (let c = 1; c < mesh.cellCount; c++) if (away(town, c) < away(town, cell)) cell = c;
+				return cell;
+			};
+			this.everyTown = all.map((town) => ({ ...town, cell: nearest(town) }));
 			this.towns = all;
+			this.settle();
 			this.drawn = '';
 		});
 		const names = [...world.ranges.map((r) => r.peakName), ...world.volcanoes.map((v) => v.name)];
@@ -312,7 +327,7 @@ export class MapLabels {
 			y: mesh.sites[2 * c + 1],
 			up: heightOf(c)
 		});
-		[this.now, this.last, this.drawn] = [now, now.year === doc.years, ''];
+		[this.now, this.drawn] = [now, ''];
 		const lands = new Map<number, number[]>();
 		this.camps = [];
 		now.realm.forEach((realm, c) => {
@@ -329,6 +344,8 @@ export class MapLabels {
 					fires: now.craft[c] < VILLAGERS
 				});
 		});
+		this.seats = new Set([...lands.keys()].map((realm) => seatOf(doc.realms[realm], now.year)));
+		this.settle();
 		this.burning = doc.disasters
 			.filter(
 				({ blow, year }) =>
@@ -372,11 +389,19 @@ export class MapLabels {
 			}));
 	}
 
-	/** Whether the town at (x, y) stands at the moment told. In the last year all do: they are on the ground. */
-	private stands(x: number, y: number): boolean {
-		if (!this.now || this.last) return true;
-		const c = this.cells[Math.floor(y) * this.world.map.width + Math.floor(x)];
-		return this.now.craft[c] >= VILLAGERS && this.now.people[c] > 300;
+	/** Finds the towns of the moment told, the greatest first; a realm's seat counts for twice its size. */
+	private settle(): void {
+		const { now, seats } = this;
+		if (!now) return;
+		this.towns = this.everyTown
+			.map((town) => {
+				const { cell } = town;
+				const people = now.craft[cell] < VILLAGERS || now.people[cell] < 300 ? 0 : now.people[cell];
+				return { town, size: people * (seats.has(cell) ? 2 : 1) };
+			})
+			.filter(({ size }) => size > 0)
+			.sort((a, b) => b.size - a.size)
+			.map(({ town }, i) => ({ ...town, kind: PLACES.findIndex((most) => i < most) }));
 	}
 
 	resize(width: number, height: number, dpr: number): void {
@@ -425,9 +450,9 @@ export class MapLabels {
 		this.pen.globalAlpha = Math.max(0, 2 * night - 1) * Math.min(1, Math.max(0, mpp / 40 - 1));
 		if (this.pen.globalAlpha > 0)
 			for (const { kind, x, y } of this.towns) {
-				const at = this.stands(x, y) && project(x, y);
+				const at = project(x, y);
 				if (!at || at[2] > 5) continue;
-				const wide = Math.max([30, 22, 14][kind], [2400, 1700, 900][kind] / mpp / at[2]);
+				const wide = Math.max([30, 22, 14, 10][kind], [2400, 1700, 900, 700][kind] / mpp / at[2]);
 				this.pen.drawImage(this.lamp, at[0] - wide / 2, at[1] - wide / 2, wide, wide);
 			}
 		this.pen.globalAlpha = 1;
@@ -498,7 +523,6 @@ export class MapLabels {
 		for (const { name, kind, x, y } of this.towns) {
 			const { size, from } = TOWNS[kind];
 			if (mpp > from || mpp < 1) break; // the rest are smaller; and close up, its streets need no name over them
-			if (!this.stands(x, y)) continue;
 			const at = project(x, y);
 			if (!at || at[2] > 5) continue;
 			const [sx, sy] = at;
@@ -592,9 +616,7 @@ export class MapLabels {
 		if (mpp > 40 && mpp < 900)
 			for (const { x, y, up } of this.markets) {
 				// Over the name of its greatest town, if that stands.
-				const town = this.towns.find(
-					(t) => Math.hypot(t.x - x, t.y - y) < 10 && this.stands(t.x, t.y)
-				);
+				const town = this.towns.find((t) => Math.hypot(t.x - x, t.y - y) < 10);
 				const at = town ? project(town.x, town.y) : project(x, y, up);
 				if (!at || at[2] > 5) continue;
 				const [sx, sy] = [at[0], at[1] - (town ? 20 : 0)];
@@ -807,10 +829,10 @@ export class MapLabels {
 		const { pen } = this;
 		const { ink, halo } = this.lettering(land);
 		for (const [r, colour] of [
-			[[7, 5.5, 4][kind], css(halo, 0.9)],
-			[[5.5, 4, 2.5][kind], css(ink)],
-			[[4, 2.7, 0][kind], css(halo)],
-			[[2, 1.3, 0][kind], css(ink)]
+			[[7, 5.5, 4, 3.5][kind], css(halo, 0.9)],
+			[[5.5, 4, 2.5, 2][kind], css(ink)],
+			[[4, 2.7, 0, 0][kind], css(halo)],
+			[[2, 1.3, 0, 0][kind], css(ink)]
 		] as const) {
 			pen.fillStyle = colour;
 			pen.beginPath();

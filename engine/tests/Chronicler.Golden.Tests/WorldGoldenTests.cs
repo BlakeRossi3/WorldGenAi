@@ -31,12 +31,12 @@ public class WorldGoldenTests
     public void Terrain_tiles_match_golden_hashes()
     {
         var detail = new Worldgen.TerrainDetail(Worldgen.WorldGenerator.Generate(new WorldSeed(42)));
-        var people = new Peoples.Settlements(detail);
+        var people = new Peoples.Settlements(detail, Sim.HistoryMaker.Make(detail.World).Centres);
         double size = detail.World.Settings.Width / (1 << 11);
         (int, int, int) town = (11, (int)(people.Towns[0].At.X / size), (int)(people.Towns[0].At.Y / size));
         var output = new StringBuilder();
         output.Append("# z x y sha256(tile) for seed 42 — engine ").Append(EngineInfo.EngineVersion).Append('\n');
-        foreach ((int z, int x, int y) in new[] { (0, 0, 0), (4, 7, 4), (9, 260, 160), (13, 4100, 2600), town })
+        foreach ((int z, int x, int y) in new[] { (5, 14, 8), (7, 57, 35), (9, 260, 160), (13, 4100, 2600), town })
         {
             Worldgen.TerrainTile ground = detail.Tile(z, x, y);
             byte[] tile = TileExporter.ToBytes(ground, people.Of(ground, z, x, y));

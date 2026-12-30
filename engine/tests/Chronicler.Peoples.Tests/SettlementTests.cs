@@ -8,7 +8,7 @@ public class SettlementTests
 {
     private const double Unit = TerrainDetail.KilometresPerUnit * 1000;
     private static readonly TerrainDetail Detail = new(WorldGenerator.Generate(new WorldSeed(42)));
-    private static readonly Settlements People = new(Detail);
+    private static readonly Settlements People = new(Detail, []);
 
     [Fact]
     public void Towns_stand_on_level_dry_ground_apart_from_each_other()
@@ -26,10 +26,27 @@ public class SettlementTests
     }
 
     [Fact]
+    public void Towns_stand_at_the_centres_of_history_as_large_as_their_people_made_them()
+    {
+        Vec2 Middle(int cell) => Detail.World.Mesh.RegionPosition(Detail.World.RegionOfCell(cell));
+        int CellAt(Vec2 at) => Enumerable.Range(0, Detail.World.Mesh.SolidRegionCount - Detail.World.Mesh.BoundaryRegionCount).MinBy(c => Middle(c).DistanceSquaredTo(at));
+        Centre[] centres = [.. People.Towns.Where((_, i) => i % 3 == 0).Select((town, i) => new Centre(CellAt(town.At), 4000 * (i + 1), false))];
+        var people = new Settlements(Detail, centres);
+        foreach (Centre centre in centres)
+        {
+            Settlement town = people.Towns.MinBy(t => t.At.DistanceSquaredTo(Middle(centre.Cell)))!;
+            Assert.Equal(centre.Cell, CellAt(town.At));
+            Assert.Equal(Math.Min(750, 230 * Math.Sqrt(Math.Max(1, centre.People / 5000))), town.Radius, 6);
+        }
+        Assert.Equal(centres[^1].Cell, CellAt(people.Towns[0].At));
+        Assert.True(people.Towns.Count > centres.Length);
+    }
+
+    [Fact]
     public void No_town_lies_in_the_sea_close_up()
     {
         var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(11)));
-        Assert.All(new Settlements(detail).Towns.Take(40), town => Assert.True(detail.SiteAt(town.At.X, town.At.Y, close: true).Dry, $"{town}"));
+        Assert.All(new Settlements(detail, []).Towns.Take(40), town => Assert.True(detail.SiteAt(town.At.X, town.At.Y, close: true).Dry, $"{town}"));
     }
 
     [Fact]
@@ -84,7 +101,7 @@ public class SettlementTests
     {
         var cold = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(123456)));
         var common = new HashSet<Walls>();
-        foreach ((TerrainDetail detail, Settlements people) in new[] { (Detail, People), (cold, new Settlements(cold)) })
+        foreach ((TerrainDetail detail, Settlements people) in new[] { (Detail, People), (cold, new Settlements(cold, [])) })
         {
             GeneratedWorld world = detail.World;
             foreach (Settlement town in people.Towns.Take(12))
@@ -107,7 +124,7 @@ public class SettlementTests
     public void People_work_at_what_their_land_offers()
     {
         var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(3)));
-        var people = new Settlements(detail);
+        var people = new Settlements(detail, []);
         bool BySea(Vec2 at) => Enumerable.Range(0, 24).Any(k => detail.SiteAt(at.X + ((0.1 + (0.13 * (k / 8))) * Math.Cos(k * Math.PI / 4)), at.Y + ((0.1 + (0.13 * (k / 8))) * Math.Sin(k * Math.PI / 4))) is { Dry: false, Metres: < 0.5 });
         Building[][] villages = [.. from row in Enumerable.Range(0, 16) from column in Enumerable.Range(0, 25) select people.Village(20 * column, 20 * row) into village where village is not null select people.PlanOf(village).Buildings.ToArray()];
         Building[] all = [.. villages.SelectMany(b => b)];

@@ -9,12 +9,17 @@ import { clamp, smooth } from './cells.ts';
 
 /** People in a cell whose land is all taken: as many as live in the villages and towns the tiles hold there. */
 const FULL = 5000;
+/** People in the country of the smallest town (Settlements.cs); a greater one is laid out for the most who ever lived in its cell. */
+const USUAL = 5000;
 /** Hectares of field and pasture a head, by how far people have come (HistoryMaker.Land.cs). */
 const HECTARES = [0, 3, 2.2, 1.8, 1.5, 1.4];
 const CELL = 22800; // hectares
 
 /** What each cell shows: the share of its land settled (below 0, that of the villages' sites where wanderers camp), how far its people have come over 5, the share of its woods left standing, and how much of a town at its heart is built. */
-export function traces(now: Moment, first: Moment): Float32Array<ArrayBuffer> {
+export function traces(
+	now: Moment,
+	{ first, most }: Pick<History, 'first' | 'most'>
+): Float32Array<ArrayBuffer> {
 	const out = new Float32Array(4 * now.people.length);
 	now.people.forEach((people, c) => {
 		const craft = now.craft[c];
@@ -26,7 +31,11 @@ export function traces(now: Moment, first: Moment): Float32Array<ArrayBuffer> {
 		// Towns grow with their country, and as its people leave the fields.
 		const town =
 			settled &&
-			Math.max(0.12, Math.sqrt(clamp(people / 9000)) * (0.25 + 0.75 * smooth((craft - 1) / 3)));
+			Math.max(
+				0.12,
+				Math.sqrt(clamp(people / Math.max(USUAL, most[c]))) *
+					(0.25 + 0.75 * smooth((craft - 1) / 3))
+			);
 		// Bands of some 25 wander over the land, and camp where villages will stand, of which a cell has about 14.
 		const camps = craft < 0.9 ? -Math.min(3, people / 25) / 14 : 0;
 		out.set([settled || camps, craft / 5, woods, town], 4 * c);

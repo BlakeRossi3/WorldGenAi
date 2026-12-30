@@ -640,3 +640,10 @@ and the three largest realms of the year are named below. Years run evenly here,
 Trees stand in the hedges the ground shader paints, so both must find the same furlong at a spot. The shader's own noise and cell functions round differently on each graphics card, so the fields now use only the whole-number hash that shader and planter share
 (`fields()` in ground.ts, `furlong()` in vegetation.ts; change them together). A tree in a hedge comes with its field, as an orchard's does. The pattern in which woods are felled is shared the same way (`COUPES`). From the age of kingdoms on, a tenth of a
 cell's woods is kept, not a twentieth: medieval farmland had its coppices, and worlds came out with whole provinces without a tree. Engine 0.68.0.
+
+## D-092: Towns stand where the history had its seats and markets (2026-12-30)
+Towns were chosen by what the land offers, before the history was known. In world 7's last year only 7 of 56 seats had a town, in world 42 4 of 98; the greatest city, of 50,000 people, was empty grass. Now `History.Centres` lists each cell that was a seat or
+a market while its people lived in villages or better, with the most people it ever had, and `Settlements` builds towns there first and fills in with those the land favours. The peoples' project still knows nothing of the simulation: it is handed cells and numbers.
+So towns, roads and close tiles wait for the history (some five seconds here, started with the world); tiles below zoom 5 don't, as they show nobody and lie under the map of realms. A town's plan is made once for its greatest size and the year shows part
+of it, so that streets stay put as time runs. A port's town is looked for on the shore, in ground
+that hollows close up may put under water only from 12 m up: there the middle of a site was dry in all of 196 samples, while a close look at each would cost 0.15 s a port. Houses come with tiles of zoom 10, not 11, so no line runs through a town. Turned down: a plan for each age, which would need new tiles at each move of the slider. Engine 0.69.0.

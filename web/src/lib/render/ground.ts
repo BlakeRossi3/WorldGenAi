@@ -381,13 +381,17 @@ vec3 fields(Ground g, out float hedge, out float ditch, out float pool) {
 	if (rice > 0.0) {
 		const float STEP = 1.4; // metres from one terrace to the next
 		float level = g.metres / STEP + 0.4 * noiseAt(g.w, 64.0);
-		vec4 plot = cells(g.m / 34.0 + 0.1 * vec2(noiseAt(g.w, 32.0), noiseAt(g.w + 31.0, 32.0)));
-		float bank = min(11.0 * plot.x, min(fract(level), 1.0 - fract(level)) * STEP / max(g.slope, 0.004)), own = hash(int(1e4 * (plot.w + 1.0)), int(floor(level)), 57);
+		vec2 bent = p + 2.5 * vec2(noiseAt(g.w, 32.0), noiseAt(g.w + 31.0, 32.0));
+		float lane = floor(bent.y / 21.0), long_ = 38.0 + 44.0 * hash(id, int(lane), 50), along = bent.x / long_ + hash(id, int(lane), 51), across = fract(bent.y / 21.0);
+		float bank = min(min(min(fract(along), 1.0 - fract(along)) * long_, min(across, 1.0 - across) * 21.0), min(fract(level), 1.0 - fract(level)) * STEP / max(g.slope, 0.004));
+		float own = hash(id + int(floor(along)), int(lane) + 311 * int(floor(level)), 57);
 		bool ripe = uSeason.y > 0.0;
-		vec3 grown_ = ripe ? vec3(0.66, 0.6, 0.3) : mix(vec3(0.36, 0.5, 0.2), vec3(0.47, 0.57, 0.25), own);
-		vec3 paddy = own < (ripe ? 0.12 : 0.35) ? mix(vec3(0.42, 0.5, 0.5), vec3(0.4, 0.5, 0.3), 2.0 * own) : grown_;
-		paddy = mix(vec3(0.46, 0.44, 0.27), paddy, smoothstep(0.5, 1.4, bank));
-		pool = own < (ripe ? 0.12 : 0.35) ? (1.0 - 1.5 * own) * smoothstep(1.0, 1.6, bank) * resolved(9.0) : 0.0;
+		vec3 grown_ = ripe ? vec3(0.66, 0.6, 0.3) : mix(vec3(0.33, 0.45, 0.22), vec3(0.56, 0.57, 0.3), sat(0.6 * own + 1.1 * vnoise(g.m / 180.0, 60) - 0.35)); // planted weeks apart
+		// Neighbours flood their plots in the same weeks.
+		float flooded = (ripe ? 0.15 : 0.6) * sm(2.5 * vnoise(g.m / 260.0, 62) - 0.9);
+		vec3 paddy = own < flooded ? mix(vec3(0.4, 0.47, 0.42), vec3(0.4, 0.5, 0.28), own / flooded) : grown_;
+		paddy = mix(vec3(0.48, 0.46, 0.29), paddy, smoothstep(0.4, 1.3, bank));
+		pool = own < flooded ? (1.0 - 0.6 * own / flooded) * smoothstep(1.0, 1.6, bank) * resolved(9.0) : 0.0;
 		crop = mix(crop, mix(mix(afar, grown_, 0.6), paddy, resolved(9.0)), rice);
 		hedge *= 1.0 - rice;
 	}
@@ -398,7 +402,7 @@ vec3 fields(Ground g, out float hedge, out float ditch, out float pool) {
 vec3 town(Ground g, inout float shade) {
 	vec3 c = mix(vec3(0.42, 0.47, 0.27), vec3(0.54, 0.48, 0.38), sat(5.0 * (g.use - 0.8) + 1.6 * mosaic(g.m, 60.0, 53)));
 	if (g.mined > 0.0) return mix(vec3(0.5, 0.45, 0.38), vec3(0.42, 0.37, 0.31), sat(0.5 + 1.6 * mosaic(g.m, 18.0, 53) + 0.8 * mosaic(g.m, 3.0, 54))); // trampled spoil
-	if (uPixel < 5.0) return c;
+	if (uPixel < 8.0) return c;
 	vec4 q = cells(g.m / 11.0);
 	float roof = sm((q.w + 2.0 * g.use - 1.4) / 0.2) * smoothstep(0.05, 0.15, q.x), seen = resolved(11.0);
 	shade *= 1.0 + seen * roof * (0.9 * dot(q.yz, SUN.xy) + 0.1);
@@ -568,7 +572,7 @@ vec3 landColour(Ground g, out vec4 matter, out float shade) {
 	for (float w = 64.0; w >= 2.0; w *= 0.5) grain += (1.0 - smoothstep(14.0, 40.0, w / mpp)) * seenNoise(g.w + w, w);
 	shade *= 1.0 + (trees ? 0.08 : 0.22) * (1.0 - 0.7 * g.snow) * (1.0 - 0.8 * g.sand) * grain;
 	// Roads of trodden earth: a line at least a pixel wide, the fainter the wider that is.
-	float road = (1.0 - smoothstep(0.35, 1.0, g.road)) * mix(0.35, 1.0, smoothstep(0.2, 0.7, g.craft)) * mix(0.9, 0.4, smoothstep(6.0, 150.0, uPixel)) * (1.0 - 0.5 * built * step(5.0, uPixel)) * (1.0 - 0.6 * g.white);
+	float road = (1.0 - smoothstep(0.35, 1.0, g.road)) * mix(0.35, 1.0, smoothstep(0.2, 0.7, g.craft)) * mix(0.9, 0.4, smoothstep(6.0, 150.0, uPixel)) * (1.0 - 0.5 * built * step(8.0, uPixel)) * (1.0 - 0.6 * g.white);
 	vec3 way = vec3(0.67, 0.59, 0.46);
 	if (g.paved > 0.0) way = vec3(0.64, 0.62, 0.57); // with slabs of stone
 	else if (built > 0.0) way = mix(way, vec3(0.62, 0.56, 0.47), sm((g.use - 0.92) / 0.05) * (0.75 + 0.25 * sm(0.5 + mosaic(g.m, 25.0, 58)))); // cobbled in a town, worn and dirty in places

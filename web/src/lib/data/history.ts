@@ -65,6 +65,8 @@ export class History {
 	readonly ages: number[] = [];
 	/** The first year. */
 	readonly first: Moment;
+	/** The most people who ever lived in each cell. */
+	readonly most: Float32Array;
 	/** Which of REALMS' colours each realm is drawn in. */
 	readonly hues: number[];
 	/** The year the first of them wrote. */
@@ -110,6 +112,15 @@ export class History {
 				while (this.fields[1][c * this.frames + frame] >= 25 * this.ages.length)
 					this.ages.push(frame * this.doc.frame);
 		this.first = this.at(0);
+		this.most = Float32Array.from(
+			{ length: cells },
+			(_, c) =>
+				(this.fields[0]
+					.subarray(c * this.frames, (c + 1) * this.frames)
+					.reduce((a, b) => Math.max(a, b)) /
+					0.8) **
+				2
+		);
 		this.hues = hues(this.doc.realms, mesh.sites);
 	}
 

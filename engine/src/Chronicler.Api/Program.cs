@@ -28,7 +28,8 @@ var recent = new List<(uint Seed, Lazy<GeneratedWorld> World, Lazy<TerrainDetail
         // Lazy: requests that arrive together wait for one world instead of each making it.
         var world = new Lazy<GeneratedWorld>(() => WorldGenerator.Generate(seed));
         var detail = new Lazy<TerrainDetail>(() => new TerrainDetail(world.Value));
-        var entry = at >= 0 ? recent[at] : (seed.Value, world, detail, new(() => new Settlements(detail.Value)), new(() => HistoryMaker.Make(world.Value)));
+        var history = new Lazy<History>(() => HistoryMaker.Make(world.Value));
+        var entry = at >= 0 ? recent[at] : (seed.Value, world, detail, new(() => new Settlements(detail.Value, history.Value.Centres)), history);
         if (at >= 0 || recent.Count == 4)
         {
             recent.RemoveAt(Math.Max(at, 0));
@@ -48,10 +49,9 @@ app.MapGet("/api/worlds/{seed}", (string seed, HttpContext http) =>
         return BadSeed();
     }
     Cacheable(http, $"{worldSeed}");
-    (_, Lazy<GeneratedWorld> world, _, Lazy<Settlements> people, Lazy<History> history) = Recall(worldSeed);
+    (_, Lazy<GeneratedWorld> world, _, Lazy<Settlements> people, _) = Recall(worldSeed);
     // These take seconds: under way by the time the map asks for them.
     _ = Task.Run(() => people.Value.Roads);
-    _ = Task.Run(() => history.Value);
     return Results.Bytes(WorldExporter.ToJsonBytes(WorldExporter.ToDocument(world.Value)), "application/json");
 });
 
@@ -74,7 +74,7 @@ app.MapGet("/api/worlds/{seed}/tiles/{z:int}/{x:int}/{y:int}", (string seed, int
         http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
     }
     TerrainTile tile = detail.Tile(z, x, y);
-    return Results.Bytes(TileExporter.ToBytes(tile, people.Value.Of(tile, z, x, y)), "application/octet-stream");
+    return Results.Bytes(TileExporter.ToBytes(tile, z < Settlements.VillagesFrom ? LandUse.Wild : people.Value.Of(tile, z, x, y)), "application/octet-stream");
 });
 
 // Where the summits of the ranges, then the volcanoes, stand on the detailed ground: x, y (map units), metres.

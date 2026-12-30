@@ -21,12 +21,19 @@ public sealed record LandUse(float[] Use, float[] Road, byte[] Rank, IReadOnlyLi
 
     /// <summary>Distances from a road are told up to this many pixels.</summary>
     public const double Beyond = 8;
+
+    /// <summary>A tile with nobody on it.</summary>
+    public static LandUse Wild { get; } = new(new float[TerrainDetail.TileSize * TerrainDetail.TileSize], [.. Enumerable.Repeat((float)Beyond, TerrainDetail.TileSize * TerrainDetail.TileSize)],
+        [.. Enumerable.Repeat(Nobody, TerrainDetail.TileSize * TerrainDetail.TileSize)], []);
 }
 
 // What a tile shows of people.
 public sealed partial class Settlements
 {
-    private const int VillagesFrom = 5, LanesFrom = 8, PlansFrom = 9, BuildingsFrom = 11; // zooms
+    /// <summary>The first zoom at which tiles show people; before that they lie under the map of realms.</summary>
+    public const int VillagesFrom = 5;
+
+    private const int LanesFrom = 8, PlansFrom = 9, BuildingsFrom = 10; // zooms
 
     /// <summary>What people have made of the ground of <paramref name="tile"/> (<paramref name="z"/>, <paramref name="x"/>, <paramref name="y"/>).</summary>
     public LandUse Of(TerrainTile tile, int z, int x, int y)
@@ -40,7 +47,7 @@ public sealed partial class Settlements
         Array.Fill(rank, LandUse.Nobody);
         var buildings = new List<Building>();
         double margin = z < LanesFrom ? 1.6 * MostFields / Unit : 1.5 * LongestLane;
-        List<Settlement> villages = z < VillagesFrom ? [] : [.. VillagesIn(left, top, size, margin), .. Mines.Where(mine => Near(mine.At, margin * Unit))];
+        List<Settlement> villages = [.. VillagesIn(left, top, size, margin), .. Mines.Where(mine => Near(mine.At, margin * Unit))];
         List<Settlement> towns = [.. Towns.Where(town => Near(town.At, 1.6 * town.Fields))];
         bool Near(Vec2 at, double metres) => at.X > left - (metres / Unit) && at.Y > top - (metres / Unit) && at.X < left + size + (metres / Unit) && at.Y < top + size + (metres / Unit);
 
@@ -59,39 +66,18 @@ public sealed partial class Settlements
                 (use[n], rank[n]) = used > use[n] || woods ? (used, place.Rank) : (use[n], rank[n]);
             });
         }
-        if (z < VillagesFrom)
-        {
-            const int Coarser = 4;
-            for (int n = 0; n < N * N; n += n % N == N - Coarser ? ((Coarser - 1) * N) + Coarser : Coarser)
-            {
-                var at = new Vec2(left + (((n % N) + (Coarser / 2.0)) * pixel), top + (((n / N) + (Coarser / 2.0)) * pixel));
-                Site site = _detail.SiteAt(at.X, at.Y);
-                float share = site.Dry ? (float)(0.45 * Settled(at, site) * Ease((0.2 - site.Slope) / 0.12)) : 0;
-                for (int k = 0; k < Coarser * Coarser; k++)
-                {
-                    int m = n + (k / Coarser * N) + (k % Coarser);
-                    use[m] = Math.Max(use[m], share);
-                }
-            }
-        }
-        else
-        {
-            Wild(tile, use, pixel * Unit);
-        }
+        Wild(tile, use, pixel * Unit);
 
-        if (z >= VillagesFrom)
+        const double Around = (1.5 * LongestLane) + NearRoad;
+        List<(Road Line, byte Rank)> roads = [.. Roads.Select(road => (road, LandUse.Nobody))];
+        if (z >= LanesFrom)
         {
-            const double Around = (1.5 * LongestLane) + NearRoad;
-            List<(Road Line, byte Rank)> roads = [.. Roads.Select(road => (road, LandUse.Nobody))];
-            if (z >= LanesFrom)
-            {
-                roads.AddRange(Lanes(villages, [.. Roads.SelectMany(road => road.Points).Where(at => Near(at, Around * Unit))]));
-            }
-            roads.ForEach(road => Draw(z < PlansFrom ? road.Line : villages.Aggregate(road.Line, Entering), road.Rank));
-            if (z >= BuildingsFrom)
-            {
-                buildings.AddRange(roads.Select(road => road.Line).Where(road => road.Points.Any(at => Near(at, 500))).SelectMany(road => _bridges.GetOrAdd(road, _ => [.. Bridges(road)])));
-            }
+            roads.AddRange(Lanes(villages, [.. Roads.SelectMany(road => road.Points).Where(at => Near(at, Around * Unit))]));
+        }
+        roads.ForEach(road => Draw(z < PlansFrom ? road.Line : villages.Aggregate(road.Line, Entering), road.Rank));
+        if (z >= BuildingsFrom)
+        {
+            buildings.AddRange(roads.Select(road => road.Line).Where(road => road.Points.Any(at => Near(at, 500))).SelectMany(road => _bridges.GetOrAdd(road, _ => [.. Bridges(road)])));
         }
         if (z >= PlansFrom)
         {

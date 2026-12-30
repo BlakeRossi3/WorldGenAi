@@ -154,8 +154,8 @@ On grass every man rides, so herders fight like up to 2.5 times as many (*ours*;
 
 ### Armies and mills close up
 Of each war of the year, up to the eight that kill most, the attackers' army is on the road between towns that is nearest to where the arrow points. One in a hundred of the realm's people marches (*ours*), of whom 40 to 600 are drawn;
-one in twenty rides once they have horses. England had 6,000 watermills in 1086, a mill to some 40 households, and perhaps 10,000 mills in 1300. A brook 1.8 m wide turns a wheel here (*ours*). World 42 has a watermill at 73 of its 155 towns
-and at 202 of 426 villages we looked at, and windmills at 70 towns.
+one in twenty rides once they have horses. England had 6,000 watermills in 1086, a mill to some 40 households, and perhaps 10,000 mills in 1300. A brook 1.8 m wide turns a wheel here (*ours*). When we counted (engine 0.59.0), nearly half of
+world 42's towns and villages had a watermill, and nearly half of its towns windmills.
 
 ### Battles and sieges close up
 In the ten years after a battle that killed over 100, both sides stand on a field in its cell. A side draws up as many men as the dead allow, 50 to 400 of them drawn, five deep. The winners lose 5% and the losers 20%, most of them in the front ranks;
@@ -185,6 +185,17 @@ fights with 70% of its strength, its regions are readier to leave, and neighbour
 A realm rules from one town. When that falls and the rest holds out, the seat goes to its greatest town left. A new ruler may also move it: one in five of those with a realm of 8 cells or more and a town to choose from looks for a better one (*ours*),
 and takes it if armies and raiders keep coming to the old one and leave the new one alone, if it is much nearer to most of the people, or if far more trade goes through it. Over 24 worlds seats moved 4,229 times: 44% because the old one fell, 27% to
 be nearer, 21% to be safe and 8% for trade. One realm in ten ever does it. Honorius left Milan for Ravenna in 402, behind its marshes and with a port, when the Goths had come into Italy.
+
+### Where the towns are
+History decides it. Wherever a realm was ruled from or a market held once people lived in villages, a town stands on the ground, in the same country of 15 km across, on the best spot there: dry, level, by a river or a harbour if there is one. World 7
+has 318 such places in its 10,000 years, world 42 388, world 11 87. Nearly all found a spot; the rest are in marsh or on slopes. A place that ever was a port
+lies on the shore, if there is ground fit to build on: 73 of 91 in worlds 3, 7 and 42 do. Between them stand market towns where the land favours them, as before.
+
+- **How large** is laid out for the most people its country ever had: 230 m from middle to edge for up to 5,000, more by the square root of their number, never over 750 m (*ours*). Real cities were denser the larger they were, by
+  [a study of 173 of them](https://pmc.ncbi.nlm.nih.gov/articles/PMC5051806) around 1300, so their ground grew more slowly than their people.
+- **How much stands** goes by how many live there now against that most, and by how far they have come. So a fallen capital is a small town with fields where streets were.
+- **Named on the map** are the greatest of the year: one from afar, 18 from nearer, and so on. A realm's seat counts for twice its size.
+- Seats without a town are chiefdoms whose people never got past villages: 37 of 98 in world 42's last year.
 
 ### How long people live
 Of 100 born to foragers 57 reach 15, to farmers 51, in market towns 45, for more fevers go round there (*ours*). After that 12 in 1,000 die each year, until age takes the rest at 45 to 84. So about one in three people alive is a child, and 6 in 100
@@ -270,7 +281,7 @@ A tenth of the fields' silt reaches the sea (*ours*), if no lake lies on the way
   hear under the water are a tale told of lakes all over Europe; at Curon they are still heard, though they were taken away before the flood.
 
 ## 2. What comes out
-Worlds 1 to 24, engine 0.68.0, nothing re-rolled. `dotnet run -c Release --project src/Chronicler.Cli -- histories` plays them out in some five minutes and prints this:
+Worlds 1 to 24, engine 0.68.0 (0.69.0 plays the same histories), nothing re-rolled. `dotnet run -c Release --project src/Chronicler.Cli -- histories` plays them out in some five minutes and prints this:
 
 | | Middle | Lowest | Highest |
 |---|---|---|---|

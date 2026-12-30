@@ -195,7 +195,6 @@ export class MapRenderer {
 			world,
 			summits,
 			loadTowns(world.seed),
-			realms.cells,
 			works.sites,
 			armies
 		));

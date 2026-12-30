@@ -131,7 +131,7 @@ export class Realms {
 		const { first } = history;
 		const [before, once] = [SCARS, 3 * SCARS].map((ago) => history.at(Math.max(0, now.year - ago)));
 		[now, before, once].forEach((moment, k) => {
-			(this.traces[k].image.data as Float32Array).set(traces(moment, first));
+			(this.traces[k].image.data as Float32Array).set(traces(moment, history));
 			this.traces[k].needsUpdate = true;
 		});
 		burnt(history, now, before).forEach((share, c) => {

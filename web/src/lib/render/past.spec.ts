@@ -10,15 +10,15 @@ const moment = (people: number, craft: number, trees: number) =>
 	}) as unknown as Moment;
 
 it('gives wanderers camps but no fields, and lets farmers fill the land and thin the woods', () => {
-	const first = moment(0, 0, 1e6);
-	expect([...traces(moment(40, 0.5, 1e6), first)]).toEqual([
+	const history = { first: moment(0, 0, 1e6), most: Float32Array.of(9000) };
+	expect([...traces(moment(40, 0.5, 1e6), history)]).toEqual([
 		expect.closeTo(-40 / 25 / 14),
 		expect.closeTo(0.1),
 		1,
 		0
 	]);
-	const [few, , woods, hamlet] = traces(moment(500, 1.5, 1e6), first);
-	const [more, , fewer, town] = traces(moment(8000, 5, 1e5), first);
+	const [few, , woods, hamlet] = traces(moment(500, 1.5, 1e6), history);
+	const [more, , fewer, town] = traces(moment(8000, 5, 1e5), history);
 	expect(few).toBeCloseTo(0.1);
 	expect([woods, more]).toEqual([1, 1]);
 	expect(town).toBeGreaterThan(hamlet);

@@ -639,6 +639,37 @@ public sealed class History
     /// <summary>The trade routes, a stretch at a time, in order.</summary>
     public required IReadOnlyList<Route> Routes { get; init; }
 
+    /// <summary>Every cell whose people lived in villages or better while a realm was ruled from it or it had a market, by number.</summary>
+    public IReadOnlyList<Centre> Centres
+    {
+        get
+        {
+            var cells = new SortedSet<int>();
+            void Add(int cell, int from, int to)
+            {
+                for (int f = (from + Frame - 1) / Frame; f <= to / Frame; f++)
+                {
+                    _ = Craft[f][cell] >= 62 && cells.Add(cell);
+                }
+            }
+            foreach (Realm realm in Realms)
+            {
+                (int seat, int since) = (realm.Seat, realm.Founded);
+                foreach (Move move in realm.Moves)
+                {
+                    Add(seat, since, move.Year);
+                    (seat, since) = (move.Cell, move.Year);
+                }
+                Add(seat, since, realm.Ended);
+            }
+            foreach (Market market in Markets)
+            {
+                Add(market.Cell, market.From, market.To);
+            }
+            return [.. cells.Select(c => new Centre(c, People.Max(now => now[c] / 0.8 * now[c] / 0.8), Markets.Any(market => market.Cell == c && market.Port)))];
+        }
+    }
+
     /// <summary>By frame: how far each of the world's deltas reached, as a share of what it does at the end.</summary>
     public required IReadOnlyList<double[]> Deltas { get; init; }
 }

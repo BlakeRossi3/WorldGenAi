@@ -1588,3 +1588,23 @@ Looked at the same places in many years, from high up down to the hedges, and me
 **Next**: the same walk along coasts, in deserts and in the mountains; gorges; grains that look different.
 
 ![Fields, hedges and a river near Drale in world 7; the same spot in year 6500; rice; and the country from higher up](devlog/2026-12-30-farmland.jpg)
+
+## 2026-12-30 (session 7, continued) — Towns where history has them
+
+Engine 0.69.0, D-092.
+
+- **Capitals and markets are towns.** Towns used to stand where the land favours them, whatever the history said: in world 7's last year 7 of 56 capitals had one, and a city of 50,000 people was empty grass. Now 55 of 56 do.
+  A town is as large as its country's greatest number of people asks for, and as built up as the year's.
+- **Ports lie on the sea.** Most lay five kilometres inland.
+- **Names follow the year**: the map names the greatest towns of the time, not the same ones for ever.
+- **No line through a town** where the coarser map tiles begin: houses are drawn from twice as far.
+- **Rice fields** looked like cobbles from above. They are long narrow plots now, planted week after week, a few under water.
+- **A crash mended**: the plan of a town whose market was squeezed out by its wall failed. Every town of six worlds has been planned since.
+
+**Goldens**: tiles change, as towns moved; histories and land are as before but for the engine version in the files. The tiles tested are now of zoom 5 and closer, as those further out show nobody.
+
+**Cost**: close tiles, roads and names wait for the history, some five seconds here from opening a world; a wide view does not.
+
+**Next**: Blake asks for graphics like a modern game's.
+
+![The port of Kreli in world 7, from high and near; Mudreklan; Torkes; Murbath in world 42 at dusk and by day](devlog/2026-12-30-towns.jpg)
