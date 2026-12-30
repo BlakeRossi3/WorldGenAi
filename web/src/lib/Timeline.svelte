@@ -95,7 +95,7 @@
 	}
 	$effect(() => {
 		renderer.covered = atlas.open && innerWidth < 900;
-		if (atlas.open) [cell, chronicle] = [-1, -1];
+		if (atlas.open) [cell, chronicle, offered] = [-1, -1, false];
 	});
 	const middle = (cell: number) => ({ x: sites[2 * cell], y: sites[2 * cell + 1], mpp: 60 });
 
