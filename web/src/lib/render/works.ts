@@ -1,5 +1,5 @@
 import { Group } from 'three';
-import type { WorldDocument } from '#lib/data/contract.ts';
+import type { DisasterInfo, WorldDocument } from '#lib/data/contract.ts';
 import type { History, Moment } from '#lib/data/history.ts';
 import { loadSpot } from '#lib/data/world.ts';
 import { houseMeshes, type Houses } from './buildings.ts';
@@ -262,6 +262,13 @@ interface Standing {
 	robbed?: boolean;
 }
 
+/** Whether an army lies before the town that `storm` will take. */
+export const besieged = (history: History, storm: DisasterInfo, year: number) =>
+	storm.blow === 5 &&
+	year < storm.year &&
+	year >= storm.year - history.doc.step &&
+	year >= (history.siege(storm)?.from ?? Infinity);
+
 /** Those of a history's works out in the country that can be seen in one of its years. */
 export function standing(history: History, now: Moment): Standing[] {
 	const { doc } = history;
@@ -273,8 +280,7 @@ export function standing(history: History, now: Moment): Standing[] {
 		return [{ ...plain, spot: `battles/${number}`, number, cell, what, stoneAge: false }];
 	});
 	const camps = doc.disasters.flatMap((d, number) => {
-		if (d.blow !== 5 || now.year >= d.year || now.year < d.year - doc.step) return [];
-		if (now.year < (history.siege(d)?.from ?? Infinity)) return [];
+		if (!besieged(history, d, now.year)) return [];
 		const stoneAge = now.craft[d.cell] >= 3; // they can throw them
 		return [{ ...plain, spot: `camps/${number}`, number, cell: d.cell, what: CAMP, stoneAge }];
 	});

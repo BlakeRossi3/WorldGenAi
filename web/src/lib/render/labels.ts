@@ -1,6 +1,6 @@
 import { armsOf, HOLY, layers, SHIELD, SHIELDS, SIGNS, type Arms } from '#lib/data/arms.ts';
 import type { WorldDocument } from '#lib/data/contract.ts';
-import type { History, Moment } from '#lib/data/history.ts';
+import { seatOf, type History, type Moment } from '#lib/data/history.ts';
 import type { Town } from '#lib/data/world.ts';
 import type { Armies } from './army.ts';
 import type { Camera } from './camera.ts';
@@ -366,7 +366,7 @@ export class MapLabels {
 				}),
 				arc: within(fitArc(at), map.width, map.height),
 				arms:
-					now.craft[doc.realms[realm].seat] >= SHIELDS
+					now.craft[seatOf(doc.realms[realm], now.year)] >= SHIELDS
 						? armsOf(doc, history.hues, realm, now.year)
 						: undefined
 			}));

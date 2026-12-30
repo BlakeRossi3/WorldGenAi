@@ -210,6 +210,10 @@ export async function loadHistory(seed: number, mesh: CellMesh): Promise<History
 export const rulerOf = (realm: RealmInfo, year: number) =>
 	realm.rulers.findLast((r) => r.from <= year) ?? realm.rulers[0];
 
+/** The cell a realm was ruled from in a year. */
+export const seatOf = ({ moves, seat }: Pick<RealmInfo, 'moves' | 'seat'>, year: number) =>
+	moves.findLast((m) => m.year <= year)?.cell ?? seat;
+
 /** Why a war was begun, a region broke away or a ruler fell: by the contract's numbers. */
 export const REASONS = [
 	'',
@@ -228,7 +232,8 @@ export const REASONS = [
 	'freedom from tribute',
 	'its markets',
 	'taxes',
-	'serfdom'
+	'serfdom',
+	'safety'
 ];
 export const RENOWN = [
 	'its grain',

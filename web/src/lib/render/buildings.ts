@@ -8,7 +8,7 @@ import {
 } from 'three';
 import { FAIRS } from '#lib/data/history.ts';
 import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
-import { clamp } from './cells.ts';
+import { clamp, hash } from './cells.ts';
 import { material } from './easel.ts';
 import { seasonLibrary, swing } from './seasons.ts';
 import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
@@ -27,6 +27,28 @@ import { stoneLibrary } from './rock.ts';
 export const STRIDE = 22;
 
 /** Whether a building is a fence, a garden, a stack of logs or a row of vines: these come last in raise's output, as they are too slight to see from afar. */
+/** A shrine, if one stands by a road in the open on this tile (item 86 of SIMULATION.md): a pillar with a niche and a small roof, facing the road. */
+function shrine({ road, use, cover }: TerrainTile, size: number, pixel: number, seed: number) {
+	if (pixel > 1.5 || hash(seed, 0, 86) % 4) return [];
+	for (let k = 1; k < 400; k++) {
+		const luck = hash(seed, k, 86) >>> 0;
+		const [i, j] = [1 + (luck % (size - 2)), 1 + ((luck >>> 12) % (size - 2))];
+		const p = j * size + i;
+		const off = (road[p] / 32) * pixel;
+		if (off < 1.5 || off > 3 || use[p] > 150 || cover[p]) continue;
+		const [e, s] = [road[p + 1] - road[p - 1], road[p + size] - road[p - size]];
+		const far = Math.hypot(e, s);
+		if (!far) continue;
+		return [
+			{
+				...{ x: (i + 0.5) / size, y: (j + 0.5) / size, way: [e / far, s / far] },
+				...{ width: 0.9, depth: 0.9, height: 1.9, kind: 36, look: luck >>> 24, walls: 2, roof: 1 }
+			}
+		];
+	}
+	return [];
+}
+
 const inYard = (kind: number) => kind === 8 || kind === 11 || kind === 28 || kind === 30;
 
 /**
@@ -36,17 +58,21 @@ const inYard = (kind: number) => kind === 8 || kind === 11 || kind === 28 || kin
  * the walls and the roof are made of, and which stone and how dry the country is (stoneLibrary), and when it stands (past.ts): the rank of its place and how far that must have grown. `east` and `south`: the tile's corner, m.
  */
 export function raise(
-	{ buildings, elevation, shadow, sky, rain, use, road, rank }: TerrainTile,
+	tile: TerrainTile,
 	size: number,
 	pixel: number,
 	line: number,
 	east: number,
 	south: number
 ): Float32Array<ArrayBuffer> {
+	const { buildings, elevation, shadow, sky, rain, use, road, rank } = tile;
 	// Kilns, vines and pits leave the lanes between villages free; the trees of orchards grow in vegetation.ts.
 	const free = ({ x, y }: { x: number; y: number }) =>
 		(road[Math.floor(y * size) * size + Math.floor(x * size)] / 32) * pixel > 3;
-	const built = buildings.filter((b) => b.kind < 25 || (b.kind !== 29 && free(b)));
+	const built = [
+		...buildings.filter((b) => b.kind < 25 || (b.kind !== 29 && free(b))),
+		...shrine(tile, size, pixel, hash(Math.round(east), Math.round(south), 7))
+	];
 	const out = new Float32Array(built.length * STRIDE);
 	const at = (i: number, j: number) => elevation[(j + BORDER) * (size + 2 * BORDER) + i + BORDER];
 	// The ground's mosaic (ground.ts) down to a few hundred metres, in the middle of the tile.
@@ -112,7 +138,7 @@ ${pastLibrary}
 // This year's building: as it is at its best, or what stood there before (TIME-020); and whether that is so.
 vec4 size, made;
 bool old = false;
-int ruin = 0; // 1 fallen in since people left, 2 burnt, -1 being built
+int ruin = 0; // 1 fallen in since people left, 2 burnt, -1 being built, -2 with stones out of ruins near by
 uniform sampler2D uOnce; // uPast 120 years ago; the share of the houses burnt in the last 40 years in place of the woods
 // Works them out from the state of the land in 'past', and returns how much of it stands, 0 to 1.
 float raised(vec4 past) {
@@ -169,14 +195,15 @@ float raised(vec4 past) {
 	if (kind == 25) size.z = max(size.z, 0.12);
 	if (kind == 35) (size.w = 12.0, made.x = 10.0);
 	if (kind == 31 && size.z < 0.17 || kind == 35) return craft < 1.0 ? 0.0 : stands; // salt pans, and what they give
+	if (kind == 36) return craft < 1.8 || own > 0.5 + uHere.w ? 0.0 : stands; // by the roads, more of them near a holy place
 	if (kind > 24) return craft < (kind == 31 || kind == 26 && size.x > 3.0 ? 2.8 : kind == 27 ? 0.9 : 1.8) ? 0.0 : stands;
 	return kind == 19 || craft < (kind == 15 || kind == 16 ? 4.45 : kind == 3 || kind == 5 || kind == 6 ? 3.9 : kind == 17 ? 3.5 : kind == 9 || kind == 7 || kind == 18 ? 2.8 : 0.9) ? 0.0 : stands;
 }
 // The same for this year, or what is left of one that stood here (TIME-030).
 float raised() {
 	vec2 at = uOrigin + aPlace.xy / uBounds;
-	vec4 once = texture(uOnce, at);
-	float stands = raised(texture(uPast, at)), luck = fract(aGround.x * 41.9);
+	vec4 once = texture(uOnce, at), past = texture(uPast, at);
+	float stands = raised(past), luck = fract(aGround.x * 41.9);
 	if (aSince.x > 255.5 || aSize.w > 6.5 || size.w > 20.5 && size.w < 21.5 || size.w > 22.5) return stands;
 	if (stands > 0.0) {
 		// Raiders burn some villages and leave others; a city burns house by house.
@@ -186,6 +213,7 @@ float raised() {
 		ruin = 1;
 	}
 	if (ruin == 0 && stands > 0.0 && aSize.w < 1.5 && size.w < 1.5 && fract(aGround.x * 61.7 + floor(uYear / 10.0) * 0.618) < 0.03) ruin = -1;
+	if (ruin == 0 && stands > 0.0 && aSize.w < 1.5 && 5.0 * once.g > 3.9 && fract(aGround.x * 23.1) < 0.6 && grown(aSince.x, once) > grown(aSince.x, past) + 0.1) ruin = -2;
 	// Stone outlasts wood and mud.
 	if (ruin > 0) size.z = max(0.5, size.z * (made.x > 1.5 && made.x < 3.5 ? 0.35 + 0.4 * luck : ruin == 2 ? 0.6 : 0.12 + 0.2 * luck));
 	return stands;
@@ -199,6 +227,7 @@ vec2 roof(int kind) {
 	if (kind == 15) return made.x < 1.5 ? vec2(0.55 * size.y, 1.0) : vec2(0.4 * size.y, 0.0);
 	if (kind == 25) return vec2(size.z > 0.2 ? 0.17 * size.x : 0.0, size.z > 0.2 ? 0.0 : 1.0);
 	if (kind == 27) return vec2(2.8, 1.0);
+	if (kind == 36) return vec2(0.75 * size.y, 1.0);
 	if (kind == 32 && size.x < 5.0) return vec2((uNight > 0.3 ? 1.8 : 1.15) * size.y, 0.0);
 	if (kind > 15 && kind < 19 || kind > 23) return vec2(0.0, 1.0);
 	if (kind > 11) return vec2(kind == 21 ? 3.0 : (kind == 12 ? 0.4 : kind == 13 ? 0.5 : 0.62) * size.y, 0.0);
@@ -234,7 +263,7 @@ void main() {
 		// On the ridge of most warm houses, at one end or the other.
 		float own = fract(aGround.x * 57.3);
 		at = vec3(0.4 * aPosition.xy + vec2((own - 0.5) * 1.5 * half_.x, 0.0), size.z + (aPosition.z > 3.5 ? top.x + 0.9 : 0.5 * top.x));
-		if (ruin < 0 || old || kind > 1 || top.x == 0.0 || made.x > 4.5 || fract(own * 7.7) < 0.25) at = vec3(0.0);
+		if (ruin == -1 || old || kind > 1 || top.x == 0.0 || made.x > 4.5 || fract(own * 7.7) < 0.25) at = vec3(0.0);
 	} else if (aPosition.z > 1.5) {
 		if (vRoof > 0.5) at = vec3(aPosition.x * (top.y * half_.x + (top.y < 1.0 || top.x == 0.0 ? 0.0 : 0.35)), 0.0, size.z + top.x);
 		else at.z += top.y < 1.0 ? 0.0 : top.x; // the gable
@@ -349,7 +378,7 @@ void main() {
 	float look = vSize.w, own = hash(look), pixel = vMpp;
 	// Walls of a ruin end where they broke off.
 	if (vRuin > 0 && vFace.y > vSize.y * (0.35 + 0.65 * mix(hash(floor(vFace.x / 1.3) + look), hash(floor(vFace.x / 0.35) + look), 0.35))) discard;
-	if (vRuin < 0 && pixel < 0.4) {
+	if (vRuin == -1 && pixel < 0.4) {
 		// A house being built: a frame of posts and beams, or walls of stone half way up, under bare rafters.
 		bool solid = walls > 1 && walls < 5;
 		if (vRoof > 0.5 ? lines(vFace.x, 1.0, 0.17, pixel) < 0.5 : solid ? vFace.y > vSize.y * (0.4 + 0.3 * hash(floor(vFace.x / 0.6) + look)) : max(lines(vFace.x - 0.5 * vSize.x, vSize.x / max(1.0, floor(vSize.x / 1.8)), 0.2, pixel), lines(vFace.y, 2.4, 0.2, pixel)) < 0.5) discard;
@@ -548,6 +577,9 @@ void main() {
 			c = mix(c, vec3(0.1, 0.1, 0.12) + 0.22 * lines(in_.x, 9.0, 0.09, pixel) * step(pixel, 0.15), window);
 			if (uNight > 0.0) lamps += window * step(0.5, hash(floor(cell.x) * 1.7 + floor(cell.y) * 9.1 + look * 23.0)) * vec3(1.35, 0.82, 0.32);
 			if (up < 0.6 && walls != 4 && walls != 6) c = mix(0.85 * stone, c, door); // on a foot of stone
+			vec2 block = vec2(at.x / 0.8 + 0.4 * floor(up / 0.45), up / 0.45);
+			float cut = hash(floor(block.x) + 17.0 * floor(block.y) + look);
+			if (vRuin == -2 && up < 1.0 + 1.3 * cut) c = mix((cut < 0.25 ? vec3(0.62, 0.4, 0.3) : stone * (0.7 + 0.6 * cut)) * courses(at, 0.45, 0.8, 0.05, pixel), c, max(door, window)); // blocks of greater houses, none like the next
 			// Shade under the eaves, and under each floor that stands out over the one below.
 			c *= 1.0 - 0.38 * smoothstep(0.9, 0.0, vSize.y - up) * (roof == 5 ? 0.0 : 1.0);
 			if (walls == 0) c *= 1.0 - 0.4 * smoothstep(0.55, 0.0, storey - up) * step(up, storey) * step(1.4 * storey, vSize.y);
@@ -558,6 +590,13 @@ void main() {
 			float window = (1.0 - smoothstep(0.6, 0.6 + pixel, length(at))) * smoothstep(0.25 * vSize.y, 0.25 * vSize.y + pixel, vFace.y);
 			c = mix(c, vec3(0.12, 0.13, 0.17), window);
 			lamps = window * vec3(0.85, 0.48, 0.18);
+		} else if (kind == 36) {
+			// A niche with an image in it, and a light before it at night.
+			vec2 p = vec2(vFace.x, up - 1.35);
+			if (length(vec2(p.x, max(p.y, 0.0))) < 0.27 && p.y > -0.4) {
+				c = length(vec2(p.x, max(p.y, 0.0) * 0.8)) < 0.1 && p.y < 0.13 ? mix(vec3(0.75, 0.68, 0.55), uDyes[0], step(p.y, -0.02)) : vec3(0.16, 0.14, 0.13);
+				lamps = vec3(1.35, 0.82, 0.32) * smoothstep(0.5, 0.0, length(p + vec2(0.0, 0.35)));
+			}
 		} else if (kind == 22) {
 			if (abs(vFace.x) < 0.45 && fract(look * 7.0) > 0.5 == vNormal.x + vNormal.y > 0.0) c = mix(c, vec3(0.13, 0.1, 0.08), smoothstep(1.2, 0.5, pixel)); // its low door
 		} else if (kind == 7) {
@@ -570,7 +609,7 @@ void main() {
 			if (walls != 1 && up < 2.1 && abs(vFace.x) < 0.5) c = vec3(0.28, 0.21, 0.15);
 		} else if (vRuin == 0 && pixel < 0.6 && (walls == 1 ? up > vSize.y - abs(fract(at.x / 0.28) - 0.5) : up > vSize.y - 0.9 && lines(at.x, 1.8, 0.8, pixel) > 0.5)) discard; // battlements, or the points of a palisade
 	}
-	if (vRuin < 0 && (vRoof > 0.5 || walls < 2 || walls > 4)) c = mix(vec3(0.66, 0.5, 0.32), vec3(0.74, 0.6, 0.42), own); // fresh from the wood
+	if (vRuin == -1 && (vRoof > 0.5 || walls < 2 || walls > 4)) c = mix(vec3(0.66, 0.5, 0.32), vec3(0.74, 0.6, 0.42), own); // fresh from the wood
 	if (vRuin > 0) {
 		// Soot, or moss.
 		float patch_ = hash(floor(vFace.x / 0.5) + 9.0 * floor(vFace.y / 0.4) + look);

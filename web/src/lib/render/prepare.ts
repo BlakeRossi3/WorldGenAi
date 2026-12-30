@@ -71,6 +71,7 @@ export function prepare(
 		used[p * 4 + 2] = tile.ice[p];
 		used[p * 4 + 3] = tile.rank[p];
 	}
+	const trees = pixel < TREE_PIXEL ? plantTrees(...fine) : null;
 	return {
 		elevation: tile.elevation,
 		ranges: ranges(tile.elevation, map.tileSize),
@@ -80,8 +81,8 @@ export function prepare(
 		brooks: tile.brooks,
 		water: tile.cover.some((c) => c !== 0),
 		land: tile.cover.includes(0),
-		trees: pixel < TREE_PIXEL ? plantTrees(...fine) : null,
-		life: pixel < TREE_PIXEL ? populate(...fine) : null,
+		trees,
+		life: trees && populate(...fine, trees),
 		buildings: raise(tile, map.tileSize, pixel, (lines[0] + lines[1]) / 2, x * span, y * span)
 	};
 }

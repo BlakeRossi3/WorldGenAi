@@ -39,6 +39,8 @@ public enum Reason : byte
     Taxes,
     /// <summary>Too many of them were not free.</summary>
     Bondage,
+    /// <summary>Armies and raiders came too often.</summary>
+    Safety,
 }
 
 /// <summary>What a realm came to.</summary>
@@ -225,8 +227,18 @@ public sealed record Realm(string Name, int Seat, int Folk, int Founded, int Par
     /// <summary>Its rulers, in order.</summary>
     public IReadOnlyList<Ruler> Rulers => Line;
 
+    /// <summary>Where its seat went, in order.</summary>
+    public IReadOnlyList<Move> Moves => Seats;
+
     internal List<Ruler> Line { get; } = [];
+    internal List<Move> Seats { get; } = [];
 }
+
+/// <summary>A realm's seat goes to another town.</summary>
+/// <param name="Year">When.</param>
+/// <param name="Cell">To which map cell.</param>
+/// <param name="Reason">Why: distance, trade, safety, or conquest if the old one was lost.</param>
+public sealed record Move(int Year, int Cell, Reason Reason);
 
 /// <summary>A war, begun by the ruler of <paramref name="Attacker"/> in the year <paramref name="From"/>.</summary>
 /// <param name="Attacker">The realm that began it.</param>
@@ -318,10 +330,11 @@ public enum Blow : byte
 /// <param name="Dead">How many died.</param>
 public sealed record Disaster(int Year, int Cell, Blow Blow, int Dead);
 
-/// <summary>A lake behind a landslide that dammed a valley.</summary>
+/// <summary>A lake behind a landslide or lava that dammed a valley.</summary>
 /// <param name="Cell">Where.</param>
-/// <param name="From">The year the hill came down.</param>
-public sealed record Lake(int Cell, int From)
+/// <param name="From">The year the dam came down.</param>
+/// <param name="Lava">Whether lava dammed it.</param>
+public sealed record Lake(int Cell, int From, bool Lava)
 {
     /// <summary>The year its dam burst, or it had silted up; <see cref="History.Years"/> if it is still there.</summary>
     public int To { get; internal set; }
@@ -617,7 +630,7 @@ public sealed class History
     /// <summary>The disasters, in order.</summary>
     public required IReadOnlyList<Disaster> Disasters { get; init; }
 
-    /// <summary>The lakes that landslides dammed, in order.</summary>
+    /// <summary>The lakes that landslides and lava dammed, in order.</summary>
     public required IReadOnlyList<Lake> Lakes { get; init; }
 
     /// <summary>The market towns and trading ports, in order.</summary>

@@ -13,7 +13,7 @@ of [DEVLOG](DEVLOG.md).
 - Blake prefers short answers: what to do, the commands, the result. He is often on his phone.
 
 ## Where things stand
-Engine **0.66.0**. The map is one 3D scene from the whole continent down to single trees (`#mapX,mapY,mpp,pitch,bearing`).
+Engine **0.67.0**. The map is one 3D scene from the whole continent down to single trees (`#mapX,mapY,mpp,pitch,bearing`).
 - **Land**: plates and uplift → coarse mesh; `TerrainDetail` adds the relief water leaves, at ~2 km, ~700 m and ~140 m (WG-035,
   D-051), then small noise close up. `.Drainage.cs` wears the land, `.Ground.cs` gives height and slope at a point, `.Tiles.cs`
   makes tiles.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CellMesh, HistoryDocument } from './contract.ts';
 import { happenings, news, told } from './chronicle.ts';
-import { ages, count, History, hues, placeOf, trades, yearAt } from './history.ts';
+import { ages, count, History, hues, placeOf, seatOf, trades, yearAt } from './history.ts';
 
 /** A world of two cells over 200 years: the second is settled, comes to farm, and is ruled from year 150. */
 const history = () => {
@@ -11,7 +11,16 @@ const history = () => {
 		frame: 100,
 		step: 10,
 		realms: [
-			{ name: 'Ora', seat: 1, founded: 150, ended: 200, parent: -1, fate: 0, rulers: [ruler] }
+			{
+				name: 'Ora',
+				seat: 1,
+				founded: 150,
+				ended: 200,
+				parent: -1,
+				fate: 0,
+				moves: [{ year: 180, cell: 2, reason: 17 }],
+				rulers: [ruler]
+			}
 		],
 		wars: [
 			{
@@ -97,7 +106,11 @@ describe('History', () => {
 		const h = history();
 		const all = happenings(h, h.first);
 		expect(news(all, h.ages, 165)).toBe('Ana of Ora attacks Ora for timber');
-		expect(told(all, 0, 200, 9, 0).map((e) => e.year)).toEqual([150, 160]);
+		expect(told(all, 0, 200, 9, 0).map((e) => e.year)).toEqual([150, 160, 180]);
+		expect(told(all, 0, 200, 9, 0)[2].text).toBe(
+			'Ana moves the seat of Ora to another town, out of the reach of raiders and armies'
+		);
+		expect([170, 190].map((year) => seatOf(h.doc.realms[0], year))).toEqual([1, 2]);
 		expect(told(all, 0, 200, 1)).toHaveLength(1);
 	});
 });

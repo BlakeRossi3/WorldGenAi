@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { told, type Happening } from '#lib/data/chronicle.ts';
 	import { armsOf, SHIELDS } from '#lib/data/arms.ts';
-	import { AGES, type History, type Moment } from '#lib/data/history.ts';
+	import { AGES, seatOf, type History, type Moment } from '#lib/data/history.ts';
 	import Arms from './Arms.svelte';
 	import Card from './Card.svelte';
 
@@ -39,7 +39,7 @@
 >
 	{#snippet sign()}
 		{#if realm >= 0}
-			{@const { seat } = history.doc.realms[realm]}
+			{@const seat = seatOf(history.doc.realms[realm], year)}
 			<Arms
 				arms={armsOf(history.doc, history.hues, realm, year)}
 				shield={now.craft[seat] >= SHIELDS}

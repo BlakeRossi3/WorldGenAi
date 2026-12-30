@@ -24,6 +24,28 @@ describe('raise', () => {
 		expect([0, 1, 2, 3, 4].map((k) => raised[22 * k + 7])).toEqual([0, 9, 1, 8, 11]);
 	});
 
+	it('puts a shrine beside a road here and there, never on it', () => {
+		const size = 64;
+		const plane = () => new Uint8Array(size * size);
+		const tile = {
+			elevation: new Float32Array((size + 2 * BORDER) ** 2),
+			...{ shadow: plane(), sky: plane(), rain: plane(), use: plane(), cover: plane() },
+			rank: plane().fill(255),
+			// Metres from the middle of a road that runs east, 32 a metre.
+			road: plane().map((_, p) => Math.min(255, 32 * Math.abs(Math.floor(p / size) - 32))),
+			buildings: []
+		} as unknown as TerrainTile;
+		const rows = Array.from({ length: 40 }, (_, k) => raise(tile, size, 1, 3000, 64 * k, 0));
+		const there = rows.filter((row) => row.length);
+		expect(there.length).toBeGreaterThan(3);
+		expect(there.length).toBeLessThan(20);
+		for (const row of there) {
+			expect(row[7]).toBe(36);
+			expect(Math.abs(row[1] - 32.5)).toBeGreaterThan(1.4);
+			expect(Math.abs(row[1] - 32.5)).toBeLessThan(3.6);
+		}
+	});
+
 	it('stands a building on its ground, its ridge along the longer side', () => {
 		const size = 4;
 		const side = size + 2 * BORDER;

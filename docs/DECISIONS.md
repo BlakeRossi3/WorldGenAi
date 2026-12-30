@@ -625,3 +625,8 @@ Whether coal is dug, the realm has paved its roads, canals were dug near by, and
 in place of `uCoal`), and tiles are painted anew when the first three change. So a paved road ends at the edge of the view, not of the realm; only a second picture of the year could do better.
 Canals are dug where a river in dry country has level, dry land beside it, not at the realm's seat: before, none was dug in 24 worlds. Brine springs are found by the peoples' project (`Ore.Springs`, same stream), so that boiling houses can stand by them.
 Fully zoomed in, trees close to the eye give way, grain by grain. Turned down: caves, which look like stone huts when made of the boxes houses are made of. Engine 0.66.0.
+
+## D-089: A realm's seat is a list of moves, and small things by the road are made in the browser (2026-12-30)
+A realm keeps the town it began in (`Seat`) and every move with its year and reason (`Moves`), also when the old seat fell, so the web app can ask where the seat was in any year (`seatOf`). Rulers move it only for something they gain: safety, nearness or trade.
+Lava dams use the landslides' code with a stream of their own (`lava dams`; moves have `seats`), so landslides fall where they did as far as history allows. Shrines, watchmen and woodcutters are placed in the browser from the tile and a hash, as they change nothing
+in the world and would only make tiles larger; a woodcutter stands by exactly the tree that is a stump in the next decade. Schema 26 (`moves`, `lava`), engine 0.67.0.

@@ -10,12 +10,12 @@ import {
 import type { MapInfo } from '#lib/data/contract.ts';
 import { FAIRS } from '#lib/data/history.ts';
 import type { Arms } from '#lib/data/arms.ts';
-import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
+import { BORDER, type Building, type TerrainTile } from '#lib/data/tiles.ts';
 import { hash } from './cells.ts';
 import { material } from './easel.ts';
 import { builtFrom, pastLibrary } from './past.ts';
 import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
-import { cover, dryLimit, ground, readGround, SHADOW } from './vegetation.ts';
+import { cover, dryLimit, ground, readGround, SHADOW, TREE_STRIDE } from './vegetation.ts';
 
 /*
  * People, their herds and boats, and wild animals (TIME-050, D-071): one instance each, ten boxes that the shader makes into a
@@ -25,7 +25,7 @@ import { cover, dryLimit, ground, readGround, SHADOW } from './vegetation.ts';
 /** Floats a creature in populate's output. */
 export const LIFE_STRIDE = 12;
 
-/** What they are: people on their way and at work, boats, pack horses, carts, soldiers on foot and on horseback, those who keep a feast, those at a fair, pilgrims; from HERD on tame animals, from WILD on wild ones, both plus a place in SPECIES. */
+/** What they are: people on their way and at work, boats, pack horses, carts, soldiers on foot and on horseback, those who keep a feast, those at a fair, pilgrims, those who watch from a wall, woodcutters; from HERD on tame animals, from WILD on wild ones, both plus a place in SPECIES. */
 export const [
 	WALKER,
 	WORKER,
@@ -37,9 +37,11 @@ export const [
 	DANCER,
 	BUYER,
 	PILGRIM,
+	GUARD,
+	FELLER,
 	HERD,
 	WILD
-] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20];
+] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 20, 30];
 
 /** Animals: how long and high they are, metres, and the darkest and the palest of them. */
 const SPECIES = [
@@ -65,7 +67,8 @@ export function populate(
 	y0: number,
 	pixel: number,
 	snowline: [number, number],
-	seed: number
+	seed: number,
+	trees: Float32Array
 ): Float32Array {
 	const size = map.tileSize;
 	const width = size * pixel;
@@ -163,6 +166,30 @@ export function populate(
 				add(a, b, BUYER, random(), tile.rank[pixelAt(a[0], a[1])], 0.42);
 		}
 	}
+	// On the walls: the height of the wall in place of the ground's at the other end.
+	const towers = tile.buildings.filter(({ kind }) => kind === 5);
+	for (const { x, y, way, width: long, height, kind } of tile.buildings) {
+		if (kind !== 4 || long < 8) continue;
+		const p = pixelAt(x * width, y * width);
+		for (let n = 0; n < 4; n++) {
+			const ends = [n / 4 - 0.5, (n + 0.8) / 4 - 0.5].map((at) => at * (long - 1));
+			const [a, b] = ends.map((at) => [x * width + at * way[0], y * width + at * way[1]]);
+			const under = (t: Building) =>
+				Math.hypot(t.x * width - (a[0] + b[0]) / 2, t.y * width - (a[1] + b[1]) / 2) < 7;
+			if (towers.some(under)) continue;
+			const light = [1 - tile.shadow[p] / 255, tile.sky[p] / 255];
+			out.push(...a, ...b, high(x * width, y * width), height, GUARD, random(), tile.rank[p], 0.7);
+			out.push(...light);
+		}
+	}
+	// By the trees that fall next (trees.ts), those who fell them.
+	for (let k = 0; k < trees.length; k += TREE_STRIDE) {
+		const [rank, clears, felled] = trees.subarray(k + 18, k + 21);
+		if (clears < 1.5 || felled < 0 || rank > 250 || trees[k + 4] > 7 || random() > 0.15) continue;
+		const [turn, at] = [2 * Math.PI * random(), [trees[k], trees[k + 1]]];
+		const by = [at[0] + 1.5 * Math.cos(turn), at[1] + 1.5 * Math.sin(turn)];
+		if (inside(by[0], by[1])) add(by, at, FELLER, trees[k + 5], rank, felled);
+	}
 	const g = ground();
 	for (let k = 0; k < 14; k++) {
 		const [x, y] = [random() * width, random() * width];
@@ -247,7 +274,9 @@ bool present(int kind, float own, vec4 past) {
 	if (kind == ${BOAT}) return past.r > 0.04 + 0.4 * own && craft > 0.9;
 	if (kind == ${DANCER}) return craft > 0.9 && grown(aSince.x, past) > aSince.y && (uSeason.y == 0.0 || uSeason.x > 0.5 ? uNight > 0.3 : uNight < 0.6);
 	if (kind == ${BUYER}) return craft > ${FAIRS.toFixed(1)} && grown(aSince.x, past) > aSince.y && uSeason.y > 0.5 && uSeason.x < 0.5 && uNight < 0.6;
-	if (kind == ${PILGRIM}) return uNight < 0.35 && own < uHere.w && grown(aSince.x, past) > aSince.y; // near a holy place
+	if (kind == ${GUARD}) return craft > 2.6 && own < (uHere.w > 1.5 ? 1.0 : 0.1) && grown(aSince.x, past) > aSince.y; // a few on watch, all in a siege
+	if (kind == ${FELLER}) return uNight < 0.35 && craft > 0.9 && grown(aSince.x, past) > 0.3 && past.b > aSince.y && fract(aWho.w * 91.7 + floor(uYear / 10.0) * 0.0309) > 0.97;
+	if (kind == ${PILGRIM}) return uNight < 0.35 && uHere.w < 1.5 && own < uHere.w && grown(aSince.x, past) > aSince.y; // near a holy place
 	if (kind < 2 && uNight > 0.35 + 0.5 * own) return false; // gone home
 	if (kind < 2 && aSince.y < 0.36 && camped(aSince.x, past)) return true;
 	return grown(aSince.x, past) > aSince.y && (kind != ${PACK} || craft > 2.4) && (kind != ${CART} || craft > 1.75);
@@ -279,6 +308,8 @@ vec3 body(out vec3 n, out float above) {
 	vec2 at = uCorner + mix(aWay.xy, aWay.zw, there);
 	float ground = mix(aWho.x, aWho.y, there);
 	if (aSince.y < 0.0) (way = aWay.zw, side = vec2(-way.y, way.x), at = uCorner + aWay.xy, ground = aWho.x, there = 1.0, far = aSince.x);
+	if (kind == ${GUARD}) (kind = ${SOLDIER}, look *= 0.9, ground = aWho.x + aWho.y * smoothstep(aSince.y, aSince.y + 0.04, grown(aSince.x, past)) * (5.0 * past.g < 3.9 ? 0.6 : 1.0) / uLift); // on a palisade or a wall (buildings.ts)
+	if (kind == ${FELLER}) (there = 0.0, moving = 0.0, way = normalize(aWay.zw - aWay.xy), side = vec2(-way.y, way.x), at = uCorner + aWay.xy, ground = aWho.x);
 	if (kind == ${DANCER}) {
 		// Round and round, but for those at the tables.
 		moving = uSeason.y > 0.5 && uSeason.x < 0.5 ? 0.0 : 1.0;
@@ -338,10 +369,18 @@ vec3 body(out vec3 n, out float above) {
 		else if (part == 7) p = p * vec3(0.12, 0.105, 0.06) * vec3(vec2(1.0 - 0.3 * p.z), 1.0) * (kind == ${PILGRIM} ? vec3(2.1, 2.3, 0.7) : vec3(1.0)) + vec3(-0.01, 0.0, 1.7); // hair, a hood, a helmet or a broad hat
 		else p = (kind < 2 && own > 0.93 || kind == ${PILGRIM}) && part == 8 ? p * vec3(0.02, 0.02, 0.5) + vec3(0.42 - 0.12 * p.z, 0.3, 0.5) : vec3(0.0); // an old one's stick
 		if (kind < 2 && own > 0.93 && part != 8) p.x += 0.3 * max(0.0, p.z - 0.8);
+		if (kind == ${FELLER} && part > 3 && part != 6 && part != 7) {
+			// Both hands on an axe: slowly up, and down into the tree.
+			float beat = fract(0.45 * uTime + 13.0 * look), turn = mix(-0.2, 1.9, beat < 0.75 ? smoothstep(0.0, 0.7, beat) : 1.0 - smoothstep(0.75, 0.85, beat));
+			vec2 up = vec2(cos(turn), sin(turn));
+			vec3 q = aPosition;
+			vec2 bar = part < 6 ? vec2(0.28 - 0.28 * q.z, 0.05 * q.x) : part == 8 ? vec2(0.85 + 0.4 * q.z, 0.025 * q.x) : vec2(1.2 + 0.05 * q.z, -0.1 + 0.11 * q.x);
+			p = vec3(bar.x * up.x - bar.y * up.y, part < 6 ? 0.05 * q.y + left * 0.12 * (1.0 + 0.7 * q.z) : 0.025 * q.y, 1.38 + bar.x * up.y + bar.y * up.x);
+		}
 		if (kind == ${WORKER} && moving == 0.0) p.x += 0.3 * max(0.0, p.z - 0.7); // bent over it
 		if (kind != ${SOLDIER}) {
-			p *= (own < 0.3 ? 0.5 + 1.3 * own : 0.92 + 0.12 * fract(look * 9.1)) * clamp(2.4 * vMpp, 1.0, 1.6); // children too, of 3 to 14; and a little larger from afar
-			p.y += 0.6; // each keeps to their side
+			p *= (own < 0.3 && kind != ${FELLER} ? 0.5 + 1.3 * own : 0.92 + 0.12 * fract(look * 9.1)) * clamp(2.4 * vMpp, 1.0, 1.6); // children too, of 3 to 14; and a little larger from afar
+			if (kind != ${FELLER}) p.y += 0.6; // each keeps to their side
 		}
 	}
 	if (kind == ${SOLDIER} || kind == ${RIDER}) {
@@ -381,12 +420,14 @@ void main() {
 	float look = aWho.w, dye = fract(look * 13.3), own = fract(look * 57.1);
 	float craft = 5.0 * texture(uPast, uOrigin + aWay.xy / uBounds).g;
 	vec3 skin = mix(vec3(0.42, 0.28, 0.2), vec3(0.72, 0.52, 0.4), own), wood = vec3(0.33, 0.24, 0.16);
+	vec3 banner = uBanner;
+	if (kind == ${GUARD}) (kind = ${SOLDIER}, look *= 0.9, banner = uDyes[0]);
 	bool fights = kind == ${SOLDIER} || kind == ${RIDER};
 	if (kind == ${CART} ? part < 3 || part > 7 : kind == ${RIDER} && (part < 3 || part == 6 || part == 7)) {
 		vColour = mix(DARK[3], PALE[3], own) * (part == 2 || part == (kind == ${CART} ? 8 : 6) ? 0.6 : 1.0);
-		if (kind == ${RIDER} && part == 0 && own < 0.4 && craft > 3.5) vColour = 0.8 * uBanner; // a cloth over the horse
+		if (kind == ${RIDER} && part == 0 && own < 0.4 && craft > 3.5) vColour = 0.8 * banner; // a cloth over the horse
 	} else if (kind == ${CART}) vColour = part == 3 && aPosition.z > 0.0 ? (own < 0.5 ? vec3(0.8, 0.75, 0.62) : vec3(0.6, 0.5, 0.28)) : wood; // under a cloth, or sacks and hay
-	else if (fights && part > 3 && part < 6) vColour = part == 4 ? 1.25 * wood : uBanner;
+	else if (fights && part > 3 && part < 6) vColour = part == 4 ? 1.25 * wood : banner;
 	else if (kind == ${PACK} || kind >= ${HERD}) {
 		int species = kind == ${PACK} ? 3 : (kind - ${HERD}) % 10;
 		vColour = mix(DARK[species], PALE[species], species == 0 ? 0.3 + 0.7 * sqrt(own) : own);
@@ -399,9 +440,9 @@ void main() {
 		vColour = craft < 0.9 ? 0.8 * wool * vec3(1.1, 0.95, 0.8) : dye < 0.45 ? wool : mix(wool, uDyes[dye < 0.85 ? 0 : 1], 0.6 + 0.4 * own);
 		if (kind == ${PILGRIM} && part != 1 && part != 8) vColour = (part == 7 ? 0.6 : 0.85) * wool; // grey and brown
 		else if (kind == ${BOAT}) vColour = part < 3 ? 1.1 * wood : part == 3 ? mix(vec3(0.84, 0.8, 0.7), vec3(0.62, 0.3, 0.22), step(0.75, dye)) : part < 6 ? vColour : skin;
-		else if (fights && (part == 3 && kind == ${RIDER} || part == 0 || part > 6)) vColour = part == 1 || part == 8 && kind == ${RIDER} && aPosition.z < 0.0 ? skin : dye < 0.4 && part < 7 ? 0.75 * uBanner : iron;
+		else if (fights && (part == 3 && kind == ${RIDER} || part == 0 || part > 6)) vColour = part == 1 || part == 8 && kind == ${RIDER} && aPosition.z < 0.0 ? skin : dye < 0.4 && part < 7 ? 0.75 * banner : iron;
 		else if (part == 1) vColour = skin;
-		else if (part == 8) vColour = 1.25 * wood;
+		else if (part > 7) vColour = part == 8 ? 1.25 * wood : iron;
 		else if (part == 7) vColour = kind < 2 && fract(look * 31.7) > 0.93 ? vec3(0.7) : dye > 0.6 ? 0.8 * vColour : mix(vec3(0.12, 0.08, 0.06), vec3(0.5, 0.36, 0.2), fract(look * 23.0)); // grey hair, a hood, or hair
 		else if (part == 2 || part == 3) vColour = vec3(0.3, 0.24, 0.18);
 	}

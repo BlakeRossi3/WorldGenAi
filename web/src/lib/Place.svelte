@@ -16,6 +16,7 @@
 		RENOWN,
 		REVERES,
 		rulerOf,
+		seatOf,
 		trades,
 		woodUse,
 		WORKS,
@@ -63,6 +64,7 @@
 	const id = $derived(now.realm[cell]);
 	const realm = $derived(doc.realms[id]);
 	const ruler = $derived(realm && rulerOf(realm, year));
+	const seat = $derived(realm && seatOf(realm, year));
 	const folk = $derived(doc.folks[now.folk[cell]]);
 	const faith = $derived(doc.faiths[now.faith[cell]]);
 	const [cells, subjects] = $derived.by(() => {
@@ -127,7 +129,7 @@
 		return `${kin} of ${realm.rulers[at - 1].name}, of the house of ${realm.rulers.findLast((r, i) => i <= at && !r.kin)!.name}`;
 	});
 	const kind = $derived.by(() => {
-		if (!realm || now.craft[realm.seat] < 3) return 'A chiefdom';
+		if (!realm || now.craft[seat] < 3) return 'A chiefdom';
 		// Its order is the one it ended with; it was a kingdom while rulers followed their kin.
 		const next = realm.rulers[realm.rulers.indexOf(ruler) + 1];
 		const chosen = ruler.kin === 4 || !next || next.kin === 4;
@@ -142,7 +144,7 @@
 >
 	{#snippet sign()}
 		{#if realm}
-			<Arms arms={armsOf(doc, history.hues, id, year)} shield={now.craft[realm.seat] >= SHIELDS} />
+			<Arms arms={armsOf(doc, history.hues, id, year)} shield={now.craft[seat] >= SHIELDS} />
 		{/if}
 	{/snippet}
 	{#if realm}
@@ -219,7 +221,7 @@
 			<dd>
 				{count(people)}
 				{folk?.name}
-				{realm?.seat === cell ? 'in and around its first seat' : 'in 228 km²'}
+				{seat === cell ? `in and around the seat of ${realm.name}` : 'in 228 km²'}
 			</dd>
 			{#if holy}
 				<dt>Holy place</dt>

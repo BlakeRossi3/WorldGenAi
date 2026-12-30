@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { armsOf, SHIELDS } from '#lib/data/arms.ts';
-	import type { History, Moment } from '#lib/data/history.ts';
+	import { seatOf, type History, type Moment } from '#lib/data/history.ts';
 	import { houses, type Member } from '#lib/data/house.ts';
 	import Arms from './Arms.svelte';
 	import Card from './Card.svelte';
@@ -14,7 +14,7 @@
 	}: { history: History; now: Moment; realm: number; close: () => void } = $props();
 
 	const { doc } = $derived(history);
-	const { rulers, name, seat, ended } = $derived(doc.realms[realm]);
+	const { rulers, name, ended } = $derived(doc.realms[realm]);
 	const year = $derived(Math.min(now.year, ended));
 	const all = $derived(
 		houses(
@@ -62,7 +62,10 @@
 
 <Card title="Houses of {name}" label="Family tree" {close}>
 	{#snippet sign()}
-		<Arms arms={armsOf(doc, history.hues, realm, year)} shield={now.craft[seat] >= SHIELDS} />
+		<Arms
+			arms={armsOf(doc, history.hues, realm, year)}
+			shield={now.craft[seatOf(doc.realms[realm], year)] >= SHIELDS}
+		/>
 	{/snippet}
 	{#each all as { first, members } (first)}
 		<h3>House of {rulers[first].name}</h3>

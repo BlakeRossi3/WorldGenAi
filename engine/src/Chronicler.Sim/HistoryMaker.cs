@@ -63,6 +63,7 @@ public sealed partial class HistoryMaker
             Survey(c);
         }
         (_slides, _steep) = (WorldRng.Derive(world.Seed.Key, "landslides"), [.. _land.Where(c => _rough[c] >= 1)]);
+        (_flows, _moves) = (WorldRng.Derive(world.Seed.Key, "lava dams"), WorldRng.Derive(world.Seed.Key, "seats"));
         // Old ash makes the best soil.
         foreach (Volcano volcano in world.Volcanoes)
         {

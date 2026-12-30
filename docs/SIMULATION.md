@@ -178,6 +178,11 @@ gives reigns of 14.7 years and 15% murdered. Europe's kings from 600 to 1800 rul
 The further off an heir, or the younger, the more often others claim the throne. For 20 years then the realm
 fights with 70% of its strength, its regions are readier to leave, and neighbours may come for the crown. Where no one is left, a ruler who married into the house can inherit the realm.
 
+### Where the seat is
+A realm rules from one town. When that falls and the rest holds out, the seat goes to its greatest town left. A new ruler may also move it: one in five of those with a realm of 8 cells or more and a town to choose from looks for a better one (*ours*),
+and takes it if armies and raiders keep coming to the old one and leave the new one alone, if it is much nearer to most of the people, or if far more trade goes through it. Over 24 worlds seats moved 4,229 times: 44% because the old one fell, 27% to
+be nearer, 21% to be safe and 8% for trade. One realm in ten ever does it. Honorius left Milan for Ravenna in 402, behind its marshes and with a port, when the Goths had come into Italy.
+
 ### How long people live
 Of 100 born to foragers 57 reach 15, to farmers 51, in market towns 45, for more fevers go round there (*ours*). After that 12 in 1,000 die each year, until age takes the rest at 45 to 84. So about one in three people alive is a child, and 6 in 100
 are over 60. Close up, 3 in 10 on the roads and in the fields are children, and 7 in 100 of those on the roads walk with a stick.
@@ -234,6 +239,8 @@ Old ash is among the best soil there is: within some 35 km of a volcano land is 
 About 12 times in a thousand years a hill comes down across a valley, somewhere in the high country (*ours*). Two in three of these dams burst within weeks and one in three holds for years; each of those then has some six chances in ten to
 last two to four times as long, and again, up to thousands of years. In reality about a quarter burst within a day and half within ten days, while some last for millennia. A lake that bursts within 800 years drowns up to 6% of those
 in its own cell and fewer in each of the next four down the river. Older ones have silted up and hurt no one.
+**Lava** can do the same. One in ten eruptions that reach into a rough valley dams it, and six in ten of those dams hold for years (*ours*), as lava is harder than rubble. In 24 worlds that happened 46 times, in 14 of the worlds, and 19 lakes lasted, from
+11 to 792 years. Most of the lava dams of the Grand Canyon are thought to have failed after tens to hundreds of years.
 The dams are 35 to 80 m high and less than 800 m long, and hold up to about 7 km² of water. The engine looks for the valley near by that gives the most lake for the least rubble, and never one with a village in it.
 
 ### Bare slopes, deltas and harbours
@@ -247,44 +254,46 @@ A tenth of the fields' silt reaches the sea (*ours*), if no lake lies on the way
 
 ### What people remember
 - **On the road**: near a holy place pilgrims walk in grey cloaks and broad hats with a staff, the more the closer and the more come, up to 75 km away (*ours*).
+- **Shrines**: from the time of strongholds on small ones stand by open roads, a niche under a roof with a light in it at night.
 - **Pilgrims**: one in fifty of a faith's people walks to where it began each year, half as many from 125 km off (*ours*). Each spends there what they would live on for two weeks (*ours*), and a town can live off that like off trade.
   Where more than 2,000 a year come, the ruler builds a temple, if of that faith. When someone else holds the place, a war of faith is likelier. In reality no one knows how many walked: for Santiago, guesses run from thousands to millions a year,
   and historians now lower them. In world 3 the most were 35,000 a year.
 - **Fairs**: from the time of kingdoms' first towns on, every town has a field for a fair in autumn, with some forty stalls. St Giles's fair at Winchester lasted 16 days in the 1150s, Stourbridge's over a month.
 - **Old stones**: a temple whose people have turned to another faith, or a fort no one has manned for 300 years, is a quarry to those who live near by. Every 50 years one in four of them is taken down (*ours*); the lowest courses stay. Early English
-  churches used Roman stone the same way, above all where a ruin was near and no quarry open.
+  churches used Roman stone the same way, above all where a ruin was near and no quarry open. In a town that has shrunk, houses built since have a foot of mixed old stones and bricks.
 - **Legends**: 250 years after a city's fall, an eruption, a great battle or a flood, a tale is told of it within some 55 km, but only where people have lived ever since. The card tells the tale, and under it what happened. People by Crater
   Lake told of the eruption that made it, 7,600 years ago, though not all scholars believe the tale is that old.
 - **Drowned villages**: a lake behind a landslide takes the homes of 15% of those in its cell (*ours*), as mountain people live on the valley floors. Dead trees stand in it for up to 150 years, a church tower for 700 if there was one. The bells you can
   hear under the water are a tale told of lakes all over Europe; at Curon they are still heard, though they were taken away before the flood.
 
 ## 2. What comes out
-24 worlds, engine 0.66.0, nothing re-rolled. Median, with lowest and highest:
+24 worlds, engine 0.67.0, nothing re-rolled. Median, with lowest and highest:
 
 | | |
 |---|---|
-| First strongholds; kingdoms; high age | year 7,200; 8,650 (2 worlds never); 9,600 (5 worlds never) |
-| Realms that ever were; still there in the end | 882 (363 to 1,459); 36 (19 to 97) |
-| **Realms that reach the high age and last** | **2 or 3 (0 to 13), under 1% of all; none in 5 of the 24 worlds** |
-| Conquered; inherited or merged; fell apart | 626; 74; 128 |
-| The largest realm ever, share of the land | 30% (6 to 46%) |
-| Life of a realm | 180 years |
-| Reigns; rulers murdered | 14.6 years; 15% |
-| Wars; with allies; with soldiers for hire | 1,600; 34%; 9% |
-| Risings put down | 651 (41 to 1,535) |
-| City republics | 6 or 7 (0 to 21) |
-| Peoples with a tongue of their own, ever; in the end | 50; 19 |
-| Famines; cities sacked; plagues | 60; 163; 13 |
-| Raids that killed over 150; forts | 36 (0 to 216); 348 (18 to 1,123) |
-| Eruptions | 22 (none to 96) |
-| Valleys dammed | 118 |
-| Markets ever; open in the last year, of them ports; the first | 50 (1 to 129); 26 (1 to 72), 16; about the year 6,300 |
-| What the last year's markets live on | iron 29%, copper 14%, salt 14%, wine 10%, furs 10%, silver 8%, grain 6%, amber 4%, gems 3%, spices 2% |
-| The largest capital and its country | 42,000 people (4,000 to 70,000) |
-| People in the last year | 5.9 million (1.1 to 13.7) |
-| Trees left | 84% (73 to 96%) |
-| Why regions left | a disputed throne 27%, distance 22%, misrule 22%, hunger 20%, faith 8% |
-| Why wars began | land 57%, a disputed throne 18%, faith 9%, timber 5%, glory 4%, revenge 3%, metal 3%, freedom 1%, trade 1% |
+| First strongholds; kingdoms; high age | year 7,300; 8,550 (3 worlds never); 9,450 (6 worlds never) |
+| Realms that ever were; still there in the end | 816 (322 to 1,317); 41 (9 to 94) |
+| **Realms that reach the high age and last** | **3 (0 to 9), under 1% of all; none in 6 of the 24 worlds** |
+| Conquered; inherited or merged; fell apart | 604; 75; 125 |
+| The largest realm ever, share of the land | 29% (7 to 52%) |
+| Life of a realm | 183 years |
+| Seats moved, because the old one fell; by choice | 76; 100 |
+| Reigns; rulers murdered | 14.7 years; 15% |
+| Wars; with allies; with soldiers for hire | 1,550; 31%; 12% |
+| Risings put down | 674 (44 to 1,507) |
+| City republics | 7 (0 to 19) |
+| Peoples with a tongue of their own, ever; in the end | 52; 19 |
+| Famines; cities sacked; plagues | 50; 162; 14 |
+| Raids that killed over 150; forts | 52 (0 to 323); 378 (5 to 1,246) |
+| Eruptions | 20 (none to 87) |
+| Valleys dammed | 117 |
+| Markets ever; open in the last year, of them ports; the first | 46 (1 to 119); 20 (1 to 60), 14; about the year 6,300 |
+| What the last year's markets live on | iron 30%, salt 15%, copper 13%, wine 11%, furs 10%, silver 8%, grain 5%, amber 3%, gems 3%, spices 2% |
+| The largest capital and its country | 40,000 people (5,000 to 76,000) |
+| People in the last year | 6.3 million (1.2 to 13.2) |
+| Trees left | 84% (74 to 96%) |
+| Why regions left | a disputed throne 27%, distance 23%, misrule 22%, hunger 20%, faith 8% |
+| Why wars began | land 58%, a disputed throne 19%, faith 8%, timber 5%, glory 4%, revenge 3%, metal 3%, freedom 1%, trade 1% |
 
 ## 3. The list
 Blake's list had about 14 things. **In** means simulated and shown today, on the whole map. The rest name the phase of PLAN-time they belong to.
@@ -311,7 +320,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 16. Wood shortage: carting it in, fewer mouths fed, wars for timber. **In**
 17. Trees felled one by one, leaving a stump. **In**, close up
 18. Stumps that rot within 40 years, saplings that grow up where people left. **In**, close up
-19. Woodcutters, log piles, charcoal burners' smoke. **In**, close up; the woodcutters themselves are not drawn
+19. Woodcutters, log piles, charcoal burners' smoke. **In**, close up
 20. Coppiced woods near villages, tall timber kept for ships and halls. **In**, close up
 21. Woods kept by a lord or a faith, which no one may fell. **In**, in the history
 22. Forest fires in dry summers. **In**
@@ -373,7 +382,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 66. Laws and taxes: how much a ruler takes, and what it costs them. **In**
 67. Chiefs, kings, city republics, temple states. **In**
 68. Realms that pay tribute to another. **In**
-69. Capitals that move. **In** only when the seat falls
+69. Capitals that move, because the old one fell, or because a ruler wants it. **In**
 70. Banners and coats of arms. **In**
 
 **War**
@@ -396,7 +405,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 83. Faiths that spread, sooner with a ruler's help. **In**
 84. Faiths that split far from home. **In**
 85. Faith as a reason for war and for leaving. **In**
-86. Shrines, temples, places of pilgrimage. **In**, with pilgrims on the roads near by; no shrines by the road
+86. Shrines, temples, places of pilgrimage. **In**, with pilgrims on the roads near by and shrines beside them
 87. Feasts by season. **In**, close up
 88. Burial mounds. **In**, with stones round the foot
 89. Legends that grow out of real events. **In**
@@ -415,7 +424,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 96. Plagues that run through crowded land. **In**
 97. Eruptions that kill near a volcano. **In**, with lava, ash and burnt villages close up
 98. Lava that cools and greens over. **In**
-99. Valleys dammed into lakes, by landslides. **In**; by lava later
+99. Valleys dammed into lakes, by landslides and by lava. **In**
 100. Floods that kill, and leave good silt. **In**
 101. Droughts that last a lifetime. **In** through harvests
 102. Colder and warmer centuries. **In**
@@ -449,7 +458,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 124. Dams of rubble that burst and drown those down the valley. **In**
 125. Old lakes that silt up into meadows. **In**
 126. Ruins that tell what they were: a castle, a temple, a palisade. **In**, close up
-127. Stone taken from ruins for new houses. **In**; the new houses don't show it
+127. Stone taken from ruins for new houses, which show it. **In**
 128. Drowned villages, and people who tell of their bells. **In**
 129. Sea lanes that keep to the coast until someone has a compass. **In**
 130. Blades of volcano glass that go from hand to hand before there is any metal. **In**
@@ -461,7 +470,7 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 136. Towns that league together to keep their ships safe. **In**
 137. Brooks that run where the ground lets them, with fords, footbridges and mills. **In**, close up
 138. Battles you can watch, and mounds over the dead. **In**, close up
-139. Sieges, with a camp and stone throwers. **In**, close up; nobody defends the walls yet
+139. Sieges, with a camp, stone throwers and defenders on the walls. **In**, close up
 
 ## 4. Sources
 - Rulers: [Eisner, "Killing kings"](https://www.cam.ac.uk/research/news/killing-kings), 1,513 monarchs in 45 European monarchies, AD 600 to 1800; [reigns](https://sites.exeter.ac.uk/exhistoria/wp-content/uploads/sites/123/2025/04/Morris_1-19.pdf).
@@ -490,6 +499,8 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 - Goods: [firewood and coal for London](https://econpapers.repec.org/RePEc:bla:ehsrev:v:49:y:1996:i:3:p:447-472), [sea coal](https://www.medievalists.net/2019/10/how-coal-played-a-part-in-medieval-air-pollution) and
   [its heat next to wood's](https://www.campop.geog.cam.ac.uk/blog/2025/05/01/the-rise-of-coal/); [the amber road](https://en.wikipedia.org/wiki/Amber_Road) and [what it may have bought](https://www.getty.edu/publications/ambers/intro/11/);
   [dyes](https://acoup.blog/2021/04/02/collections-clothing-how-did-they-make-it-part-iva-dyed-in-the-wool/); [timber from near by](https://bishopshouse.org.uk/building-bishops-house). No source found for what a pit yielded, or how many went undyed.
+
+- Seats and dams: [Honorius at Ravenna](https://riviste.unimi.it/index.php/SSMD/article/view/15761), [the marshes around it](https://en.wikipedia.org/wiki/Ravenna); [lava dams in the Grand Canyon](https://gcrg.org/s/Lava-Dams.pdf).
 
 Read as search summaries, not in full.
 

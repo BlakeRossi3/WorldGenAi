@@ -18,7 +18,7 @@ public static class HistoryExporter
     {
         ArgumentNullException.ThrowIfNull(history);
         var document = new HistoryDocument(History.Years, History.Frame, History.Step, [.. history.Warmth],
-            [.. history.Realms.Select(r => new RealmInfo(r.Name, r.Seat, r.Folk, r.Founded, r.Parent, (int)r.Reason, r.Ended, (int)r.Fate, r.By, (int)r.Why, (int)r.Order, (int)r.Renown,
+            [.. history.Realms.Select(r => new RealmInfo(r.Name, r.Seat, r.Folk, r.Founded, r.Parent, (int)r.Reason, r.Ended, (int)r.Fate, r.By, (int)r.Why, (int)r.Order, (int)r.Renown, [.. r.Moves.Select(m => new MoveInfo(m.Year, m.Cell, (int)m.Reason))],
                 [.. r.Rulers.Select(q => new RulerInfo(q.Name, q.From, q.Born, (int)q.Kin, (int)q.Gift, q.Faith, (int)q.Rose, (int)q.Death, q.Tax, q.Parent, [.. q.Children.SelectMany(k => new[] { k.Born - q.Born, k.Died - k.Born })]))]))],
             [.. history.Wars.Select(w => new WarInfo(w.Attacker, w.Defender, w.From, w.To, (int)w.Reason, w.Won, w.Dead, w.Hired, w.Greatest is Battle b ? [b.Year, b.Cell, b.Dead] : [], [.. w.With], [.. w.Against]))],
             [.. history.Realms.SelectMany((r, realm) => r.Rulers.SelectMany((q, ruler) => q.Children.Select((k, child) => (k, child)).Where(x => x.k.To >= 0).Select(x => new WeddingInfo(x.k.Wed, realm, ruler, x.child, x.k.To))))],
@@ -32,7 +32,7 @@ public static class HistoryExporter
             [.. history.Monuments.Select(m => new MonumentInfo((int)m.What, m.Year, m.Cell, m.Realm, m.Ruler, m.Robbed))],
             [.. history.Mines.Select(m => new MineInfo(m.Cell, (int)m.Metal, m.Opened, m.Closed, m.Tonnes))],
             [.. history.Disasters.Select(d => new DisasterInfo(d.Year, d.Cell, (int)d.Blow, d.Dead))],
-            [.. history.Lakes.Select(l => new LakeInfo(l.Cell, l.From, l.To, l.Dead, l.Homeless))],
+            [.. history.Lakes.Select(l => new LakeInfo(l.Cell, l.From, l.To, l.Dead, l.Homeless, l.Lava))],
             [.. history.Markets.Select(m => new MarketInfo(m.Cell, m.From, m.To, (int)m.Good, m.Port, m.Silted, (int)m.Bought))],
             [.. history.Routes.SelectMany(r => new[] { r.A, r.B, r.From, r.To, (int)r.Good })],
             [.. history.Deltas]);

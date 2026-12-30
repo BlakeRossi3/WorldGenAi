@@ -92,6 +92,8 @@ public sealed partial class HistoryMaker
         }
     }
 
+    private readonly Pcg32 _moves; // whether rulers move their seat
+
     private State Found(int seat, int parent, Reason reason)
     {
         var s = new State(new Realm(_tongues[_folk[seat]].Tongue.Name(), seat, _folk[seat], SomeYear(), parent, reason), _realms.Count);
@@ -237,6 +239,7 @@ public sealed partial class HistoryMaker
             Ally(s);
         }
         Marry(s);
+        Resettle(s);
         // Tribute is paid while the lord is much the stronger; after long enough the two are one realm.
         if (s.Bond is Bond bond)
         {
@@ -296,6 +299,35 @@ public sealed partial class HistoryMaker
                 break;
             default:
                 break;
+        }
+    }
+
+    private static void Settle(State s, int seat, int year, Reason why)
+    {
+        s.Seat = seat;
+        s.Realm.Seats.Add(new Move(Math.Max(year, s.Realm.Seats.Count > 0 ? s.Realm.Seats[^1].Year : 0), seat, why));
+    }
+
+    // A new ruler with a will of their own may rule from another great town: one that armies do not reach, or nearer to most of the people, or richer.
+    private void Resettle(State s)
+    {
+        Ruler ruler = s.Realm.Line[^1];
+        if (s.Size < 8 || s.Realm.Order != Order.Crown || ruler.Gift == Gift.Weak || ruler.From < _year - Step || _craft[s.Seat] < 2 || !_moves.Chance(0.2))
+        {
+            return;
+        }
+        int[] land = [.. _land.Where(c => _ruler[c] == s.Number)];
+        double Off(int seat) => land.Sum(c => _people[c] * Away(c, seat));
+        foreach (int c in land.Where(c => c != s.Seat && _people[c] > 0.5 * _people[s.Seat]).OrderByDescending(c => _people[c]).Take(5))
+        {
+            Reason why = _danger[s.Seat] > 1 && _danger[c] < 0.3 ? Reason.Safety
+                : Off(c) < 0.7 * Off(s.Seat) ? Reason.Distance
+                : _market[c] > 2 * _market[s.Seat] && _people[c] > _people[s.Seat] ? Reason.Trade : Reason.None;
+            if (why != Reason.None)
+            {
+                Settle(s, c, Math.Max(ruler.From, _year), why);
+                return;
+            }
         }
     }
 

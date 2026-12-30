@@ -1535,3 +1535,24 @@ Items of the list in [SIMULATION](SIMULATION.md) that were in the history but no
 **Next**: shrines by the road, woodcutters at work, new houses that show the stones of old ruins, and a card for a whole world's history (TIME-007).
 
 ![A library, salt pans, boiling houses, a light for ships at dusk, rice, and a paved road through a wood, in worlds 3 and 7](devlog/2026-12-30-works.jpg)
+
+## 2026-12-30 (session 7, continued) — Capitals that move, lava dams, shrines, woodcutters and watchmen
+
+What six items of the list in [SIMULATION](SIMULATION.md) still lacked. Engine 0.67.0, schema 26, D-089.
+
+- **Capitals move** when a new ruler finds a better town: safer from armies, nearer to most of the people, or richer in trade. The chronicle tells when and why.
+- **Lava dams valleys**, some for centuries; the dam is black, a landslide's grey.
+- **Shrines** by open roads, with a light in them at night.
+- **Woodcutters** swing an axe at the tree that will be a stump ten years on.
+- **Watchmen** walk the town walls, few in peace, a line of them when an army camps outside.
+- **Old stones**: houses built since a town shrank have a foot of mixed old stones and bricks.
+
+**Goldens**: every history changes, because seats move and lava dams drown fields; the land and the tiles stay as they were. Files with the engine version in them change too.
+
+**Checked** over 24 worlds against 0.66.0: reigns, murders, wars and why regions leave are as before. 6 worlds have no realm in the high age that lasts, 5 before; the middle world has 3. One realm in ten moves its seat; lava dammed a valley 46 times, in 14 worlds.
+
+**Limits**: the lava you see need not reach the dam it made. How many watch the walls goes by the place looked at. Still no caves. Not tried on a phone.
+
+**Next**: a page that tells a whole world's history in figures (TIME-007), lights in lake harbours, armies that arrive where they were sent.
+
+![A shrine at dusk, a woodcutter, old stones in new houses, and a valley dammed by lava in world 3; watchmen in a siege in world 7](devlog/2026-12-30-seats.jpg)

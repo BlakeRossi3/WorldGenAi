@@ -37,7 +37,7 @@ import { TileLayer } from './TileLayer.ts';
 import { foliageTexture } from './trees.ts';
 import { Trade } from './trade.ts';
 import { Volcanoes } from './volcanoes.ts';
-import { CANAL, ROAD, Works } from './works.ts';
+import { besieged, CANAL, ROAD, Works } from './works.ts';
 import { Lakes } from './lakes.ts';
 import { library, tickWater } from './water.ts';
 import { weatherTexture } from './weather.ts';
@@ -385,7 +385,9 @@ export class MapRenderer {
 		const pilgrims = doc.faiths.map(
 			(f) => Math.sqrt(history.pilgrims(f, year) / 50000) * (1 - far(f) / WALK)
 		);
-		this.uniforms.uHere.value = [+dug, +paved, +watered, Math.max(0, ...pilgrims)];
+		const siege = doc.disasters.some((d) => besieged(history, d, year) && far(d) < CELL);
+		const others = siege ? 2 : Math.max(0, ...pilgrims);
+		this.uniforms.uHere.value = [+dug, +paved, +watered, others];
 		const who = folk[cell];
 		const customs = doc.folks[who] && customsOf(doc, mesh, who);
 		this.uniforms.uDyes.value = customs ? customs.dyes.flatMap(colour) : [...WOOL, ...WOOL];

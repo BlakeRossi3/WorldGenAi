@@ -5,6 +5,7 @@ import {
 	REASONS,
 	REVERES,
 	rulerOf,
+	seatOf,
 	WORKS,
 	type History,
 	type Moment
@@ -88,6 +89,14 @@ const DECREES = [
 	'puts less silver in the coins to pay for a war'
 ];
 
+/** Why a realm's seat moves, by REASONS. */
+const SEATS: Record<number, string> = {
+	8: ', nearer to most of the people',
+	9: ' after the old one has fallen',
+	14: ', where the merchants are',
+	17: ', out of the reach of raiders and armies'
+};
+
 /** Pilgrims a year worth telling of. */
 const CROWD = 5000;
 
@@ -120,7 +129,7 @@ export function happenings(history: History, first: Moment): Happening[] {
 			text: `${BLOWS[blow]}${dead ? `: ${count(dead)} dead` : ''}`,
 			realms: []
 		})),
-		...doc.lakes.map(({ cell, from, to, dead, homeless }, number) => ({
+		...doc.lakes.map(({ cell, from, to, dead, homeless, lava }, number) => ({
 			year: from,
 			to,
 			cell,
@@ -128,8 +137,8 @@ export function happenings(history: History, first: Moment): Happening[] {
 			weight: to - from > 100 ? 1200 + homeless : dead,
 			text:
 				to === from
-					? `A landslide dams a valley; weeks later the lake bursts out${dead ? `: ${count(dead)} dead` : ''}`
-					: `A landslide dams a valley, and a lake fills it for ${to === doc.years ? 'good' : `${count(to - from)} years`}${homeless ? `; ${count(homeless)} people lose their homes under it` : ''}`,
+					? `${lava ? 'Lava' : 'A landslide'} dams a valley; weeks later the lake bursts out${dead ? `: ${count(dead)} dead` : ''}`
+					: `${lava ? 'Lava' : 'A landslide'} dams a valley, and a lake fills it for ${to === doc.years ? 'good' : `${count(to - from)} years`}${homeless ? `; ${count(homeless)} people lose their homes under it` : ''}`,
 			realms: []
 		})),
 		...doc.markets
@@ -153,7 +162,7 @@ export function happenings(history: History, first: Moment): Happening[] {
 		...doc.wars.map((w) => ({
 			year: w.from,
 			to: w.to,
-			cell: realms[w.defender].seat,
+			cell: seatOf(realms[w.defender], w.from),
 			weight: 3 * w.dead,
 			sides: {
 				[w.attacker]: `${rulerOf(realms[w.attacker], w.from).name} leads us against ${name(w.defender)}, ${CLAIMS[w.reason][0]}`,
@@ -199,7 +208,7 @@ export function happenings(history: History, first: Moment): Happening[] {
 		}),
 		...doc.bonds.map(({ vassal, lord, from }) => ({
 			year: from,
-			cell: realms[vassal].seat,
+			cell: seatOf(realms[vassal], from),
 			weight: greatness(vassal),
 			text: `${name(vassal)} pays tribute to ${name(lord)}`,
 			realms: [vassal, lord]
@@ -216,14 +225,14 @@ export function happenings(history: History, first: Moment): Happening[] {
 		})),
 		...doc.leagues.map(({ from, realms: towns }) => ({
 			year: from,
-			cell: realms[towns[1]].seat,
+			cell: seatOf(realms[towns[1]], from),
 			weight: 3000,
 			text: `The free towns ${listed(towns.slice(0, 2).map(name))} swear to stand together`,
 			realms: towns
 		})),
 		...doc.decrees.map(({ what, year, realm, ruler }) => ({
 			year,
-			cell: realms[realm].seat,
+			cell: seatOf(realms[realm], year),
 			weight: [600, 300, 400][what],
 			text: `${realms[realm].rulers[ruler].name} of ${name(realm)} ${DECREES[what]}`,
 			sides: what === 2 ? { [realm]: 'Prices rise, and no one knows why' } : undefined,
@@ -300,7 +309,7 @@ export function happenings(history: History, first: Moment): Happening[] {
 		if (r.fate)
 			out.push({
 				year: r.ended,
-				cell: r.seat,
+				cell: seatOf(r, r.ended),
 				weight: 2 * greatness(id),
 				text:
 					r.fate === 1
@@ -310,13 +319,21 @@ export function happenings(history: History, first: Moment): Happening[] {
 							: `${r.name} passes to the rulers of ${name(r.by)}`,
 				realms: r.fate === 2 ? [id] : [id, r.by]
 			});
+		for (const { year, cell, reason } of r.moves)
+			out.push({
+				year,
+				cell,
+				weight: greatness(id),
+				text: `${rulerOf(r, year).name} moves the seat of ${r.name} to another town${SEATS[reason]}`,
+				realms: [id]
+			});
 		r.rulers.forEach((ruler, i) => {
 			const how = ['', 'falls in battle', 'is murdered', 'is overthrown'][ruler.death];
 			const next = r.rulers[i + 1];
 			if (how && next)
 				out.push({
 					year: next.from,
-					cell: r.seat,
+					cell: seatOf(r, next.from),
 					weight: (ruler.death === 2 ? 0.15 : 0.5) * greatness(id),
 					text: `${ruler.name} of ${r.name} ${how}${next.rose ? ` over ${REASONS[next.rose]}` : ''}`,
 					realms: [id]

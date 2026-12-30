@@ -206,7 +206,7 @@ public sealed partial class HistoryMaker
                 // Without its seat a realm goes on from its next greatest town, unless the victor is far stronger.
                 if (rest.Length > 0 && Power(s) < 2 * Power(foe))
                 {
-                    foe.Seat = rest.MaxBy(other => _people[other]);
+                    Settle(foe, rest.MaxBy(other => _people[other]), year, Reason.Conquest);
                 }
                 else
                 {
@@ -294,6 +294,11 @@ public sealed partial class HistoryMaker
                 List<int> reached = size < 0.7 ? [c] : [c, .. _beside[c]];
                 Strike(c, Blow.Eruption, reached, size < 0.7 ? 0.8 : 0.3);
                 reached.ForEach(at => _health[at] *= size < 0.7 ? 0.7 : 0.3); // fields under ash
+                // Lava that comes down into a valley may dam its stream, and is harder to wash away than a landslide.
+                if (reached.FindAll(at => _rough[at] >= 0.4) is { Count: > 0 } valleys && _flows.Chance(0.1))
+                {
+                    Dam(_flows.Pick(valleys), _disasters[^1].Year, _flows, 0.6, true);
+                }
                 if (size > 0.93)
                 {
                     _veil = 1.5;

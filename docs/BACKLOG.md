@@ -180,7 +180,7 @@ Later phases, one item each until their turn comes:
 - [x] TIME-040 The land changes. AC: phase 5. Done: eruptions with lava that cools and greens over (D-073), volcanic soil, cold years after great ones (D-074). Lakes behind landslides, and floods when they burst (D-076). Deltas that grow, soil that washes away, harbours that silt up (D-082).
 - [x] TIME-050 The look of time. Done: people, pack horses, herds, wild animals, boats, smoke, camp fires (D-071), carts, ships and pack trains on the wide map (D-077). Feasts by season, drying racks, villages by the sea (D-084).
 - [x] TIME-055 Trade — goods that go the cheapest way to those who lack them; markets, ports, sea lanes and roads that come of it, and what they change (D-077).
-- [ ] TIME-060 Named people in the last ~500 years. Phases 6 and 7. Done: ruling houses with children, marriages and family trees, coats of arms (D-085); pilgrims, legends, robbed ruins, drowned villages, fairs (D-086); clothes and pots of each people, coal, gems and amber (D-087); salt works, canals, paved roads, lights for ships, libraries, rice, pilgrims on the roads (D-088).
+- [ ] TIME-060 Named people in the last ~500 years. Phases 6 and 7. Done: ruling houses with children, marriages and family trees, coats of arms (D-085); pilgrims, legends, robbed ruins, drowned villages, fairs (D-086); clothes and pots of each people, coal, gems and amber (D-087); salt works, canals, paved roads, lights for ships, libraries, rice, pilgrims on the roads (D-088); seats that move, shrines, woodcutters, watchmen, old stones in new houses (D-089).
 
 ## Terrain-driven history (design intent for M3–M5; Blake, 2026-12-12)
 Terrain must *heavily* shape what houses and characters do. These items are placeholders so the design isn't lost;

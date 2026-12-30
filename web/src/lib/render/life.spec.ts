@@ -12,7 +12,7 @@ function living(change: (tile: ReturnType<typeof meadow>) => void) {
 	for (let x = 0; x < 12; x++) {
 		const tile = meadow();
 		change(tile);
-		const life = populate(tile, map, x * SIZE, 0, 1, [2500, 2500], 7);
+		const life = populate(tile, map, x * SIZE, 0, 1, [2500, 2500], 7, new Float32Array());
 		for (let i = 0; i < life.length; i += LIFE_STRIDE)
 			all.push([...life.subarray(i, i + LIFE_STRIDE)]);
 	}

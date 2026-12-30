@@ -3,7 +3,7 @@ using System.ComponentModel;
 namespace Chronicler.Export.Contract;
 
 /// <summary>What happened in a world, but for the fields per cell that follow it in the file (<see cref="HistoryExporter"/>).</summary>
-[Description("What happened in a world (GET /api/worlds/{seed}/history). Reasons: 0 none, 1 land, 2 timber, 3 metal, 4 faith, 5 glory, 6 revenge, 7 hunger, 8 distance, 9 conquest, 10 misrule, 11 a disputed throne, 12 another tongue, 13 freedom from tribute, 14 the other's markets, 15 taxes, 16 too many who were not free.")]
+[Description("What happened in a world (GET /api/worlds/{seed}/history). Reasons: 0 none, 1 land, 2 timber, 3 metal, 4 faith, 5 glory, 6 revenge, 7 hunger, 8 distance, 9 conquest, 10 misrule, 11 a disputed throne, 12 another tongue, 13 freedom from tribute, 14 the other's markets, 15 taxes, 16 too many who were not free, 17 safety from armies and raiders.")]
 public sealed record HistoryDocument(
     [property: Description("The last year.")] int Years,
     [property: Description("Years between two frames of the fields per cell.")] int Frame,
@@ -22,7 +22,7 @@ public sealed record HistoryDocument(
     [property: Description("Great works, in order.")] MonumentInfo[] Monuments,
     [property: Description("Mines, in the order they closed.")] MineInfo[] Mines,
     [property: Description("Disasters, in order.")] DisasterInfo[] Disasters,
-    [property: Description("Lakes that landslides dammed, in order.")] LakeInfo[] Lakes,
+    [property: Description("Lakes that landslides and lava dammed, in order.")] LakeInfo[] Lakes,
     [property: Description("Towns that lived off trade, in order.")] MarketInfo[] Markets,
     [property: Description("Stretches of busy trade routes, five numbers each: the two cells it joins, its first and its last year, and what was carried there most.")] int[] Routes,
     [property: Description("By frame: how far each of the world's deltas reached, as a share of what it does at the end.")] double[][] Deltas);
@@ -42,7 +42,15 @@ public sealed record RealmInfo(
     [property: Description("Why it was conquered or fell apart.")] int Why,
     [property: Description("Who holds power, once it has strongholds: 0 a ruling house, 1 a city that chooses, 2 priests.")] int Order,
     [property: Description("What it is known for: 0 grain, 1 herds, 2 seafaring, 3 timber, 4 bronze, 5 iron, 6 treasure, 7 war, 8 learning, 9 faith, 10 its markets.")] int Renown,
+    [property: Description("Where its seat went, in order.")] MoveInfo[] Moves,
     [property: Description("Its rulers, in order.")] RulerInfo[] Rulers);
+
+/// <summary>A realm's seat goes to another town.</summary>
+[Description("A realm's seat goes to another town.")]
+public sealed record MoveInfo(
+    [property: Description("When.")] int Year,
+    [property: Description("To which cell.")] int Cell,
+    [property: Description("Why: distance, the markets there, safety, or conquest if the old one was lost.")] int Reason);
 
 /// <summary>A ruler.</summary>
 [Description("A ruler.")]
@@ -168,14 +176,15 @@ public sealed record DisasterInfo(
     [property: Description("What it was: 0 plague, 1 eruption, 2 famine, 3 earthquake, 4 flood, 5 a seat sacked in war, 6 raiders, 7 a volcano's ash dimmed the sun, 8 soldiers for hire whom no one paid.")] int Blow,
     [property: Description("How many died.")] int Dead);
 
-/// <summary>A lake behind a landslide that dammed a valley.</summary>
-[Description("A lake behind a landslide that dammed a valley.")]
+/// <summary>A lake behind a landslide or lava that dammed a valley.</summary>
+[Description("A lake behind a landslide or lava that dammed a valley.")]
 public sealed record LakeInfo(
     [property: Description("The cell it lies in.")] int Cell,
-    [property: Description("The year the hill came down.")] int From,
+    [property: Description("The year the dam came down.")] int From,
     [property: Description("The year its dam burst or it had silted up; the last year if it is still there.")] int To,
     [property: Description("How many drowned down the valley.")] int Dead,
-    [property: Description("How many lived where its water stands, and had to leave.")] int Homeless);
+    [property: Description("How many lived where its water stands, and had to leave.")] int Homeless,
+    [property: Description("Whether lava dammed it.")] bool Lava);
 
 /// <summary>A town that lives off the trade that passes.</summary>
 [Description("A town that lives off the trade that passes.")]

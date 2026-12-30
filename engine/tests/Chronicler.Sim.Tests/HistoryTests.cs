@@ -161,6 +161,7 @@ public class HistoryTests
             Assert.InRange(held.Count(years => years == 0), 0.5 * held.Length, 0.85 * held.Length);
             Assert.Contains(held, years => years > 200);
             Assert.True(history.Lakes.Sum(lake => lake.Dead) > 0);
+            Assert.All(history.Lakes.Where(lake => lake.Lava), lake => Assert.Contains(history.Disasters, d => d.Blow == Blow.Eruption && d.Year == lake.From));
         }
     }
 
@@ -234,6 +235,25 @@ public class HistoryTests
             cells += Histories[k].Monuments.Where(m => m.What == Work.Canal).Select(m => m.Cell).Distinct().Count();
         }
         Assert.True(canals > 0 && cells == canals, $"{canals} canals on {cells} rivers"); // once its country is watered, none is dug there again
+    }
+
+    [Fact]
+    public void Seats_move_for_a_reason_to_a_town_the_realm_holds()
+    {
+        foreach (History history in Histories)
+        {
+            Assert.Contains(history.Realms, r => r.Moves.Any(m => m.Reason != Reason.Conquest));
+            for (int id = 0; id < history.Realms.Count; id++)
+            {
+                int seat = history.Realms[id].Seat;
+                foreach (Move move in history.Realms[id].Moves)
+                {
+                    Assert.True(move.Reason is Reason.Distance or Reason.Trade or Reason.Safety or Reason.Conquest && move.Cell != seat, $"{move}");
+                    Assert.Contains(history.Rules, r => r.Cell == move.Cell && r.To == id && r.Year <= move.Year + 10);
+                    seat = move.Cell;
+                }
+            }
+        }
     }
 
     [Fact]

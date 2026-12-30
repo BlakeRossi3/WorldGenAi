@@ -32,16 +32,21 @@ const [FALL, CREST] = [0.6, 25];
 
 /** From this age on a lake has silted up instead of bursting (HistoryMaker.Lakes.cs). */
 const SILTED = 800;
+/** The colour of a dam of rubble, and of lava. */
+const [ROCK, BASALT] = [
+	[0.45, 0.39, 0.31],
+	[0.17, 0.155, 0.15]
+];
 /** Years drowned trees stand, and a drowned tower. */
 const [SNAGS, RUINS] = [150, 700];
 
 /** The lakes whose water or rubble shows in a year: how old the dam is, and whether it has broken, or the lake become a meadow. */
 export function dammed({ doc }: History, year: number) {
-	return doc.lakes.flatMap(({ cell, from, to }, number) => {
+	return doc.lakes.flatMap(({ cell, from, to, lava }, number) => {
 		const there = year < to || to === doc.years;
 		const meadow = !there && to - from > SILTED;
 		return from <= year && (there || meadow || year < to + SCAR)
-			? [{ number, cell, age: year - from, burst: !there && !meadow, meadow }]
+			? [{ number, cell, lava, age: year - from, burst: !there && !meadow, meadow }]
 			: [];
 	});
 }
@@ -224,6 +229,7 @@ precision highp int;
 in vec3 vAt;
 in vec3 vNormal;
 uniform vec4 uCorner; // w: years since it came down
+uniform vec3 uRock;
 uniform float uMpp;
 out vec4 outColour;
 ${library}
@@ -243,7 +249,7 @@ void main() {
 	mpp = vMpp;
 	view = normalize(vView);
 	vec3 n = normalize(vNormal);
-	vec3 c = vec3(0.45, 0.39, 0.31) * (0.95 + 0.35 * seenNoise(vAt.xy, 32.0) + 0.4 * seenNoise(vAt.xy, 8.0) + 0.4 * seenNoise(vAt.xy, 2.0));
+	vec3 c = uRock * (0.95 + 0.35 * seenNoise(vAt.xy, 32.0) + 0.4 * seenNoise(vAt.xy, 8.0) + 0.4 * seenNoise(vAt.xy, 2.0));
 	// Grass and then trees take it back within a few lifetimes.
 	float patchy = noiseAt(vAt.xy, 64.0) + 0.7 * noiseAt(vAt.xy, 16.0);
 	float green = smoothstep(0.0, 0.25, uCorner.w / 400.0 - 0.45 - 0.5 * patchy), woods = smoothstep(0.0, 0.2, uCorner.w / 1500.0 - 0.6 - patchy);
@@ -253,7 +259,7 @@ void main() {
 		vec4 b = strewn(vAt.xy / size + 0.3 * vec2(noiseAt(vAt.xy, 8.0), noiseAt(vAt.xy + 50.0, 8.0)) + 0.35 * vec2(noiseAt(vAt.xy, 4.0), noiseAt(vAt.xy + 50.0, 4.0)));
 		float stone = smoothstep(0.0, 0.2, b.z) * drawn;
 		n = normalize(n - vec3(1.1 * stone * b.xy, 0.0));
-		c = mix(c, vec3(0.47, 0.44, 0.39) * (0.65 + 0.6 * b.w), stone);
+		c = mix(c, (1.1 * uRock + 0.05) * (0.65 + 0.6 * b.w), stone);
 	}
 	vec3 grass = vec3(0.42, 0.5, 0.26) * (0.95 + 0.35 * seenNoise(vAt.xy, 8.0) + 0.3 * seenNoise(vAt.xy, 2.0));
 	vec3 trees = vec3(0.23, 0.33, 0.14) * (0.95 + 0.9 * seenNoise(vAt.xy, 8.0) + 0.9 * seenNoise(vAt.xy, 4.0) + 0.6 * seenNoise(vAt.xy, 2.0) + 0.3 * noiseAt(vAt.xy, 32.0));
@@ -347,11 +353,12 @@ export class Lakes {
 			const spot = this.spots.get(lake.number);
 			return spot && camera.mpp < SEEN ? [{ ...lake, spot }] : [];
 		});
-		shown.slice(0, MOST).forEach(({ number, cell, age, burst, meadow, spot }, k) => {
+		shown.slice(0, MOST).forEach(({ number, cell, age, burst, meadow, lava, spot }, k) => {
 			const [x, y] = [(spot.x - camera.x) * metres, (spot.y - camera.y) * metres];
 			const key = `${number},${burst},${meadow}`;
 			wanted.add(key);
-			if (!this.drawn.has(key)) this.drawn.set(key, this.build(spot, number, cell, burst, meadow));
+			if (!this.drawn.has(key))
+				this.drawn.set(key, this.build(spot, number, cell, burst, meadow, lava));
 			this.drawn.get(key)!.uniforms.uCorner.value = [x, y, spot.level, age];
 			if (burst) return;
 			const { east, south, radius } = spot;
@@ -375,14 +382,23 @@ export class Lakes {
 			...this.shared,
 			uCorner: { value: [0, 0, 0, 0] },
 			uWave: { value: wave },
-			uMeadow: { value: 0 }
+			uMeadow: { value: 0 },
+			uRock: { value: ROCK }
 		};
 	}
 
-	private build(spot: Spot, number: number, cell: number, burst: boolean, meadow: boolean) {
+	private build(
+		spot: Spot,
+		number: number,
+		cell: number,
+		burst: boolean,
+		meadow: boolean,
+		lava: boolean
+	) {
 		const metres = 1000 * this.world.map.kilometresPerUnit;
 		const uniforms = this.uniforms(wrapped(spot.x * metres, spot.y * metres));
 		uniforms.uMeadow.value = Number(meadow);
+		if (lava) uniforms.uRock.value = BASALT;
 		const add = (
 			vertices: number[],
 			index: number[],
