@@ -155,10 +155,10 @@ public sealed record MonumentInfo(
 [Description("A mine.")]
 public sealed record MineInfo(
     [property: Description("Its cell.")] int Cell,
-    [property: Description("What it yields: 0 copper, 1 iron, 2 silver and gold.")] int Metal,
+    [property: Description("What it yields: 0 copper, 1 iron, 2 silver and gold, 3 coal, 4 gems.")] int Metal,
     [property: Description("Its first year.")] int Opened,
     [property: Description("Its last year.")] int Closed,
-    [property: Description("What it yielded in all, tonnes.")] int Tonnes);
+    [property: Description("What it yielded in all, tonnes; for gems a rough measure.")] int Tonnes);
 
 /// <summary>A disaster.</summary>
 [Description("A disaster.")]
@@ -183,6 +183,7 @@ public sealed record MarketInfo(
     [property: Description("Its cell.")] int Cell,
     [property: Description("The year it became one.")] int From,
     [property: Description("The year trade left it; the last year if it never did.")] int To,
-    [property: Description("What was traded there most: 0 obsidian, 1 grain, 2 timber, 3 salt, 4 copper, 5 iron, 6 silver and gold, 7 furs, 8 spices and dyes, 9 wine.")] int Good,
+    [property: Description("What was traded there most: 0 obsidian, 1 grain, 2 timber, 3 salt, 4 copper, 5 iron, 6 silver and gold, 7 furs, 8 spices and dyes, 9 wine, 10 coal, 11 amber, 12 gems.")] int Good,
     [property: Description("Whether it lives off ships.")] bool Port,
-    [property: Description("The year silt from the fields up the river closed its harbour, or 0.")] int Silted);
+    [property: Description("The year silt from the fields up the river closed its harbour, or 0.")] int Silted,
+    [property: Description("What its own people bought most, as Good.")] int Bought);

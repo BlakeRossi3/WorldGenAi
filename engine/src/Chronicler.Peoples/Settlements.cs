@@ -30,8 +30,8 @@ public enum SettlementKind
 /// <param name="Key">What its plan is drawn from.</param>
 public sealed record Settlement(string Name, SettlementKind Kind, Vec2 At, double Radius, double Fields, ulong Key)
 {
-    /// <summary>When it is settled, among the places around it: 0 a town, the first; villages 2 to 251; mines 252 and up, by their <see cref="Metal"/>.</summary>
-    public byte Rank => Kind switch { SettlementKind.Village => (byte)(2 + ((Key >> 40) % 250)), SettlementKind.Mine => (byte)(252 + (int)Metal), _ => 0 };
+    /// <summary>When it is settled, among the places around it: 0 a town, the first; villages 2 to 250; mines of coal 251, copper 252, iron 253, silver, gold and gems 254.</summary>
+    public byte Rank => Kind switch { SettlementKind.Village => (byte)Math.Min(250, 2 + ((Key >> 40) % 250)), SettlementKind.Mine => Metal switch { Metal.Coal => 251, Metal.Gems => 254, _ => (byte)(252 + (int)Metal) }, _ => 0 };
 
     /// <summary>What a mine yields.</summary>
     public Metal Metal { get; init; }

@@ -1494,3 +1494,23 @@ that differs early ends elsewhere, and 24 worlds are few.
 **Next**: the last four items of the list: coal, gems and amber, the clothes and pots of each people, trees taken from the wood beside a house.
 
 ![A fair in world 3, drowned trees in world 7, the footings of a robbed temple in world 3, and a card with its legends in world 42](devlog/2026-12-29-memory.jpg)
+
+## 2026-12-30 (session 7, continued) — Coal, gems, amber, and a look of its own for each people
+
+The last four items of the list in [SIMULATION](SIMULATION.md) are in, so all 139 are, though some still have a part to do. Engine 0.65.0, schema 25, D-087.
+
+- **Coal** is dug where wood runs out, or for neighbours whose wood has. Close up its pits have black heaps.
+- **Gems** in the hills and **amber** on cold coasts are traded far. The card tells what a market buys with what it sells.
+- **Clothes, pots and patterns**: every people has two colours, a pattern and a kind of pot, on the card and on the people and market stalls close up. A people that grew apart from another keeps some of its ways.
+- **Houses going up**: here and there a bare frame stands in a village, and a few fresh stumps in the wood near by. After a village burns you can watch it come back.
+
+**Goldens**: every history changes, because coal spares wood and there is more to trade; ores that were there before stay where they were, and so does the land. Files with the engine version in them change too.
+
+**Checked** over 24 worlds against 0.64.0: reigns, murders, why regions leave and why wars begin are as before. No realm lasts in the high age in 4 of the worlds, 10 before; the middle world has 3. As last time, nothing in the change aims at that. There are more
+markets (50 a world, 32 before).
+
+**Limits**: everyone in view wears the dyes of the people at the middle of the view, even on a border. Coal pits side by side open and shut together close up. Amber has nothing to see on its beach. Not tried on a phone.
+
+**Next**: what is still missing from items that are in: pilgrims on the roads, great walls and canals you can see, caves for the first people, salt works.
+
+![A coal pit and a fair in world 3, one of its villages burnt in 9970 and rebuilt in 9980, and the card of its people](devlog/2026-12-30-goods.jpg)

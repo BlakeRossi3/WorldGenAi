@@ -12,6 +12,7 @@ import {
 	WebGLRenderer
 } from 'three';
 import type { WorldDocument } from '#lib/data/contract.ts';
+import { customsOf } from '#lib/data/customs.ts';
 import type { History, Moment } from '#lib/data/history.ts';
 import { loadLava, loadSummits, loadTowns } from '#lib/data/world.ts';
 import { Armies } from './army.ts';
@@ -20,6 +21,7 @@ import { Camera } from './camera.ts';
 import { cellEdges } from './cells.ts';
 import { Controls } from './controls.ts';
 import { MapLabels } from './labels.ts';
+import { colour } from './life.ts';
 import { Easel } from './easel.ts';
 import { Glow } from './glow.ts';
 import { Pace } from './pace.ts';
@@ -56,6 +58,10 @@ const STILL = 400;
 const NIGHTFALL = 5;
 /** Fewest milliseconds between frames of a still view: 30 a second are plenty for water, and keep a phone cool. */
 const RESTING = 30;
+/** How far across a cell is, map units. */
+const CELL = 12;
+/** Undyed wool. */
+const WOOL = [0.55, 0.48, 0.39];
 
 /**
  * Draws one world: one picture at every zoom (RENDER-010) from any side (D-033), of streamed ground, rivers, sea and
@@ -75,6 +81,7 @@ export class MapRenderer {
 	private lakes?: Lakes;
 	private trade?: Trade;
 	private uniforms?: Shared;
+	private told?: [History, Moment];
 	private stop = () => {};
 	private destroyed = false;
 	/** The hour it is, or is becoming: 0 day, 0.5 dusk, 1 night. */
@@ -130,7 +137,10 @@ export class MapRenderer {
 			uPast: { value: whole },
 			uBefore: { value: whole },
 			uOnce: { value: null },
-			uBounds: { value: [map.width * metres, map.height * metres] }
+			uBounds: { value: [map.width * metres, map.height * metres] },
+			uDyes: { value: [...WOOL, ...WOOL] },
+			uMotif: uniform(0),
+			uCoal: uniform(0)
 		};
 		this.uniforms = shared;
 		const scene = new Scene();
@@ -287,6 +297,7 @@ export class MapRenderer {
 			shared.uDist.value = camera.distance;
 			shared.uLift.value = camera.lift;
 			settled = tiles.update(camera);
+			this.local(world, camera);
 			volcanoes.update(camera);
 			works.update(camera);
 			armies.update(camera);
@@ -338,6 +349,7 @@ export class MapRenderer {
 
 	/** Shows whose land it was, who lived there and what woods stood, at one moment of `history`. */
 	tell(history: History, now: Moment): void {
+		this.told = [history, now];
 		this.armies?.tell(history, now);
 		this.battles?.tell(history, now);
 		this.labels?.tell(history, now);
@@ -352,6 +364,23 @@ export class MapRenderer {
 		[uPast.value, uBefore.value, uOnce.value] = this.realms.past.textures;
 		this.uniforms.uYear.value = now.year;
 		this.uniforms.uHistory.value = 1;
+	}
+
+	/** What sets apart the place looked at: the dyes and pattern of its people, and whether its coal is dug (which hangs on who buys it, not on what is there). */
+	private local({ map, mesh }: WorldDocument, { x, y, mpp }: Camera): void {
+		if (!this.told || !this.realms || !this.uniforms || mpp > 10) return;
+		const [{ doc }, { folk, year }] = this.told;
+		const far = ({ cell }: { cell: number }) =>
+			Math.hypot(mesh.sites[2 * cell] - x, mesh.sites[2 * cell + 1] - y);
+		const seams = doc.mines.filter((m) => m.metal === 3 && far(m) < CELL);
+		const nearest = Math.min(...seams.map(far));
+		this.uniforms.uCoal.value = +seams.some(
+			(m) => far(m) === nearest && m.opened <= year && year <= m.closed
+		);
+		const who = folk[this.realms.cells[Math.floor(y) * map.width + Math.floor(x)]];
+		const customs = doc.folks[who] && customsOf(doc, mesh, who);
+		this.uniforms.uDyes.value = customs ? customs.dyes.flatMap(colour) : [...WOOL, ...WOOL];
+		this.uniforms.uMotif.value = customs?.motif ?? 0;
 	}
 
 	/** Flies to map point (x, y): close enough to see the country around it, or as close as `mpp` metres a pixel, looking across. */

@@ -67,16 +67,18 @@ const LATEST = 0.7;
 /** GLSL: how far a place has grown and what is left of its fields and houses, from the year's state of the land at a spot. */
 export const pastLibrary = /* glsl */ `
 uniform float uYear;
+uniform float uCoal; // 1 if the seam nearest the point looked at is dug this year
 uniform sampler2D uPast; // share of the land settled (below 0, of the villages' sites with a camp), craft / 5, woods left, how much of a town is built
 // How far the place of this rank (tiles.ts) has grown, 0 not yet founded to 1; roads between towns (255) come with carts.
 float grown(float rank, vec4 past) {
 	if (rank < 1.5) return past.a;
 	if (rank > 254.5) return clamp(12.0 * past.r, 0.0, 1.0) * smoothstep(0.35, 0.45, past.g);
+	if (rank > 250.5 && rank < 251.5) return uCoal;
 	if (rank > 251.5) return past.r > 0.0 ? clamp(2.0 * (5.0 * past.g - (rank < 252.5 ? 1.8 : rank < 253.5 ? 2.8 : 2.3)), 0.0, 1.0) : 0.0; // a mine, once its metal is known
 	return clamp((past.r - ${LATEST} * rank / 251.0) / ${1 - LATEST}, 0.0, 1.0);
 }
 // Whether wanderers camp at this village's site: they move on every few years.
-bool camped(float rank, vec4 past) { return past.r < 0.0 && rank > 1.5 && rank < 251.5 && fract(rank * 0.0791 + floor(uYear / 20.0) * 0.618) < -past.r; }
+bool camped(float rank, vec4 past) { return past.r < 0.0 && rank > 1.5 && rank < 250.5 && fract(rank * 0.0791 + floor(uYear / 20.0) * 0.618) < -past.r; }
 // How much of the land is used where that is 'use' once its place has grown to the full: fields and houses spread from its
 // middle, where that is highest. What comes out is even across the houses.
 float useNow(float use, float rank, float k) {

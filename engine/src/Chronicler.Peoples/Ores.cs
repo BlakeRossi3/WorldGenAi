@@ -14,16 +14,20 @@ public enum Metal : byte
     Iron,
     /// <summary>Silver and gold.</summary>
     Precious,
+    /// <summary>Coal, burnt where wood is dear.</summary>
+    Coal,
+    /// <summary>Gems.</summary>
+    Gems,
 }
 
-/// <summary>Metal in the ground of a cell.</summary>
+/// <summary>What lies in the ground of a cell.</summary>
 /// <param name="Cell">Where it lies.</param>
 /// <param name="Metal">What it is.</param>
 /// <param name="Rich">How much there is compared with the richest, 0 to 1; most are poor.</param>
 public sealed record Ore(int Cell, Metal Metal, double Rich)
 {
     /// <summary>How much can be dug.</summary>
-    public double Tonnes => (Metal switch { Metal.Copper => 20_000, Metal.Iron => 60_000, _ => 1_500 } * Rich * Rich * Rich) + 50;
+    public double Tonnes => (Metal switch { Metal.Copper => 20_000, Metal.Iron => 60_000, Metal.Coal => 1_000_000, Metal.Gems => 200, _ => 1_500 } * Rich * Rich * Rich) + 50;
 
     /// <summary>How rugged a cell is: 0 open plains, 0.4 hills, 2 mountains, and more under trees or on wet ground.</summary>
     public static double Rough(GeneratedWorld world, int cell)
@@ -33,7 +37,10 @@ public sealed record Ore(int Cell, Metal Metal, double Rich)
         return world.Land.Landforms[r] switch { Landform.Plains => 0.0, Landform.Hills => 0.4, Landform.Plateau => 0.3, _ => 2.0 } + (0.4 * (Biomes.Traits[(int)world.Biomes[r]].Movement - 1));
     }
 
-    /// <summary>The ores of a world: they lie in hills and mountains, and bogs hold a little iron. Stream "ores".</summary>
+    /// <summary>
+    /// The ores of a world: they lie in hills and mountains, and bogs hold a little iron. Stream "ores". After them its coal, in fields under low
+    /// country and hills, and gems in its hills and mountains. Stream "coal".
+    /// </summary>
     public static IReadOnlyList<Ore> In(GeneratedWorld world)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -47,13 +54,32 @@ public sealed record Ore(int Cell, Metal Metal, double Rich)
                 continue;
             }
             double chance = 0.012 * Math.Min(1.2, Rough(world, c));
-            foreach (Metal metal in Enum.GetValues<Metal>())
+            foreach (Metal metal in new[] { Metal.Copper, Metal.Iron, Metal.Precious })
             {
                 bool bog = metal == Metal.Iron && world.Biomes[r] is Biome.Marsh or Biome.BorealForest or Biome.TemperateForest;
                 if (rng.Chance(chance * metal switch { Metal.Copper => 1.5, Metal.Iron => 4, _ => 0.6 }) || (bog && rng.Chance(0.01)))
                 {
                     ores.Add(new Ore(c, metal, rng.NextDouble()));
                 }
+            }
+        }
+        rng = WorldRng.Derive(world.Seed.Key, "coal");
+        var fields = new SimplexNoise(rng);
+        for (int c = 0; c < world.CellCount; c++)
+        {
+            int r = world.RegionOfCell(c);
+            if (world.Water.Cover[r] != Water.Land)
+            {
+                continue;
+            }
+            (Vec2 at, double rough) = (world.Mesh.RegionPosition(r), Rough(world, c));
+            if (rough < 1 && fields.Sample(at.X * 0.009, at.Y * 0.009) > 0.5 && rng.Chance(0.12))
+            {
+                ores.Add(new Ore(c, Metal.Coal, rng.NextDouble()));
+            }
+            else if (rng.Chance(0.008 * rough))
+            {
+                ores.Add(new Ore(c, Metal.Gems, rng.NextDouble()));
             }
         }
         return ores;

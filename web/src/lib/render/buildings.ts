@@ -112,7 +112,7 @@ ${pastLibrary}
 // This year's building: as it is at its best, or what stood there before (TIME-020); and whether that is so.
 vec4 size, made;
 bool old = false;
-int ruin = 0; // 1 fallen in since people left, 2 burnt
+int ruin = 0; // 1 fallen in since people left, 2 burnt, -1 being built
 uniform sampler2D uOnce; // uPast 120 years ago; the share of the houses burnt in the last 40 years in place of the woods
 // Works them out from the state of the land in 'past', and returns how much of it stands, 0 to 1.
 float raised(vec4 past) {
@@ -183,6 +183,7 @@ float raised() {
 		stands = once.r > 0.0 ? raised(once) : 0.0;
 		ruin = 1;
 	}
+	if (ruin == 0 && stands > 0.0 && aSize.w < 1.5 && size.w < 1.5 && fract(aGround.x * 61.7 + floor(uYear / 10.0) * 0.618) < 0.03) ruin = -1;
 	// Stone outlasts wood and mud.
 	if (ruin > 0) size.z = max(0.5, size.z * (made.x > 1.5 && made.x < 3.5 ? 0.35 + 0.4 * luck : ruin == 2 ? 0.6 : 0.12 + 0.2 * luck));
 	return stands;
@@ -231,7 +232,7 @@ void main() {
 		// On the ridge of most warm houses, at one end or the other.
 		float own = fract(aGround.x * 57.3);
 		at = vec3(0.4 * aPosition.xy + vec2((own - 0.5) * 1.5 * half_.x, 0.0), size.z + (aPosition.z > 3.5 ? top.x + 0.9 : 0.5 * top.x));
-		if (old || kind > 1 || top.x == 0.0 || made.x > 4.5 || fract(own * 7.7) < 0.25) at = vec3(0.0);
+		if (ruin < 0 || old || kind > 1 || top.x == 0.0 || made.x > 4.5 || fract(own * 7.7) < 0.25) at = vec3(0.0);
 	} else if (aPosition.z > 1.5) {
 		if (vRoof > 0.5) at = vec3(aPosition.x * (top.y * half_.x + (top.y < 1.0 || top.x == 0.0 ? 0.0 : 0.35)), 0.0, size.z + top.x);
 		else at.z += top.y < 1.0 ? 0.0 : top.x; // the gable
@@ -293,6 +294,7 @@ void main() {
 	if (turns) (vFace = blade, vSize.x = paddle ? 0.0 : half_.x);
 	if (chimney) vSize.z = post ? 13.0 : kind == 24 ? 18.0 : 20.0;
 	vMade = made;
+	if (kind == 12 && abs(aSince.x - 251.0) < 0.5) vMade.x = 9.0; // of coal
 	vNormal = vec3(n.x * along + n.y * across, n.z);
 	vLight = aLight.xy;
 	float now = aLight.z - uSeason.x * aLight.w;
@@ -324,6 +326,7 @@ flat in vec4 vLeaves;
 out vec4 outColour;
 uniform float uMpp;
 uniform float uTime;
+uniform vec3 uDyes[2]; // customs.ts
 ${lightLibrary}
 ${airLibrary}
 ${stoneLibrary}
@@ -344,6 +347,11 @@ void main() {
 	float look = vSize.w, own = hash(look), pixel = vMpp;
 	// Walls of a ruin end where they broke off.
 	if (vRuin > 0 && vFace.y > vSize.y * (0.35 + 0.65 * mix(hash(floor(vFace.x / 1.3) + look), hash(floor(vFace.x / 0.35) + look), 0.35))) discard;
+	if (vRuin < 0 && pixel < 0.4) {
+		// A house being built: a frame of posts and beams, or walls of stone half way up, under bare rafters.
+		bool solid = walls > 1 && walls < 5;
+		if (vRoof > 0.5 ? lines(vFace.x, 1.0, 0.17, pixel) < 0.5 : solid ? vFace.y > vSize.y * (0.4 + 0.3 * hash(floor(vFace.x / 0.6) + look)) : max(lines(vFace.x - 0.5 * vSize.x, vSize.x / max(1.0, floor(vSize.x / 1.8)), 0.2, pixel), lines(vFace.y, 2.4, 0.2, pixel)) < 0.5) discard;
+	}
 	vec3 c, stone = mix(countryStone(vMade.z, vMade.w), vec3(0.72, 0.68, 0.6), 0.35), earth = mix(vec3(0.63, 0.53, 0.4), vec3(0.72, 0.52, 0.36), vMade.w);
 	float sky = 1.0;
 	if (kind == 20) c = (walls == 2 ? 0.85 * stone : vec3(0.5, 0.31, 0.24)) * (1.0 - 0.15 * lines(vFace.y, 0.3, 0.06, pixel)); // a chimney
@@ -360,14 +368,14 @@ void main() {
 		if (walls == 0 && vRoof < 0.5 && pixel < 0.12 && lines(vFace.x, 0.22, 0.13, pixel) + lines(vFace.y + 0.1, 0.55, 0.09, pixel) < 0.5) discard;
 	} else if (kind == 9) {
 		// An awning in stripes over a counter.
-		vec3 dye = own < 0.35 ? vec3(0.62, 0.2, 0.16) : own < 0.6 ? vec3(0.22, 0.34, 0.48) : own < 0.8 ? vec3(0.66, 0.5, 0.2) : vec3(0.3, 0.42, 0.26);
+		vec3 dye = own < 0.35 ? uDyes[0] : own < 0.6 ? uDyes[1] : own < 0.8 ? vec3(0.66, 0.5, 0.2) : vec3(0.3, 0.42, 0.26);
 		c = vRoof > 0.5 ? mix(vec3(0.82, 0.77, 0.66), dye, lines(vFace.x, 0.8, 0.4, pixel)) : vec3(0.42, 0.32, 0.22);
 		if (vRoof < 0.5 && vFace.y > 0.9 && abs(vFace.x) < 0.5 * vSize.x - 0.12) discard;
 	} else if (kind == 12) {
 		// Broken rock, stained by what is in it.
-		vec3 stain = vMade.w > 0.5 ? vec3(0.62, 0.5, 0.38) : vec3(0.5, 0.45, 0.4);
+		vec3 stain = walls == 9 ? vec3(0.07) : vMade.w > 0.5 ? vec3(0.62, 0.5, 0.38) : vec3(0.5, 0.45, 0.4);
 		vec2 at = mat2(0.8, 0.6, -0.6, 0.8) * vFace;
-		c = mix(0.85 * stone, stain, 0.3 + 0.4 * hash(look + 0.3));
+		c = mix(0.85 * stone, stain, (walls == 9 ? 0.55 : 0.3) + 0.4 * hash(look + 0.3));
 		for (float wide = 1.1; wide > 0.2; wide *= 0.45) {
 			vec2 q = at / wide + 0.5 * hash(floor(at.y / wide)), i = floor(q), in_ = fract(q) - 0.5;
 			c *= 1.0 + smoothstep(0.8 * wide, 0.4 * wide, pixel) * (0.3 * (hash(i.x + 13.0 * i.y) - 0.5) - 0.5 * max(0.0, dot(in_, in_) - 0.15));
@@ -556,6 +564,7 @@ void main() {
 			if (walls != 1 && up < 2.1 && abs(vFace.x) < 0.5) c = vec3(0.28, 0.21, 0.15);
 		} else if (vRuin == 0 && pixel < 0.6 && (walls == 1 ? up > vSize.y - abs(fract(at.x / 0.28) - 0.5) : up > vSize.y - 0.9 && lines(at.x, 1.8, 0.8, pixel) > 0.5)) discard; // battlements, or the points of a palisade
 	}
+	if (vRuin < 0 && (vRoof > 0.5 || walls < 2 || walls > 4)) c = mix(vec3(0.66, 0.5, 0.32), vec3(0.74, 0.6, 0.42), own); // fresh from the wood
 	if (vRuin > 0) {
 		// Soot, or moss.
 		float patch_ = hash(floor(vFace.x / 0.5) + 9.0 * floor(vFace.y / 0.4) + look);
@@ -633,7 +642,7 @@ void main() {
 	gl_Position = vec4(0.0);
 	float stands = raised(), own = fract(aGround.x * 91.3);
 	int kind = int(size.w + 0.5);
-	bool mined = aSince.x > 251.5 && aSince.x < 254.5 || kind == 25 || kind == 26, fire = kind == 23 || kind == 25 && size.z > 0.2 || kind == 26 || kind == 32 && size.x < 5.0 && uNight > 0.3;
+	bool mined = aSince.x > 250.5 && aSince.x < 254.5 || kind == 25 || kind == 26, fire = kind == 23 || kind == 25 && size.z > 0.2 || kind == 26 || kind == 32 && size.x < 5.0 && uNight > 0.3;
 	bool burns = ruin == 2 && texture(uOnce, uOrigin + aPlace.xy / uBounds).b > 0.95 && own < 0.4;
 	if (burns) (mined = true, stands = 1.0, kind = 0, old = true);
 	else if (ruin > 0 || stands < 1.0 || kind > 1 && kind != 22 && !fire || !fire && !mined && own > 0.3 + 0.25 * uSeason.x || made.y > 4.5 && own > 0.1) return;

@@ -176,8 +176,13 @@ vec2 sized() {
 }
 float standing() {
 	vec2 at = uOrigin + aTree.xy / uBounds;
-	bool stood = there(texture(uBefore, at));
-	return there(texture(uPast, at)) ? (stood || aLook.x > 9.5 ? 1.0 : 0.5) : stood && aLook.x < 7.5 ? -1.0 : 0.0;
+	bool stood = there(texture(uBefore, at)), stands = there(texture(uPast, at));
+	// Those who build a house fetch its timber from the nearest wood: here and there a tree in every ten years, and a young one comes up after it.
+	if (stands && aSince.y > 1.5 && aLook.x < 7.5 && grown(aSince.x, texture(uPast, at)) > 0.3) {
+		float turn = fract(aLook.y * 91.7 + floor(uYear / 10.0) * 0.0309);
+		if (turn < 0.06) return turn < 0.03 ? -1.0 : 0.5;
+	}
+	return stands ? (stood || aLook.x > 9.5 ? 1.0 : 0.5) : stood && aLook.x < 7.5 ? -1.0 : 0.0;
 }
 
 // How tall it stands now: nothing grows from afar, on lava or by a crater.

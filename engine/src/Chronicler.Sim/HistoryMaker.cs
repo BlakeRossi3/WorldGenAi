@@ -51,10 +51,12 @@ public sealed partial class HistoryMaker
         (_ruler, _belief, _folk) = (new Ledger(n), new Ledger(n), new Ledger(n));
         (_watered, _walled, _danger) = (new bool[n], new bool[n], new double[n]);
         (_loyal, _unrest, _bound) = (new double[n], new double[n], new double[n]);
-        (_market, _lack, _shipped, _granary, _sold, _partner, _road) = (new double[n], new double[n], new double[n], new double[n], new int[n], new int[n], new bool[n]);
+        (_market, _lack, _shipped, _fetched, _granary, _sold, _partner, _road) = (new double[n], new double[n], new double[n], new double[n], new double[n], new int[n], new int[n], new bool[n]);
         _apart = [.. _near.Select((near, c) => near.Select(to => Away(c, to)).ToArray())];
         Pcg32 brine = WorldRng.Derive(world.Seed.Key, "brine");
         _brine = [.. _dry.Select(dry => brine.Chance(0.006) && dry)];
+        var amber = new SimplexNoise(WorldRng.Derive(world.Seed.Key, "amber"));
+        _amber = [.. Enumerable.Range(0, n).Select(c => _dry[c] && _beside[c].Length < _near[c].Length && _world.Climate.Temperature[_world.RegionOfCell(c)] is > 0 and < 11 && amber.Sample(_at[c].X * 0.006, _at[c].Y * 0.006) > 0.45)];
         _glass = [.. world.Volcanoes.Select(v => v.Region - world.Mesh.BoundaryRegionCount).Where(Dry)];
         _weather = new SimplexNoise(WorldRng.Derive(world.Seed.Key, "weather"));
         foreach (int c in _land)
@@ -75,6 +77,8 @@ public sealed partial class HistoryMaker
         _fans = [.. world.Deltas.Select(d => _land.Where(c => _mouth[c] == c && _world.Mesh.RegionPosition(_world.Water.Downstream[_world.RegionOfCell(c)]).Equals(d.Arms[0].To))
             .MaxBy(c => _world.Water.Flux[_world.RegionOfCell(c)]))];
         _lodes = [.. Ore.In(world).Select(ore => new Lode(ore.Cell, ore.Metal, ore.Tonnes))];
+        _seam = new Lode?[n];
+        _lodes.FindAll(l => l.Metal == Metal.Coal).ForEach(l => _seam[l.Cell] = l);
     }
 
     /// <summary>The history of <paramref name="world"/>.</summary>

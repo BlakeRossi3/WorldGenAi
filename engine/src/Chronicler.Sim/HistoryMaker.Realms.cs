@@ -414,9 +414,9 @@ public sealed partial class HistoryMaker
             s.Wealth[(int)Renown.Trade] += _market[c] / (0.15 * s.People);
             s.Wealth[(int)Renown.Timber] += share * (_trees[c] > 3.5 * TreesPerTimber * Area ? 0.8 : 0);
         }
-        foreach (Lode lode in _lodes.Where(l => l.Opened >= 0 && _ruler[l.Cell] == s.Number))
+        foreach (Lode lode in _lodes.Where(l => l.Opened >= 0 && l.Metal != Metal.Coal && _ruler[l.Cell] == s.Number))
         {
-            s.Wealth[(int)(lode.Metal switch { Metal.Copper => Renown.Bronze, Metal.Iron => Renown.Iron, _ => Renown.Treasure })] += (lode.Metal == Metal.Precious ? 100.0 : 50.0) / (10 + s.Size);
+            s.Wealth[(int)(lode.Metal switch { Metal.Copper => Renown.Bronze, Metal.Iron => Renown.Iron, _ => Renown.Treasure })] += (lode.Metal is Metal.Precious or Metal.Gems ? 100.0 : 50.0) / (10 + s.Size);
         }
     }
 

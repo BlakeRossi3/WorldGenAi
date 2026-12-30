@@ -50,7 +50,7 @@ export interface TerrainTile {
 	road: Uint8Array;
 	/** size² depths of glacier ice in 2 m steps; 50 at its edge, less where the ground stands above it (0: 100 m or more). */
 	ice: Uint8Array;
-	/** size² ranks of the place whose land it is: 0 a town, 1 its main streets, 2 to 251 villages, the later settled the higher, 252 to 254 mines of copper, iron, silver and gold, 255 none. */
+	/** size² ranks of the place whose land it is: 0 a town, 1 its main streets, 2 to 250 villages, the later settled the higher, 251 to 254 mines of coal, copper, iron, silver, gold and gems, 255 none. */
 	rank: Uint8Array;
 	/** size² shares of a delta's reach, 1 + 254 × share, that it had when it filled the sea there; 0 where none did. */
 	silt: Uint8Array;

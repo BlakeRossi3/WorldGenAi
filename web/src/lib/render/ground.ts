@@ -231,7 +231,7 @@ Ground ground() {
 	vec4 past = texture(uPast, g.m / uBounds);
 	float rank = 255.0 * texelFetch(uUsed, ivec2(min(vUV, 0.999) * 256.0), 0).a, k = grown(rank, past) * (1.0 - uWild);
 	g.use = useNow(used.r, rank, k);
-	g.mined = rank > 251.5 && rank < 254.5 ? 1.0 : 0.0;
+	g.mined = rank > 250.5 && rank < 254.5 ? 1.0 : 0.0;
 	g.road = mix(8.0, 255.0 / 32.0 * used.g, smoothstep(0.0, 0.05, used.r > 0.7 && g.use < 0.71 && abs(rank - 1.0) > 0.5 ? 0.0 : k));
 	g.craft = past.g;
 	g.woods = mix(past.b, 1.0, uWild);
@@ -662,8 +662,8 @@ export class Painter {
 		private readonly map: MapInfo,
 		private readonly shared: Shared
 	) {
-		const { uFoliage, uSeason, uPast, uBounds } = shared;
-		Object.assign(this.material.uniforms, { uFoliage, uSeason, uPast, uBounds });
+		const { uFoliage, uSeason, uPast, uBounds, uCoal } = shared;
+		Object.assign(this.material.uniforms, { uFoliage, uSeason, uPast, uBounds, uCoal });
 	}
 
 	/** Paints tile (z, x, y) into its textures. */

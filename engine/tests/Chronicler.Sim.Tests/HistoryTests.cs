@@ -196,12 +196,26 @@ public class HistoryTests
             Assert.All(history.Markets.Where(m => m.Port), m => Assert.Contains(Near(m.Cell), c => c >= 0 && world.Water.Cover[world.RegionOfCell(c)] != Water.Land));
             Assert.All(history.Routes, r => Assert.Contains(r.B, Near(r.A)));
             // No metal is carried before anyone digs for it.
-            foreach ((Good good, Metal metal) in new[] { (Good.Copper, Metal.Copper), (Good.Iron, Metal.Iron), (Good.Silver, Metal.Precious) })
+            foreach ((Good good, Metal metal) in new[] { (Good.Copper, Metal.Copper), (Good.Iron, Metal.Iron), (Good.Silver, Metal.Precious), (Good.Gems, Metal.Gems) })
             {
                 int dug = history.Mines.Where(m => m.Metal == metal).Select(m => m.Opened).DefaultIfEmpty(History.Years).Min();
                 Assert.All(history.Routes.Where(r => r.Good == good), r => Assert.True(r.From + History.Step > dug, $"{r}, dug in {dug}"));
             }
         }
+    }
+
+    [Fact]
+    public void Coal_is_dug_late_and_no_more_than_lies_there()
+    {
+        for (int k = 0; k < Histories.Length; k++)
+        {
+            History history = Histories[k];
+            var seams = Ore.In(Worlds[k]).Where(o => o.Metal == Metal.Coal).ToDictionary(o => o.Cell, o => o.Tonnes);
+            Mine[] pits = [.. history.Mines.Where(m => m.Metal == Metal.Coal)];
+            Assert.All(pits, m => Assert.True(history.Craft[Math.Min((m.Opened / History.Frame) + 1, history.Craft.Count - 1)][m.Cell] > 60, $"{m} before the age of iron"));
+            Assert.All(pits.GroupBy(m => m.Cell), g => Assert.True(g.Sum(m => m.Tonnes) <= seams[g.Key] + g.Count(), $"cell {g.Key}: {g.Sum(m => m.Tonnes)} t of {seams[g.Key]}"));
+        }
+        Assert.Contains(Histories.SelectMany(h => h.Mines), m => m.Metal == Metal.Coal);
     }
 
     [Fact]

@@ -256,7 +256,10 @@ export const GOODS = [
 	'silver and gold',
 	'furs',
 	'spices and dyes',
-	'wine'
+	'wine',
+	'coal',
+	'amber',
+	'gems'
 ];
 export const GIFTS = ['a warrior', 'a wise ruler', 'a pious ruler', 'a weak ruler'];
 export const REVERES = [
@@ -269,7 +272,7 @@ export const REVERES = [
 	'the sky',
 	'the ancestors'
 ];
-export const METALS = ['copper', 'iron', 'silver and gold'];
+export const METALS = ['copper', 'iron', 'silver and gold', 'coal, as wood is dear', 'gems'];
 export const HERDS: Record<number, string> = {
 	2: 'reindeer',
 	3: 'goats',

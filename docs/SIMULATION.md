@@ -92,6 +92,19 @@ Copper, iron, silver and gold lie in hills and mountains, a little iron in bogs 
 opens when people know the metal, digs more with better craft (about 5 tonnes of copper a year at first, 38 in the high age) and closes when it is worked out. People who
 must buy their copper or iron learn from there on at 45% of the speed; those who can't get copper at 35%, those who can't get iron at 15% (*ours*).
 
+### Coal, gems and amber
+- **Coal** lies in fields under plains and hills. Who works iron digs it once half the woods around are gone, or when neighbours short of wood will buy it: at least 50 tonnes a year to begin with, at most 5,000 (*ours*). A tonne stands in for 3 m³ of
+  wood (*ours*), and furnaces can't use it. London burnt sea coal from the 13th century, mostly because firewood is dear to cart, and went back to wood for a time. Here, too, pits open and shut as woods thin and grow back. Of 12 worlds we looked at,
+  one never dug any; the middle one opened some 26 pits in 10,000 years, and the busiest gave 800 to 2,800 tonnes a year.
+- **Gems** lie in hills and mountains, and are few. **Amber** washes up on some cold coasts; it went from the Baltic to the Mediterranean from the 16th century BC on, probably for metal. In 8 of the 12 worlds it is the main load of no route.
+- **What for**: each market remembers what its own people bought most, and the card tells it: "lives off the trade in amber, and buys iron".
+
+### Clothes, pots and houses
+- **Cloth**: before farming people wear hides. After it nearly half go in wool as it grows, the others in one of their people's two colours, paler or stronger. The dyes are what the country gives: madder red, woad blue and weld yellow where it is
+  mild, lichen purple in the cold, indigo and saffron in the heat.
+- **Patterns**: one of eight, on hems, cloth and pots. A people that grows apart from another keeps one of its colours, and in half the cases its pattern. Clay is pale where it is dry, black from smoke where it is cold, red elsewhere. All this is *ours*.
+- **Houses going up**: in any ten years 3 of 100 houses in a village are a bare frame, so one stands about 300 years (*ours*). In the woods of the village as many trees are fresh stumps, for timber mostly came from near by, as roads were poor.
+
 ### Trade
 Every 50 years each good finds the cheapest way from where it is had to those who lack it, as far as its price bears. Nobody draws a route: a sea lane, a road or a market is where many of those ways fall together.
 
@@ -116,6 +129,8 @@ The first, the river and the land follow the Romans' prices: a river cost 5 to 1
 | Furs | cold woods | 100,000 |
 | Spices | hot rainforest | 200,000 |
 | Wine | mild dry slopes | 15,000 |
+| Coal | pits, to those short of wood | 4,000 |
+| Amber; gems | some cold coasts; mines | 250,000; 300,000 |
 
 So grain goes 4,000 units by sea, but only 80 (100 km) over land. How far each goes is *ours*.
 
@@ -239,32 +254,32 @@ A tenth of the fields' silt reaches the sea (*ours*), if no lake lies on the way
   hear under the water are a tale told of lakes all over Europe; at Curon they are still heard, though they were taken away before the flood.
 
 ## 2. What comes out
-24 worlds, engine 0.64.0, nothing re-rolled. Median, with lowest and highest:
+24 worlds, engine 0.65.0, nothing re-rolled. Median, with lowest and highest:
 
 | | |
 |---|---|
-| First strongholds; kingdoms; high age | year 7,350; 8,900 (3 worlds never); 9,650 (10 worlds never) |
-| Realms that ever were; still there in the end | 947 (263 to 1,450); 42 (10 to 98) |
-| **Realms that reach the high age and last** | **2 or 3 (0 to 11), under 1% of all; none in 10 of the 24 worlds** |
-| Conquered; inherited or merged; fell apart | 646; 79; 139 |
-| The largest realm ever, share of the land | 30% (7 to 54%) |
-| Life of a realm | 183 years |
+| First strongholds; kingdoms; high age | year 7,400; 8,700 (3 worlds never); 9,550 (4 worlds never) |
+| Realms that ever were; still there in the end | 894 (363 to 1,459); 35 (14 to 97) |
+| **Realms that reach the high age and last** | **3 (0 to 13), under 1% of all; none in 4 of the 24 worlds** |
+| Conquered; inherited or merged; fell apart | 619; 73; 126 |
+| The largest realm ever, share of the land | 24% (6 to 49%) |
+| Life of a realm | 179 years |
 | Reigns; rulers murdered | 14.6 years; 15% |
-| Wars; with allies; with soldiers for hire | 1,716; 34%; 8% |
-| Risings put down | 653 (15 to 1,542) |
-| City republics | 8 (0 to 29) |
-| Peoples with a tongue of their own, ever; in the end | 55; 15 |
-| Famines; cities sacked; plagues | 60; 161; 15 |
-| Raids that killed over 150; forts | 9 (0 to 275); 369 (0 to 1,301) |
-| Eruptions | 20 (none to 87) |
+| Wars; with allies; with soldiers for hire | 1,629; 35%; 10% |
+| Risings put down | 688 (53 to 1,757) |
+| City republics | 5 (0 to 33) |
+| Peoples with a tongue of their own, ever; in the end | 56; 18 |
+| Famines; cities sacked; plagues | 52; 147; 12 |
+| Raids that killed over 150; forts | 40 (0 to 331); 401 (9 to 1,186) |
+| Eruptions | 20 (none to 96) |
 | Valleys dammed | 118 |
-| Markets ever; open in the last year, of them ports; the first | 32 (1 to 116); 19 (1 to 55), 14; about the year 6,480 |
-| What the last year's markets live on | iron 28%, salt 16%, copper 16%, silver 11%, wine 11%, furs 9%, grain 7%, spices 3% |
-| The largest capital and its country | 41,000 people (3,000 to 66,000) |
-| People in the last year | 6.8 million (1.0 to 17.1) |
-| Trees left | 84% (71 to 96%) |
-| Why regions left | a disputed throne 27%, misrule 22%, distance 21%, hunger 20%, faith 9% |
-| Why wars began | land 57%, a disputed throne 18%, faith 9%, timber 5%, glory 4%, revenge 3%, metal 2%, freedom 1%, trade 1% |
+| Markets ever; open in the last year, of them ports; the first | 50 (1 to 133); 27 (1 to 65), 17; about the year 6,450 |
+| What the last year's markets live on | iron 28%, salt 15%, copper 14%, wine 11%, furs 11%, silver 10%, grain 5%, amber 4%, gems 2%, spices 2% |
+| The largest capital and its country | 35,000 people (5,000 to 83,000) |
+| People in the last year | 6.2 million (1.1 to 17.1) |
+| Trees left | 84% (69 to 96%) |
+| Why regions left | a disputed throne 27%, misrule 22%, distance 22%, hunger 19%, faith 10% |
+| Why wars began | land 57%, a disputed throne 18%, faith 10%, timber 5%, glory 4%, revenge 3%, metal 2%, freedom 1%, trade 1% |
 
 ## 3. The list
 Blake's list had about 14 things. **In** means simulated and shown today, on the whole map. The rest name the phase of PLAN-time they belong to.
@@ -323,18 +338,18 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 42. Smelters and forges, and the woods they eat. **In**
 43. Quarries where towns build with stone, deeper as the town grows. **In**, close up, with clay pits and kilns for brick
 44. Salt from brine springs and warm coasts, carried inland. **In**; the works to boil it in phase 6
-45. Coal, once wood is dear. Phase 3
-46. Gems, amber, and what they are traded for. Phase 7
+45. Coal, once wood is dear. **In**, with black heaps close up
+46. Gems, amber, and what they are traded for. **In**
 
 **Homes and crafts**
 
 47. Six ages, thought of where many live together, learnt from neighbours. **In**
 48. Craft that is lost when a realm falls. **In**
 49. Homes of each age: tents of hides, huts, longhouses, halls, houses, castles. **In**; caves in phase 3
-50. A house that takes its trees from the wood beside it. Phase 2
+50. A house that takes its trees from the wood beside it. **In**, close up: bare frames, and stumps in the wood
 51. Towns that grow outwards, and shrink. **In**, close up
 52. Great works a realm is known for: walls, temples, roads, canals, harbours, libraries. **In**; drawn in phase 3
-53. Clothes, pots and patterns of each people. Phase 7
+53. Clothes, pots and patterns of each people. **In**, on the card and close up
 54. Writing, and what is only known once someone writes it down. **In**, in the chronicle
 55. Discoveries with a year and a place, from the plough to the blast furnace. **In**
 
@@ -466,6 +481,10 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
   [English fairs](https://archives.history.ac.uk/cmh/gaz/fullintro.html) and [Stourbridge's](https://en.wikipedia.com/wiki/Stourbridge_fair); [Roman stone in early churches](https://etheses.durham.ac.uk/id/eprint/4665/);
   [the Klamath and the eruption](https://www.cambridge.org/core/product/7B2A8E5A00FE8ECF25F4ECA0155034C9), and [doubts](https://www.scientificamerican.com/blog/history-of-geology/the-mythical-fire-mountains-of-the-cascades/);
   [tales of sunken bells](https://sites.pitt.edu/~dash/type7070.html).
+
+- Goods: [firewood and coal for London](https://econpapers.repec.org/RePEc:bla:ehsrev:v:49:y:1996:i:3:p:447-472), [sea coal](https://www.medievalists.net/2019/10/how-coal-played-a-part-in-medieval-air-pollution) and
+  [its heat next to wood's](https://www.campop.geog.cam.ac.uk/blog/2025/05/01/the-rise-of-coal/); [the amber road](https://en.wikipedia.org/wiki/Amber_Road) and [what it may have bought](https://www.getty.edu/publications/ambers/intro/11/);
+  [dyes](https://acoup.blog/2021/04/02/collections-clothing-how-did-they-make-it-part-iva-dyed-in-the-wool/); [timber from near by](https://bishopshouse.org.uk/building-bishops-house). No source found for what a pit yielded, or how many went undyed.
 
 Read as search summaries, not in full.
 

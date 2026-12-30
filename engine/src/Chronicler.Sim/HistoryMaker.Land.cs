@@ -22,6 +22,7 @@ public sealed partial class HistoryMaker
     // By age: what is left of the soil where all of it is worked, by burning a new patch, fallow every other year, every third, and dung.
     private static readonly double[] Tired = [1, 0.5, 0.65, 0.78, 0.86, 0.9];
     // By age: herders a km² of good grass feeds.
+    private const double Heat = 3; // m³ of wood that warm as much as a tonne of coal
     private static readonly double[] Herders = [0, 0.3, 1, 1.3, 1.6, 1.8];
 
     private readonly double[] _wild, _soil, _rough, _wood, _cold; // per cell: foragers it feeds; how good its soil is, 0 to 1; how hard to cross, 0 to about 2; trees by nature; m³ of firewood a head a year
@@ -32,6 +33,7 @@ public sealed partial class HistoryMaker
     private readonly bool[] _watered; // per cell: fields that live on a river's water in a dry land, and salt up
     private readonly SimplexNoise _weather;
     private readonly List<Lode> _lodes;
+    private readonly Lode?[] _seam; // per cell: its coal
     private readonly List<Mine> _mines = [];
 
     // Ore in the ground, and the mine on it since `Opened` (-1: none).
@@ -42,6 +44,7 @@ public sealed partial class HistoryMaker
         public double Left { get; set; } = tonnes;
         public double Dug { get; set; }
         public int Opened { get; set; } = -1;
+        public double Yield { get; set; } // of coal: tonnes a year that people want
     }
 
     private bool River(int c) => _world.Water.Flux[_world.RegionOfCell(c)] >= Hydrology.RiverFlux;
@@ -140,6 +143,13 @@ public sealed partial class HistoryMaker
         double cleared = Math.Max(0, _trees[c] - room), burnt = (_people[c] * (_cold[c] + ByAge(Timber, _craft[c]))) + _smelted[c], need = (Step * burnt) - (Step * Deadfall * _trees[c]) - cleared + (Step * Math.Max(0, -_shipped[c]));
         _trees[c] -= cleared;
         double lack = _lack[c] = 0;
+        // Where half the woods are gone, people dig for coal, if there is any.
+        if (_seam[c] is Lode seam)
+        {
+            double own = _craft[c] >= 2.8 && _people[c] > 50 ? Math.Clamp(1 - (2 * _trees[c] / Math.Max(1, room)), 0, 1) * Math.Max(0, need) / Step / Heat : 0;
+            seam.Yield = Math.Min(seam.Left / Step, Math.Min(200 * _craft[c] * _craft[c], own + _fetched[c]));
+            need -= Step * Heat * Math.Min(own, seam.Yield);
+        }
         if (need > 0)
         {
             double felled = Math.Min(need, Math.Max(0, Math.Min(0.9 * _trees[c], _trees[c] - kept)));
@@ -210,7 +220,7 @@ public sealed partial class HistoryMaker
         foreach (Lode lode in _lodes)
         {
             int c = lode.Cell;
-            bool known = _craft[c] >= lode.Metal switch { Metal.Copper => 1.8, Metal.Iron => 2.8, _ => 2.3 } && _people[c] > 50;
+            bool known = _craft[c] >= lode.Metal switch { Metal.Copper => 1.8, Metal.Iron or Metal.Coal => 2.8, _ => 2.3 } && _people[c] > 50 && (lode.Metal != Metal.Coal || lode.Yield > (lode.Opened < 0 ? 50 : 10));
             if (lode.Opened < 0 ? !known || lode.Left <= 0 : !known)
             {
                 Close(lode);
@@ -218,8 +228,8 @@ public sealed partial class HistoryMaker
             }
             lode.Opened = lode.Opened < 0 ? SomeYear() : lode.Opened;
             // Where wood is short, the furnaces stand cold.
-            double yield = Math.Min(lode.Left, Step * _craft[c] * _craft[c] * (lode.Metal == Metal.Precious ? 0.05 : 1.5) * (1 - _bare[c]));
-            _smelted[c] += yield / Step * (lode.Metal == Metal.Precious ? 20 * Fuel : Fuel); // the little silver there is in much lead
+            double yield = Math.Min(lode.Left, Step * (lode.Metal == Metal.Coal ? lode.Yield : _craft[c] * _craft[c] * (lode.Metal is Metal.Precious or Metal.Gems ? 0.05 : 1.5) * (1 - _bare[c])));
+            _smelted[c] += yield / Step * lode.Metal switch { Metal.Precious => 20 * Fuel, Metal.Copper or Metal.Iron => Fuel, _ => 0 }; // the little silver there is in much lead
             (lode.Dug, lode.Left) = (lode.Dug + yield, lode.Left - yield);
             if (lode.Left <= 0)
             {

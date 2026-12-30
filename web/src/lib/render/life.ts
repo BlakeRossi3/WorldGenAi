@@ -352,6 +352,7 @@ vec3 body(out vec3 n, out float above) {
 
 const vertex = /* glsl */ `${common}
 uniform vec3 uBanner; // the colour of an army's realm
+uniform vec3 uDyes[2]; // those of the people here (customs.ts)
 out vec2 vCloth; // where on a banner, -1 to 1, or beyond
 out vec3 vColour;
 out vec3 vNormal;
@@ -378,9 +379,9 @@ void main() {
 		if (part > 1 && part < 6) vColour *= 0.75;
 		if (kind == ${PACK} && part == 0 && aPosition.z > 0.0) vColour = vec3(0.62, 0.54, 0.4); // its load
 	} else {
-		// Wool as it grows, and what madder, woad and weld make of it; wanderers wear hides. Men at arms wear leather or mail, under their realm's colours.
+		// Wool as it grows, and what their dyes make of it; wanderers wear hides. Men at arms wear leather or mail, under their realm's colours.
 		vec3 wool = mix(vec3(0.34, 0.27, 0.2), vec3(0.66, 0.6, 0.5), own), iron = craft < 2.4 ? vec3(0.42, 0.3, 0.2) : vec3(0.5, 0.51, 0.54);
-		vColour = craft < 0.9 ? 0.8 * wool * vec3(1.1, 0.95, 0.8) : dye < 0.55 ? wool : dye < 0.7 ? vec3(0.52, 0.22, 0.17) : dye < 0.85 ? vec3(0.24, 0.32, 0.44) : vec3(0.62, 0.54, 0.26);
+		vColour = craft < 0.9 ? 0.8 * wool * vec3(1.1, 0.95, 0.8) : dye < 0.45 ? wool : mix(wool, uDyes[dye < 0.85 ? 0 : 1], 0.6 + 0.4 * own);
 		if (kind == ${BOAT}) vColour = part < 3 ? 1.1 * wood : part == 3 ? mix(vec3(0.84, 0.8, 0.7), vec3(0.62, 0.3, 0.22), step(0.75, dye)) : part < 6 ? vColour : skin;
 		else if (fights && (part == 3 && kind == ${RIDER} || part == 0 || part > 6)) vColour = part == 1 || part == 8 && kind == ${RIDER} && aPosition.z < 0.0 ? skin : dye < 0.4 && part < 7 ? 0.75 * uBanner : iron;
 		else if (part == 1) vColour = skin;
@@ -388,7 +389,7 @@ void main() {
 		else if (part == 7) vColour = kind < 2 && fract(look * 31.7) > 0.93 ? vec3(0.7) : dye > 0.6 ? 0.8 * vColour : mix(vec3(0.12, 0.08, 0.06), vec3(0.5, 0.36, 0.2), fract(look * 23.0)); // grey hair, a hood, or hair
 		else if (part == 2 || part == 3) vColour = vec3(0.3, 0.24, 0.18);
 	}
-	vCloth = fights && part == 5 && look > 0.9 ? aPosition.xz : vec2(9.0);
+	vCloth = fights && part == 5 && look > 0.9 ? aPosition.xz : kind != ${BOAT} && !fights && kind < ${HERD} && kind != ${PACK} && kind != ${CART} && craft > 0.9 && part == 6 && dye > 0.2 ? vec2(20.0 + aPosition.x + aPosition.y, aPosition.z) : vec2(9.0);
 	vLight = aSince.zw;
 	gl_Position = lifted(place(at.xy, at.z), kind == ${BOAT} ? 2.0 * uLift : 0.0); // boats above the sea, itself lifted off its bed
 }
@@ -402,7 +403,8 @@ in vec2 vCloth;
 flat in vec2 vLight;
 uniform float uMpp;
 uniform vec3 uOther, uMetal; // the banner's other colour, and that of its sign
-uniform int uParted;
+uniform int uParted, uMotif;
+uniform vec3 uDyes[2];
 out vec4 outColour;
 ${lightLibrary}
 ${airLibrary}
@@ -414,6 +416,11 @@ void main() {
 		vec2 q = vCloth;
 		if (uParted == 1 && q.x > 0.0 || uParted == 2 && q.y < 0.0 || uParted == 3 && q.y < -q.x || uParted == 4 && q.y > 0.5 || uParted == 5 && abs(abs(q.x) - 0.4) < 0.2) c = uOther;
 		if (abs(q.x) * 1.5 + abs(q.y) < 0.62) c = uMetal;
+	}
+	if (vCloth.x > 15.0) {
+		// Their pattern along the hem.
+		float run = abs(fract(2.0 * vCloth.x) - 0.5) * 2.0, up = vCloth.y + 1.0;
+		if (up < 1.0 && (uMotif == 0 ? abs(up - 0.5) < 0.25 : uMotif % 2 == 1 ? abs(up - run) < 0.3 : length(vec2(run, 2.0 * up - 1.0)) < 0.65)) c = mix(uDyes[1], vec3(0.85, 0.8, 0.68), 0.35);
 	}
 	outColour = vec4(air(shown(lit(c, daylight(dot(n, SUN), n.z, vLight.x, vLight.y), vec3(0.0))), uMpp), 1.0);
 }
@@ -463,6 +470,9 @@ const boxes = (() => {
 /** The people and animals of a tile. */
 export type Life = ReturnType<typeof lifeMeshes>;
 
+/** A colour as the shaders take it. */
+export const colour = (hex: number): number[] => new Color().setHex(hex, '').toArray();
+
 /** A tile's people and animals and their shadows, from populate's output. */
 export function lifeMeshes(shared: Shared, life: Float32Array) {
 	const geometry = new InstancedBufferGeometry();
@@ -507,7 +517,6 @@ export function lifeMeshes(shared: Shared, life: Float32Array) {
 		buffer,
 		/** Puts an army under a realm's colours. */
 		dress({ field, other, metal, parted }: Arms) {
-			const colour = (hex: number) => new Color().setHex(hex, '').toArray();
 			uniforms.uBanner.value = colour(field);
 			uniforms.uOther.value = colour(other);
 			uniforms.uMetal.value = colour(metal);

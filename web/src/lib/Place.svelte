@@ -23,7 +23,9 @@
 		type Moment
 	} from '#lib/data/history.ts';
 	import { GROWN } from '#lib/data/house.ts';
+	import { customsOf, MOTIFS } from '#lib/data/customs.ts';
 	import { legends } from '#lib/data/legends.ts';
+	import Wares from './Wares.svelte';
 	import Arms from './Arms.svelte';
 	import Card from './Card.svelte';
 
@@ -101,6 +103,7 @@
 			(f) => f.cell === cell && f.founded <= year && history.pilgrims(f, year) > 0
 		)
 	);
+	const customs = $derived(folk && customsOf(doc, mesh, now.folk[cell]));
 	const tales = $derived(people > 0 ? legends(history, cell, year) : []);
 	const league = $derived(
 		doc.leagues.find((l) => l.realms.includes(id) && l.from <= year && l.to >= year)
@@ -243,6 +246,16 @@
 						: 'milk and meat'}{#if HERDS[biome]}; {HERDS[biome]}{/if}
 				</dd>
 			{/if}
+			<dt>They wear</dt>
+			<dd>
+				{#if craft < 0.9}
+					hides sewn with sinew
+				{:else if customs}
+					{customs.dress}, {customs.colours.join(' and ')} with {MOTIFS[customs.motif][0]}; their
+					pots are {customs.clayed}
+					<Wares {...customs} />
+				{/if}
+			</dd>
 			<dt>Homes</dt>
 			<dd>
 				{HOMES[age][0]}{#if age}, about {HOMES[age][1]} trees each{/if}
@@ -263,7 +276,10 @@
 		{#if market}
 			<dt>{market.port ? 'Port' : 'Market'}</dt>
 			<dd>
-				lives off the trade in {GOODS[market.good]}, since {market.from}{craft >= FAIRS
+				lives off the trade in {GOODS[market.good]}, since {market.from}{market.bought ===
+				market.good
+					? ''
+					: `, and buys ${GOODS[market.bought]}`}{craft >= FAIRS
 					? ', with a fair every autumn'
 					: ''}{market.silted && market.silted <= now.year
 					? `; its harbour silted up in ${market.silted}`

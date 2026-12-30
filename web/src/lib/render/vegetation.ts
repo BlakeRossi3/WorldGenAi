@@ -617,7 +617,7 @@ export function plantTrees(
 			const rank = tile.rank[j * size + i];
 			const house = built[j * size + i];
 			const yard =
-				use > 0.72 && rank < 252 && !house && road >= 1.5 && u(hash(h1, 10, seed), 0) < 0.06;
+				use > 0.72 && rank < 251 && !house && road >= 1.5 && u(hash(h1, 10, seed), 0) < 0.06;
 			const clears = yard
 				? 2
 				: Math.min(
@@ -684,7 +684,7 @@ export function plantTrees(
 			const bloom =
 				sp.bloom && u(hash(h1, 5, seed), 0) < sp.bloom ? 1 + (hash(h1, 6, seed) % 4) : 0;
 			// Beside the fields they are coppiced, but for some left tall for beams.
-			const copse = rank > 1 && rank < 252 && use < 0.4 && g.t > 3 && u(h5, 0) < 0.9;
+			const copse = rank > 1 && rank < 251 && use < 0.4 && g.t > 3 && u(h5, 0) < 0.9;
 			const stand = [x, y].map((v) => Math.floor((v + 25 * noise(x / 40, y / 40, 62)) / 85));
 			// Its shadow lies along the ground, down into a gorge if there is one: from the foot to where the top's shadow falls.
 			const cast = SHADOW * height;

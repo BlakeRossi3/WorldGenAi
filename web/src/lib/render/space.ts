@@ -37,6 +37,10 @@ export type Shared = Record<
 		uBefore: IUniform<Texture | null>;
 		uOnce: IUniform<Texture | null>;
 		uBounds: IUniform<number[]>;
+		/** The dyes and the pattern of the people who live at the point looked at (customs.ts). */
+		uDyes: IUniform<number[]>;
+		uMotif: IUniform<number>;
+		uCoal: IUniform<number>;
 	};
 
 /**

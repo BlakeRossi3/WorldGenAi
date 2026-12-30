@@ -613,3 +613,9 @@ faith, whom it left and why, and whom it inherited, so the same rule draws the c
 The history keeps four new facts: how many pilgrims a year each faith's birthplace draws, by century; the year a work's stones were carried off; how many lost their homes under a lake; and the temples that crowds of pilgrims lead to. Everything
 people *tell* is made in the web app from events the history already has: which happened long ago, near by, and where people have lived without a break since. So a tale can never be told of something that didn't happen, and the truth can stand under it.
 Turned down: legends that change in the telling from place to place and sway wars, as no one could see why; and a sign for every shrine, as there are too many names on the map already. A fair is a new kind of building in a town's plan. Schema 24, engine 0.64.0.
+
+## D-087: Coal is a mine like the others, and customs are worked out (2026-12-30)
+Coal and gems join the ores (`Metal`), from a stream of their own, so the old ores stay where they were. A pit opens for what people there and their neighbours lack in wood, so whether it is open can't be read off the woods around it; the close view asks the
+history instead, for the seam nearest the point looked at (`uCoal`). Two seams side by side therefore open and shut together close up. Coal is known only to who works iron, and is no wealth to fight for.
+What a people wears and makes (`customs.ts`) comes from where it began and whom it grew apart from, both already in the history, so nothing is stored. It changes nothing in the simulation. Close up everyone in view wears the dyes of the people at the middle
+of the view. Turned down: dyes and pots as goods of their own, as there are thirteen goods already. Schema 25 (a market's `bought`), engine 0.65.0.

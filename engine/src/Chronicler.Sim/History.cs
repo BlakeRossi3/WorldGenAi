@@ -356,6 +356,12 @@ public enum Good : byte
     Spices,
     /// <summary>Wine.</summary>
     Wine,
+    /// <summary>Coal, to those whose wood is gone.</summary>
+    Coal,
+    /// <summary>Amber, that cold seas wash up.</summary>
+    Amber,
+    /// <summary>Gems.</summary>
+    Gems,
 }
 
 /// <summary>A town that lives off the trade that passes.</summary>
@@ -363,7 +369,8 @@ public enum Good : byte
 /// <param name="From">The year it became one.</param>
 /// <param name="Good">What was traded there most.</param>
 /// <param name="Port">Whether it lives off ships.</param>
-public sealed record Market(int Cell, int From, Good Good, bool Port)
+/// <param name="Bought">What its own people bought most.</param>
+public sealed record Market(int Cell, int From, Good Good, bool Port, Good Bought)
 {
     /// <summary>The year trade left it, or <see cref="History.Years"/>.</summary>
     public int To { get; internal set; } = History.Years;

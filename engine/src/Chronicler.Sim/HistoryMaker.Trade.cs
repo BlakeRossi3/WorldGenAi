@@ -12,7 +12,10 @@ public sealed partial class HistoryMaker
     private const double Loading = 1000, Toll = 400; // from shore to ship or back; over a border
 
     // By good: how much its price can bear before no one buys, in the same units.
-    private static readonly double[] Worth = [40_000, 4_000, 3_000, 20_000, 60_000, 30_000, 150_000, 100_000, 200_000, 15_000];
+    private static readonly double[] Worth = [40_000, 4_000, 3_000, 20_000, 60_000, 30_000, 150_000, 100_000, 200_000, 15_000, 4_000, 250_000, 300_000];
+
+    // By metal: the good it is.
+    private static readonly Good[] Dug = [Good.Copper, Good.Iron, Good.Silver, Good.Coal, Good.Gems];
 
     private readonly double[] _market; // per cell: how many live off the trade that passes
     private readonly double[] _lack, _shipped; // per cell: m³ of wood a year it needs beyond its own; that come (or, below zero, go) by trade
@@ -20,6 +23,8 @@ public sealed partial class HistoryMaker
     private readonly int[] _sold; // per cell: a bit for each metal it can buy
     private readonly int[] _partner; // per cell with a harbour: the harbour it deals with most, or -1
     private readonly bool[] _road, _brine; // per cell: whether trade has beaten a road through it; whether it has a salt spring
+    private readonly bool[] _amber; // per cell: whether the sea washes up amber
+    private readonly double[] _fetched; // per cell: tonnes of coal a year that others buy there
     private readonly int[] _glass; // the cells of volcanoes, where obsidian is found
     private readonly double[][] _apart; // per cell: how far off each cell of _near is
     private readonly Dictionary<int, Market> _open = []; // by cell; only looked up
@@ -39,6 +44,7 @@ public sealed partial class HistoryMaker
             Good.Salt => _craft[c] >= 1 && (_brine[c] || (_beside[c].Length < _near[c].Length && celsius > 11 && rain < 800)),
             Good.Furs => biome is Biome.BorealForest or Biome.Tundra && _people[c] < 4 * _wild[c],
             Good.Spices => biome is Biome.Rainforest or Biome.TropicalForest && celsius > 22,
+            Good.Amber => _craft[c] >= 1 && _amber[c],
             Good.Wine => _craft[c] >= 2 && celsius is > 11 and < 19 && rain is > 300 and < 900 && _soil[c] > 0.15,
             _ => false,
         };
@@ -59,6 +65,9 @@ public sealed partial class HistoryMaker
             Good.Silver => 0.003 * people * Math.Max(0, craft - 2),
             Good.Furs => _cold[c] > 1 ? 0.003 * people * Math.Max(0, craft - 1) : 0,
             Good.Spices => 0.003 * people * Math.Max(0, craft - 2),
+            Good.Coal => 0.05 * Math.Max(0, _lack[c] - Math.Max(0, _shipped[c])),
+            Good.Amber => 0.0015 * people * Math.Max(0, craft - 1),
+            Good.Gems => 0.0015 * people * Math.Max(0, craft - 2),
             _ => 0.006 * people * Math.Max(0, craft - 2),
         };
     }
@@ -68,8 +77,10 @@ public sealed partial class HistoryMaker
         int n = _people.Length;
         double[] passes = new double[n], lives = new double[n], most = new double[n], dealt = new double[n];
         var main = new Good[n];
+        var (bought, spent) = (new Good[n], new double[n]);
         var edges = new Dictionary<(int, int), (double All, double Most, Good Good)>();
         Array.Clear(_shipped);
+        Array.Clear(_fetched);
         Array.Clear(_granary);
         Array.Clear(_sold);
         Array.Fill(_partner, -1);
@@ -90,7 +101,8 @@ public sealed partial class HistoryMaker
             int[] sources = good switch
             {
                 Good.Obsidian => _glass,
-                Good.Copper or Good.Iron or Good.Silver => [.. _lodes.Where(l => l.Opened >= 0 && (Good)((int)l.Metal + (int)Good.Copper) == good).Select(l => l.Cell).Distinct()],
+                Good.Copper or Good.Iron or Good.Silver or Good.Gems => [.. _lodes.Where(l => l.Opened >= 0 && Dug[(int)l.Metal] == good).Select(l => l.Cell).Distinct()],
+                Good.Coal => [.. _lodes.Where(l => l.Metal == Metal.Coal && l.Left > 0 && _craft[l.Cell] >= 2.8 && _people[l.Cell] > 50).Select(l => l.Cell)],
                 _ => [.. _land.Where(c => Sells(good, c))],
             };
             (List<int> reached, double[] cost, int[] from, int[] source) = Spread(sources, step, Worth[(int)good]);
@@ -102,7 +114,8 @@ public sealed partial class HistoryMaker
                 if (Dry(c) && from[c] >= 0)
                 {
                     load[c] = share * Wants(good, c);
-                    sent[source[c]] += good == Good.Timber ? share * _lack[c] : 0;
+                    (bought[c], spent[c]) = load[c] > spent[c] ? (good, load[c]) : (bought[c], spent[c]);
+                    sent[source[c]] += 20 * load[c]; // m³, if it is wood or coal
                     _granary[c] = good == Good.Grain ? share : _granary[c];
                 }
                 if (good is Good.Copper or Good.Iron or Good.Silver)
@@ -110,15 +123,23 @@ public sealed partial class HistoryMaker
                     _sold[c] |= 1 << ((int)good - (int)Good.Copper);
                 }
             }
-            if (good == Good.Timber)
+            if (good is Good.Timber or Good.Coal)
             {
                 foreach (int c in reached.Where(c => from[c] >= 0))
                 {
-                    // No wood gives more than 20,000 m³ a year to ships and rafts.
+                    // No wood gives more than 20,000 m³ a year to ships and rafts, nor any pit coal for more.
                     double met = Math.Min(1, 20_000 / Math.Max(1, sent[source[c]]));
                     load[c] *= met;
-                    _shipped[c] = Dry(c) ? met * (1 - (cost[c] / Worth[(int)good])) * _lack[c] : 0;
-                    _shipped[source[c]] -= _shipped[c];
+                    double came = Dry(c) ? 20 * load[c] : 0;
+                    _shipped[c] += came;
+                    if (good == Good.Timber)
+                    {
+                        _shipped[source[c]] -= came;
+                    }
+                    else
+                    {
+                        _fetched[source[c]] += came / Heat;
+                    }
                 }
             }
             // From the far ends back to where it came from, the loads add up.
@@ -186,7 +207,7 @@ public sealed partial class HistoryMaker
             Market? open = _open.GetValueOrDefault(c);
             if (open is null && _market[c] > 1000 && towns.Contains(c))
             {
-                _markets.Add(_open[c] = new Market(c, SomeYear(), main[c], _partner[c] >= 0 && lives[c] > 0.02 * passes[c]));
+                _markets.Add(_open[c] = new Market(c, SomeYear(), main[c], _partner[c] >= 0 && lives[c] > 0.02 * passes[c], spent[c] > 0 ? bought[c] : main[c]));
             }
             else if (open is not null && _market[c] < 500)
             {
