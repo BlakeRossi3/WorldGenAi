@@ -1,7 +1,7 @@
 import {
 	DepthTexture,
 	Matrix4,
-	RedFormat,
+	RGFormat,
 	Vector2,
 	WebGLRenderTarget,
 	type IUniform,
@@ -37,13 +37,42 @@ vec3 spot(vec2 uv) { return vec3((2.0 * uv - 1.0) * uLens.xy, -1.0) * away(uv); 
 float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 `;
 
-/** How much of the sky corners see: less between houses, under trees, at the foot of a wall. */
+/** What sun.ts drew: what the sun can't see. */
+const sunLibrary = /* glsl */ `
+uniform highp sampler2DShadow uSunMap;
+uniform mat4 uSunAt[2];
+uniform vec2 uSunTexel;
+
+// How much of the sun reaches p, by so many looks at the map.
+float sunlit(vec3 p, int looks) {
+	for (int k = 0; k < 2; k++) {
+		float texel = k == 0 ? uSunTexel.x : uSunTexel.y;
+		if (texel <= 0.0) break;
+		vec3 q = (uSunAt[k] * vec4(p, 1.0)).xyz * 0.5 + 0.5;
+		vec2 edge = min(q.xy, 1.0 - q.xy);
+		if (min(edge.x, edge.y) < 0.004) continue;
+		q.z -= length(vec3(uSunAt[k][0].z, uSunAt[k][1].z, uSunAt[k][2].z)) * 0.5 * (2.0 * texel + 0.1);
+		float turn = 6.2832 * grain(gl_FragCoord.xy), sum = 0.0;
+		for (int i = 0; i < looks; i++) {
+			float a = turn + 2.39996 * float(i);
+			vec2 at = q.xy + 1.7 * sqrt((float(i) + 0.5) / float(looks)) * vec2(cos(a), sin(a)) / 2048.0;
+			sum += texture(uSunMap, vec3((clamp(at.x, 0.001, 0.999) + float(k)) * 0.5, at.y, q.z));
+		}
+		return sum / float(looks);
+	}
+	return 1.0;
+}
+`;
+
+/** r: how much of the sky corners see: less between houses, under trees, at the foot of a wall. g: how much sunlit air a look passes. */
 const shadeFragment = /* glsl */ `${header}
 ${depthLibrary}
+${sunLibrary}
+uniform float uDist, uBeams;
 uniform float uPixel; // metres a pixel of the picture covers a metre off
 void main() {
 	vec3 p = spot(vUV);
-	if (-p.z > 0.9 * uLens.w) { outColour = vec4(1.0); return; }
+	if (-p.z > 0.9 * uLens.w) { outColour = vec4(1.0, 0.0, 0.0, 1.0); return; }
 	vec2 d = 1.0 / vec2(textureSize(uDepth, 0));
 	// The way the surface faces, from the nearer neighbour on either side, so that edges don't bend it.
 	vec3 e = spot(vUV + vec2(d.x, 0.0)) - p, w = p - spot(vUV - vec2(d.x, 0.0)), n = spot(vUV + vec2(0.0, d.y)) - p, s = p - spot(vUV - vec2(0.0, d.y));
@@ -56,7 +85,14 @@ void main() {
 		float far = length(way);
 		hidden += max(0.0, dot(way, facing) / (far + 1e-4) - 0.12) * clamp(1.6 - far / around, 0.0, 1.0);
 	}
-	outColour = vec4(max(0.0, 1.0 - 1.9 * hidden / float(SAMPLES)));
+	float beams = 0.0;
+	if (uBeams > 0.0) {
+		const int STEPS = 10;
+		float reached = min(1.0, 1.5 * uDist / -p.z); // the far end of the look: before it there is nothing but air
+		for (int k = 0; k < STEPS; k++) beams += sunlit(p * (1.0 - reached * (float(k) + grain(gl_FragCoord.xy + 17.0)) / float(STEPS)), 1);
+		beams *= min(1.0, -p.z / (1.5 * uDist)) / float(STEPS);
+	}
+	outColour = vec4(max(0.0, 1.0 - 1.9 * hidden / float(SAMPLES)), beams, 0.0, 1.0);
 }
 `;
 
@@ -65,15 +101,16 @@ const evenFragment = /* glsl */ `${header}
 ${depthLibrary}
 void main() {
 	vec2 d = 1.0 / vec2(textureSize(uFrom, 0));
-	float here = away(vUV), sum = 0.0, all = 0.0;
+	float here = away(vUV), all = 0.0;
+	vec2 sum = vec2(0.0);
 	for (int j = -2; j < 2; j++)
 		for (int i = -2; i < 2; i++) {
 			vec2 at = vUV + d * (vec2(i, j) + 0.5);
 			float w = max(0.02, 1.0 - 40.0 * abs(away(at) / here - 1.0));
-			sum += w * texture(uFrom, at).r;
+			sum += w * texture(uFrom, at).rg;
 			all += w;
 		}
-	outColour = vec4(sum / all);
+	outColour = vec4(sum / all, 0.0, 1.0);
 }
 `;
 
@@ -166,32 +203,9 @@ const finishFragment = /* glsl */ `${header}
 ${lightLibrary}
 ${depthLibrary}
 ${mirrorLibrary}
+${sunLibrary}
 uniform sampler2D uShade, uGlow, uClouds;
-uniform float uShare, uDist, uCloudy;
-uniform highp sampler2DShadow uSunMap;
-uniform mat4 uSunAt[2];
-uniform vec2 uSunTexel;
-
-// How much of the sun reaches p.
-float sunlit(vec3 p) {
-	for (int k = 0; k < 2; k++) {
-		float texel = k == 0 ? uSunTexel.x : uSunTexel.y;
-		if (texel <= 0.0) break;
-		vec3 q = (uSunAt[k] * vec4(p, 1.0)).xyz * 0.5 + 0.5;
-		vec2 edge = min(q.xy, 1.0 - q.xy);
-		if (min(edge.x, edge.y) < 0.004) continue;
-		q.z -= length(vec3(uSunAt[k][0].z, uSunAt[k][1].z, uSunAt[k][2].z)) * 0.5 * (2.0 * texel + 0.1);
-		float turn = 6.2832 * grain(gl_FragCoord.xy), sum = 0.0;
-		for (int i = 0; i < 6; i++) {
-			float a = turn + 2.39996 * float(i);
-			vec2 at = q.xy + 1.7 * sqrt((float(i) + 0.5) / 6.0) * vec2(cos(a), sin(a)) / 2048.0;
-			sum += texture(uSunMap, vec3((clamp(at.x, 0.001, 0.999) + float(k)) * 0.5, at.y, q.z));
-		}
-		return sum / 6.0;
-	}
-	return 1.0;
-}
-
+uniform float uShare, uDist, uCloudy, uBeams;
 void main() {
 	vec4 from = texture(uFrom, vUV);
 	vec2 d = 1.0 / vec2(textureSize(uFrom, 0));
@@ -206,10 +220,15 @@ void main() {
 		if (uMirror > 0.0 && water > 0.0) l = mix(l, mirrored(l, p), water);
 		// Seen through less and less air the nearer it is.
 		float clear = exp(-0.22 * max(0.0, -p.z / uDist - 1.1));
-		vec3 kept = mix(vec3(mix(from.a, 1.0, water)) * vec3(0.94, 1.0, 1.1), vec3(1.0), sunlit(p));
+		vec3 kept = mix(vec3(mix(pow(from.a, 0.8), 1.0, water)) * vec3(0.94, 1.0, 1.1), vec3(1.0), sunlit(p, 6));
 		float sky = mix(1.0, texture(uShade, vUV).r, uShare);
 		kept *= mix(vec3(sky), pow(vec3(sky), vec3(0.85, 1.0, 1.05)), 0.7);
 		l *= mix(vec3(1.0), kept, clear * (1.0 - 0.8 * uNight * smoothstep(0.2, 0.7, max(l.r, l.g))));
+	}
+	if (uBeams > 0.0) {
+		// Sunlight in the air, brightest towards the sun: between trees it falls in beams.
+		float towards = dot(normalize(mat3(uEye) * p), SUN * vec3(1.0, -1.0, 1.0)), beam = 1.5 * texture(uShade, vUV).g * (0.12 + 1.8 * pow(0.5 + 0.5 * towards, 5.0));
+		l = mix(l, vec3(1.2, 1.06, 0.82), uShare * uBeams * (1.0 - uNight) * (1.0 - exp(-beam)));
 	}
 	if (uCloudy > 0.0) {
 		vec4 cloud = texture(uClouds, vUV + 0.5 / vec2(textureSize(uClouds, 0)));
@@ -241,7 +260,7 @@ export class Finish {
 		depthTexture: new DepthTexture(1, 1)
 	});
 	private readonly shades = [1, 2].map(
-		() => new WebGLRenderTarget(1, 1, { depthBuffer: false, format: RedFormat })
+		() => new WebGLRenderTarget(1, 1, { depthBuffer: false, format: RGFormat })
 	);
 	private readonly glows = [1, 2].map(() => new WebGLRenderTarget(1, 1, { depthBuffer: false }));
 	private readonly clouds = [1, 2].map(() => new WebGLRenderTarget(1, 1, { depthBuffer: false }));
@@ -268,6 +287,7 @@ export class Finish {
 			uClouds: { value: this.clouds[0].texture },
 			uCloudy: { value: 0 },
 			uMirror: { value: 0 },
+			uBeams: { value: 0 },
 			uEye: { value: new Matrix4() },
 			uAt: { value: [0, 0] }
 		};
@@ -303,6 +323,8 @@ export class Finish {
 		renderer.setRenderTarget(null);
 		uniforms.uLens.value = [view.aspect / 3, 1 / 3, view.near, view.far];
 		uniforms.uPixel.value = 2 / 3 / size.y;
+		uniforms.uBeams.value =
+			Math.min(1, Math.max(0, 1.5 - camera.mpp)) * Math.min(1, Math.max(0, 3 * camera.pitch - 2));
 		if (share > 0.02) {
 			easel.paint(passes.shade, this.shades[1]);
 			uniforms.uFrom.value = this.shades[1].texture;

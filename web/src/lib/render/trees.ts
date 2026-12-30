@@ -421,8 +421,8 @@ void main() {
 		n = normalize(n + bulge.x * across + bulge.y * along);
 		float low = smoothstep(0.3, 1.0, vDown);
 		tone = (0.9 + 0.2 * fract(7.3 * dot(vNormal, vec3(3.1, 5.7, 1.9)) + vSeed * 9.0)) * (0.9 + 0.2 * leaf.w);
-		sky = (0.3 + leaf.z) * (1.0 - 0.6 * low);
-		sun = smoothstep(0.05, 0.45, leaf.z) * (1.0 - 0.35 * low);
+		sky = (0.45 + leaf.z) * (1.0 - 0.5 * low);
+		sun = smoothstep(0.0, 0.4, leaf.z) * (1.0 - 0.3 * low);
 		colour *= mix(vec3(0.8, 0.88, 0.95), vec3(1.2, 1.16, 0.9), smoothstep(0.15, 0.65, leaf.z)); // young leaves at the tips are lighter and yellower
 		if (vBloom > 0.5) {
 			int b = int(vBloom + 0.5);
@@ -459,11 +459,12 @@ void main() {
 	alpha *= GROW;
 	if (alpha < 0.12) discard;
 	// Leaves let some light through, so a crown's far side isn't black.
-	float face = shape == 10 ? dot(n, SUN) : (dot(n, SUN) + 0.45) / 1.45;
+	float face = shape == 10 ? dot(n, SUN) : (dot(n, SUN) + 0.6) / 1.6;
 	// Looking towards the sun, the thin edges of a crown glow.
 	float glow = vWide > 0.0 ? pow(max(-dot(normalize(vView), SUN), 0.0), 3.0) * dot(vCorner, vCorner) * (1.0 - vSnow) : 0.0;
 	colour = mix(colour, colour * vec3(1.35, 1.45, 0.6), min(glow, 1.0));
 	face = max(face, 0.9 * glow);
+	if (shape != 10) colour = mix(vec3(dot(colour, vec3(0.3, 0.6, 0.1))), colour, 0.82);
 	// Alpha becomes the share of the pixel's samples covered, so crowns need no sorting.
 	outColour = vec4(air(shown(lit(colour * tone, daylight(face, n.z, sun, sky), vec3(0.0))), vMpp), alpha);
 }

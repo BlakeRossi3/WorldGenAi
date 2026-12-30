@@ -96,8 +96,8 @@ void main() {
 	float alpha = smoothstep(half_ + pixel, half_ - pixel, abs(fract(x) - 0.5)) * step(up, 1.0);
 	if (alpha < 0.1) discard;
 	// Dark at the foot, where little light comes; the tips let it through.
-	vec3 c = vColour * mix(0.55, 1.12, up) * mix(vec3(1.0), vec3(1.08, 1.04, 0.85), up) * (0.9 + 0.2 * own);
-	c = mix(c, c * vec3(1.15, 1.08, 0.9), ear);
+	vec3 c = vColour * mix(0.55, 1.12, up) * mix(vec3(1.0), vec3(1.04, 1.03, 0.94), up) * (0.9 + 0.2 * own);
+	c = mix(c, c * vec3(1.08, 1.05, 0.97), ear);
 	outColour = vec4(air(shown(c), uMpp), alpha);
 }
 `;

@@ -253,6 +253,14 @@ Those who lack food take it from a neighbour who lacks less, over the border or,
 Where a place has been attacked more than twice or so in a few decades, a wise ruler builds a fort; then an army needs 1.6 times the strength it did, and raiders 2.5 times the men. No one places them: they gather at borders and passes.
 Each war remembers its deadliest battle. One that killed over 1,000 keeps its name on the map for 250 years.
 
+### Sickness
+Every decade one cell of 15 km is drawn from all the land; if 6,000 people live in it, the chance of an outbreak is one in five, and so by how crowded it is (*ours*). So a full world has more of them. It is one of three:
+- **A sickness nobody has had**: one outbreak in seven, but at least 400 years after the last. It kills 30 to 50% of those it reaches, and reaches far.
+- **Its return**, for 200 years after: outbreaks come five times as often and kill 10 to 20%, less each time. After the Black Death of 1347 the plague was back in 1361, 1369 and 1374, and killed 10 to 20% each time; the plague of 541 came back some eighteen times until about 750.
+- **An old acquaintance**: all others. It stays near and kills 1 to 6%.
+
+All run through crowded land, from cell to cell, and take ship.
+
 ### Volcanoes
 An active volcano erupts about every 330 years, a quiet one every 1,250 (*ours*). Seven in ten eruptions reach only the land around the crater and kill a fifth of those there; the others reach every cell next to it and kill
 70%. Ash ruins the fields, which take some two centuries to recover. One in 14 dims the sun: 1.5 °C colder for a decade, then 0.6. The years from 536 to 545 were such a decade.
@@ -290,49 +298,49 @@ A tenth of the fields' silt reaches the sea (*ours*), if no lake lies on the way
   hear under the water are a tale told of lakes all over Europe; at Curon they are still heard, though they were taken away before the flood.
 
 ## 2. What comes out
-Worlds 1 to 24, engine 0.68.0 (0.69.0 and 0.70.0 play the same histories), nothing re-rolled. `dotnet run -c Release --project src/Chronicler.Cli -- histories` plays them out in some five minutes and prints this:
+Worlds 1 to 24, engine 0.71.0, nothing re-rolled. `dotnet run -c Release --project src/Chronicler.Cli -- histories` plays them out in some five minutes and prints this:
 
 | | Middle | Lowest | Highest |
 |---|---|---|---|
-| First strongholds, year | 7,100 | 6,200 | 9,300 |
-| First kingdoms, year | 8,300 | 7,300 | never (3 worlds) |
-| High age, year | 9,150 | 8,100 | never (4 worlds) |
-| Realms that ever were | 848 | 322 | 1,312 |
-| Realms in the end | 41 | 13 | 95 |
-| **Of them in the high age** | 4 | 0 | 13 |
-| Realms conquered | 609 | 164 | 987 |
-| Realms inherited or merged | 79 | 30 | 123 |
-| Realms that fell apart | 129 | 61 | 218 |
-| City republics | 5 | 0 | 24 |
-| The largest realm ever, share of the land | 41% | 9% | 69% |
-| Life of a realm, years | 184 | 154 | 238 |
-| Seats moved because the old one fell | 74 | 15 | 122 |
-| Seats moved by choice | 95 | 27 | 175 |
-| Reign, years | 14.6 | 14.0 | 15.3 |
+| First strongholds, year | 7,150 | 6,200 | 9,400 |
+| First kingdoms, year | 8,250 | 7,200 | never (3 worlds) |
+| High age, year | 9,150 | 8,200 | never (7 worlds) |
+| Realms that ever were | 942 | 302 | 1,365 |
+| Realms in the end | 48 | 13 | 97 |
+| **Of them in the high age** | 3 | 0 | 14 |
+| Realms conquered | 650 | 167 | 1,001 |
+| Realms inherited or merged | 84 | 26 | 109 |
+| Realms that fell apart | 138 | 43 | 251 |
+| City republics | 8 | 0 | 27 |
+| The largest realm ever, share of the land | 39% | 12% | 71% |
+| Life of a realm, years | 182 | 144 | 233 |
+| Seats moved because the old one fell | 71 | 20 | 119 |
+| Seats moved by choice | 108 | 19 | 180 |
+| Reign, years | 14.5 | 13.9 | 15.4 |
 | Rulers murdered | 15% | 14% | 16% |
-| Wars | 1,616 | 398 | 2,615 |
-| Wars with allies | 34% | 17% | 43% |
-| Wars with soldiers for hire | 14% | 0% | 31% |
-| Risings put down | 746 | 44 | 1,656 |
-| Peoples with a tongue of their own, ever | 55 | 10 | 105 |
-| Famines | 56 | 9 | 99 |
-| Cities sacked | 156 | 10 | 367 |
-| Plagues | 16 | 2 | 36 |
-| Raids that killed over 150 | 54 | 0 | 449 |
-| Eruptions | 25 | 0 | 94 |
-| Forts | 484 | 5 | 1,556 |
-| Valleys dammed, by lava | 1 | 0 | 10 |
-| Valleys dammed, by landslides | 117 | 105 | 143 |
-| Markets ever | 53 | 1 | 171 |
-| Markets in the last year | 23 | 1 | 69 |
-| Of them ports | 16 | 1 | 33 |
-| The largest capital and its country, people | 41,591 | 5,439 | 101,602 |
-| People in the last year, millions | 6.6 | 1.2 | 16.8 |
-| Trees left | 83% | 63% | 95% |
+| Wars | 1,640 | 446 | 2,656 |
+| Wars with allies | 35% | 12% | 44% |
+| Wars with soldiers for hire | 12% | 0% | 32% |
+| Risings put down | 670 | 34 | 1,619 |
+| Peoples with a tongue of their own, ever | 58 | 8 | 92 |
+| Famines | 61 | 9 | 99 |
+| Cities sacked | 166 | 5 | 398 |
+| Plagues | 12 | 1 | 52 |
+| Raids that killed over 150 | 118 | 0 | 1,245 |
+| Eruptions | 26 | 0 | 68 |
+| Forts | 436 | 5 | 1,210 |
+| Valleys dammed, by lava | 1 | 0 | 8 |
+| Valleys dammed, by landslides | 117 | 105 | 145 |
+| Markets ever | 58 | 2 | 160 |
+| Markets in the last year | 24 | 1 | 74 |
+| Of them ports | 16 | 1 | 34 |
+| The largest capital and its country, people | 53,854 | 4,556 | 101,602 |
+| People in the last year, millions | 8.2 | 1.2 | 19.1 |
+| Trees left | 81% | 59% | 95% |
 
-- Why regions left: Throne 26%, Distance 24%, Misrule 22%, Hunger 19%, Faith 9%, Taxes 1%
-- Why wars began: Land 57%, Throne 17%, Faith 8%, Timber 6%, Glory 4%, Metal 3%, Revenge 3%, Freedom 1%, Trade 1%
-- What the last year's markets live on: Iron 25%, Salt 16%, Silver 13%, Copper 12%, Furs 10%, Wine 10%, Grain 5%, Spices 5%, Gems 3%, Amber 2%
+- Why regions left: Throne 26%, Distance 23%, Misrule 21%, Hunger 19%, Faith 9%, Taxes 1%
+- Why wars began: Land 58%, Throne 17%, Faith 8%, Timber 7%, Glory 4%, Revenge 3%, Metal 3%, Freedom 1%, Trade 1%
+- What the last year's markets live on: Iron 26%, Salt 17%, Copper 12%, Wine 11%, Silver 9%, Furs 9%, Grain 8%, Spices 5%, Gems 3%, Amber 2%
 
 ## 3. The list
 Blake's list had about 14 things. **In** means simulated and shown today, on the whole map. The rest name the phase of PLAN-time they belong to.
@@ -510,8 +518,10 @@ Blake's list had about 14 things. **In** means simulated and shown today, on the
 137. Brooks that run where the ground lets them, with fords, footbridges and mills. **In**, close up
 138. Battles you can watch, and mounds over the dead. **In**, close up
 139. Sieges, with a camp, stone throwers and defenders on the walls. **In**, close up
+140. New sicknesses, once in many centuries, that come back weaker for two hundred years. **In**
 
 ## 4. Sources
+- Sickness: [the second plague pandemic](https://en.wikipedia.org/wiki/Second_plague_pandemic); [the first](https://en.wikipedia.org/wiki/First_plague_pandemic), whose death toll [is disputed](https://pmc.ncbi.nlm.nih.gov/articles/PMC6926030).
 - Rulers: [Eisner, "Killing kings"](https://www.cam.ac.uk/research/news/killing-kings), 1,513 monarchs in 45 European monarchies, AD 600 to 1800; [reigns](https://sites.exeter.ac.uk/exhistoria/wp-content/uploads/sites/123/2025/04/Morris_1-19.pdf).
 - Families: [children's deaths in the past](https://hraf.yale.edu/documents/1064) (Volk and Atkinson); [how long foragers live](https://gurven.anth.ucsb.edu/sites/secure.lsit.ucsb.edu.anth.d7_gurven/files/sitefiles/papers/GurvenKaplan2007pdr.pdf) (Gurven and Kaplan);
   [marriages of British dukes](https://scilit.com/publications/43b177bd548ce9245382b2bef4fd5a3e), one in six childless; [when the eldest child came first](https://www.cambridge.org/core/journals/american-political-science-review/article/delivering-stabilityprimogeniture-and-autocratic-survival-in-european-monarchies-10001800/2399079C174599A840E5230E8827609C).

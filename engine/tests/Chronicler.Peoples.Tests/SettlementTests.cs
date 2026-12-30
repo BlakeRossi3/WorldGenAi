@@ -43,6 +43,17 @@ public class SettlementTests
     }
 
     [Fact]
+    public void Harbours_on_one_bay_are_one_town()
+    {
+        // As many as there can be: one in every cell by the sea.
+        int border = Detail.World.Mesh.BoundaryRegionCount;
+        Centre[] centres = [.. Enumerable.Range(border, Detail.World.Biomes.Length - border).Where(r => Detail.World.Land.CoastDistance[r] == 1).Take(80).Select(r => new Centre(r - border, 6000, true))];
+        var people = new Settlements(Detail, centres);
+        Assert.All(people.Towns, town => Assert.All(people.Towns, other => Assert.True(other == town || other.At.DistanceSquaredTo(town.At) > 9, $"{town} and {other}")));
+        Assert.NotEmpty(people.Roads);
+    }
+
+    [Fact]
     public void No_town_lies_in_the_sea_close_up()
     {
         var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(11)));

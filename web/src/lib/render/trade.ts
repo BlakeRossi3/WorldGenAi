@@ -344,8 +344,8 @@ export class Trade {
 			const way = one.back ? -1 : 1;
 			this.goes.setXY(i, way * (b[0] - a[0]), way * (b[1] - a[1]));
 		});
-		// Half as many over the whole map.
-		this.geometry.instanceCount = this.travellers.length / (camera.mpp > 800 ? 2 : 1);
+		// Fewer over the whole map, and fewer still where that is small, as on a phone.
+		this.geometry.instanceCount = this.travellers.length * Math.min(1, (800 / camera.mpp) ** 1.5);
 		this.spots.needsUpdate = this.goes.needsUpdate = true;
 	}
 

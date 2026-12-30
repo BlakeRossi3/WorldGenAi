@@ -160,8 +160,8 @@ vec3 closeUp(vec3 c, vec3 k, vec2 w, inout vec3 tilt) {
 		// The plough's furrows, and what stands on their ridges.
 		vec2 across = normalize(2.0 * sward.rg - 1.0 + 1e-4);
 		float x = dot(w, across) + 0.12 * noiseAt(w, 4.0), row = 6.2832 * x / ${ROW};
-		bump += sown * across * (0.5 * resolved(${ROW}) * cos(row) + 0.13 * resolved(7.0) * cos(0.8976 * x));
-		tone *= 1.0 + sown * 0.3 * resolved(${ROW}) * sin(row);
+		bump += sown * across * (0.32 * resolved(${ROW}) * cos(row) + 0.06 * resolved(7.0) * cos(0.8976 * x));
+		tone *= 1.0 + sown * 0.18 * resolved(${ROW}) * sin(row);
 	}
 	if (k.z > 0.02) {
 		// Snow: wind-packed ripples and drifts.

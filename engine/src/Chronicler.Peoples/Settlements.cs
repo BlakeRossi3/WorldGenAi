@@ -96,7 +96,7 @@ public sealed partial class Settlements
         var towns = new List<(Vec2 At, double People)>();
         foreach (Centre centre in centres.OrderByDescending(centre => centre.People))
         {
-            if (Ground(_world.RegionOfCell(centre.Cell), centre.Port) is Vec2 spot)
+            if (Ground(_world.RegionOfCell(centre.Cell), centre.Port) is Vec2 spot && towns.TrueForAll(town => town.At.DistanceSquaredTo(spot) > 9)) // two harbours on one bay are one town
             {
                 towns.Add((spot, centre.People));
             }

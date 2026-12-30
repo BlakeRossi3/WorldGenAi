@@ -10,7 +10,7 @@ import {
 } from 'three';
 import type { WorldDocument } from '#lib/data/contract.ts';
 import type { History, Moment } from '#lib/data/history.ts';
-import { cellEdges } from './cells.ts';
+import { neighbours } from './cells.ts';
 import { picture, type Easel } from './easel.ts';
 import { REALMS } from './palette.ts';
 import { burnt, SCARS, traces } from './past.ts';
@@ -22,13 +22,7 @@ const ROW = 128;
 
 /** Which cell each map unit lies in: its nearest site, found by walking from the unit before it, neighbour by neighbour. */
 export function cellMap({ map, mesh }: Pick<WorldDocument, 'map' | 'mesh'>): Uint16Array {
-	const near: number[][] = Array.from({ length: mesh.cellCount }, () => []);
-	const edges = cellEdges(mesh);
-	for (let i = 0; i < edges.length; i += 4)
-		if (edges[i + 3] >= 0) {
-			near[edges[i + 2]].push(edges[i + 3]);
-			near[edges[i + 3]].push(edges[i + 2]);
-		}
+	const near = neighbours(mesh);
 	const out = new Uint16Array(map.width * map.height);
 	let row = 0;
 	for (let y = 0; y < map.height; y++) {

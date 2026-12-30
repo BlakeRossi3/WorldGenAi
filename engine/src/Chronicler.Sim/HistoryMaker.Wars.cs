@@ -267,17 +267,22 @@ public sealed partial class HistoryMaker
     // Plagues begin where people crowd, run through crowded land and take ship; volcanoes bury what is near.
     private void Suffer()
     {
-        int first = _rng.Pick(_land);
-        if (_rng.Chance(_people[first] / 30_000))
+        // Once in many centuries comes a sickness nobody has had, and kills a third to a half of those it reaches. It returns
+        // for two centuries, weaker each time. All others are old acquaintances: they stay near and kill a few in a hundred.
+        int first = _rng.Pick(_land), since = _year - _pest;
+        if (_rng.Chance(_people[first] / (since < 200 ? 6000 : 30_000)))
         {
+            bool unknown = since > 400 && _rng.Chance(0.15), back = since < 200;
+            double far = unknown ? 0.6 : back ? 0.5 : 0.3;
             var reached = new List<int> { first };
             var seen = new HashSet<int>(reached);
-            double left = _rng.NextDouble(0.5, 0.85);
+            double left = 1 - (unknown ? _rng.NextDouble(0.3, 0.5) : back ? _rng.NextDouble(0.1, 0.2) * (1 - (since / 250.0)) : _rng.NextDouble(0.01, 0.06));
+            _pest = unknown ? _year : _pest;
             for (int k = 0; k < reached.Count; k++)
             {
                 int c = reached[k];
-                reached.AddRange(_beside[c].Where(n => _rng.Chance(Math.Min(0.6, _people[n] / 3000)) && seen.Add(n)));
-                if (_partner[c] is int port and >= 0 && _rng.Chance(0.5) && seen.Add(port))
+                reached.AddRange(_beside[c].Where(n => _rng.Chance(Math.Min(far, _people[n] / 3000)) && seen.Add(n)));
+                if (_partner[c] is int port and >= 0 && _rng.Chance(far) && seen.Add(port))
                 {
                     reached.Add(port);
                 }
@@ -330,7 +335,7 @@ public sealed partial class HistoryMaker
     {
         double before = reached.Sum(c => _people[c]);
         reached.ForEach(c => _people[c] *= left);
-        if (blow is Blow.Eruption or Blow.Plague || before * (1 - left) > 300)
+        if (blow is Blow.Eruption || before * (1 - left) > 300)
         {
             _disasters.Add(new Disaster(SomeYear(), cell, blow, (int)(before * (1 - left))));
         }

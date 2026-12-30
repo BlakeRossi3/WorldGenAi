@@ -370,7 +370,7 @@ vec3 fields(Ground g, out float hedge, out float ditch, out float pool, out vec4
 	float stands = pick < 0.38 ? (uSeason.y == 0.0 ? (rye ? 1.05 : 0.8) : uSeason.y < 0.0 ? 0.4 : 0.12) : pick < 0.62 ? (uSeason.y == 0.0 ? (millet ? 0.7 : 0.5) : 0.12) : pick < 0.76 ? 0.0 : 0.15;
 	sward = vec4(0.5 + 0.5 * vec2(cos(turn), sin(turn)), stands * (0.85 + 0.3 * hash(id + int(column), int(row), 57)), step(pick, 0.76));
 	float strip = hash(int(floor(p.x / 14.0)), int(row) + id, 52) - 0.5;
-	crop *= 1.0 + 0.2 * strip * resolved(14.0) + (pick < 0.76 ? 0.07 : 0.0) * sin(0.8976 * p.x) * resolved(7.0);
+	crop *= 1.0 + 0.1 * strip * resolved(14.0) + (pick < 0.76 ? 0.03 : 0.0) * sin(0.8976 * p.x) * resolved(7.0);
 	float edge = min(min(min(in_.x, wide - in_.x), min(in_.y, DEEP - in_.y)), brink), rough = 2.0 * noiseAt(g.w, 16.0) + 1.2 * noiseAt(g.w, 4.0);
 	// From afar, thinner than a pixel, they still draw the country's net of lines.
 	hedge = (1.0 - smoothstep(0.8, max(2.2, 1.3 * mpp), edge + rough)) * step(0.45, hash(id + int(column), int(row), 56)) * min(1.0, 2.5 / mpp) * smoothstep(14.0, 6.0, mpp);

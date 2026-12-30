@@ -24,6 +24,7 @@ public sealed partial class HistoryMaker
     private int _year;
     private readonly bool[] _dry, _stream; // per cell: whether it is land; whether a river runs through it
     private double _warmth, _veil; // how much warmer than usual, °C, and how much of that a volcano's ash takes away
+    private int _pest = -1000; // when the last great plague came
 
     private HistoryMaker(GeneratedWorld world)
     {

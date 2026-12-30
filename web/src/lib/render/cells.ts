@@ -41,3 +41,28 @@ export const smooth = (t: number) => {
 	const u = clamp(t);
 	return u * u * (3 - 2 * u);
 };
+
+/** The cells that share an edge with each. */
+export function neighbours(mesh: CellMesh): number[][] {
+	const near: number[][] = Array.from({ length: mesh.cellCount }, () => []);
+	const edges = cellEdges(mesh);
+	for (let i = 0; i < edges.length; i += 4)
+		if (edges[i + 3] >= 0) {
+			near[edges[i + 2]].push(edges[i + 3]);
+			near[edges[i + 3]].push(edges[i + 2]);
+		}
+	return near;
+}
+
+/** The largest piece of `cells` that hangs together. */
+export function mainland(cells: number[], near: number[][]): number[] {
+	const left = new Set(cells);
+	let best: number[] = [];
+	for (const first of cells) {
+		if (!left.delete(first)) continue;
+		const piece = [first];
+		for (const c of piece) for (const n of near[c]) if (left.delete(n)) piece.push(n);
+		if (piece.length > best.length) best = piece;
+	}
+	return best;
+}

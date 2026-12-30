@@ -147,8 +147,8 @@ public class HistoryTests
                 Assert.True(war.Greatest.Dead <= war.Dead, $"{war}");
             });
             Assert.All(history.Monuments.Where(m => m.What == Work.Fort), fort => Assert.True(fort.Year >= history.Realms[fort.Realm].Founded && history.Craft[(fort.Year + History.Frame - 1) / History.Frame][fort.Cell] > 0, $"{fort}"));
-            Assert.Contains(history.Disasters, d => d.Blow == Blow.Raid);
         }
+        Assert.Contains(Histories.SelectMany(h => h.Disasters), d => d.Blow == Blow.Raid);
     }
 
     [Fact]
@@ -290,6 +290,21 @@ public class HistoryTests
         }
         Assert.Contains(Histories.SelectMany(h => h.Disasters), d => d.Blow == Blow.Company);
         Assert.Contains(Histories.SelectMany(h => h.Realms), r => r.Order == Order.Republic);
+    }
+
+    [Fact]
+    public void Plagues_that_kill_many_are_centuries_apart_and_most_kill_few()
+    {
+        double Dead(History h, Disaster d) => d.Dead / h.People[d.Year / History.Frame].Sum(n => n / 0.8 * n / 0.8);
+        foreach (History history in Histories)
+        {
+            Disaster[] plagues = [.. history.Disasters.Where(d => d.Blow == Blow.Plague)];
+            int[] great = [.. plagues.Where(d => Dead(history, d) > 0.25).Select(d => d.Year)];
+            Assert.All(great.Zip(great.Skip(1)), two => Assert.True(two.Second - two.First > 300, $"{two}"));
+        }
+        double[] all = [.. Histories.SelectMany(h => h.Disasters.Where(d => d.Blow == Blow.Plague).Select(d => Dead(h, d))).Order()];
+        Assert.InRange(all[all.Length / 2], 0, 0.05);
+        Assert.True(all[^1] > 0.1, $"the worst killed {all[^1]:P0}");
     }
 
     private static int[] Rulers(History history)

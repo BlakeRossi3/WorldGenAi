@@ -1698,3 +1698,22 @@ single one stands out. The map of materials is no longer read where there is non
 ![Before and after: farmland around Kirnen in world 7 from 8 and 3 m a pixel](devlog/2026-12-30-graphics-5.jpg)
 
 ![Mountains of world 42 from 25 and 40 m a pixel; the Kekruslis Peaks of world 7](devlog/2026-12-30-graphics-6.jpg)
+
+## 2026-12-30 (session 7, continued) — Sunlight in the air, plagues true to life, and a crash found
+
+Engine 0.71.0. The gallery of 48 worlds (QA-004) all loaded, and small as it is showed three things to mend.
+
+- **Plagues** (TIME-063): in the last centuries one killed a fifth to two fifths of everyone every fifty years or so. Now a sickness nobody has had comes once in many centuries and kills a third to a half where it reaches; it returns for two centuries, weaker each time; all other
+  outbreaks stay near and kill a few in a hundred. World 1788083121 loses 4.0 million in 9190 and 0.4 to 0.8 million at each of six returns until 9382. Of 24 worlds the middle one now has 8.2 million people in the end, not 6.6. The table in SIMULATION is new.
+- **A crash**: a port looks for its shore up to 14 km away, so two harbours could pick the same bay. Their roads then could not be laid, and no tile of that world closer than the whole map came. World 7 ran into it with the new histories; of worlds 1 to 24 two had such towns. Now one bay has one town.
+- **The map on a phone**: ships and pack horses thin out as the map gets smaller; they covered it. A realm's name lies over its largest stretch of land; before, it was drawn out to its islands across the sea.
+- **Sunlight in the air** (RENDER-043): near the ground, looks towards the sun pass bright air, and trees and houses cut it into beams. It rides on the pass that shades corners and costs a frame 2% (Kirnen from its square, software graphics).
+- **Crowns** let more light through and are less gaudy; fields lost their broad bands; ripe corn is straw, not canary; shade under trees is a little lighter.
+
+**Goldens**: histories change by design, and with them the tiles, whose towns follow the history.
+
+**Limits**: deep in a wood the beams hardly show. A page opened straight on a close view shows steps between fine and coarse ground for some seconds (RENDER-044). Not tried on a real graphics card or phone.
+
+**Next**: RENDER-044; what the peaks cost a frame; the rest of the walk through time.
+
+![Kirnen at dusk; a wood by the sea in world 7; worlds 7 and 3 from afar](devlog/2026-12-30-graphics-7.jpg)

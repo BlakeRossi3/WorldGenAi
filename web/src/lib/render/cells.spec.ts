@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CellMesh } from '#lib/data/contract.ts';
-import { cellEdges } from './cells.ts';
+import { cellEdges, mainland } from './cells.ts';
 
 // Three unit squares in a row; A drains into B, B into the sea C.
 //  0 --- 1 --- 2 --- 3
@@ -35,4 +35,10 @@ describe('cellEdges', () => {
 			[1, 2]
 		]);
 	});
+});
+
+it('finds the largest piece of land that hangs together', () => {
+	// A row of cells 0 to 6, all owned but the third.
+	const near = [[1], [0, 2], [1, 3], [2, 4], [3, 5], [4, 6], [5]];
+	expect(mainland([0, 1, 3, 4, 5, 6], near)).toEqual([3, 4, 5, 6]);
 });

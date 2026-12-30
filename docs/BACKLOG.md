@@ -98,7 +98,10 @@ Look:
 - [x] RENDER-040 Clouds you can fly through — AC: in a tilted view heaps of cloud stand over their shadows, never before what you look at; none over the flat map. *Done 2026-12-30.*
 - [x] RENDER-041 Rock, snow and land with a grain at every distance; water that mirrors its banks — AC: a tilted view of mountains shows no smears; nothing goes smooth between 1 and 12 m a pixel; trees by a river stand in it upside down; no tree blocks the eye. *Done 2026-12-30 (D-095).*
 - [x] RENDER-042 Farmland and sky at middle heights — AC: from 2 to 20 m a pixel fields read as a patchwork with lines between them; clouds are white, crisp and never before what you look at; their shadows and the mist have no rings or hard edges. *Done 2026-12-30.*
+- [x] RENDER-043 Sunlight in the air, and calmer fields and crowns — AC: near the ground, a look towards the sun passes bright air, cut into beams by trees and houses; fields without broad bands; crowns whose shaded side is green, not black. *Done 2026-12-30.*
+- [ ] RENDER-044 No walls while a close view loads — AC: a page opened straight on a close view never shows the step between fine tiles and much coarser ones beside them (seen for a few seconds in world 7).
 - [x] TIME-061 Towns where the history has them — AC: nine in ten places that were a seat or market of people in villages or better have a town in their cell; its size follows the most people it had; names follow the year. *Done 2026-12-30 (D-092, engine 0.69.0).*
+- [x] TIME-063 Plagues true to life — AC: those that kill a quarter of everyone are centuries apart and followed by weaker returns; most others stay near and kill a few in a hundred. *Done 2026-12-30, engine 0.71.0.*
 - [x] TIME-062 What the list still left out — AC: caves with people of the first age in them, that the chronicle and the card lead to; grains that differ by climate; town walls only where war or a ruler gave cause; no place named like a well-known real one. *Done 2026-12-30, engine 0.70.0 (D-094).*
 - [ ] PERF-007 Cheaper ground close up — AC: seed 1 at `738,492,0.6,62,20` takes a quarter less time a frame; three quarters of it is the ground's shader.
 - [x] WG-041 Towns out of the water, and no false shade — AC: no town's middle under water close up; no level ground in shade without a hill to cast it. *Done 2026-12-27 (engine 0.47.0).*
@@ -181,7 +184,7 @@ Phase 1, the slider:
 
 Later phases, one item each until their turn comes:
 - [x] TIME-008 A past closer to ours — tired and salted soil, herders, cold centuries, granaries, heirs, marriages, tribute, allies, peoples with tongues, discoveries, great works; and a chronicle that takes you
-  there. [SIMULATION](SIMULATION.md): all 139 items in, some with a part still to do.
+  there. [SIMULATION](SIMULATION.md): all 140 items in, some with a part still to do.
 - [x] TIME-010 Places live — houses, fields, roads and trees close up come and go with the year; felled trees leave stumps (D-068).
 - [x] TIME-020 Homes through the ages. AC: phase 3. Done: tents, huts, longhouses, halls, palisades (D-069), mines (D-070), forts, temples, burial mounds, stone rings (D-075), windmills, water mills, quarries (D-078). Clay pits, kilns, furnaces, charcoal burners, coppice, orchards, vines (D-084).
 - [x] TIME-030 War and ruin. AC: phase 4. Done: burnt towns and villages, ruins, arrows of war, neighbours in different colours (D-072), raiders, forts, named battlefields (D-074), forts close up (D-075), armies on the march (D-079), battles and sieges you can watch (D-081).

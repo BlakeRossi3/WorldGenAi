@@ -4,6 +4,7 @@ import { seatOf, type History, type Moment } from '#lib/data/history.ts';
 import type { Town } from '#lib/data/world.ts';
 import type { Armies } from './army.ts';
 import type { Camera } from './camera.ts';
+import { mainland, neighbours } from './cells.ts';
 import { atlas, REALMS } from './palette.ts';
 import { FORT, MANNED } from './works.ts';
 
@@ -243,6 +244,7 @@ export class MapLabels {
 	private markets: { x: number; y: number; up: number }[] = [];
 	private forts: { x: number; y: number; up: number; number: number }[] = [];
 	private now?: Moment;
+	private readonly near: number[][];
 	/** The cells realms are ruled from. */
 	private seats = new Set<number>();
 	/** What the last drawing showed; the same view needs no new one. */
@@ -260,6 +262,7 @@ export class MapLabels {
 		private readonly armies: Armies
 	) {
 		const { mesh } = world;
+		this.near = neighbours(mesh);
 		this.metresPerUnit = world.map.kilometresPerUnit * 1000;
 		const site = (cell: number) => [mesh.sites[cell * 2], mesh.sites[cell * 2 + 1]];
 		this.canvas.style.cssText = 'position:absolute;inset:0;pointer-events:none';
@@ -334,7 +337,7 @@ export class MapLabels {
 			const [x, y] = [mesh.sites[2 * c], mesh.sites[2 * c + 1]];
 			if (realm >= 0) {
 				if (!lands.has(realm)) lands.set(realm, []);
-				lands.get(realm)!.push(x, y);
+				lands.get(realm)!.push(c);
 			} else if (now.people[c] > 0)
 				this.camps.push({
 					x,
@@ -373,15 +376,22 @@ export class MapLabels {
 			)
 			.map(({ cell, number }) => ({ ...spot(cell), number }));
 		this.realms = [...lands]
-			.filter(([, at]) => at.length >= 2 * REALM_CELLS)
+			.filter(([, cells]) => cells.length >= REALM_CELLS)
 			.sort((a, b) => b[1].length - a[1].length)
 			.slice(0, REALM_NAMES)
-			.map(([realm, at]) => ({
-				name: new Name(doc.realms[realm].name.toUpperCase(), at.length > 400 ? 20 : 15, {
+			.map(([realm, cells]) => ({
+				name: new Name(doc.realms[realm].name.toUpperCase(), cells.length > 200 ? 20 : 15, {
 					...land,
 					ink: darker(REALMS[history.hues[realm]])
 				}),
-				arc: within(fitArc(at), map.width, map.height),
+				// Over its largest stretch of land, not across the sea to its islands.
+				arc: within(
+					fitArc(
+						mainland(cells, this.near).flatMap((c) => [mesh.sites[2 * c], mesh.sites[2 * c + 1]])
+					),
+					map.width,
+					map.height
+				),
 				arms:
 					now.craft[seatOf(doc.realms[realm], now.year)] >= SHIELDS
 						? armsOf(doc, history.hues, realm, now.year)
