@@ -1831,3 +1831,9 @@ Blake: "the biggest issue is still rendering when zooming".
 - **Measured**: the page in a phone-sized browser with the live servers, drawing switched off as this machine has no graphics chip, tapping a city that nobody had visited in Explore. All the ground there after 5.1 to 5.4 s (three cities), about 4 s of it the flight. Before the last two changes 12 s, and before the first of them over 30 s.
 - The terrain close up is ready some 10% sooner (5.4 s, was 6.0, on one core), with the same result to the bit. Roads are rounded to 1 cm, which is why the tiles' goldens changed; worlds and histories did not (their files name the engine version).
 - Fixed: Explore did nothing while the stories were on show, as they are whenever a world opens afresh. It now takes their place. Found by using the live site like a visitor; earlier checks opened a world at a place, where no stories show.
+
+## 2026-12-31 — Ground from photos
+**Why** Blake: "realistic looking grass". Plan-textures T5.
+**What** Meadow, pasture, crag turf, boulders, gravel, beach, snow and trodden earth come from Poly Haven's scans from the air (D-104). Castle yards are trodden earth and grass. The drawn turf and leaf patterns are gone.
+**Looked at** a castle, a summit at 0.4 and 3 m, wooded hills at 8 m, dunes, a steep meadow. Still not right: on very steep meadows the painted ground itself is stretched into streaks, with or without the scans; wood edges at 8 m look cut out.
+**Next** towns that aren't round (T4), churches (T2), trees (T6).

@@ -3,18 +3,12 @@ import {
 	Float32BufferAttribute,
 	InstancedBufferAttribute,
 	InstancedBufferGeometry,
-	LinearMipmapLinearFilter,
 	OneFactor,
-	RepeatWrapping,
-	WebGLRenderTarget,
 	ZeroFactor,
 	type RawShaderMaterial
 } from 'three';
-import { cellLibrary } from './cellular.ts';
-import { material, picture, type Easel } from './easel.ts';
+import { material } from './easel.ts';
 import { airLibrary, heightLibrary, lightLibrary, placeLibrary, yardLibrary } from './space.ts';
-
-import { library } from './water.ts';
 
 /** Metres between the furrows of a field; a whole number of them in PERIOD (water.ts). */
 export const ROW = '1.0';
@@ -103,60 +97,6 @@ void main() {
 	outColour = vec4(air(shown(c), uMpp), alpha);
 }
 `;
-
-/** Metres the texture of turf spans. */
-export const TURF = 4;
-
-/** Turf from above, which repeats: blades every which way over tussocks. Its slope across and down, its height, and how dry it is. */
-const turfFragment = /* glsl */ `
-precision highp float;
-precision highp int;
-in vec2 vUV;
-out vec4 outColour;
-float wrap;
-${library}
-${cellLibrary('mod(i + o, wrap)')}
-float dry;
-float height(vec2 uv) {
-	wrap = 8.0;
-	vec4 q = cells(uv * wrap + 0.25 * vec2(pnoise(uv * 16.0, 16.0), pnoise(uv * 16.0 + 0.5, 16.0)));
-	float tussock = max(1.0 - 1.9 * dot(q.yz, q.yz), 0.0) * (0.6 + 0.4 * q.w), blades = 0.0;
-	dry = 0.5 + 0.3 * q.w;
-	for (int k = 0; k < 3; k++) {
-		float n = k == 0 ? 22.0 : k == 1 ? 34.0 : 53.0;
-		vec2 p = uv * n, i = floor(p);
-		for (int j = 0; j < 9; j++) {
-			vec2 o = vec2(j % 3 - 1, j / 3 - 1), h = hash22(mod(i + o, n) + float(k) * 7.0), d = p - i - o - 0.5 - 0.4 * h;
-			vec2 way = vec2(cos(9.0 * h.x), sin(9.0 * h.x));
-			float along = dot(d, way), across = dot(d, vec2(-way.y, way.x)) + 0.25 * along * along;
-			float blade = max(1.0 - along * along, 0.0) * smoothstep(0.17, 0.03, abs(across)) * (0.65 + 0.35 * h.y);
-			if (blade > blades) (blades = blade, dry += 0.12 * h.y);
-		}
-	}
-	return 0.5 * tussock + 0.5 * blades;
-}
-void main() {
-	const float E = 1.0 / 1024.0;
-	float h = height(vUV), d = dry;
-	outColour = vec4(0.5 + 7.0 * (vec2(height(vUV + vec2(E, 0.0)), height(vUV + vec2(0.0, E))) - h), h, d);
-}
-`;
-
-/** The texture of turf, drawn once. */
-export function turfTexture(easel: Easel): WebGLRenderTarget {
-	const target = new WebGLRenderTarget(1024, 1024, {
-		depthBuffer: false,
-		generateMipmaps: true,
-		minFilter: LinearMipmapLinearFilter,
-		anisotropy: 4,
-		wrapS: RepeatWrapping,
-		wrapT: RepeatWrapping
-	});
-	const material = picture(turfFragment);
-	easel.paint(material, target);
-	material.dispose();
-	return target;
-}
 
 /** The tufts of a patch, spread evenly over it however few of the first ones are drawn. */
 export function tufts(): InstancedBufferGeometry {

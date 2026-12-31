@@ -20,8 +20,10 @@ SCANS = [
     "medieval_blocks_03", "castle_wall_slates", "stone_wall", "medieval_red_brick",
     "medieval_wall_01", "weathered_brown_planks", "bark_brown_02", "thatch_roof_angled",
     "roof_slates_02", "clay_roof_tiles_02", "cobblestone_floor_08", "rock_face_03",
-    "forrest_ground_01", "sparse_grass", "brown_mud_dry", "forest_leaves_03",
+    "aerial_grass_rock", "rocky_terrain_02", "aerial_rocks_04", "aerial_rocks_01",
+    "aerial_ground_rock", "aerial_beach_01", "snow_field_aerial", "dirt_aerial_03",
 ]
+GROUND = 12  # from here on they are the ground from the air
 
 
 def get(url):
@@ -52,12 +54,16 @@ def main():
         broad = np.asarray(Image.fromarray(np.pad(np.asarray(small), ((4, 4), (4, 4), (0, 0)), mode="wrap")).resize((SIZE * 3, SIZE * 3), Image.BICUBIC), dtype=np.float32)[SIZE:2 * SIZE, SIZE:2 * SIZE]
         mean = diff.mean(axis=(0, 1))
         even = diff * (0.35 + 0.65 * mean / np.maximum(broad, 8))
-        colour[at] = 128 * even / even.mean(axis=(0, 1))
+        even /= even.mean(axis=(0, 1))
+        if k >= GROUND:  # moss and grass hold hardly any blue, so its share would swing wildly
+            light = np.maximum(even @ np.array([0.3, 0.6, 0.1], dtype=np.float32), 0.01)
+            even = light[..., None] * (1 + 0.3 * np.clip(even / light[..., None] - 1, -0.3, 0.3))
+        colour[at] = 128 * even
         relief[at] = np.dstack((normal[..., 0], normal[..., 1], open_[..., 0]))
         print(k, scan, "mean", [round(float(v) / 255, 2) for v in mean])
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../web/src/lib/render/scans")
     os.makedirs(here, exist_ok=True)
-    for name, pixels, quality in (("colour", colour, 80), ("relief", relief, 82)):
+    for name, pixels, quality in (("colour", colour, 78), ("relief", relief, 76)):
         out = io.BytesIO()
         Image.fromarray(np.uint8(np.clip(pixels, 0, 255))).save(out, "webp", quality=quality, method=6)
         with open(os.path.join(here, name + ".webp"), "wb") as f:

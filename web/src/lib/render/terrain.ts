@@ -12,13 +12,14 @@ import {
 } from 'three';
 import { BORDER } from '#lib/data/tiles.ts';
 import { material } from './easel.ts';
-import { ROW, TURF } from './grass.ts';
+import { ROW } from './grass.ts';
 import { lavaLibrary } from './lava.ts';
 import { mistLibrary } from './mist.ts';
 import type { Prepared } from './prepare.ts';
 import { cellLibrary } from './cellular.ts';
 import { pastLibrary } from './past.ts';
 import { quarryLibrary, rockLibrary, stoneLibrary } from './rock.ts';
+import { strewnLibrary } from './scans.ts';
 import { seaFragment } from './sea.ts';
 import {
 	airLibrary,
@@ -94,8 +95,6 @@ uniform mat4 viewMatrix;
 uniform float uClose; // 1 on the finest tiles, which carry what the ground is made of
 uniform vec2 uWave;
 uniform vec4 uPatch;
-uniform sampler2D uFoliage;
-uniform sampler2D uTurf;
 uniform vec3 uRect;
 uniform vec4 uTile; // the tile: its corner and width, map units; metres in one
 uniform sampler2D uRealms;
@@ -111,54 +110,30 @@ ${treeLibrary}
 ${rockLibrary}
 ${stoneLibrary}
 ${quarryLibrary}
+${strewnLibrary}
 
-// Turf at w: how it tilts, its shade, and how dry it is, each about 0. Its picture is laid twice as large each time the
-// ground is seen from twice as far, so that there is always a grain to it and it never shows its repeating.
-vec4 turfAt(vec2 w) {
-	float level = max(0.0, log2(24.0 * mpp)), wide = ${TURF}.0 * exp2(floor(level));
-	// Mostly one of the two is enough.
-	float t = smoothstep(0.35, 0.65, fract(level));
-	vec4 turf = vec4(-0.5, -0.5, -0.35, -0.5);
-	if (t < 1.0) turf += (1.0 - t) * texture(uTurf, w / wide, -0.5);
-	if (t > 0.0) turf += t * texture(uTurf, 0.5 * w / wide, -0.5);
-	return turf;
-}
-
-// The ground's grain from about a metre a pixel inwards (RENDER-015): its colour, and how it tilts the
-// surface. k: stones, turf, snow.
-vec3 closeUp(vec3 c, vec3 k, vec2 w, inout vec3 tilt) {
-	vec4 sward = texture(uSward, vUV);
+// What lies on the ground, from photos from the air, each at its own size (D-104): the nearer ones show from close by, and all fade into
+// the ground's own colour as they get too small to see. k: loose stones or sand, turf, snow. worn: turf trodden to bare earth. rough: 0 level pasture, 1 crags or woods.
+vec3 cover(vec3 c, vec3 k, float worn, float rough, vec2 w, inout vec3 tilt) {
+	vec4 sward = uClose > 0.0 ? texture(uSward, vUV) : vec4(0.0);
 	float sown = smoothstep(0.35, 0.9, sward.a) * smoothstep(0.02, 0.1, max(k.y, k.x));
-	k.y *= 1.0 - 0.75 * sown;
-	vec2 bump = vec2(0.0);
-	float tone = 1.0;
-	if (k.x > 0.02) {
-		// Stones and shingle of a few sizes, scattered over grit and sand.
-		for (float s = 0.9; s > 0.08; s *= 0.45) {
-			float seen = resolved(s) * k.x;
-			if (seen <= 0.0) break;
-			vec4 q = cells(w / s);
-			float r = 0.16 + 0.24 * fract(q.w * 9.7);
-			float stone = step(0.1, q.w) * (1.0 - smoothstep(0.75 * r, r, length(q.yz)));
-			bump += seen * stone * 1.6 * q.yz / r * 0.5;
-			tone *= 1.0 + seen * stone * 0.3 * (q.w - 0.4);
-		}
-		tone *= 1.0 + k.x * 0.3 * (seenNoise(w, 0.25) + seenNoise(w, 1.0));
-	}
-	if (k.y > 0.02) {
-		// Turf: tussocks and tufts, dry and yellow in patches, and flowers in the green.
-		vec2 bend = vec2(noiseAt(w, 8.0), noiseAt(w + 31.0, 8.0));
-		vec4 clump = texture(uFoliage, mat2(0.8, 0.6, -0.6, 0.8) * w / 23.0 + 0.12 * bend) - 0.5;
-		vec4 turf = turfAt(w + 0.7 * bend);
-		float near = k.y * smoothstep(0.5, 0.1, mpp);
-		turf *= k.y * mix(0.6, 1.7, smoothstep(0.6, 0.08, mpp));
-		bump += turf.xy + 0.8 * near * (mat2(0.8, -0.6, 0.6, 0.8) * clump.xy);
-		tone *= 1.0 + turf.z + 0.35 * near * clump.z + 0.2 * k.y * bend.x;
-		c = mix(c, c * vec3(1.12, 1.03, 0.85), clamp(2.0 * turf.w, 0.0, 1.0));
+	float far = noiseAt(w, 256.0), near = mpp < 2.0 ? noiseAt(w, 32.0) : 0.0, close = smoothstep(2.0, 0.8, mpp);
+	k.y *= (1.0 - 0.75 * sown) * (1.0 - worn);
+	vec3 tone = vec3(1.0);
+	vec2 lean = vec2(0.0);
+	strew(w, PASTURE, far, k.y * (1.0 - rough), tone, lean);
+	strew(w, CRAG, far, k.y * rough, tone, lean);
+	strew(w, MEADOW, near, k.y * close, tone, lean);
+	float sandy = smoothstep(0.08, 0.16, c.r - c.b);
+	strew(w, BOULDERS, far, k.x * (1.0 - sandy), tone, lean);
+	strew(w, GRIT, near, k.x * close * (1.0 - 0.6 * sandy), tone, lean);
+	strew(w, SHORE, near, k.x * close * sandy, tone, lean);
+	strew(w, EARTH, near, worn * close, tone, lean);
+	strew(w, DRIFT, far, 0.35 * k.z, tone, lean);
+	if (k.y > 0.02 && mpp < 0.2) {
+		// Flowers in the green.
 		float green = smoothstep(0.02, 0.09, c.g - c.r);
-		c = mix(c, c * vec3(1.1, 1.03, 0.9), k.y * smoothstep(0.0, 0.35, noiseAt(w, 24.0) + 0.35 * clump.z));
-		vec2 i = floor(w / 0.8);
-		vec2 h = hash22(i);
+		vec2 i = floor(w / 0.8), h = hash22(i);
 		float bloom = green * k.y * step(sward.a, 0.1) * step(0.55, h.x) * smoothstep(0.1, 0.35, noiseAt(w, 16.0)) * resolved(0.4);
 		float petal = smoothstep(0.1, 0.05, length(w / 0.8 - i - 0.5 - 0.35 * h.yx));
 		c = mix(c, h.y > 0.3 ? vec3(0.92, 0.88, 0.7) : h.y > -0.3 ? vec3(0.9, 0.75, 0.22) : vec3(0.62, 0.45, 0.75), bloom * petal);
@@ -167,16 +142,11 @@ vec3 closeUp(vec3 c, vec3 k, vec2 w, inout vec3 tilt) {
 		// The plough's furrows, and what stands on their ridges.
 		vec2 across = normalize(2.0 * sward.rg - 1.0 + 1e-4);
 		float x = dot(w, across) + 0.12 * noiseAt(w, 4.0), row = 6.2832 * x / ${ROW};
-		bump += sown * across * (0.32 * resolved(${ROW}) * cos(row) + 0.06 * resolved(7.0) * cos(0.8976 * x));
+		lean += sown * across * (0.32 * resolved(${ROW}) * cos(row) + 0.06 * resolved(7.0) * cos(0.8976 * x));
 		tone *= 1.0 + sown * 0.18 * resolved(${ROW}) * sin(row);
 	}
-	if (k.z > 0.02) {
-		// Snow: wind-packed ripples and drifts.
-		vec2 across = vec2(dot(w, vec2(0.92, 0.39)), 0.3 * dot(w, vec2(-0.39, 0.92)));
-		for (float s = 8.0; s > 0.3; s *= 0.5) bump += k.z * 0.22 * vec2(0.92, 0.39) * seenNoise(across, s);
-	}
-	tilt.xy += 1.2 * bump;
-	return c * tone;
+	tilt.xy += lean;
+	return c * max(tone, 0.2);
 }
 
 ${yardLibrary}
@@ -258,34 +228,28 @@ void main() {
 		damp = max(pool, matter.g * smoothstep(0.9, 0.3, vHigh)); // sand the waves have just left
 	}
 	vec2 p = uPatch.xy + (vUV - uRect.xy) * 256.0 * uPatch.w, fire = p - uFire.xy;
-	float yards = mpp < 14.0 ? yard(p + 9.0 * vec2(noiseAt(w, 32.0), noiseAt(w + 71.0, 32.0))) : 0.0;
+	float worn = 0.0, yards = mpp < 14.0 ? yard(p + 9.0 * vec2(noiseAt(w, 32.0), noiseAt(w + 71.0, 32.0))) : 0.0;
 	if (yards > 0.0) {
 		// No one ploughs around a great work: grass, worn away where most people walk.
 		pool *= 1.0 - yards;
 		damp *= 1.0 - yards;
 		matter.r *= 1.0 - yards;
-		float worn = smoothstep(0.1, 0.45, noiseAt(w, 32.0) + 0.5 * noiseAt(w, 8.0));
-		c = mix(c, mix(mix(vec3(0.42, 0.45, 0.25), vec3(0.5, 0.48, 0.31), 0.5 + noiseAt(w, 64.0)), vec3(0.58, 0.51, 0.39), 0.9 * worn), 0.92 * yards * (1.0 - snow));
+		worn = 0.9 * yards * smoothstep(0.1, 0.45, noiseAt(w, 32.0) + 0.5 * noiseAt(w, 8.0));
+		c = mix(c, mix(mix(vec3(0.42, 0.45, 0.25), vec3(0.5, 0.48, 0.31), 0.5 + noiseAt(w, 64.0)), vec3(0.58, 0.51, 0.39), worn), 0.92 * yards * (1.0 - snow));
 	}
 	bool hidden = nearFire(fire) && uFlame.y > 0.9 && dot(fire, fire) < 20000.0; // under the lake of lava
 	if (hidden) bare = snow = damp = 0.0;
 	else c = rock(c, paint.a, bare, w, tilt);
-	float close = hidden ? 0.0 : uClose * (1.0 - smoothstep(0.7, 1.3, mpp));
-	if (close > 0.0) c = closeUp(c, close * vec3(matter.g, max(0.0, 1.0 - snow - pool - max(matter.r, matter.g)), snow), w, tilt);
-
-	// Further out a grain of turf, scrub and treetops goes on, lit from the side, ever fainter; woods are the rougher.
-	float grain = (hidden ? 0.0 : 0.4) * (1.0 - close) * (1.0 - max(bare, snow)) * smoothstep(12.0, 3.0, mpp);
-	if (grain > 0.01) {
-		vec4 turf = turfAt(w);
-		c *= 1.0 + grain * (1.0 + 3.0 * smoothstep(0.02, 0.08, c.g - c.r) * smoothstep(0.5, 0.35, c.g)) * (turf.z + 0.9 * dot(turf.xy, SUN.xy));
+	float near = hidden ? 0.0 : smoothstep(16.0, 6.0, mpp);
+	if (near > 0.0) {
+		float loose = uClose * matter.g, wood = smoothstep(0.02, 0.08, c.g - c.r) * smoothstep(0.5, 0.35, c.g);
+		near *= smoothstep(0.0, 0.55, dot(normalize(vec3(-vRise, 1.0)), normalize(vView))); // seen along the ground, a photo from above is all streaks
+		c = cover(c, near * vec3(loose, max(0.0, 1.0 - snow - pool - max(bare, loose)), snow * (1.0 - bare)), worn, max(wood, smoothstep(0.2, 0.45, length(vRise))), w, tilt);
 	}
-	// And wind packs snow in drifts, long across it.
-	float drift = snow * (1.0 - bare) * (1.0 - close) * smoothstep(40.0, 10.0, mpp);
-	if (drift > 0.05) tilt.xy += 1.1 * drift * vec2(0.92, 0.39) * turfAt(vec2(dot(w, vec2(0.92, 0.39)), 0.2 * dot(w, vec2(-0.39, 0.92)))).x;
 
 	// The paint is lit as the tile's slopes lie. Here the light changes by how the grain tilts them, and shines off (RENDER-029).
 	float gloss = max(max(snow, damp), 0.6 * bare);
-	if (gloss + close > 0.01) {
+	if (gloss + near > 0.01) {
 		vec3 even = normalize(vec3(-vRise, 1.0)), n = normalize(even + tilt);
 		sun *= smoothstep(0.0, 0.25, dot(even, SUN)); // a slope turned away keeps its grain in the shade
 		vec3 change = daylight(dot(n, SUN), n.z, sun, 1.0) / daylight(dot(even, SUN), even.z, sun, 1.0);

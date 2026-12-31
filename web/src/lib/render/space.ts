@@ -13,7 +13,6 @@ export type Shared = Record<
 		| 'uScan'
 		| 'uRelief'
 		| 'uFoliage'
-		| 'uTurf'
 		| 'uPuffs'
 		| 'uWeather'
 		| 'uSwell'

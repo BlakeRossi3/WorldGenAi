@@ -535,7 +535,7 @@ void main() {
 		if (level) {
 			// Trodden mud or flagstones behind a parapet, with a hatch to climb out of.
 			vec2 in_ = 0.5 * vSize.xy - abs(vFace);
-			skin = kind < 3 ? SOIL : walls == 1 ? PLANKS : COBBLES;
+			skin = kind < 3 ? PLASTER : walls == 1 ? PLANKS : COBBLES;
 			c = (kind < 3 ? mix(earth * mix(vec3(0.82, 0.8, 0.8), vec3(1.05, 0.98, 0.9), hash(look + 0.2)), vec3(0.86, 0.81, 0.71), own > 0.78 ? 0.8 : 0.35 * own) : walls == 1 ? vec3(0.42, 0.35, 0.27) : 0.95 * stone) * (0.94 + 0.08 * own);
 			if (kind < 3) {
 				c *= mix(1.15, 0.85, smoothstep(0.35 - 0.5 * pixel, 0.35 + 0.5 * pixel, min(in_.x, in_.y)));
@@ -553,7 +553,7 @@ void main() {
 				: roof == 2 ? mix(vec3(0.45, 0.47, 0.5), mix(stone, vec3(0.57, 0.53, 0.4), 0.5 * fract(7.0 * own)), 0.2 + 0.6 * own) // slates blue and brown, some yellow with lichen
 				: roof == 3 ? mix(vec3(0.42, 0.33, 0.24), vec3(0.47, 0.45, 0.42), own) // silver with age
 				: mix(vec3(0.37, 0.41, 0.24), vec3(0.48, 0.45, 0.3), own);
-			skin = roof == 0 ? REED : roof == 1 ? TILES : roof == 4 ? SWARD : SLATES;
+			skin = roof == 0 || roof == 4 ? REED : roof == 1 ? TILES : SLATES;
 			at_.y = at_.y / max(length(vNormal.xy), 0.2); // up the slope, not up
 			c *= 1.0 - 0.18 * smoothstep(0.3 + pixel, 0.3, vSize.x - vFace.y) + 0.12 * smoothstep(1.4, 0.4, vSize.x - vFace.y); // the ridge, bleached beside its cap
 		}
@@ -584,7 +584,7 @@ void main() {
 			c = mix(earth, own > 0.9 ? vec3(0.8, 0.6, 0.45) : vec3(0.88, 0.83, 0.73), own > 0.78 ? 0.8 : 0.35 * own) * (0.95 + 0.1 * hash(look + 0.4));
 			c *= 1.0 - 0.12 * smoothstep(1.2, 0.0, up); // splashed by the rain
 			if (roof == 5) c = mix(c, vec3(0.3, 0.22, 0.15), lines(at.x, 0.9, 0.2, pixel) * step(abs(up - vSize.y + 0.55), 0.1)); // ends of the beams
-		} else if (walls == 5) (c = mix(vec3(0.36, 0.36, 0.22), vec3(0.4, 0.33, 0.23), own) * (1.0 - 0.3 * lines(up, 0.24, 0.05, pixel)), skin = SWARD);
+		} else if (walls == 5) (c = mix(vec3(0.36, 0.36, 0.22), vec3(0.4, 0.33, 0.23), own) * (1.0 - 0.3 * lines(up, 0.24, 0.05, pixel)), skin = REED);
 		else {
 			c = mix(vec3(0.62, 0.5, 0.32), vec3(0.45, 0.35, 0.25), own) * (1.0 - 0.25 * lines(at.x, 0.3, 0.05, pixel));
 			c = mix(c, vec3(0.3, 0.22, 0.15), 0.7 * lines(at.x, bay, 0.16, pixel));

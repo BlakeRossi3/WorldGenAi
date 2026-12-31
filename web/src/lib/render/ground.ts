@@ -518,7 +518,7 @@ vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 	// Light and dark, warm and cool patches down to a few metres.
 	float patchy = mosaic(g.m, 700.0, 130) * (1.0 - 0.4 * g.arid) * (1.0 - 0.7 * g.sand);
 	c *= 1.0 + (beach ? 0.06 : 0.15) * patchy;
-	if (!beach) c = mix(c, c * vec3(1.08, 1.0, 0.86), sat(mosaic(g.m + 50.0, 300.0, 150)) * (1.0 - g.sand));
+	if (!beach) c = mix(c, c * vec3(1.04, 1.0, 0.93), sat(mosaic(g.m + 50.0, 300.0, 150)) * (1.0 - g.sand));
 	// Beaches: wet sand below a wavering waterline, and a faint line of wrack where the high tide left it.
 	float lapped = 1.0 - sm((g.metres - 0.5 - 0.4 * vnoise(g.m / 30.0, 16)) / 0.3);
 	float wrack = 1.0 - sat(abs(g.metres - 1.7 - 0.5 * vnoise(g.m / 60.0, 17)) / 0.12);

@@ -24,7 +24,6 @@ import { Controls } from './controls.ts';
 import { MapLabels } from './labels.ts';
 import { colour } from './life.ts';
 import { Easel } from './easel.ts';
-import { turfTexture } from './grass.ts';
 import { Finish } from './finish.ts';
 import { Pace } from './pace.ts';
 import { atlas } from './palette.ts';
@@ -141,7 +140,6 @@ export class MapRenderer {
 			uScan: { value: null },
 			uRelief: { value: null },
 			uFoliage: { value: null },
-			uTurf: { value: null },
 			uWeather: { value: null },
 			uPuffs: { value: null },
 			uSwell: { value: null },
@@ -178,8 +176,6 @@ export class MapRenderer {
 		const foliage = foliageTexture(easel);
 		shared.uRock.value = rock.texture;
 		shared.uFoliage.value = foliage.texture;
-		const turf = turfTexture(easel);
-		shared.uTurf.value = turf.texture;
 		const weather = weatherTexture(easel);
 		shared.uWeather.value = weather.texture;
 		const puffs = puffTexture(easel);
@@ -260,7 +256,6 @@ export class MapRenderer {
 			rock.dispose();
 			dropScans();
 			foliage.dispose();
-			turf.dispose();
 			weather.dispose();
 			puffs.dispose();
 			easel.destroy();
