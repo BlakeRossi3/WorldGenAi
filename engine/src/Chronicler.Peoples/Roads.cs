@@ -16,12 +16,12 @@ public sealed partial class Settlements
 {
     private const double Node = 1.2, LongestRoad = 170, LongestLane = 5, NearRoad = 3.2; // map units
 
-    private readonly Lazy<IReadOnlyList<Road>> _roads;
+    private readonly Lazy<Land> _land;
     private readonly ConcurrentDictionary<(ulong, ulong), Road?> _lanes = new();
     private readonly ConcurrentDictionary<Road, Building[]> _bridges = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The roads between the towns: from a gate or a fork to the next.</summary>
-    public IReadOnlyList<Road> Roads => _roads.Value;
+    public IReadOnlyList<Road> Roads => _land.Value.Roads;
 
     /// <summary>The road between towns nearest to <paramref name="at"/>, for as far as <paramref name="length"/> along it, map units; empty if none is within 25.</summary>
     public IReadOnlyList<Vec2> RoadNear(Vec2 at, double length)
@@ -42,17 +42,18 @@ public sealed partial class Settlements
     }
 
     // Each town is joined to those around it with no third between, the nearest first, so that later roads fall in with older ones.
-    private List<Road> BuildRoads()
+    // The roads between these towns, and the ground the towns come to cover along them.
+    private Land Settle(Settlement[] founded)
     {
         var pairs = new List<(double Apart, Settlement A, Settlement B)>();
-        for (int i = 0; i < Towns.Count; i++)
+        for (int i = 0; i < founded.Length; i++)
         {
             for (int j = 0; j < i; j++)
             {
-                double apart = Towns[i].At.DistanceSquaredTo(Towns[j].At);
-                if (apart < LongestRoad * LongestRoad && Joined(Towns[i], Towns[j], Towns))
+                double apart = founded[i].At.DistanceSquaredTo(founded[j].At);
+                if (apart < LongestRoad * LongestRoad && Joined(founded[i], founded[j], founded))
                 {
-                    pairs.Add((apart, Towns[j], Towns[i]));
+                    pairs.Add((apart, founded[j], founded[i]));
                 }
             }
         }
@@ -60,7 +61,19 @@ public sealed partial class Settlements
         var ways = new Dictionary<(int X, int Y), SortedDictionary<(int X, int Y), double>>(); // the steps from each place, and their width
         foreach ((_, Settlement a, Settlement b) in pairs.OrderBy(pair => pair.Apart))
         {
-            List<(int, int)> route = Route(NodeAt(a.At), NodeAt(b.At), ground, ways);
+            // Two places on land may have a bay between them: the way is looked for again until it goes around.
+            List<(int X, int Y)> route;
+            int drowned, tries = 0;
+            do
+            {
+                route = Route(NodeAt(a.At), NodeAt(b.At), ground, ways);
+                drowned = Enumerable.Range(1, Math.Max(0, route.Count - 1)).FirstOrDefault(k => !ground.Firm(route[k - 1], route[k], _detail));
+            }
+            while (drowned > 0 && ++tries < 20);
+            if (drowned > 0)
+            {
+                continue;
+            }
             double width = a.Kind == SettlementKind.Town || b.Kind == SettlementKind.Town ? 5 : 7;
             for (int k = 1; k < route.Count; k++)
             {
@@ -71,8 +84,8 @@ public sealed partial class Settlements
                 }
             }
         }
-        Dictionary<(int, int), Settlement> towns = Towns.ToDictionary(town => NodeAt(town.At));
-        var roads = new List<Road>();
+        Dictionary<(int, int), Settlement> towns = founded.ToDictionary(town => NodeAt(town.At));
+        var roads = new List<(Road Line, (int, int) From, (int, int) To)>();
         foreach (var end in ways.Keys.Where(node => ways[node].Count != 2 || towns.ContainsKey(node)).Order())
         {
             foreach ((var first, double width) in ways[end].ToList())
@@ -87,12 +100,94 @@ public sealed partial class Settlements
                     continue; // built from its other end
                 }
                 List<Vec2> line = Drawn([.. nodes.Select(node => towns.TryGetValue(node, out Settlement? town) ? town.At : Place(node))]);
-                line = towns.TryGetValue(end, out Settlement? start) ? FromGate(line, start) : line;
-                line = towns.TryGetValue(nodes[^1], out Settlement? goal) ? FromGate(line, goal, last: true) : line;
-                roads.Add(new Road(Rounded(line), width));
+                roads.Add((new Road([.. line], width), end, nodes[^1]));
             }
         }
-        return roads;
+        foreach ((var at, Settlement town) in towns.ToList())
+        {
+            towns[at] = Grown(town, [.. roads.Where(road => road.From == at).Select(road => road.Line.Points), .. roads.Where(road => road.To == at).Select(road => road.Line.Points.Reverse().ToArray())]);
+        }
+        return new Land([.. founded.Select(town => towns[NodeAt(town.At)])], [.. roads.Select(road =>
+        {
+            List<Vec2> line = [.. road.Line.Points];
+            line = towns.TryGetValue(road.From, out Settlement? start) ? FromGate(line, start) : line;
+            line = towns.TryGetValue(road.To, out Settlement? goal) ? FromGate(line, goal, last: true) : line;
+            return new Road(Rounded(line), road.Line.Width);
+        })]);
+    }
+
+    // The ground a town covers: what is quickest to reach from its market, as much of it as the town is large. Walking is easy along
+    // a road, hard up a slope, and a river is crossed where a road crosses it, or by boat. So towns lie along their roads and on one bank of their river.
+    // One in three of those on level ground was founded instead: a rectangle about its main street.
+    private Settlement Grown(Settlement town, Vec2[][] ways)
+    {
+        const int Corners = 24; // of the outline
+        int across = town.Kind == SettlementKind.Town ? 7 : 11; // squares in the town's radius
+        double square = town.Radius / across / Unit;
+        (int, int) SquareAt(Vec2 at) => ((int)Math.Round((at.X - town.At.X) / square), (int)Math.Round((at.Y - town.At.Y) / square));
+        var road = new HashSet<(int, int)>();
+        foreach (Vec2[] way in ways)
+        {
+            for (int k = 1; k < way.Length && way[k].DistanceSquaredTo(town.At) < 9 * across * across * square * square; k++)
+            {
+                int steps = 1 + (int)(2 * Math.Sqrt(way[k].DistanceSquaredTo(way[k - 1])) / square);
+                for (int n = 0; n <= steps; n++)
+                {
+                    double t = (double)n / steps;
+                    road.Add(SquareAt(new Vec2(way[k - 1].X + (t * (way[k].X - way[k - 1].X)), way[k - 1].Y + (t * (way[k].Y - way[k - 1].Y)))));
+                }
+            }
+        }
+        double[] covered = new double[Corners];
+        bool level = (town.Key >> 52) % 3 == 0 && ways.Length > 0;
+        var done = new HashSet<(int, int)>();
+        var open = new PriorityQueue<(int X, int Y), double>([((0, 0), 0)]);
+        for (int left = (int)(3.1416 * across * across); left > 0 && open.TryDequeue(out var here, out double gone);)
+        {
+            if (!done.Add(here))
+            {
+                continue;
+            }
+            Vec2 at = new(town.At.X + (here.X * square), town.At.Y + (here.Y * square));
+            Site site = _detail.SiteAt(at.X, at.Y);
+            if (AtSea(site) || site.Metres < 1.5)
+            {
+                continue;
+            }
+            bool wet = !site.Dry || site.Bank < square * Unit / 2;
+            double effort = road.Contains(here) ? 0.3 : wet ? 10 : (1 + (site.Slope * site.Slope / 0.02)) * (1 + (0.35 * _wander.Sample(4 * at.X, 4 * at.Y)));
+            left -= wet ? 0 : 1;
+            level &= !wet && site.Slope < 0.1;
+            for (int k = 0; k < 16; k++)
+            {
+                // Each piece of the square counts for the two corners it lies between.
+                double turn = Settlement.Turns(new Vec2(here.X + (((k % 4) - 1.5) / 4), here.Y + (((k / 4) - 1.5) / 4))) * Corners / 4;
+                (int corner, double share) = ((int)turn, turn - (int)turn);
+                covered[corner % Corners] += (1 - share) / 16;
+                covered[(corner + 1) % Corners] += share / 16;
+            }
+            for (int k = 0; k < 9; k++)
+            {
+                (int X, int Y) next = (here.X + (k % 3) - 1, here.Y + (k / 3) - 1);
+                if (!done.Contains(next))
+                {
+                    open.Enqueue(next, gone + (effort * (k % 2 == 0 ? 1.4142 : 1)));
+                }
+            }
+        }
+        if (level)
+        {
+            Vec2 on = ways.Select(way => way.FirstOrDefault(at => at.DistanceSquaredTo(town.At) > across * across * square * square, way[^1])).First();
+            double off = Math.Sqrt(on.DistanceSquaredTo(town.At));
+            var main = new Vec2((on.X - town.At.X) / off, (on.Y - town.At.Y) / off);
+            return town with
+            {
+                Laid = main,
+                Outline = [.. Enumerable.Range(0, Corners).Select(k => Settlement.Turned(3.0 * k / (Corners / 4))).Select(way => Math.Round(town.Radius * Math.Min(1.03 / Math.Max(Math.Abs((way.X * main.X) + (way.Y * main.Y)), 0.01), 0.77 / Math.Max(Math.Abs((way.X * main.Y) - (way.Y * main.X)), 0.01))))],
+            };
+        }
+        // As far each way as covers as much there; to 1 m, as servers send each other towns.
+        return town with { Outline = [.. covered.Select(squares => Math.Round(Math.Sqrt(2 * squares * Corners / 6.2832) * square * Unit))] };
     }
 
     // Whether no third place lies in the circle between two.
@@ -117,6 +212,18 @@ public sealed partial class Settlements
         public int[] Seen { get; } = new int[columns * rows];
         public int[] Done { get; } = new int[columns * rows]; // the last search that has gone on from it
         public int Search { get; set; }
+        public Dictionary<(int, int), bool> Steps { get; } = []; // whether the way between two places next to each other is dry
+
+        public bool Firm((int X, int Y) from, (int X, int Y) to, TerrainDetail detail)
+        {
+            (int a, int b) = (Math.Min(At(from), At(to)), Math.Max(At(from), At(to)));
+            if (!Steps.TryGetValue((a, b), out bool firm))
+            {
+                (Vec2 p, Vec2 q) = (Place(from), Place(to));
+                Steps[(a, b)] = firm = Enumerable.Range(1, 3).All(k => !AtSea(detail.SiteAt(p.X + (k * (q.X - p.X) / 4), p.Y + (k * (q.Y - p.Y) / 4))));
+            }
+            return firm;
+        }
 
         public int At((int X, int Y) node) => ((node.Y + Margin) * Columns) + node.X + Margin;
 
@@ -162,7 +269,7 @@ public sealed partial class Settlements
             {
                 int next = here + (k % 3) - 1 + (((k / 3) - 1) * ground.Columns);
                 Look(next);
-                if (ground.Done[next] == search || (ground.Sea[next] && next != goal))
+                if (ground.Done[next] == search || (ground.Sea[next] && next != goal) || !ground.Steps.GetValueOrDefault((Math.Min(here, next), Math.Max(here, next)), true))
                 {
                     continue;
                 }
@@ -214,23 +321,29 @@ public sealed partial class Settlements
                 along += Straight(route[next - 1], route[next]);
                 to = Straight(route[from], route[next]) < 1.05 * along ? next : to;
             }
-            Bend(route[from], route[to], line);
+            int before = line.Count;
+            if (!Bend(route[from], route[to], line))
+            {
+                line.RemoveRange(before, line.Count - before);
+                line.AddRange(route[(from + 1)..(to + 1)]); // it bent into a bay: from place to place then
+            }
         }
         return line;
     }
 
     // Adds the way from a to b to `line`, halved again and again, each middle moved aside to where the ground is easiest, or
-    // where it happened to be trodden.
-    private void Bend(Vec2 a, Vec2 b, List<Vec2> line)
+    // where it happened to be trodden. False if it runs into the sea or a lake.
+    private bool Bend(Vec2 a, Vec2 b, List<Vec2> line)
     {
         double run = Math.Sqrt(a.DistanceSquaredTo(b));
         if (run < 0.3)
         {
             line.Add(b);
-            return;
+            return true;
         }
         double ha = _detail.SiteAt(a.X, a.Y).Metres, hb = _detail.SiteAt(b.X, b.Y).Metres, least = double.MaxValue;
         Vec2 middle = default;
+        bool dry = true;
         for (int k = -3; k <= 3; k++)
         {
             double aside = 0.08 * k;
@@ -238,10 +351,9 @@ public sealed partial class Settlements
             Site site = _detail.SiteAt(at.X, at.Y);
             double cost = ((Math.Abs(site.Metres - ha) + Math.Abs(site.Metres - hb)) / (run * Unit)) + (0.5 * site.Slope) + (0.012 * Math.Abs(k)) + (0.08 * _wander.Sample(1.7 * at.X, 1.7 * at.Y))
                 + (AtSea(site) ? 1 : site.Dry ? site.Brook < 1.5 ? 0.05 : 0 : 0.3);
-            (middle, least) = cost < least ? (at, cost) : (middle, least);
+            (middle, least, dry) = cost < least ? (at, cost, !AtSea(site)) : (middle, least, dry);
         }
-        Bend(a, middle, line);
-        Bend(middle, b, line);
+        return Bend(a, middle, line) & Bend(middle, b, line) & dry;
     }
 
     // Corners cut once, rounded to 1 cm: servers send each other roads (D-103).

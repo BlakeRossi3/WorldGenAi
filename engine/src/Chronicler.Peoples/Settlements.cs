@@ -36,22 +36,34 @@ public sealed record Settlement(string Name, SettlementKind Kind, Vec2 At, doubl
     /// <summary>What a mine yields.</summary>
     public Metal Metal { get; init; }
 
+    /// <summary>How far a town's houses reach, metres, at even turns from east towards south; empty for a village or a mine.</summary>
+    public IReadOnlyList<double> Outline { get; init; } = [];
+
+    /// <summary>The way the main street runs in a town that a lord laid out at one stroke, all its streets straight; null if it grew.</summary>
+    public Vec2? Laid { get; init; }
+
     /// <summary>How far its houses reach looking this way (a unit vector), metres: no town is round.</summary>
     public double Reach(Vec2 way)
     {
-        // An oval turned some way, cut to a dozen straight sides whose corners stand further out or in: walls run straight from tower to tower.
+        // Straight sides between corners: walls run straight from tower to tower. Those of a town are its outline's; a village is an oval turned some way.
+        int each = Outline.Count > 0 ? Outline.Count / 4 : 3; // corners to a quarter turn
         double Lean(int k) => (((Key >> (4 * k)) & 15) / 7.5) - 1;
         Vec2 Corner(int k)
         {
+            if (Outline.Count > 0)
+            {
+                (Vec2 to, double out_) = (Turned(3.0 * k / each), Outline[(k + Outline.Count) % Outline.Count]);
+                return new Vec2(out_ * to.X, out_ * to.Y);
+            }
             Vec2 at = Turned(k + (0.25 * Math.Round(Lean((k + 12) % 12))));
             double far = Radius * (1 + (0.17 * ((Lean(13) * ((at.X * at.X) - (at.Y * at.Y))) + (Lean(14) * 2 * at.X * at.Y))) + (0.07 * Lean((k + 15) % 12)));
             return new Vec2(far * at.X, far * at.Y);
         }
         static double Across(Vec2 a, Vec2 b) => (a.X * b.Y) - (a.Y * b.X);
-        int side = (int)(3 * Turns(way));
+        int side = (int)(each * Turns(way));
         side += Across(Corner(side), way) < 0 ? -1 : Across(Corner(side + 1), way) >= 0 ? 1 : 0;
-        (Vec2 from, Vec2 to) = (Corner(side), Corner(side + 1));
-        return Across(from, to) / Across(way, new Vec2(to.X - from.X, to.Y - from.Y));
+        (Vec2 a, Vec2 b) = (Corner(side), Corner(side + 1));
+        return Across(a, b) / Across(way, new Vec2(b.X - a.X, b.Y - a.Y));
     }
 
     // How many quarter turns a way is from east towards south, near enough evenly.
@@ -62,7 +74,7 @@ public sealed record Settlement(string Name, SettlementKind Kind, Vec2 At, doubl
     }
 
     // The way so many thirds of such a quarter from east.
-    private static Vec2 Turned(double thirds)
+    internal static Vec2 Turned(double thirds)
     {
         int quarter = (int)Math.Floor(thirds / 3);
         double s = (thirds / 3) - quarter, x = (1 - (s * s)) / (1 + (s * s)), y = 2 * s / (1 + (s * s));
@@ -116,16 +128,15 @@ public sealed partial class Settlements
         ArgumentNullException.ThrowIfNull(detail);
         (_detail, _world) = (detail, detail.World);
         _villages = StableHash.Combine(_world.Seed.Key, "villages");
-        Towns = land?.Towns ?? FindTowns(centres);
+        _land = new(() => land ?? Settle(FindTowns(centres)));
         _belts = new SimplexNoise(WorldRng.Derive(_world.Seed.Key, "stone"));
         _wander = new SimplexNoise(WorldRng.Derive(_world.Seed.Key, "roads"));
         _springs = [.. Ore.Springs(_world).Index().Where(cell => cell.Item).Select(cell => _world.Mesh.RegionPosition(_world.RegionOfCell(cell.Index)))];
-        _roads = new(() => land?.Roads ?? BuildRoads());
         _mines = new(() => [.. FindMines()]);
     }
 
     /// <summary>The towns, greatest first: the capital, the cities, the rest.</summary>
-    public IReadOnlyList<Settlement> Towns { get; }
+    public IReadOnlyList<Settlement> Towns => _land.Value.Towns;
 
     private Settlement[] FindTowns(IReadOnlyList<Centre> centres)
     {

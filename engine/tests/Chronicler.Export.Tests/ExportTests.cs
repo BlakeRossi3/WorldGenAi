@@ -50,10 +50,10 @@ public class ExportTests
         float[] depth = new float[side * side];
         depth[TerrainTile.Inside(0, size)] = 1250 / (float)TerrainDetail.MetresPerElevation; // the first pixel lies under 1,250 m of water
         var tile = new TerrainTile(elevation, depth, [Water.Ocean, Water.Land, Water.Land, Water.Lake], [160, 0, 0, 0], [3, 0, 0, 0], [0.5f, 0, 0, 0], [1, 0, 0, 0], [0.2f, 0, 0, 0], [0, 0.4f, 0, 0], [-900, 40, -20, 0], [0, 0.5f, 0, 1], [[0, 0.5f, 3, 100, 250, 1, 0.5f, 4, 99, 260]]);
-        byte[] bytes = TileExporter.ToBytes(tile, new LandUse([0.7f, 0, 1, 0], [8, 0, 0.25f, 1], [0, 7, 255, 255], [new Building(new Vec2(0.5, 0.25), new Vec2(0, -1), 9.5, 30, 4.25, BuildingKind.Church, 51, Walls.Stone, Roof.Shingle)]));
+        byte[] bytes = TileExporter.ToBytes(tile, new LandUse([0.7f, 0, 1, 0], [8, 0, 0.25f, 1], [0, 7, 255, 255], [new Building(new Vec2(0.5, 0.25), new Vec2(0, -1), 9.5, 30, 4.25, BuildingKind.Church, 51, Walls.Stone, Roof.Shingle)]), metres: 2);
 
-        // Reference decoder: undo the prediction, then scale the levels back over the tile's range.
-        float low = BitConverter.ToSingle(bytes, 0), high = BitConverter.ToSingle(bytes, 4);
+        // Reference decoder: undo the prediction, then scale the levels back.
+        float low = BitConverter.ToSingle(bytes, 0), step = BitConverter.ToSingle(bytes, 4);
         int n = side * side;
         int[] level = new int[n];
         for (int i = 0; i < n; i++)
@@ -61,13 +61,22 @@ public class ExportTests
             int row = i / side, column = i % side;
             int predicted = row > 0 && column > 0 ? level[i - 1] + level[i - side] - level[i - side - 1]
                 : column > 0 ? level[i - 1] : row > 0 ? level[i - side] : 0;
-            level[i] = predicted + (short)(bytes[8 + i] | (bytes[8 + n + i] << 8));
-            Assert.Equal(elevation[i] + depth[i], low + (level[i] / (float)TileExporter.Levels * (high - low)), (high - low) / TileExporter.Levels);
+            level[i] = predicted + Unfolded(bytes[8 + i] | (bytes[8 + n + i] << 8));
+            Assert.Equal(elevation[i] + depth[i], low + (level[i] * step), step);
         }
+        static int Unfolded(int value) => (value >> 1) ^ -(value & 1);
         int planes = 8 + (2 * n);
+        byte[] steps = [1, 1, 1, 1, 1, 4, 4, 2, 2, 1, 1, 1];
+        for (int k = 0; k < 12; k++)
+        {
+            Span<byte> plane = bytes.AsSpan(planes + (4 * k), 4);
+            byte a = (byte)Unfolded(plane[0]), b = (byte)(a + Unfolded(plane[1])), c = (byte)(a + Unfolded(plane[2]));
+            byte d = (byte)(Math.Clamp(b + c - a, Math.Min(b, c), Math.Max(b, c)) + Unfolded(plane[3]));
+            new[] { a, b, c, d }.Select(value => (byte)Math.Min(255, value * steps[k])).ToArray().CopyTo(plane);
+        }
         Assert.Equal([1, 0, 0, 2], bytes[planes..(planes + 4)]);
         Assert.Equal([255, 102], bytes[(planes + 4)..(planes + 6)]); // depth, and sand on land
-        Assert.Equal([10, 3, 5, 255, 51], new[] { bytes[planes + 8], bytes[planes + 12], bytes[planes + 16], bytes[planes + 20], bytes[planes + 24] }); // rain, hand, bank, shadow, sky
+        Assert.Equal([10, 3, 5, 255, 52], new[] { bytes[planes + 8], bytes[planes + 12], bytes[planes + 16], bytes[planes + 20], bytes[planes + 24] }); // rain, hand, bank, shadow, sky
         Assert.Equal([178, 0, 255, 0, 255, 0, 8, 32], bytes[(planes + 28)..(planes + 36)]); // use, road
         Assert.Equal([0, 70, 40, 50], bytes[(planes + 36)..(planes + 40)]); // ice
         Assert.Equal([0, 7, 255, 255], bytes[(planes + 40)..(planes + 44)]); // rank

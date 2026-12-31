@@ -284,8 +284,9 @@ public sealed partial class Settlements
             Vec2[][] outside = [.. roads.Select(road => road.Take(12).Select(at => new Vec2((at.X - place.At.X) * Unit, (at.Y - place.At.Y) * Unit)).ToArray())];
             List<Vec2> gates = [.. outside.Select(road => new Vec2(road[0].X / Length(road[0]), road[0].Y / Length(road[0]))).Select(way => new Vec2(way.X * Reach(way), way.Y * Reach(way)))];
             // The market is long, along the greatest road; the church stands at its end.
-            Vec2 along = gates.Count > 0 ? new Vec2(gates[0].X / Length(gates[0]), gates[0].Y / Length(gates[0])) : Round(_rng.NextDouble());
+            Vec2 along = place.Laid is { } main ? main : gates.Count > 0 ? new Vec2(gates[0].X / Length(gates[0]), gates[0].Y / Length(gates[0])) : Round(_rng.NextDouble());
             (int count, double step, double nave, double long_) = great ? (radius > 500 ? 5 : radius > 300 ? 4 : 3, 56, Math.Clamp(0.022 * radius, 8, 13), Math.Clamp(0.17 * radius, 48, 104)) : (2, 42, 9, 24);
+            step = place.Laid is null ? step : Pitch;
             for (int k = 0; k < count; k++)
             {
                 _sites.Add((At(along, (k - ((count - 1) / 2.0)) * step, 0), Market));
@@ -305,15 +306,22 @@ public sealed partial class Settlements
                 var out_ = new Vec2(end.X / off, end.Y / off);
                 Faced([At(out_, 0.6 * step, 0, Stalls(end)), At(out_, 0.4 * off, bend), At(out_, 0.75 * off, 0.7 * bend), end], width);
             }
-            gates.ForEach(gate => Radial(gate, Road.Street));
-            if (great)
+            if (place.Laid is not null)
+            {
+                Grid(along, gates, count);
+            }
+            else
+            {
+                gates.ForEach(gate => Radial(gate, Road.Street));
+            }
+            if (great && place.Laid is null)
             {
                 // Where the first wall stood, a street runs around the old town.
                 Faced([.. Enumerable.Range(0, 25).Select(k => Round(k / 24.0)).Select(way => At(way, 0.5 * Reach(way), 0))], 5.5);
             }
             // Lesser streets lead where no road does.
             var ends = gates.ToList();
-            for (int k = place.Kind switch { SettlementKind.Capital => 6, SettlementKind.City => 4, _ => 2 }; k > 0; k--)
+            for (int k = place.Laid is not null ? 0 : place.Kind switch { SettlementKind.Capital => 6, SettlementKind.City => 4, _ => 2 }; k > 0; k--)
             {
                 double Near(Vec2 way) => ends.Count == 0 ? 0 : ends.Max(end => ((end.X * way.X) + (end.Y * way.Y)) / Length(end));
                 Vec2 free = Enumerable.Range(0, 24).Select(n => Round((n + _rng.NextDouble()) / 24)).MinBy(Near);
@@ -331,7 +339,7 @@ public sealed partial class Settlements
                 Suburb(road, 1);
             }
             // The rest fills up outwards from the market, in blocks that grow larger.
-            for (double ring = 30; ring < 1.4 * radius; ring += 30)
+            for (double ring = 30; place.Laid is null && ring < _far.Max(); ring += 30)
             {
                 double turn = _rng.NextDouble(), size = _rng.NextDouble(42, 58) + (14 * ring / radius);
                 for (int k = 0, around = (int)(6.28 * ring / 22); k < around; k++)
@@ -406,6 +414,45 @@ public sealed partial class Settlements
                 x -= length;
             }
         }
+
+        // Straight streets, crossing squarely: the main one passes the market, another crosses it there, and each gate has one that leads to them.
+        private void Grid(Vec2 main, List<Vec2> gates, int markets)
+        {
+            const double Deep = 48; // of a block, across the main street
+            double x = markets % 2 == 0 ? 0 : Pitch / 2, y = Deep / 2; // where the two cross
+            double Along(Vec2 at) => (at.X * main.X) + (at.Y * main.Y);
+            double Aside(Vec2 at) => (at.Y * main.X) - (at.X * main.Y);
+            double long_ = Reach(main), back = Reach(new Vec2(-main.X, -main.Y)), left = Reach(new Vec2(-main.Y, main.X)), right = Reach(new Vec2(main.Y, -main.X));
+            Avenue([At(main, 12 - back, y), At(main, long_ - 12, y)], Road.Street);
+            Avenue([At(main, x, 12 - right), At(main, x, left - 12)], Road.Street);
+            foreach (Vec2 gate in gates)
+            {
+                (double u, double v) = (Along(gate), Aside(gate));
+                if (Math.Abs(u) * (left + right) > Math.Abs(v) * (long_ + back)) // by its short side
+                {
+                    double line = y + (Deep * Math.Round((v - y) / Deep));
+                    Avenue([gate, At(main, 0.93 * u, line), At(main, x, line)], Road.Street);
+                }
+                else
+                {
+                    double line = x + (Pitch * Math.Round((u - x) / Pitch));
+                    Avenue([gate, At(main, line, 0.93 * v), At(main, line, y)], Road.Street);
+                }
+            }
+            for (int i = (int)(-2 * place.Radius / Pitch); i < 2 * place.Radius / Pitch; i++)
+            {
+                for (int j = (int)(-2 * place.Radius / Deep); j < 2 * place.Radius / Deep; j++)
+                {
+                    Vec2 at = At(main, x + ((i + 0.5) * Pitch), y + ((j + 0.5) * Deep));
+                    if (Inside(at, 10) && Room(at, 40))
+                    {
+                        _sites.Add((at, j is 0 or -1 || i is 0 or -1 ? Main : _rng.Chance(0.03) ? Churchyard : 0));
+                    }
+                }
+            }
+        }
+
+        private const double Pitch = 58; // how far apart the cross streets of a laid-out town are, metres
 
         private bool Room(Vec2 at, double apart) => _sites.TrueForAll(site => site.At.DistanceSquaredTo(at) > (site.Use == Castled ? ((1.4 * _keep) + 42) * ((1.4 * _keep) + 42) : apart * apart));
 
@@ -770,7 +817,8 @@ public sealed partial class Settlements
             for (int k = 0; k < 4 * _far.Length; k++) // no spikes
             {
                 int n = k % _far.Length;
-                _far[n] = Math.Min(_far[n], ((_far[(n + 1) % _far.Length] + _far[(n + _far.Length - 1) % _far.Length]) / 2) + (0.03 * place.Radius));
+                double Share(int at) => _far[at % _far.Length] / place.Reach(Way(at % _far.Length));
+                _far[n] = Math.Min(_far[n], (((Share(n + 1) + Share(n + _far.Length - 1)) / 2) + 0.03) * place.Reach(Way(n)));
             }
             for (int k = 0; k < _edge.Length; k++)
             {

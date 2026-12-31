@@ -1837,3 +1837,8 @@ Blake: "the biggest issue is still rendering when zooming".
 **What** Meadow, pasture, crag turf, boulders, gravel, beach, snow and trodden earth come from Poly Haven's scans from the air (D-104). Castle yards are trodden earth and grass. The drawn turf and leaf patterns are gone.
 **Looked at** a castle, a summit at 0.4 and 3 m, wooded hills at 8 m, dunes, a steep meadow. Still not right: on very steep meadows the painted ground itself is stretched into streaks, with or without the scans; wood edges at 8 m look cut out.
 **Next** towns that aren't round (T4), churches (T2), trees (T6).
+
+## 2026-12-31 — Towns with a shape, and lighter tiles (engine 0.78.0)
+**Why** Blake: "why are all cities circular", and "Does cellular connection affect how fast things are loading?" It does: on the live site a flight to a city took about 10 s at 10 Mbit/s and had not ended after 30 s at 2 Mbit/s.
+**What** D-105. Goldens: tiles changed (format, roads, towns); worlds and histories only in their version.
+**Next** measure again on the live site; the page's first load (some 4 MB, half of it tiles for the whole map); churches (T2), trees (T6).

@@ -4,7 +4,7 @@
 
 export const SCHEMA_VERSION = 28;
 
-export const ENGINE_VERSION = '0.77.0';
+export const ENGINE_VERSION = '0.78.0';
 
 /** Root of an exported world (engine → web contract). */
 export interface WorldDocument {

@@ -39,7 +39,7 @@ public class WorldGoldenTests
         foreach ((int z, int x, int y) in new[] { (5, 14, 8), (7, 57, 35), (9, 260, 160), (13, 4100, 2600), town })
         {
             Worldgen.TerrainTile ground = detail.Tile(z, x, y);
-            byte[] tile = TileExporter.ToBytes(ground, people.Of(ground, z, x, y));
+            byte[] tile = TileExporter.ToBytes(ground, people.Of(ground, z, x, y), detail.PixelMetres(z));
             output.Append($"{z} {x} {y} ").Append(Convert.ToHexStringLower(SHA256.HashData(tile))).Append('\n');
         }
         GoldenFile.Verify("tile-hashes.txt", output.ToString());

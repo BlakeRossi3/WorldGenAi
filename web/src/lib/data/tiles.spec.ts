@@ -3,65 +3,39 @@ import type { MapInfo } from './contract.ts';
 import { BORDER, BROOK, decodeTile, fetchTile } from './tiles.ts';
 
 describe('decodeTile', () => {
-	it('undoes the elevation prediction, scales levels over the tile range to metres above the sea, then reads the planes and the buildings', () => {
+	it('undoes the elevation prediction, scales levels to metres above the sea, then reads the planes and the buildings', () => {
 		const map = { tileSize: 2, seaLevel: 0.25, metresPerElevation: 1000 } as MapInfo;
 		const side = 2 + 2 * BORDER;
 		const n = side * side;
 		const bytes = new Uint8Array(8 + n * 2 + 12 * 4 + 4 + 4 * BROOK + 14);
 		const view = new DataView(bytes.buffer);
 		view.setFloat32(0, 0.25, true);
-		view.setFloat32(4, 0.75, true);
-		// Levels 16383 at the origin, then -1 (0xffff) to its right: 16382; below the origin +2 (top row prediction is left).
+		view.setFloat32(4, 0.5 / 16383, true);
+		// Levels 16383 at the origin, then -1 to its right: 16382; below the origin +2 (top row prediction is left).
 		const residual = (i: number, r: number) =>
-			([bytes[8 + i], bytes[8 + n + i]] = [r & 255, (r >> 8) & 255]);
+			([bytes[8 + i], bytes[8 + n + i]] = [(r * 2) ^ (r >> 31), ((r * 2) ^ (r >> 31)) >> 8]);
 		residual(0, 16383);
 		residual(1, -1);
 		residual(side, -16383);
 		residual(side + 1, 3); // predicted 16382 + 0 - 16383 = -1, so level 2
+		// Planes as folded differences: from 0, from the left, from above, from the middle one of left, up and left + up - up-left; mod 256.
+		const planes = [
+			[0, 2, 4, 3], // 0 1 2 0
+			[1, 2, 16, 0], // 255 0 7 0
+			[100, 2, 4, 2],
+			[0, 2, 1, 8],
+			[18, 1, 3, 1],
+			[0, 128, 4, 127], // in steps of 4: 0 64 2 0
+			[128, 127, 125, 2], // 64 0 1 1
+			[100, 78, 156, 255], // in steps of 2: 50 89 128 0
+			[8, 24, 248, 255], // 4 16 128 0
+			[0, 100, 120, 119],
+			[0, 14, 3, 2],
+			[0, 2, 255, 254]
+		].flat();
 		bytes.set(
 			[
-				0,
-				1,
-				2,
-				0,
-				255,
-				0,
-				7,
-				0,
-				50,
-				51,
-				52,
-				53,
-				0,
-				1,
-				255,
-				3,
-				9,
-				8,
-				7,
-				6,
-				0,
-				255,
-				9,
-				0,
-				255,
-				1,
-				2,
-				3,
-				100,
-				178,
-				255,
-				0,
-				8,
-				32,
-				255,
-				0,
-				0,
-				50,
-				60,
-				0,
-				...[0, 7, 254, 255],
-				...[0, 1, 128, 255],
+				...planes,
 				...[1, 0, 1, 0], // one brook of one point
 				...new Uint8Array(new Float32Array([0.5, 1, 3, 100, 250]).buffer),
 				...[0, 128, 0, 64, 127, 0, 95, 0, 44, 1, 17, 2, 51, 26]
@@ -70,7 +44,7 @@ describe('decodeTile', () => {
 		);
 		const tile = decodeTile(bytes.buffer, map);
 		expect(tile.elevation).toHaveLength(n);
-		expect(tile.elevation[0]).toBe(500);
+		expect(tile.elevation[0]).toBeCloseTo(500, 3);
 		expect(tile.elevation[1]).toBeCloseTo((500 * 16382) / 16383, 3);
 		expect(tile.elevation[side]).toBe(0);
 		expect(tile.elevation[side + 1]).toBeCloseTo((500 * 2) / 16383, 3);
@@ -80,8 +54,8 @@ describe('decodeTile', () => {
 		expect([...tile.rain]).toEqual([50, 51, 52, 53]);
 		expect([...tile.hand]).toEqual([0, 1, 255, 3]);
 		expect([...tile.bank]).toEqual([9, 8, 7, 6]);
-		expect([...tile.shadow]).toEqual([0, 255, 9, 0]);
-		expect([...tile.sky]).toEqual([255, 1, 2, 3]);
+		expect([...tile.shadow]).toEqual([0, 255, 8, 0]);
+		expect([...tile.sky]).toEqual([255, 0, 4, 4]);
 		expect([...tile.use]).toEqual([100, 178, 255, 0]);
 		expect([...tile.road]).toEqual([8, 32, 255, 0]);
 		expect([...tile.ice]).toEqual([0, 50, 60, 0]);

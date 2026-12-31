@@ -5,11 +5,11 @@ using Chronicler.Worldgen;
 namespace Chronicler.Export;
 
 /// <summary>
-/// Binary terrain tile format (D-017, D-025), little-endian: two float32 (lowest and highest elevation), then the
+/// Binary terrain tile format (D-017, D-025), little-endian: two float32 (lowest elevation, and the step between levels), then the
 /// <c>(TileSize + 2 × <see cref="TerrainTile.Border"/>)²</c> elevations (row-major, border included; over water its flat surface, which a 3D view stands on: the bed is the depth
-/// plane below it, D-032) as 14-bit levels over the tile's own range,
+/// plane below it, D-032) as levels, steps above the lowest,
 /// each stored as its difference from the prediction left + up − up-left (left on the top row, up in the left column,
-/// 0 first), an int16 split into a plane of low bytes and then one of high bytes; then twelve planes of
+/// 0 first), folded (0, -1, 1, -2, 2 … become 0, 1, 2, 3, 4 …), a uint16 split into a plane of low bytes and then one of high bytes; then twelve planes of
 /// <c>TileSize²</c> bytes: water cover (0 land, 1 ocean, 2 lake), √(water depth / 1,250 m) × 255 (on land, how sandy it is × 255), rainfall in 16 mm
 /// steps, height above the nearest drainage in metres, distance from a river's water in decimetres (255 beyond
 /// 25 m), each capped at 255 (D-022), the shares of the sun that hills hide and of the sky seen × 255 (D-040, D-044), and
@@ -17,9 +17,8 @@ namespace Chronicler.Export;
 /// steps, 50 where its ice begins (D-060), and <see cref="LandUse"/>'s rank (D-068), and where a delta has filled the sea, 1 + 254 × the share of its reach it had when it came there (D-082). Then come its brooks (HYD-014): how many stretches there are (uint16), and for each how
 /// many points (uint16) and their <see cref="TerrainDetail.BrookStride"/> values (float32). What follows are buildings, 14 bytes
 /// each: across and down the tile in 65,536ths (uint16), the way its front runs × 127 (two int8), width and depth in
-/// decimetres (uint16), height in quarter metres, kind, look, walls + 8 × roof. Scaling per tile keeps steps far below a pixel: close up a tile spans metres,
-/// not the whole 5 km relief; 14 bits keep the light on smooth snow free of steps, and the predicted differences
-/// compress to about half the size of the raw levels.
+/// decimetres (uint16), height in quarter metres, kind, look, walls + 8 × roof. Scaling per tile keeps steps far below a pixel. A plane is stored as its folded differences too, each from the middle one of left, up and left + up − up-left, in steps of <see cref="Steps"/>:
+/// so a tile is some 70 kB on its way rather than 130, which is what a phone on a weak signal waits for (D-105).
 /// </summary>
 public static class TileExporter
 {
@@ -28,25 +27,28 @@ public static class TileExporter
 
     private const int BuildingBytes = 14;
 
-    /// <summary>Encodes a tile.</summary>
-    public static byte[] ToBytes(TerrainTile tile, LandUse people)
+    private static readonly byte[] Steps = [1, 1, 1, 1, 1, 4, 4, 2, 2, 1, 1, 1]; // of each plane's values: noise hides them in the light and in the fields' edges
+
+    /// <summary>Encodes a tile whose pixels are <paramref name="metres"/> wide.</summary>
+    public static byte[] ToBytes(TerrainTile tile, LandUse people, double metres)
     {
         ArgumentNullException.ThrowIfNull(tile);
         ArgumentNullException.ThrowIfNull(people);
         int n = tile.Elevation.Length, side = (int)Math.Sqrt(n), size = side - (2 * TerrainTile.Border), plane = tile.Cover.Length;
         float[] surface = [.. tile.Elevation.Zip(tile.Depth, (ground, depth) => ground + depth)];
-        float low = surface.Min(), high = surface.Max();
+        // Steps of a 256th of a pixel tilt the ground by less than light shows.
+        float low = surface.Min(), step = (float)Math.Max((surface.Max() - low) / Levels, Math.Min(metres / 256, 0.1) / TerrainDetail.MetresPerElevation);
         byte[] bytes = new byte[8 + (n * 2) + (12 * plane) + 2 + tile.Brooks.Sum(run => 2 + (4 * run.Length)) + (BuildingBytes * people.Buildings.Count)];
         BinaryPrimitives.WriteSingleLittleEndian(bytes, low);
-        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), high);
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), step);
         int[] level = new int[n];
         for (int i = 0; i < n; i++)
         {
-            level[i] = high > low ? (int)Math.Round((surface[i] - low) / (high - low) * (double)Levels, MidpointRounding.ToEven) : 0;
+            level[i] = (int)Math.Round((surface[i] - low) / (double)step, MidpointRounding.ToEven);
             int row = i / side, column = i % side;
             int predicted = row > 0 && column > 0 ? level[i - 1] + level[i - side] - level[i - side - 1]
                 : column > 0 ? level[i - 1] : row > 0 ? level[i - side] : 0;
-            int residual = level[i] - predicted;
+            int residual = Folded(level[i] - predicted);
             bytes[8 + i] = (byte)(residual & 0xff);
             bytes[8 + n + i] = (byte)((residual >> 8) & 0xff);
         }
@@ -68,6 +70,17 @@ public static class TileExporter
             bytes[offset + (9 * plane) + i] = Byte(Math.Max(0, 50 + (tile.Ice[i] / 2)));
             bytes[offset + (10 * plane) + i] = people.Rank[i];
             bytes[offset + (11 * plane) + i] = Byte(tile.Silt[i] > 0 ? 1 + (tile.Silt[i] * 254) : 0);
+        }
+        for (int k = 0; k < 12; k++)
+        {
+            Span<byte> values = bytes.AsSpan(offset + (k * plane), plane);
+            for (int i = plane - 1; i >= 0; i--) // the last first, as each is told from those before it
+            {
+                int At(Span<byte> of, int n) => (of[n] + (Steps[k] / 2)) / Steps[k];
+                int left = i % size > 0 ? At(values, i - 1) : 0, up = i >= size ? At(values, i - size) : 0;
+                int predicted = i % size > 0 && i >= size ? Math.Clamp(left + up - At(values, i - size - 1), Math.Min(left, up), Math.Max(left, up)) : left + up;
+                values[i] = (byte)Folded((sbyte)(At(values, i) - predicted));
+            }
         }
         Span<byte> rest = bytes.AsSpan(offset + (12 * plane));
         BinaryPrimitives.WriteUInt16LittleEndian(rest, (ushort)tile.Brooks.Count);
@@ -93,6 +106,8 @@ public static class TileExporter
         }
         return bytes;
     }
+
+    private static int Folded(int difference) => (difference << 1) ^ (difference >> 31);
 
     private static byte Byte(double value) => (byte)Math.Round(Math.Min(value, 255), MidpointRounding.ToEven);
 }

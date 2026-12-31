@@ -26,6 +26,12 @@ export interface Building {
 	roof: number;
 }
 
+/** Of the values of a tile's planes, in their order (TileExporter). */
+const STEPS = [1, 1, 1, 1, 1, 4, 4, 2, 2, 1, 1, 1];
+
+/** 0, 1, 2, 3, 4 … were 0, -1, 1, -2, 2 … */
+const unfold = (value: number) => (value >> 1) ^ -(value & 1);
+
 /** A terrain tile: heights with a border, and per pixel inside it water, rainfall, nearness to water and light. */
 export interface TerrainTile {
 	/** (size + 2 BORDER)² heights above sea level, metres, row-major, border included; over water, its surface. */
@@ -61,21 +67,20 @@ export interface TerrainTile {
 }
 
 /**
- * Decodes the engine's binary tile format (TileExporter): float32 lowest and highest elevation, then (size + 2 BORDER)²
- * 14-bit elevation levels stored as int16 differences from the prediction left + up − up-left (a plane of low bytes,
+ * Decodes the engine's binary tile format (TileExporter): float32 lowest elevation and step, then (size + 2 BORDER)²
+ * elevation levels stored as folded differences from the prediction left + up − up-left (a plane of low bytes,
  * then one of high bytes), then size² bytes each of cover, depth, rain, hand, bank, shadow, sky, use,
- * road, ice, rank and silt, then its brooks (how many, uint16, and for each its points, uint16, and their float32s), then 14 bytes a building.
+ * road, ice, rank and silt, as folded differences too and in STEPS, then its brooks (how many, uint16, and for each its points, uint16, and their float32s), then 14 bytes a building.
  */
 export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 	const size = map.tileSize;
 	const side = size + 2 * BORDER;
 	const n = side * side;
 	const view = new DataView(buffer);
-	const [low, high] = [view.getFloat32(0, true), view.getFloat32(4, true)];
+	const [low, step] = [view.getFloat32(0, true), view.getFloat32(4, true)];
 	const bytes = new Uint8Array(buffer);
 	const level = new Int32Array(n);
 	const elevation = new Float32Array(n);
-	const step = (high - low) / 16383;
 	for (let i = 0; i < n; i++) {
 		const [row, column] = [Math.floor(i / side), i % side];
 		const predicted =
@@ -86,7 +91,7 @@ export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 					: row
 						? level[i - side]
 						: 0;
-		level[i] = predicted + (((bytes[8 + i] | (bytes[8 + n + i] << 8)) << 16) >> 16);
+		level[i] = predicted + unfold(bytes[8 + i] | (bytes[8 + n + i] << 8));
 		elevation[i] = (low + level[i] * step - map.seaLevel) * map.metresPerElevation;
 	}
 	let next = 8 + n * 2 + 12 * size * size;
@@ -108,7 +113,19 @@ export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 			walls: bytes[p + 13] & 7,
 			roof: bytes[p + 13] >> 3
 		});
-	const plane = (k: number) => new Uint8Array(buffer, 8 + n * 2 + k * size * size, size * size);
+	const plane = (k: number) => {
+		const values = new Uint8Array(buffer, 8 + n * 2 + k * size * size, size * size);
+		for (let i = 0; i < values.length; i++) {
+			const [left, up] = [i % size ? values[i - 1] : 0, i >= size ? values[i - size] : 0];
+			let predicted = left + up;
+			if (i % size && i >= size) {
+				predicted -= values[i - size - 1];
+				predicted = Math.min(Math.max(predicted, Math.min(left, up)), Math.max(left, up));
+			}
+			values[i] = predicted + unfold(values[i]);
+		}
+		return STEPS[k] > 1 ? values.map((v) => Math.min(255, v * STEPS[k])) : values;
+	};
 	return {
 		elevation,
 		cover: plane(0),
@@ -128,8 +145,12 @@ export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 	};
 }
 
-/** How long (ms) a tile's answer may take to begin before another server is asked too: the first is then still starting, for up to 15 s (D-103). */
+/**
+ * How long (ms) a tile's answer may take to begin before another server is asked too: the first is then still starting, for up to 15 s (D-103).
+ * Longer where tiles take long to come, as they do over a weak signal, which must not carry them twice.
+ */
 const PATIENCE = 2000;
+let usual = 0; // how long the last tiles took, ms
 
 /** Fetches tile (z, x, y) of a world from the engine API. */
 export async function fetchTile(
@@ -143,10 +164,14 @@ export async function fetchTile(
 ): Promise<TerrainTile> {
 	// The engine version makes the URL immutable: a new engine's tiles never come from an old cache.
 	const url = `/api/worlds/${seed}/tiles/${z}/${x}/${y}?v=${engineVersion}`;
+	const asked = performance.now();
 	const first = fetchFn(url);
-	const late = new Promise<true>((resolve) => setTimeout(resolve, PATIENCE, true));
+	const patience = Math.min(Math.max(PATIENCE, 3 * usual), 3 * PATIENCE);
+	const late = new Promise<true>((resolve) => setTimeout(resolve, patience, true));
 	const slow = (await Promise.race([first, late])) === true;
 	const response = await (slow ? Promise.race([first, fetchFn(`${url}&again`)]) : first);
 	if (!response.ok) throw new Error(`Tile ${z}/${x}/${y}: HTTP ${response.status}`);
-	return decodeTile(await response.arrayBuffer(), map);
+	const buffer = await response.arrayBuffer();
+	usual = 0.7 * usual + 0.3 * (performance.now() - asked);
+	return decodeTile(buffer, map);
 }

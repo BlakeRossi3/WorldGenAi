@@ -11,6 +11,12 @@ public class SettlementTests
     private static readonly TerrainDetail Detail = new(WorldGenerator.Generate(new WorldSeed(42)));
     private static readonly Settlements People = new(Detail, []);
 
+    private static Vec2 Towards(Vec2 from, Vec2 to)
+    {
+        double far = Math.Sqrt(from.DistanceSquaredTo(to));
+        return new Vec2((to.X - from.X) / far, (to.Y - from.Y) / far);
+    }
+
     [Fact]
     public void Towns_stand_on_level_dry_ground_apart_from_each_other()
     {
@@ -59,7 +65,8 @@ public class SettlementTests
     {
         var web = new JsonSerializerOptions(JsonSerializerDefaults.Web); // as servers send it
         var told = new Settlements(Detail, JsonSerializer.Deserialize<Land>(JsonSerializer.Serialize(new Land(People.Towns, People.Roads), web), web)!);
-        Assert.Equal(People.Towns, told.Towns);
+        Assert.All(People.Towns.Zip(told.Towns), pair => Assert.True(pair.First == pair.Second with { Outline = pair.First.Outline } && pair.First.Outline.SequenceEqual(pair.Second.Outline)));
+        Assert.Equal(People.Towns.Count, told.Towns.Count);
         Assert.Equal(People.Roads.Count, told.Roads.Count);
         Assert.All(People.Roads.Zip(told.Roads), pair => Assert.True(pair.First.Width == pair.Second.Width && pair.First.Points.SequenceEqual(pair.Second.Points)));
     }
@@ -78,7 +85,22 @@ public class SettlementTests
         // Some have an island to themselves.
         Assert.True(joined > 0.6 * People.Towns.Count, $"{joined} of {People.Towns.Count} towns have a road");
         List<Vec2> points = [.. People.Roads.SelectMany(road => road.Points).Where((_, i) => i % 20 == 0)];
-        Assert.True(points.Count(at => Detail.SiteAt(at.X, at.Y) is { Dry: false, Bank: > 0 }) < 0.02 * points.Count);
+        Assert.True(points.Count(at => Detail.SiteAt(at.X, at.Y) is { Dry: false, Bank: > 0 }) < 0.002 * points.Count);
+    }
+
+    [Fact]
+    public void Towns_lie_along_their_roads_and_a_few_were_laid_out()
+    {
+        Settlement[] grown = [.. People.Towns.Where(town => town.Laid is null)];
+        Assert.InRange(People.Towns.Count - grown.Length, 0.1 * People.Towns.Count, 0.4 * People.Towns.Count);
+        // Whatever its shape, a town covers the ground its size says.
+        Assert.All(People.Towns, town => Assert.InRange(town.Outline.Average(far => far * far) / (town.Radius * town.Radius), 0.8, 1.35));
+        double[] byRoads = [.. grown.SelectMany(town => People.Roads.SelectMany(road => new[] { road.Points[0], road.Points[^1] })
+            .Where(end => end.DistanceSquaredTo(town.At) * Unit * Unit < 4 * town.Radius * town.Radius)
+            .Select(gate => Math.Sqrt(gate.DistanceSquaredTo(town.At)) * Unit / town.Radius))];
+        Assert.True(byRoads.Average() > 1.1, $"gates are {byRoads.Average():F2} of a town's radius out");
+        double[] shapes = [.. grown.Select(town => town.Outline.Max() / town.Outline.Min())];
+        Assert.True(shapes.Order().ElementAt(shapes.Length / 2) > 1.4, "towns are round");
     }
 
     [Fact]
@@ -206,7 +228,7 @@ public class SettlementTests
             foreach (WorkSite work in new[] { fort, temple })
             {
                 Assert.True(Detail.SiteAt(work.At.X, work.At.Y, close: true) is { Dry: true, Slope: < 0.25 });
-                Assert.All(People.Towns, town => Assert.True(Math.Sqrt(town.At.DistanceSquaredTo(work.At)) * Unit > town.Radius + 100));
+                Assert.All(People.Towns, town => Assert.True(Math.Sqrt(town.At.DistanceSquaredTo(work.At)) * Unit > town.Reach(Towards(town.At, work.At)) + 100));
             }
             found++;
             heights += Detail.SiteAt(fort.At.X, fort.At.Y).Metres;

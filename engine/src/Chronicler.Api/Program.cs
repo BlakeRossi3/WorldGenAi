@@ -111,7 +111,7 @@ app.MapGet("/api/worlds/{seed}/tiles/{z:int}/{x:int}/{y:int}", (string seed, int
         http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
     }
     TerrainTile tile = detail.Tile(z, x, y);
-    return Results.Bytes(TileExporter.ToBytes(tile, z < Settlements.VillagesFrom ? LandUse.Wild : known.Best.Value.People.Of(tile, z, x, y)), "application/octet-stream");
+    return Results.Bytes(TileExporter.ToBytes(tile, z < Settlements.VillagesFrom ? LandUse.Wild : known.Best.Value.People.Of(tile, z, x, y), detail.PixelMetres(z)), "application/octet-stream");
 });
 
 // Where the summits of the ranges, then the volcanoes, stand on the detailed ground: x, y (map units), metres.

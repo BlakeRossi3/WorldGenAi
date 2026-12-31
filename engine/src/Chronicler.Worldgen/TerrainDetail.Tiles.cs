@@ -15,6 +15,9 @@ public sealed partial class TerrainDetail
     /// <summary>Number of tile rows at zoom <paramref name="z"/> (the map is wider than tall).</summary>
     public int Rows(int z) => (int)Math.Ceiling(World.Settings.Height / TileWidth(z));
 
+    /// <summary>How wide a pixel of a tile at zoom <paramref name="z"/> is, metres.</summary>
+    public double PixelMetres(int z) => TileWidth(z) / TileSize * MetresPerUnit;
+
     /// <summary>Generates tile (<paramref name="z"/>, <paramref name="x"/>, <paramref name="y"/>).</summary>
     public TerrainTile Tile(int z, int x, int y)
     {
