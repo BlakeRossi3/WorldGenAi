@@ -376,7 +376,6 @@
 				<Look {shown} />
 			{:else if page.kind === 'menu'}
 				<Menu
-					{shown}
 					{seed}
 					{world}
 					{renderer}

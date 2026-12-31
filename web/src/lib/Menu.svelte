@@ -5,11 +5,10 @@
 	import type { Saved } from '#lib/data/kept.ts';
 	import { parseSeed, randomSeed, SEED_RULE } from '#lib/data/world.ts';
 	import type { MapRenderer } from '#lib/render/MapRenderer.ts';
-	import { phone, type Shown } from './shown.svelte.ts';
+	import { phone } from './shown.svelte.ts';
 
 	/** What isn't about one place: sharing, saved places, other worlds, how to get about. */
 	let {
-		shown,
 		seed,
 		world,
 		renderer,
@@ -17,7 +16,6 @@
 		visit,
 		drop
 	}: {
-		shown: Shown;
 		seed: string;
 		world: WorldDocument;
 		renderer: MapRenderer;
