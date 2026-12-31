@@ -342,7 +342,7 @@ export class MapRenderer {
 			shared.uDist.value = camera.distance;
 			shared.uLift.value = camera.lift;
 			this.local(world, camera);
-			settled = tiles.update(camera);
+			settled = tiles.update(camera, controls.aim);
 			volcanoes.update(camera);
 			works.update(camera, settled);
 			armies.update(camera, settled);

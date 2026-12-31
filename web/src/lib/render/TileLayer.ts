@@ -250,8 +250,8 @@ export class TileLayer {
 		}
 	}
 
-	/** Paints what arrived, shows the tiles `camera` sees and requests those missing; true once all are there. */
-	update(camera: Camera): boolean {
+	/** Paints what arrived, shows the tiles `camera` sees and requests those missing, first those of the view it travels to, `aim`; true once all are there. */
+	update(camera: Camera, aim?: Camera): boolean {
 		const now = performance.now();
 		if (Math.abs(Math.log2(camera.mpp / this.mpp)) > 0.01) {
 			this.mpp = camera.mpp;
@@ -321,7 +321,16 @@ export class TileLayer {
 				(now > first && near([z, at(camera.x), at(camera.y)]) && wanted.every(near));
 		}
 
-		this.request(wanted, camera, range, settled);
+		if (aim) {
+			aim.ground = this.heightAt(aim.x, aim.y) * aim.lift;
+			aim.update();
+			this.request(
+				[...select(this.map, aim, this.dpr, DETAIL, range), ...wanted],
+				aim,
+				range,
+				true
+			);
+		} else this.request(wanted, camera, range, settled);
 		// Evict the tiles shown longest ago beyond the cache size; never the base.
 		const spare = [...this.tiles].filter(([, t]) => t.square[0] > BASE);
 		if (spare.length > CACHE)

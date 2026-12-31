@@ -113,7 +113,9 @@ describe('voyage', () => {
 	it('is what travelling follows, until a finger stops it', () => {
 		const { camera, c, finger, run } = controls();
 		c.travel({ x: 300, y: 300, mpp: 3, pitch: 1 });
+		expect(c.aim).toMatchObject({ x: 300, mpp: 3, width: camera.width });
 		run(8);
+		expect(c.aim).toBeUndefined();
 		expect([camera.x, camera.y, camera.mpp, camera.pitch].map((v) => +v.toFixed(3))).toEqual([
 			300, 300, 3, 1
 		]);

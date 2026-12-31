@@ -1,4 +1,4 @@
-import { MAX_PITCH, type Camera } from './camera.ts';
+import { MAX_PITCH, Camera } from './camera.ts';
 
 /** Bounds the controls keep the camera in. */
 export interface Limits {
@@ -67,7 +67,8 @@ export class Controls {
 		to: Partial<Record<'mpp' | 'pitch' | 'bearing' | 'x' | 'y', number>>;
 		t: number;
 	} | null = null;
-	private journey: { at: (part: number) => void; seconds: number; t: number } | null = null;
+	private journey: { to: Camera; at: (part: number) => void; seconds: number; t: number } | null =
+		null;
 	/** How fast the view turns by itself, radians a second. */
 	drift = 0;
 	private readonly keys = new Set<string>();
@@ -116,6 +117,11 @@ export class Controls {
 		);
 	}
 
+	/** The view it travels to, while it does. */
+	get aim(): Camera | undefined {
+		return this.journey?.to;
+	}
+
 	/** Zooms in by `steps` powers of two, smoothly, about screen point (x, y). */
 	zoomBy(steps: number, x = this.camera.width / 2, y = this.camera.height / 2): void {
 		this.flight = this.journey = null;
@@ -137,7 +143,9 @@ export class Controls {
 		const way = voyage([c.mpp * wide, to.mpp * wide], Math.hypot(to.x - x, to.y - y));
 		const round = turn(to.bearing ?? bearing, bearing);
 		this.halt();
+		const { width, height } = c;
 		this.journey = {
+			to: Object.assign(new Camera(c.metresPerUnit), { width, height, bearing, ...to }),
 			t: 0,
 			seconds: clamp(way.length * 0.9, 2, 7),
 			at: (part) => {
