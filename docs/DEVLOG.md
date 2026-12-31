@@ -1946,3 +1946,14 @@ Blake: "the biggest issue is still rendering when zooming".
 **Next** light (D15): shadows that follow the sun, light thrown back by walls; then lakes that dams make (D8).
 
 ![The Hatu of world 7 in the years 9000, 9180, 9500 and 9990](devlog/2026-12-31-rivers.jpg)
+
+## 2026-12-31 (session 11) — A sun that moves, dawn, and mist (RENDER-055)
+**Asked for.** The second of the six improvements Blake picked: light. "Shadows that move with the sun, light thrown back by ground and walls, haze at dawn" (D15).
+**Done** (D-116): the sun sinks till dusk, and shadows of houses, trees, people and clouds grow with it; slopes that face it catch the light, others fall into blue shade. Dawn is new, paler than dusk, with mist in the valleys and haze over low country; both its button and "Let the day go by" are under "How it looks", and a day takes three minutes.
+**Tried and dropped** light thrown back by walls, worked out from the picture: nobody could have seen it (D-116).
+**Speed** a walled town, measured in turns against the build before (two runs each, drawn in software): 1,570 and 1,695 ms a frame before, 1,545 and 1,525 after, so no cost by day. While the day goes by: 1,586, about 3% more; it was 2,580 before shadows waited for the sun to move a quarter of a degree. That run covers the first seconds after noon, when the sun moves slowly.
+**Goldens** unchanged: nothing in the engine changed.
+**Limits** the sun never leaves the north-west, so it rises where it set; shadows of hills keep their length; the moon stands where the sun stood. Looked at in single pictures, on no phone yet.
+**Next** lakes that dams make and borders, the rest of D8; then worlds that feel different (D14).
+
+![A town at dawn, dusk and night; a valley and a wood at dawn; Mudreklan at dusk](devlog/2026-12-31-light.jpg)

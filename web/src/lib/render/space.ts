@@ -5,7 +5,7 @@ import { BORDER } from '#lib/data/tiles.ts';
 
 /** Uniforms every material shares: the camera's scale, exaggeration and haze, the water's clock, and the textures of rock, foliage and waves. */
 export type Shared = Record<
-	'uTime' | 'uDrift' | 'uNight' | 'uMpp' | 'uFlow' | 'uDist' | 'uLift' | 'uSharp',
+	'uTime' | 'uDrift' | 'uNight' | 'uDawn' | 'uMpp' | 'uFlow' | 'uDist' | 'uLift' | 'uSharp',
 	IUniform<number>
 > &
 	Record<
@@ -54,6 +54,8 @@ export type Shared = Record<
 		uHere: IUniform<number[]>;
 		/** Whether the town nearest to it has walls: 1, or 2 while they go up. */
 		uWalled: IUniform<number>;
+		/** The way to the sun (sunAt). */
+		uSun: IUniform<number[]>;
 		/** While the sun's shadows are drawn (sun.ts): where the eye is, and 1; else 0. */
 		uCast: IUniform<number[]>;
 	};
@@ -126,12 +128,24 @@ float heightAt(sampler2D tile, vec2 uv) {
 `;
 
 /**
- * Light (RENDER-022, RENDER-029): the sun in the north-west, 35 degrees up and a little warm; the sky, blue from above and
+ * Light (RENDER-022, RENDER-029): the sun in the north-west, 35 degrees up by day (sunAt) and a little warm; the sky, blue from above and
  * warm where it is thrown back by the ground. It adds up in linear light, as real light does, and may grow brighter than a
  * screen can show: shown() rolls that off towards white, so eight bits hold it, and beyond() reads it back.
  */
+/** The way to the sun (east, south, up) at `night` 0 to 1: it sinks till dusk, always in the north-west, or the hills painted by day would be lit from the wrong side; then the moon rises there. */
+export function sunAt(night: number): [number, number, number] {
+	const low = 1 - Math.abs(1 - 2 * night);
+	const up = ((35 - 22 * low * low * (3 - 2 * low)) * Math.PI) / 180;
+	const level = -Math.cos(up) * Math.SQRT1_2;
+	return [level, level, Math.sin(up)];
+}
+
 export const lightLibrary = /* glsl */ `
-const vec3 SUN = vec3(-0.5792, -0.5792, 0.5736), SUNLIGHT = 1.2 * vec3(1.06, 1.0, 0.88);
+uniform vec3 uSun; // the way to it: east, south, up
+#define SUN uSun
+// The lower it stands, the more of it falls on what stands up; level ground gets as much, until it is very low.
+const vec3 NOON = vec3(-0.5792, -0.5792, 0.5736), NOONLIGHT = 1.2 * vec3(1.06, 1.0, 0.88);
+#define SUNLIGHT (min(NOON.z / uSun.z, 2.0) * NOONLIGHT)
 vec3 shown(vec3 c) { return min(c, 0.8) + 0.2 * (1.0 - exp(-max(c - 0.8, 0.0) / 0.2)); }
 vec3 beyond(vec3 c) { return min(c, 0.8) - 0.2 * log(max(1.0 - max(c - 0.8, 0.0) / 0.2, 0.02)); }
 
@@ -145,13 +159,14 @@ vec3 daylight(float facing, float up, float sun, float sky) {
 // What share of it stays where something hides the sun (finish.ts).
 float unsunned(float facing, float up, float sun, float sky) { return min(daylight(0.0, up, 0.0, sky).g / daylight(facing, up, sun, sky).g, 0.88); }
 
-// The same scene at another hour (RENDER-033): at dusk the light is low and red and the shade blue; at night the moon stands
+// The same scene at another hour (RENDER-033): at dusk the light is low and red and the shade blue, at dawn paler; at night the moon stands
 // where the sun stood, and by so little light the eye sees hardly any colour, and what it sees is blue.
-uniform float uNight; // 0 by day, 0.5 at dusk, 1 at night
+uniform float uNight; // 0 by day, 0.5 at dusk and dawn, 1 at night
+uniform float uDawn;  // 1 at dawn, 0 from day to night
 vec3 hour(vec3 c) {
 	vec3 l = c * c;
 	float grey = dot(l, vec3(0.2, 0.5, 0.3));
-	vec3 dusk = l * mix(vec3(0.35, 0.38, 0.68), vec3(1.08, 0.75, 0.52), smoothstep(0.02, 0.4, grey));
+	vec3 dusk = l * mix(mix(vec3(0.35, 0.38, 0.68), vec3(0.46, 0.5, 0.72), uDawn), mix(vec3(1.08, 0.75, 0.52), vec3(1.1, 0.88, 0.72), uDawn), smoothstep(0.02, 0.4, grey));
 	vec3 night = mix(l, vec3(grey), 0.7) * vec3(0.14, 0.19, 0.3) * (0.55 + 0.9 * grey);
 	return sqrt(uNight < 0.5 ? mix(l, dusk, 2.0 * uNight) : mix(dusk, night, 2.0 * uNight - 1.0));
 }
@@ -194,7 +209,7 @@ vec3 lamps = vec3(0.0); // what gives off light of its own, as it shows at night
 // thickest over low country, so ranges stand out of it. It takes the blue out of the ground's light and adds its own first.
 vec3 air(vec3 c, float mppAhead) {
 	float veil = 0.12 * smoothstep(30.0, 800.0, mppAhead);
-	float thick = 0.08 + 0.12 * exp(-max(vHigh, 0.0) / 900.0);
+	float thick = 0.08 + 0.12 * exp(-max(vHigh, 0.0) / 900.0) + 0.3 * uDawn * exp(-max(vHigh, 0.0) / 400.0);
 	vec3 through = (1.0 - veil) * exp(-thick * max(0.0, vAway - 1.1) * vec3(0.8, 1.0, 1.3));
 	c = mix(haze(-vView.xy), c, through);
 	if (uNight <= 0.0) return c;

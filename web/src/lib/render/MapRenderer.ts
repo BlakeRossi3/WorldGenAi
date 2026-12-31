@@ -34,7 +34,7 @@ import { rockTexture } from './rock.ts';
 import { Waves } from './sea.ts';
 import { SEASONS, type Season } from './seasons.ts';
 import { Snowfall } from './snowfall.ts';
-import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
+import { airLibrary, lightLibrary, placeLibrary, sunAt, type Shared } from './space.ts';
 import { Sun } from './sun.ts';
 import { TileLayer } from './TileLayer.ts';
 import { scans } from './scans.ts';
@@ -57,8 +57,8 @@ const TILTED = 58 * DEGREE;
 const HORIZON = 50 * DEGREE;
 /** Milliseconds after the view last changed that it counts as still. */
 const STILL = 400;
-/** Seconds from day to night, or back. */
-const NIGHTFALL = 5;
+/** Seconds from day to night, or back: when asked for, and as the day goes by. */
+const [NIGHTFALL, HALF_DAY] = [5, 90];
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 /** Pixels drawn for one of the page's, at most: a phone has more than the eye can tell apart, and gets hot (PERF-008). */
 const SHARPEST = TOUCH ? 1.5 : 2;
@@ -103,8 +103,9 @@ export class MapRenderer {
 	private taken?: (picture: HTMLCanvasElement) => void;
 	private stop = () => {};
 	private destroyed = false;
-	/** The hour it is, or is becoming: 0 day, 0.5 dusk, 1 night. */
+	/** The hour it is becoming: 0 day, 0.5 dusk, 1 night, 1.5 dawn; and whether the day goes by itself. */
 	hour = 0;
+	passing = false;
 	season: Season = 'summer';
 	/** Whether to draw less, so that a phone stays cool. */
 	saving = false;
@@ -139,6 +140,8 @@ export class MapRenderer {
 			uTime: uniform(0),
 			uDrift: uniform(0),
 			uNight: uniform(0),
+			uDawn: uniform(0),
+			uSun: { value: sunAt(0) },
 			uFlow: uniform(0),
 			uMpp: uniform(1),
 			uDist: uniform(1),
@@ -306,6 +309,7 @@ export class MapRenderer {
 		const ground = new Promise<void>((resolve) => (charted = resolve));
 		const pace = new Pace();
 		let last = performance.now();
+		let clock = this.hour;
 		let changed = last;
 		let settled = false;
 		let [shaded, calm] = [0, false];
@@ -338,8 +342,13 @@ export class MapRenderer {
 			);
 			camera.ground += (stand - camera.ground) * (camera.ground ? 1 - Math.exp(-dt * 8) : 1);
 			camera.update();
-			const hour = shared.uNight;
-			hour.value += Math.min(dt / NIGHTFALL, Math.max(-dt / NIGHTFALL, this.hour - hour.value));
+			clock = this.passing
+				? (clock + dt / HALF_DAY) % 2
+				: (clock + Math.min(dt / NIGHTFALL, (this.hour - clock + 2) % 2)) % 2;
+			const night = Math.min(clock, 2 - clock);
+			shared.uNight.value = night;
+			shared.uDawn.value = Math.max(0, 1 - Math.abs(2 * clock - 3));
+			shared.uSun.value = sunAt(night);
 			shared.uSeason.value = SEASONS[this.season];
 			tickWater(shared, dt, camera.mpp / ratio);
 			shared.uMpp.value = camera.mpp / ratio;
@@ -383,7 +392,7 @@ export class MapRenderer {
 			if (tiles.charted) {
 				charted();
 				labels.canvas.hidden = !this.names;
-				labels.draw(camera, hour.value, (x, y) => tiles.heightAt(x, y));
+				labels.draw(camera, night, (x, y) => tiles.heightAt(x, y));
 			}
 			// Read before the browser takes the picture away.
 			this.taken?.(portrait(renderer.domElement, ...(this.names ? [labels.canvas] : [])));

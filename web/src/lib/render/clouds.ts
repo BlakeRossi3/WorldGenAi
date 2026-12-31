@@ -80,7 +80,7 @@ float cloud(vec3 p, float cover, float fray) {
 	float h = (p.z - FOOT) / DEEP;
 	if (h <= 0.0 || h >= 1.0) return 0.0;
 	vec2 drift = vec2(0.92, 0.39) * uDrift;
-	float over = cover * texture(uWeather, (p.xy - SUN.xy / SUN.z * p.z - drift) / ${PERIOD}.0).r;
+	float over = cover * texture(uWeather, (p.xy - NOON.xy / NOON.z * p.z - drift) / ${PERIOD}.0).r;
 	if (over < 0.3) return 0.0;
 	// From high up small puffs would be specks, so larger ones take over.
 	vec3 at = vec3(p.xy - drift, p.z) / ${SPAN}.0;

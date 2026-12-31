@@ -288,8 +288,10 @@ void main() {
 		vec4 realm = texture(uRealms, (uTile.xy + vUV * uTile.z) / uWorld) * told;
 		c = c * (1.0 - realm.a) + realm.rgb * (0.45 + 1.1 * dot(c, vec3(0.3, 0.5, 0.2)));
 	}
-	c = misty(c, vUV, w, vLow, wet.a) * clouds(w);
 	vec3 lie = normalize(vec3(-vRise, 1.0));
+	// It is painted as it lies in the light of day: another sun finds other slopes.
+	if (uNight > 0.0) c *= sqrt(clamp(daylight(dot(lie, SUN), lie.z, sun, 1.0) / (daylight(0.0, lie.z, 0.0, 1.0) + sun * max(dot(lie, NOON), 0.0) * NOONLIGHT), 0.0, 2.0));
+	c = misty(c, vUV, w, vLow, wet.a) * clouds(w);
 	outColour = vec4(air(shown(c), uMpp), unsunned(dot(lie, SUN), lie.z, sun, 1.0));
 }
 `;

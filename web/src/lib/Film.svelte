@@ -39,9 +39,11 @@
 
 	// As it was before, once the story is over.
 	$effect(() => {
-		const { hour, season } = renderer;
+		const { hour, season, passing } = renderer;
+		renderer.passing = false;
 		return () => {
 			[renderer.hour, renderer.season] = [hour, season];
+			renderer.passing = passing;
 			renderer.drift(0);
 		};
 	});

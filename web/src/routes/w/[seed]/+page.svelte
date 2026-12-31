@@ -37,6 +37,7 @@
 	$effect(() => {
 		if (!renderer || !charted) return;
 		[renderer.hour, renderer.season] = [shown.hour, shown.season];
+		renderer.passing = shown.passing;
 		[renderer.names, renderer.saving] = [shown.names, shown.saving];
 		renderer.mark(shown.borders, shown.cells);
 	});

@@ -44,8 +44,9 @@ export class Shown {
 	/** How far down it was scrolled. */
 	top = 0;
 
-	/** 0 day, 0.5 dusk, 1 night. */
+	/** 0 day, 0.5 dusk, 1 night, 1.5 dawn; and whether the day goes by itself. */
 	hour = $state(0);
+	passing = $state(false);
 	season = $state<Season>('summer');
 	names = $state(true);
 	borders = $state(true);

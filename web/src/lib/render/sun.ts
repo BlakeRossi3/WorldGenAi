@@ -19,10 +19,9 @@ export const CASTS = 1;
 const SIDE = 2048;
 /** Metres a pixel from which nothing is drawn that stands up. */
 const FARTHEST = 10;
-/** The way to the sun: east, north, up; see lightLibrary. */
-const SUN = new Vector3(-0.5792, 0.5792, 0.5736);
+/** How far the sun may climb or sink before shadows follow: a quarter of a degree. */
+const UNSEEN = 0.004;
 const ACROSS = new Vector3(Math.SQRT1_2, Math.SQRT1_2, 0);
-const ALONG = new Vector3().crossVectors(SUN, ACROSS);
 
 /** The stretches of ground a view from `pitch` sees, near and far, as distances to them in view distances; one if both would be alike. */
 export function stretches(pitch: number): [number, number][] {
@@ -58,6 +57,9 @@ export class Sun {
 	});
 	private readonly eye = new OrthographicCamera();
 	private readonly maps: (Map | undefined)[] = [undefined, undefined];
+	/** The way to the sun: east, north, up; and up in its picture. */
+	private readonly way = new Vector3();
+	private readonly along = new Vector3();
 	readonly uniforms = {
 		uSunMap: { value: this.target.depthTexture },
 		/** From the eye's space to each map's, and metres to a texel there, 0 if it isn't in use. */
@@ -76,7 +78,6 @@ export class Sun {
 		this.target.scissorTest = true;
 		renderer.initRenderTarget(this.target); // finish.ts reads it even before anything is drawn
 		this.eye.layers.set(CASTS);
-		this.eye.up.copy(ALONG);
 	}
 
 	/** Readies the shadows `camera` can see. They are drawn anew only once the view leaves what the maps cover, or when `stale`. */
@@ -84,12 +85,17 @@ export class Sun {
 		const { uSunAt, uSunTexel } = this.uniforms;
 		uSunTexel.value = [0, 0];
 		if (camera.mpp > FARTHEST) return;
+		const [east, south, up] = this.shared.uSun.value;
+		if (Math.abs(up - this.way.z) > UNSEEN) {
+			stale = true;
+			this.eye.up.copy(this.along.crossVectors(this.way.set(east, -south, up), ACROSS));
+		}
 		stretches(camera.pitch).forEach(([near, far], k) => {
 			const [left, right, low, high] = this.box(camera, near, far);
 			const home = new Vector3(camera.x, -camera.y, 0).multiplyScalar(camera.metresPerUnit);
 			// Where in the world its middle is, and how much ground is needed around that.
 			const u = home.dot(ACROSS) + (left + right) / 2;
-			const v = home.dot(ALONG) + (low + high) / 2;
+			const v = home.dot(this.along) + (low + high) / 2;
 			const need = Math.max(right - left, high - low);
 			let map = this.maps[k];
 			const off = map && need / 2 + Math.max(Math.abs(map.u - u), Math.abs(map.v - v));
@@ -108,9 +114,9 @@ export class Sun {
 		const { eye, target, renderer, shared } = this;
 		const middle = new Vector3()
 			.addScaledVector(ACROSS, u - home.dot(ACROSS))
-			.addScaledVector(ALONG, v - home.dot(ALONG));
+			.addScaledVector(this.along, v - home.dot(this.along));
 		const deep = 6 * size + 12000;
-		eye.position.copy(middle).addScaledVector(SUN, deep / 2);
+		eye.position.copy(middle).addScaledVector(this.way, deep / 2);
 		eye.lookAt(middle);
 		[eye.left, eye.right, eye.bottom, eye.top] = [-size / 2, size / 2, -size / 2, size / 2];
 		[eye.near, eye.far] = [0, deep];
@@ -146,7 +152,7 @@ export class Sun {
 						.multiplyScalar(away * distance)
 						.add(view.position);
 					at.z += 0.12 * h * away * distance; // the ground isn't level
-					const [u, v] = [at.dot(ACROSS), at.dot(ALONG)];
+					const [u, v] = [at.dot(ACROSS), at.dot(this.along)];
 					[out[0], out[1]] = [Math.min(out[0], u), Math.max(out[1], u)];
 					[out[2], out[3]] = [Math.min(out[2], v), Math.max(out[3], v)];
 				}

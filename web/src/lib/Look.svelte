@@ -13,10 +13,16 @@
 	<h2>How it looks</h2>
 	<h3>Time of day</h3>
 	<div class="choices" role="group" aria-label="Time of day">
-		{#each ['Day', 'Dusk', 'Night'] as name, k (name)}
-			{@render choice(name, shown.hour === k / 2, () => (shown.hour = k / 2))}
+		{#each ['Dawn', 'Day', 'Dusk', 'Night'] as name, k (name)}
+			{@const hour = [1.5, 0, 0.5, 1][k]}
+			{@render choice(
+				name,
+				!shown.passing && shown.hour === hour,
+				() => ([shown.hour, shown.passing] = [hour, false])
+			)}
 		{/each}
 	</div>
+	<label><input type="checkbox" bind:checked={shown.passing} /> Let the day go by</label>
 	<h3>Season</h3>
 	<div class="choices" role="group" aria-label="Season">
 		{#each ['spring', 'summer', 'autumn', 'winter'] as const as name (name)}

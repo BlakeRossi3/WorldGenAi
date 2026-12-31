@@ -5,7 +5,7 @@ import { cellLibrary } from './cellular.ts';
 import { seasonLibrary } from './seasons.ts';
 import { tonesLibrary } from './masonry.ts';
 import { stoneLibrary } from './rock.ts';
-import { heightLibrary, type Shared } from './space.ts';
+import { heightLibrary, sunAt, type Shared } from './space.ts';
 import type { TileTextures } from './terrain.ts';
 import { pastLibrary } from './past.ts';
 import { COUPES, GROVES } from './vegetation.ts';
@@ -741,6 +741,7 @@ export class Painter {
 		uNear: { value: null },
 		uUsed: { value: null },
 		uPixel: { value: 1 },
+		uSun: { value: sunAt(0) }, // tiles are painted once, for the day
 		uTrees: { value: 0 },
 		uWild: { value: 0 },
 		uCorner: { value: null },
