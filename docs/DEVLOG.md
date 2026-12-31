@@ -1841,4 +1841,5 @@ Blake: "the biggest issue is still rendering when zooming".
 ## 2026-12-31 — Towns with a shape, and lighter tiles (engine 0.78.0)
 **Why** Blake: "why are all cities circular", and "Does cellular connection affect how fast things are loading?" It does: on the live site a flight to a city took about 10 s at 10 Mbit/s and had not ended after 30 s at 2 Mbit/s.
 **What** D-105. Goldens: tiles changed (format, roads, towns); worlds and histories only in their version.
-**Next** measure again on the live site; the page's first load (some 4 MB, half of it tiles for the whole map); churches (T2), trees (T6).
+**Measured** after it went live, same test, other cities of world 7: 19 to 21 s at 2 Mbit/s with no tile asked for twice (69 times before), and still about 10 s at 10 Mbit/s, where the servers and the 4 s flight are what one waits for.
+**Next** the page's first load (some 4 MB, half of it tiles for the whole map); churches (T2), trees (T6).
