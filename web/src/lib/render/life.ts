@@ -25,7 +25,7 @@ import { cover, dryLimit, ground, readGround, TREE_STRIDE } from './vegetation.t
 /** Floats a creature in populate's output. */
 export const LIFE_STRIDE = 12;
 
-/** What they are: people on their way and at work, boats, pack horses, carts, soldiers on foot and on horseback, those who keep a feast, those at a fair, pilgrims, those who watch from a wall, woodcutters; from HERD on tame animals, from WILD on wild ones, both plus a place in SPECIES. */
+/** What they are: people on their way and at work, boats, pack horses, carts, soldiers on foot and on horseback, those who keep a feast, those at a fair, pilgrims, those who watch from a wall, woodcutters, arrows; from HERD on tame animals, from WILD on wild ones, both plus a place in SPECIES. */
 export const [
 	WALKER,
 	WORKER,
@@ -39,9 +39,10 @@ export const [
 	PILGRIM,
 	GUARD,
 	FELLER,
+	ARROW,
 	HERD,
 	WILD
-] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 20, 30];
+] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15, 20, 30];
 
 /** Animals: how long and high they are, metres, how stout, and how much further up or down than a horse's their neck is, radians; how wide, high and far back their horns or ears go, as shares of that; the darkest and the palest of them. */
 const SPECIES = [
@@ -273,7 +274,7 @@ in vec3 aPosition; // on a person or a beast, metres ahead, to the left and up (
 in vec4 aNormal;   // which way it faces, and the part it is of (see parts)
 in vec4 aWay;      // from one spot to the other, metres from the tile's corner; in an army (army.ts), where they are and which way they go
 in vec4 aWho;      // height of the ground there and there; what they are, look
-in vec4 aSince;    // rank of their place and how far that must have grown (in an army, metres walked, and -1; -1.1 if they fight, -1.2 to -1.4 as they fall, -2 if not there); shares of the sun and the sky
+in vec4 aSince;    // rank of their place and how far that must have grown (in an army, metres walked, and -1; -1.1 if they fight, -1.2 to -1.4 as they fall, -2 if not there); shares of the sun and the sky (in an army how far into a blow they are and how well covered, 0 to 1; how steeply an arrow climbs, and how high it is)
 uniform vec2 uCorner; // the tile's corner, metres from the point looked at
 uniform vec2 uOrigin; // the same as shares of the map
 uniform vec2 uBounds; // width and height of the map, metres
@@ -302,6 +303,11 @@ vec2 turned(vec2 p, float a) { return vec2(cos(a) * p.x + sin(a) * p.y, cos(a) *
 float axe(float look) {
 	float beat = fract(0.45 * uTime + 13.0 * look);
 	return mix(-0.2, 1.9, beat < 0.75 ? smoothstep(0.0, 0.7, beat) : 1.0 - smoothstep(0.75, 0.85, beat));
+}
+// What a soldier fights with: 0 a spear or a banner, 1 a sword, 2 an axe.
+int weapon(float look, float craft, bool rides) {
+	float arm = fract(look * 47.3);
+	return rides || look > 0.9 || arm < 0.5 ? 0 : craft > 2.4 && arm < 0.85 ? 1 : 2;
 }
 // A beast of a species, 'big' times its usual size: a point on it, its normal, its stride and how far its head is down.
 vec3 beast(int species, float big, float swing, float down, float sway, int part, inout vec3 n) {
@@ -337,7 +343,7 @@ vec3 body(out vec3 n, out float above) {
 	float look = aWho.w, own = fract(look * 31.7), far = distance(aWay.xy, aWay.zw);
 	bool animal = kind == ${PACK} || kind >= ${HERD}, busy = kind == ${WORKER} || kind >= ${HERD}, rides = kind == ${RIDER}, person = part < TRUNK, thing = part >= THING;
 	above = -1.0;
-	if (person ? animal || kind == ${CART} : !thing && !animal && kind != ${CART} && !rides) return vec3(0.0);
+	if (person ? animal || kind == ${CART} || kind == ${ARROW} : !thing && !animal && kind != ${CART} && !rides) return vec3(0.0);
 	vec4 past = texture(uPast, uOrigin + aWay.xy / uBounds);
 	if (!present(kind, own, past)) return vec3(0.0);
 	// There and back again; those at work or grazing stop on the way.
@@ -366,7 +372,20 @@ vec3 body(out vec3 n, out float above) {
 	float swing = moving * sin(there * far * (animal ? 4.0 : 4.6)), left = part % 2 == 0 ? 1.0 : -1.0;
 	vec3 p = aPosition;
 	n = aNormal.xyz;
-	bool fights = kind == ${SOLDIER} || rides;
+	if (kind == ${ARROW}) {
+		if (part > THING) return vec3(0.0);
+		float thick = max(0.007, 0.09 * vMpp);
+		p = vec3(0.4 * p.z * vec2(cos(aSince.z), sin(aSince.z)) + thick * p.x * vec2(-sin(aSince.z), cos(aSince.z)), thick * p.y).xzy;
+		above = p.z + aSince.w;
+		return vec3(at + p.x * way + p.y * side, ground + above / uLift);
+	}
+	bool fights = kind == ${SOLDIER} || rides, army = fights && aSince.y < 0.0, legs = part == 2 || part == 3;
+	// A blow: the weapon goes up or back, and down or forward; or the shield goes up against one.
+	float blow = army ? aSince.z : 0.0, covers = army ? aSince.w : 0.0, raise_ = smoothstep(0.0, 0.38, blow) * smoothstep(0.58, 0.45, blow), hit = smoothstep(0.45, 0.58, blow) * smoothstep(1.0, 0.72, blow);
+	bool duels = army && (abs(aSince.y + 1.1) < 0.05 || blow > 0.0);
+	int arms = weapon(look, 5.0 * past.g, rides);
+	// How the arm that holds the weapon is bent, from the shoulder and from the elbow.
+	vec2 holds = arms > 0 ? vec2(0.35, 1.15) + raise_ * vec2(2.2, -0.5) + hit * vec2(0.7, -0.95) : duels ? vec2(0.5, 1.0) + raise_ * vec2(-0.6, 0.1) + hit * vec2(0.9, -0.9) : vec2(0.25, 1.1);
 	if (person) {
 		float old = kind < 2 && own > 0.93 ? 1.0 : 0.0, child = kind < 2 && own < 0.3 ? 1.0 : 0.0, dress = fract(look * 41.3);
 		if (part == CLOAK && (kind == ${WORKER} || kind == ${BOAT} || kind == ${FELLER} || child > 0.5 || kind != ${PILGRIM} && fract(look * 19.7) > (rides ? 0.8 : 0.35))) return vec3(0.0);
@@ -391,7 +410,8 @@ vec3 body(out vec3 n, out float above) {
 			// From the shoulder, and on from the elbow; the head of a swinging axe is at the end of both arms.
 			float d = 1.42 - p.z, up = 0.45 * -leg, bend = 0.35;
 			if (kind == ${WORKER}) (up += (1.0 - moving) * (0.5 + 0.35 * sin(2.6 * uTime + 50.0 * look + left)), bend += 0.5 * (1.0 - moving));
-			else if (fights || kind == ${BOAT}) (up = 0.25, bend = 1.1);
+			else if (fights) (up = part == 4 ? holds.x : 0.45 + 0.55 * covers, bend = part == 4 ? holds.y : 1.15);
+			else if (kind == ${BOAT}) (up = 0.25, bend = 1.1);
 			else if (kind == ${FELLER}) (up = 1.57 + axe(look), bend = 0.0, p.y *= 1.0 - 1.2 * d);
 			float upper = min(d, 0.28), lower = max(0.0, d - 0.28);
 			p.x = p.x * cos(up) + sin(up) * upper + sin(up + bend) * lower;
@@ -437,12 +457,26 @@ vec3 body(out vec3 n, out float above) {
 			if (which > 0) return vec3(0.0);
 			p = round_ * vec3(0.42, 0.22, 0.42) + vec3(-0.05, 0.0, 1.95);
 			p *= 0.8 + 0.25 * own;
-		} else if (fights && which < 2) {
+		} else if (fights && which < 3) {
 			float up = rides ? 0.55 : 0.0;
-			if (which == 0) p = p * vec3(0.02, 0.02, 1.15 + 0.5 * bears) + vec3(0.32, 0.27, 1.35 + 0.5 * bears + up);
-			else if (bears > 0.0) p = p * vec3(0.75, 0.02, 0.5) + vec3(-0.45, 0.27 + 0.18 * (1.0 - p.x) * sin(4.0 * uTime + 1.3 * p.z), 2.8 + up);
-			else (p = vec3(0.42 * aNormal.x * min(1.0, 9.0 * dot(p.xy, p.xy)), -0.42 - 0.05 * step(p.z, 0.0) * step(dot(p.xy, p.xy), 0.5), 0.42 * aNormal.y * min(1.0, 9.0 * dot(p.xy, p.xy)) + 1.12 + up), p.y += 0.02 * aPosition.z); // round, with a boss
-			if (which == 0 && bears == 0.0 && abs(aSince.y + 1.1) < 0.05) p = vec3(1.15 * aPosition.z + 0.6 + 0.4 * sin(7.0 * uTime + 50.0 * look), 0.02 * aPosition.x + 0.3, 0.02 * aPosition.y + 1.3 + up); // thrusts it
+			if (which == 1 && bears > 0.0) p = p * vec3(0.75, 0.02, 0.5) + vec3(-0.45, 0.27 + 0.18 * (1.0 - p.x) * sin(4.0 * uTime + 1.3 * p.z), 2.8 + up);
+			else if (which == 1) {
+				// A round shield with a boss, at their side or before them.
+				vec2 disc = 0.42 * aNormal.xy * min(1.0, 9.0 * dot(p.xy, p.xy));
+				float out_ = 0.05 * step(p.z, 0.0) * step(dot(p.xy, p.xy), 0.5) - 0.02 * p.z;
+				p = duels ? vec3(0.4 + 0.16 * covers + out_, -0.2 + 0.1 * covers + disc.x, 1.12 + 0.24 * covers + up + disc.y) : vec3(disc.x, -0.42 - out_, 1.12 + up + disc.y);
+			} else if (arms == 0) {
+				// A pole and its point, upright or levelled.
+				float half_ = 1.15 + 0.5 * bears, along = which == 0 ? half_ * p.z : half_ + 0.09 * (p.z + 1.0);
+				vec2 thick = which == 0 ? vec2(0.014) : vec2(0.028, 0.008) * (1.0 - p.z) * 0.5;
+				p = duels && bears == 0.0 ? vec3(along + 0.6 - 0.35 * raise_ + 0.75 * hit, thick.y * p.y + 0.27, thick.x * p.x + 1.28 - 0.06 * along + up) : vec3(thick.x * p.x + 0.32, thick.y * p.y + 0.27, along + 1.35 + 0.5 * bears + up);
+			} else {
+				// A sword and its guard, or an axe and its head, on from the hand.
+				float bent = holds.x + holds.y, turn_ = bent + 1.2 - 0.2 * raise_ - 0.9 * hit;
+				vec2 hand = vec2(0.0, 1.42) + 0.28 * vec2(sin(holds.x), -cos(holds.x)) + 0.36 * vec2(sin(bent), -cos(bent)), on = vec2(sin(turn_), -cos(turn_));
+				vec2 q = arms == 1 ? (which == 0 ? vec2(0.375 + 0.475 * p.z, 0.028 * p.x * (p.z > 0.9 ? 0.2 : 1.0)) : vec2(0.06 + 0.015 * p.z, 0.1 * p.x)) : which == 0 ? vec2(0.25 + 0.4 * p.z, 0.016 * p.x) : vec2(0.56 + 0.05 * p.z * (1.4 + p.x), 0.08 * p.x - 0.07);
+				p = vec3(hand + q.x * on - q.y * vec2(-on.y, on.x), 0.25 + (which == 0 && arms == 1 ? 0.006 : 0.016) * p.y).xzy + vec3(0.0, 0.0, up);
+			}
 		} else if (kind == ${FELLER} && which < 2) {
 			float a = axe(look);
 			vec2 bar = which == 0 ? vec2(0.85 + 0.4 * p.z, 0.02 * p.x) : vec2(1.2 + 0.05 * p.z, -0.1 + 0.11 * p.x);
@@ -450,6 +484,12 @@ vec3 body(out vec3 n, out float above) {
 		} else if (which == 0 && (kind < 2 && own > 0.93 || kind == ${PILGRIM})) p = p * vec3(0.018, 0.018, kind == ${PILGRIM} ? 0.8 : 0.5) + vec3(0.4 - 0.08 * p.z, 0.24, kind == ${PILGRIM} ? 0.8 : 0.5); // a stick
 		else if (which == 0 && kind < 2 && own > 0.72 && own < 0.8) p = round_ * vec3(0.17, 0.2, 0.26) + vec3(-0.26, 0.0, 1.2); // a load on the back
 		else return vec3(0.0);
+	}
+	if (duels && !rides) {
+		// Feet apart, the weight behind a blow, and back from one.
+		if (legs) p.x += (part == 3 ? 0.22 : -0.22) * max(0.0, 0.95 - p.z);
+		else (p.x += (0.12 - 0.2 * raise_ + 0.45 * hit - 0.25 * covers) * max(0.0, p.z - 0.9), p.z -= 0.06);
+		p.x += (0.35 * hit - 0.12 * covers) * smoothstep(0.0, 0.9, p.z);
 	}
 	if (person || !animal && kind != ${CART} && kind != ${BOAT}) {
 		p *= clamp(2.4 * vMpp, 1.0, 1.6); // a little larger from afar
@@ -460,10 +500,13 @@ vec3 body(out vec3 n, out float above) {
 	} else if (kind == ${CART}) p.y += 0.9;
 	if (kind == ${BOAT}) p.z += 0.07 * sin(1.3 * uTime + 40.0 * look);
 	if (aSince.y < -1.2 && aSince.y > -1.5) {
-		// Down on one side or the other.
-		float turn = (own < 0.5 ? -1.0 : 1.0) * min(1.0, (-1.2 - aSince.y) / 0.2) * 1.5, c = cos(turn), s = sin(turn);
-		p = vec3(p.x, p.y * c + p.z * s, p.z * c - p.y * s + 0.2 * abs(s));
-		n = vec3(n.x, n.y * c + n.z * s, n.z * c - n.y * s);
+		// Down on their back, or on one side or the other, slowly at first.
+		float fell = min(1.0, (-1.2 - aSince.y) / 0.2), turn = (own < 0.25 ? -1.0 : 1.0) * fell * fell * 1.5, c = cos(turn), s = sin(turn);
+		if (own > 0.5) (p.xz = vec2(p.x * c - p.z * s, p.z * c + p.x * s + 0.15 * s), n.xz = vec2(n.x * c - n.z * s, n.z * c + n.x * s));
+		else {
+			p = vec3(p.x, p.y * c + p.z * s, p.z * c - p.y * s + 0.2 * abs(s));
+			n = vec3(n.x, n.y * c + n.z * s, n.z * c - n.y * s);
+		}
 	}
 	above = p.z;
 	n = vec3(n.x * way + n.y * side, n.z);
@@ -510,7 +553,7 @@ void main() {
 	} else if (kind == ${CART}) (vColour = which == 1 ? (age < 0.5 ? vec3(0.6, 0.5, 0.28) : vec3(0.72, 0.67, 0.55)) : wood, vStuff = which == 1 ? 1 : 4, vCloth = which > 1 ? 40.0 + aNormal.xy * step(0.01, dot(p.xy, p.xy)) : vCloth); // hay, or a cloth over it
 	else if (kind == ${PACK}) (vColour = vec3(0.62, 0.54, 0.4), vStuff = 1);
 	else if (kind >= ${HERD}) (vColour = mix(DARK[4], PALE[4], own), vStuff = 0);
-	else if (fights && which >= 0) (vColour = which == 0 ? 1.25 * wood : banner, vCloth = which == 0 ? vCloth : look > 0.9 ? p.xz : 80.0 + aNormal.xy * step(0.01, dot(p.xy, p.xy)));
+	else if (fights && which >= 0) (vColour = which == 1 ? banner : which == 2 || weapon(look, craft, kind == ${RIDER}) == 1 ? vec3(0.6, 0.62, 0.65) : 1.25 * wood, vCloth = which != 1 ? vCloth : look > 0.9 ? p.xz : 80.0 + 10.0 * vec2(floor(4.0 * dye), 0.0) + aNormal.xy * step(0.01, dot(p.xy, p.xy)));
 	else if (kind == ${BOAT} && which >= 0) vColour = which < 3 ? 1.1 * wood : mix(vec3(0.84, 0.8, 0.7), vec3(0.62, 0.3, 0.22), step(0.75, dye));
 	else if (which >= 0) vColour = kind == ${FELLER} && which == 1 ? vec3(0.45) : age > 0.72 && age < 0.8 && kind < 2 ? vec3(0.5, 0.4, 0.26) : 1.25 * wood;
 	else {
@@ -532,7 +575,7 @@ void main() {
 		if (part == SKIRT && craft > 0.9 && !fights && kind != ${PILGRIM} && dye > 0.2) vCloth = vec2(20.0 + 2.0 * atan(p.y, p.x + 0.001), (p.z - 0.5) * 8.0 - 1.0);
 	}
 	vPlace = vec3(at.xy, at.z * uLift);
-	vLight = aSince.zw;
+	vLight = aSince.y < 0.0 ? vec2(1.0) : aSince.zw;
 	gl_Position = lifted(place(at.xy, at.z), kind == ${BOAT} ? 2.0 * uLift : 0.0); // boats above the sea, itself lifted off its bed
 }
 `;
@@ -574,8 +617,13 @@ void main() {
 		if (abs(q.x) * 1.5 + abs(q.y) < 0.62) c = uMetal;
 	}
 	if (vCloth.x > 70.0) {
-		// A shield: bound at the rim, an iron boss in the middle.
-		float r = length(vCloth - 80.0);
+		// A shield: plain, halved, quartered or with a band across in the colours of their arms; bound at the rim, an iron boss in the middle.
+		int painted = int((vCloth.x - 75.0) / 10.0);
+		vec2 q = vCloth - vec2(80.0 + 10.0 * float(painted), 80.0);
+		float r = length(q);
+		if (painted == 1 && q.x > 0.0 || painted == 2 && q.x * q.y > 0.0) c = uOther;
+		if (painted == 3 && abs(q.x + q.y) < 0.35) c = uMetal;
+		c *= 1.0 - 0.2 * near * step(0.9, fract(4.0 * q.x));
 		c = r > 0.88 ? vec3(0.25, 0.18, 0.12) : r < 0.25 ? vec3(0.45) : c;
 	} else if (vCloth.x > 30.0) {
 		// A wheel: its rim, its hub, and spokes with nothing between.

@@ -105,10 +105,11 @@
 		renderer.show(there);
 	}
 
-	/** Goes to a place, right up to a spot if one is told, in `to` or the year shown, and says what it is. */
+	/** Goes to a place, right up to a spot if one is told, in `to` or the year shown, and says what it is; to a battle in the year it is fought. */
 	async function go({ x, y, mpp, spot }: Way, to = year, about?: Page) {
+		const battle = spot?.startsWith('battles/') ? Number(spot.slice(8)) : -1;
 		leave();
-		turn(to);
+		turn(battle < 0 ? to : doc.wars[battle].battle[0]);
 		search?.blur();
 		// On a phone the map comes first; elsewhere the list stays beside it.
 		if (about && (phone.current || page?.kind !== 'atlas'))
@@ -116,8 +117,22 @@
 		else if (phone.current && page) shown.size = 'peek';
 		await tick(); // the sheet has moved
 		const at = spot ? await loadSpot(world.seed, spot) : [];
+		if (at.length && battle >= 0) return renderer.watch(at, battle);
 		if (at.length) [x, y, mpp] = [at[0], at[1], spot!.startsWith('lakes') ? 4 : 0.3];
 		renderer.visit(x, y, mpp);
+	}
+	/** Goes to the battle of a war, whose sign on the map was tapped. */
+	export function fight(war: number) {
+		const { battle, attacker, defender } = doc.wars[war];
+		const h = all.find(({ spot, year: when }) => spot === `battles/${war}` && when === battle[0]);
+		if (h) happened(h);
+		else
+			void go({ ...middle(battle[1]), spot: `battles/${war}` }, battle[0], {
+				kind: 'here',
+				title: inYear(history, battle[0]),
+				text: `${doc.realms[attacker].name} and ${doc.realms[defender].name} at war`,
+				cell: battle[1]
+			});
 	}
 	const middle = (cell: number) => ({ x: sites[2 * cell], y: sites[2 * cell + 1], mpp: 60 });
 	const happened = (h: Happening) =>

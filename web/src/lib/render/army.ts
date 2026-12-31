@@ -27,6 +27,8 @@ export interface March {
 	men: number;
 	/** What they know (0 to 5): who rides, and what they carry. */
 	craft: number;
+	/** The war, by its place in the history's list. */
+	war: number;
 	/** The road they are on, once the engine has told: flat [x, y, ...], map units, the way they go; empty if there is none near by. */
 	road?: number[];
 }
@@ -124,7 +126,9 @@ export class Armies {
 		this.marches = history
 			.wars(now.year)
 			.sort((a, b) => b.dead - a.dead)
-			.flatMap(({ attacker, defender, from, to, battle: [fought, field] }) => {
+			.flatMap((war) => {
+				const { attacker, defender, from, to } = war;
+				const [fought, field] = war.battle;
 				const [ours, theirs] = [lands.get(attacker), lands.get(defender)];
 				if (!ours || !theirs) return [];
 				return [
@@ -135,6 +139,7 @@ export class Armies {
 							(now.year - from) / Math.max(1, to - from),
 							fought >= now.year ? sites.slice(2 * field, 2 * field + 2) : undefined
 						),
+						war: history.doc.wars.indexOf(war),
 						arms: armsOf(history.doc, history.hues, attacker, now.year),
 						men: Math.round(Math.min(MOST, Math.max(FEWEST, ours.people / ONE_IN))),
 						craft: ours.craft
@@ -227,7 +232,7 @@ export class Armies {
 				[
 					...[(x - road[0]) * metres - n * side, (y - road[1]) * metres + e * side, e, n],
 					...[ground, 0, kind, look],
-					...[s, gone ? -2 : -1, 1, 1]
+					...[s, gone ? -2 : -1, 0, 0]
 				],
 				k * LIFE_STRIDE
 			);

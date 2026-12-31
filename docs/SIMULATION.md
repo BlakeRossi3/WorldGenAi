@@ -167,8 +167,9 @@ one in twenty rides once they have horses. England had 6,000 watermills in 1086,
 world 42's towns and villages had a watermill, and nearly half of its towns windmills.
 
 ### Battles and sieges close up
-In the ten years after a battle that killed over 100, both sides stand on a field in its cell. A side draws up as many men as the dead allow, 50 to 400 of them drawn, five deep. The winners lose 5% and the losers 20%, most of them in the front ranks;
+In the ten years after a battle, both sides stand on a field in its cell. A side draws up as many men as the dead allow, 50 to 400 of them drawn, five deep. The winners lose 5% and the losers 20%, most of them in the front ranks;
 one historian takes 3 to 5% and 15 to 25% for Greek battles. The history says who won: whoever holds the land after it. A mound rises over more than 1,000 dead.
+The lines charge, meet after some eleven seconds and fight for 75: man against man, who strike and cover themselves in turns; one falls when the man against him strikes. Weapons are spears, axes and, from high craft on, swords. How they fight is *ours*, and so is how soon.
 
 A siege shows in the ten years before a city is stormed, if the war was already on. In world 42 that holds for 73 of 180 stormings; the others fell in the first year of a war. The camp stands 210 m from the last houses.
 From the age of strongholds on it has stone throwers, which shoot every 14 seconds, as fast as those hauled by men did in a test. All but the shares of the dead is *ours*.

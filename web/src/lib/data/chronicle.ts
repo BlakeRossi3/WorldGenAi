@@ -203,7 +203,8 @@ export function happenings(
 		),
 		...of(
 			'war',
-			doc.wars.map((w) => ({
+			doc.wars.map((w, number) => ({
+				spot: w.battle[2] > 0 ? `battles/${number}` : undefined,
 				year: w.from,
 				to: w.to,
 				cell: seatOf(realms[w.defender], w.from),

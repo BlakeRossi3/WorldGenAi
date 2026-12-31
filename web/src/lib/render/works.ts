@@ -43,8 +43,8 @@ import { dryLimit } from './vegetation.ts';
  * each when it is first needed.
  */
 
-/** The dead a battle takes to be shown, and to have a mound raised over them. */
-const [FOUGHT, GREAT] = [100, 1000];
+/** The dead a battle takes to have a mound raised over them. */
+const GREAT = 1000;
 /** Years a fort is manned, as many again for each greater form; and those one of wood and earth can still be seen after that. */
 export const [MANNED, ROTS] = [300, 100];
 /** From this close they are drawn, metres a pixel; how many at most, and how many the woods make room for. */
@@ -94,7 +94,7 @@ export function standing(history: History, now: Moment): Standing[] {
 	const { doc } = history;
 	const plain = { reveres: 0, ruin: 0, form: 0, rise: 0 };
 	const battles = doc.wars.flatMap(({ battle: [year, cell, dead] }, number) => {
-		const [fought, old] = [dead > FOUGHT && year <= now.year, now.year >= year + doc.step];
+		const [fought, old] = [dead > 0 && year <= now.year, now.year >= year + doc.step];
 		if (!fought || (old && dead <= GREAT)) return [];
 		const what = old ? MOUND : FIELD;
 		return [{ ...plain, spot: `battles/${number}`, number, cell, what }];

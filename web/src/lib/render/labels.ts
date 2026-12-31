@@ -240,6 +240,8 @@ export class MapLabels {
 	private camps: { x: number; y: number; up: number; people: number; fires: boolean }[] = [];
 	private burning: { x: number; y: number; up: number }[] = [];
 	private fields: { x: number; y: number; up: number; year: string; number: number }[] = [];
+	/** Where the signs of wars stand on the screen, and which wars. */
+	wars: [x: number, y: number, war: number][] = [];
 	private markets: { x: number; y: number; up: number }[] = [];
 	private forts: { x: number; y: number; up: number; number: number }[] = [];
 	private now?: Moment;
@@ -440,6 +442,7 @@ export class MapLabels {
 		this.drawn = key;
 		this.night = night;
 		this.pen.clearRect(0, 0, camera.width, camera.height);
+		this.wars = [];
 		const placed: Box[] = [];
 		// Claims the boxes if they lie `apart` or more from all those already claimed.
 		const free = (apart: number, ...boxes: Box[]) =>
@@ -600,6 +603,7 @@ export class MapLabels {
 				const box = { left: at[0] - half, top: at[1] - 7, right: at[0] + half, bottom: at[1] + 22 };
 				if (!free(APART.summit, box)) continue;
 				this.swords(at[0], at[1]);
+				this.wars.push([at[0], at[1], number]);
 				this.write(name, at[0], at[1] + 15, 12, summit);
 			}
 		if (mpp > 40 && mpp < 500)
@@ -613,11 +617,13 @@ export class MapLabels {
 
 		// Armies: a banner, until they can be seen themselves.
 		if (mpp > 1.2 && mpp < 250)
-			for (const { road, arms } of this.armies.marches) {
+			for (const { road, arms, war } of this.armies.marches) {
 				if (!road?.length) continue;
 				const half = 2 * Math.floor(road.length / 4);
 				const at = project(road[half], road[half + 1]);
-				if (at && at[2] < 5) this.banner(at[0], at[1], arms.field);
+				if (!at || at[2] > 5) continue;
+				this.banner(at[0], at[1], arms.field);
+				this.wars.push([at[0], at[1], war]);
 			}
 
 		// Market towns: a coin.

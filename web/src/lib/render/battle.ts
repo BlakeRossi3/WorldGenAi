@@ -4,14 +4,14 @@ import type { WorldDocument } from '#lib/data/contract.ts';
 import type { History, Moment } from '#lib/data/history.ts';
 import type { Camera } from './camera.ts';
 import { hash } from './cells.ts';
-import { LIFE_STRIDE, lifeMeshes, RIDER, SOLDIER, WORKER, type Life } from './life.ts';
+import { ARROW, LIFE_STRIDE, lifeMeshes, RIDER, SOLDIER, WORKER, type Life } from './life.ts';
 import type { Shared } from './space.ts';
 import { CAMP, FIELD, THROWERS, THROWN } from './layouts.ts';
 import { standing, turnOf } from './works.ts';
 
 /*
  * Battles and sieges (TIME-030, D-081). In the year of a war's deadliest battle two lines of men stand on its field (works.ts), march
- * at each other and fight until one breaks and runs; the dead stay. Before a city is stormed an army camps outside it.
+ * and then run at each other and fight man against man until one side breaks and runs; the dead stay. Before a city is stormed an army camps outside it.
  */
 
 /** Metres a pixel from which they are drawn. */
@@ -21,9 +21,36 @@ const [LOSE, WIN] = [0.2, 0.05];
 const [FEWEST, MOST] = [50, 400];
 /** Men stand so many deep, metres apart in their rank, and from rank to rank. */
 const [DEEP, APART, BEHIND] = [5, 0.95, 1.2];
-/** Seconds they stand, metres from the middle, before they march, how near they get, how fast they walk, how long they fight, how fast they run. */
-const [STAND, START, NEAR, PACE, FIGHT, RUN] = [10, 42, 0.8, 1.2, 75, 3.4];
-const CLASH = STAND + (START - NEAR) / PACE;
+/** Seconds they stand, metres from the middle; how many metres they walk before they charge, and how fast they do both; how near they get, how long they fight, how fast they run away. */
+const [STAND, START, FIRST, WALK, CHARGE, NEAR, FIGHT, RUN] = [2, 22, 7, 1.4, 3.6, 0.75, 75, 3.4];
+const CLASH = STAND + FIRST / WALK + (START - NEAR - FIRST) / CHARGE;
+/** Arrows of each side in the air or in the ground, seconds from one flight to the next, and that a flight takes. */
+const [ARROWS, VOLLEY, FLIES] = [30, 6, 2.2];
+
+const share = (...of: [number, number, number]) => (hash(...of) >>> 0) / 2 ** 32;
+
+/** How far a line is from the middle after `t` seconds. */
+function apart(t: number): number {
+	const since = Math.max(0, t - STAND);
+	const gone = since * WALK < FIRST ? since * WALK : FIRST + (since - FIRST / WALK) * CHARGE;
+	return Math.max(NEAR, START - gone);
+}
+
+/** The two who meet at a spot of the line strike in turns, as luck has it: which side does (0 those who win), and how far into the blow he is, 0 to 1. */
+function duel(pair: number, t: number): [side: number, blow: number] {
+	const luck = share(pair, 0, 95);
+	const at = t / (1.3 + 0.9 * luck) + 7 * luck;
+	return [hash(pair, Math.floor(at), 96) & 1, at % 1];
+}
+
+/** When the next blow after `t` lands on this side there. */
+function struck(pair: number, loses: boolean, t: number): number {
+	const luck = share(pair, 0, 95);
+	const each = 1.3 + 0.9 * luck;
+	let blow = Math.ceil(t / each + 7 * luck);
+	while ((hash(pair, blow, 96) & 1) === Number(loses)) blow++;
+	return (blow + 0.55 - 7 * luck) * each;
+}
 
 /** One man of a line. */
 export interface Fighter {
@@ -31,6 +58,8 @@ export interface Fighter {
 	along: number;
 	behind: number;
 	kind: number;
+	/** The spot of the line where he fights: the same for the man against him. */
+	pair: number;
 	/** From 0.9 up: they carry the banner. */
 	look: number;
 	/** The second he falls, Infinity if never; and those of the men before him, whose place he takes. */
@@ -51,36 +80,71 @@ export function line(men: number, craft: number, loses: boolean): Fighter[] {
 			: [Math.floor(k / files), k % files];
 		// Those in front fall first.
 		const falls = luck(k) < (loses ? LOSE : WIN) * (1.7 - (1.4 * rank) / (DEEP - 1));
+		const along = rides
+			? (k % 2 ? 1 : -1) * ((files * APART) / 2 + 4 + 2.2 * file)
+			: (file - (files - 1) / 2) * APART + 0.25 * (luck(k + 1000) - 0.5);
+		const pair = Math.floor(((loses ? 1 : -1) * along) / APART + 0.25);
 		out.push({
-			along: rides
-				? (k % 2 ? 1 : -1) * ((files * APART) / 2 + 4 + 2.2 * file)
-				: (file - (files - 1) / 2) * APART + 0.25 * (luck(k + 1000) - 0.5),
+			...{ along, pair },
 			behind: rank * (rides ? 3.4 : BEHIND) + 0.4 * luck(k + 2000),
 			kind: rides ? RIDER : SOLDIER,
 			look: !rides && rank === 1 && file % 20 === 10 ? 0.95 : 0.9 * luck(k + 3000),
-			falls: falls ? CLASH + FIGHT * luck(k + 4000) : Infinity,
+			falls: falls
+				? Math.min(CLASH + FIGHT, struck(pair, loses, CLASH + FIGHT * luck(k + 4000)))
+				: Infinity,
 			ahead: rides ? [] : out.filter((_, m) => m % files === file).map((man) => man.falls)
 		});
 	}
 	return out;
 }
 
-/** Where one of them is `t` seconds after the lines drew up: metres behind the middle of the field, metres walked, how far he has fallen (0 to 1), whether he fights, whether he runs away. */
-export function stance({ behind, look, falls, ahead }: Fighter, loses: boolean, t: number) {
+/** Where one of them is `t` seconds after the lines drew up: metres behind the middle of the field, metres walked, how far he has fallen (0 to 1), whether he fights, how far into a blow he is or how well he covers himself (0 to 1), whether he runs away. */
+export function stance({ behind, look, falls, ahead, pair }: Fighter, loses: boolean, t: number) {
 	const now = Math.min(t, falls);
-	const apart = Math.max(NEAR, START - PACE * Math.max(0, now - STAND));
 	const step = ahead.reduce((sum, fell) => sum + Math.min(1, Math.max(0, (now - fell) / 1.5)), 0);
 	const front = Math.max(0.4 * look, behind - step * BEHIND);
 	const since = Math.max(0, now - CLASH - FIGHT - 2 * look);
 	// The victors run after them a little way.
 	const gone = loses ? RUN * since : -Math.min(6 + 12 * look, 0.5 * RUN * since);
+	const fights = now >= CLASH && since === 0 && front < 1.7 && t < falls;
+	const [side, blow] = duel(pair, t);
+	const mine = side === Number(loses);
+	// They raise their weapons and shout when it is won.
+	const cheers = !loses && t < falls && since > 5 + 4 * look;
 	return {
-		back: apart + front + gone,
-		walked: START - apart - front + Math.abs(gone),
+		back: apart(now) + front + gone,
+		walked: START - apart(now) - front + Math.abs(gone),
 		fallen: Math.min(1, Math.max(0, (t - falls) / 0.8)),
-		fights: now >= CLASH && since === 0 && front < 1.7 && t < falls,
+		fights,
+		blow: cheers ? 0.24 + 0.14 * Math.sin(5 * t + 40 * look) : fights && mine ? blow : 0,
+		covers: fights && !mine ? Math.max(0, 1 - Math.abs(blow - 0.5) / 0.35) : 0,
 		runs: loses && since > 0
 	};
+}
+
+/** An arrow of a side `t` seconds after the lines drew up: metres behind the middle on its own side, along the line and up, and how steeply it climbs, radians; null if none was shot yet. */
+export function arrow(
+	number: number,
+	loses: boolean,
+	wide: number,
+	t: number
+): [back: number, along: number, up: number, climbs: number] | null {
+	const luck = (k: number) => share(number, k, loses ? 98 : 97);
+	const first = 1 + VOLLEY * luck(0);
+	// None are shot any more when one side has begun to run.
+	const flight = Math.floor((Math.min(t, CLASH + 0.8 * FIGHT) - first) / VOLLEY);
+	if (flight < 0) return null;
+	const shot = first + flight * VOLLEY;
+	const done = Math.min(1, (t - shot) / FLIES);
+	const from = apart(shot) + 8;
+	const far = from + apart(shot + FLIES) + 1 + 9 * share(number, flight, 99);
+	const along = wide * (share(number, flight, 100) - 0.5);
+	const [high, falls] = [9 + 4 * luck(1), 1.4];
+	return [
+		...([from - done * far, along] as const),
+		0.15 + falls * (1 - done) + 4 * high * done * (1 - done),
+		Math.atan2(4 * high * (1 - 2 * done) - falls, far)
+	];
 }
 
 /** Those of an army before a city, metres from the middle of its camp towards the city and to the side: ranks before the stakes, and the crews of the stone throwers; what they are, and a look. */
@@ -170,6 +234,11 @@ export class Battles {
 		this.place(near.site, camera);
 	}
 
+	/** Lets a battle that is over begin again. */
+	again(): void {
+		if (this.shared.uTime.value - this.began > CLASH + FIGHT) this.began = this.shared.uTime.value;
+	}
+
 	/** Draws up those of a scene. */
 	private raise(scene: Scene): void {
 		this.shown = scene;
@@ -180,7 +249,8 @@ export class Battles {
 		this.lines = siege ? [] : [false, true].map((loses) => line(men, craft, loses));
 		const sizes = siege ? [this.camp.length] : this.lines.map((all) => all.length);
 		this.lives = sizes.map((n, k) => {
-			const life = lifeMeshes(this.shared, new Float32Array(n * LIFE_STRIDE));
+			const all = n + (siege ? 0 : ARROWS);
+			const life = lifeMeshes(this.shared, new Float32Array(all * LIFE_STRIDE));
 			life.dress(scene.arms[k]);
 			this.group.add(life.group);
 			return life;
@@ -204,20 +274,36 @@ export class Battles {
 		this.lives.forEach(({ buffer, uniforms }, k) => {
 			const rows = buffer.array as Float32Array;
 			this.camp.forEach(([on, side, kind, look], i) =>
-				rows.set([...row(on, side, 1, kind, look), 0, -1, 1, 1], i * LIFE_STRIDE)
+				rows.set([...row(on, side, 1, kind, look), 0, -1, 0, 0], i * LIFE_STRIDE)
 			);
-			this.lines[k]?.forEach((man, i) => {
-				const { back, walked, fallen, fights, runs } = stance(man, k === 1, t);
-				const way = k ? 1 : -1;
+			const way = k ? 1 : -1;
+			const line = this.lines[k] ?? [];
+			line.forEach((man, i) => {
+				const { back, walked, fallen, fights, blow, covers, runs } = stance(man, k === 1, t);
 				const state = back > 220 ? -2 : fallen ? -1.2 - 0.2 * fallen : fights ? -1.1 : -1;
+				const [side, now] = [way * man.along, Math.min(t, man.falls)];
+				// Where they meet gives way here and there, now to one side, now to the other.
+				const shoved =
+					Math.min(1, Math.max(0, (now - CLASH) / 6)) *
+					Math.min(1, Math.max(0, (CLASH + FIGHT + 4 - now) / 4)) *
+					(1.1 * Math.sin(0.16 * side + 0.21 * now) + 0.5 * Math.sin(0.43 * side - 0.13 * now));
 				rows.set(
 					[
-						...row(way * back, way * man.along, runs ? way : -way, man.kind, man.look),
-						...[walked, state, 1, 1]
+						...row(way * back + shoved, side, runs ? way : -way, man.kind, man.look),
+						...[walked, state, blow, covers]
 					],
 					i * LIFE_STRIDE
 				);
 			});
+			if (line.length)
+				for (let i = 0; i < ARROWS; i++) {
+					const flies = arrow(i, k === 1, (line.length / DEEP) * APART, t);
+					const [back, along, up, climbs] = flies ?? [0, 0, 0, 0];
+					rows.set(
+						[...row(way * back, along, -way, ARROW, 0.5), 0, flies ? -1 : -2, climbs, up],
+						(line.length + i) * LIFE_STRIDE
+					);
+				}
 			buffer.needsUpdate = true;
 			uniforms.uCorner.value = [(x - camera.x) * metres, (y - camera.y) * metres];
 			uniforms.uOrigin.value = [x / width, y / height];

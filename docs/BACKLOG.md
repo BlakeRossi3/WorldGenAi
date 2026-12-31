@@ -222,6 +222,6 @@ see WORLD_BIBLE "Terrain shapes history" and D-015.
 - [x] ZOOM-022 Cities that don't look alike (Blake, 2026-12-31: "all the cities look the same to me") — AC: of ten cities of two worlds, seen at 5 m a pixel side by side, each can be told from the others by shape, colour and at least one landmark; harbour towns touch the water.
 - [x] RENDER-052 Town walls and tower tops with real shapes, the rest of T2 (Blake, 2026-12-31) — AC: merlons one can see the sky between, on towers too; walls with walks, towers and gates.
 - [x] ZOOM-023 Cities with real variety (Blake, 2026-12-31: "Circular with a church in the middle and one square … it's weird when there is a massive city and nothing for miles") — AC: at least half of a world's greatest cities are not round (nearest side under 60% of the furthest); each has several churches, on average three squares, and houses, a church and farms outside its walls.
-- [ ] TIME-067 A click on a war goes to its soldiers, and they fight (Blake, 2026-12-31) — AC: every war with a battle leads to its field in the year it was fought; the camera stands close; men strike, parry and fall before one's eyes.
+- [x] TIME-067 A click on a war goes to its soldiers, and they fight (Blake, 2026-12-31) — AC: every war with a battle leads to its field in the year it was fought; the camera stands close; men strike, parry and fall before one's eyes.
 - [ ] WEB-002 Share button + Open Graph image per world.
 - [x] CORE-004 Text seeds ("dragonfall") hashed to `WorldSeed` — D-030.

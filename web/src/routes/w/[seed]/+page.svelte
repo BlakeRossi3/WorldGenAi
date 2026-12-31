@@ -14,6 +14,7 @@
 	let { data }: PageProps = $props();
 	// Loaded here, not in +page.ts, so the page shows a spinner, then the map or a friendly error (WEB-001).
 	let world = $derived(loadWorld(data.seed));
+	let explorer = $state<{ fight: (war: number) => void }>();
 	let renderer = $state<MapRenderer>();
 	let charted = $state(false);
 	let history = $state.raw<History | null>(null);
@@ -98,6 +99,8 @@
 			host.addEventListener('click', (e) => {
 				if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
 				if (shown.bare) return void (shown.bare = false);
+				const war = current?.warAt(e.offsetX, e.offsetY) ?? -1;
+				if (war >= 0 && explorer) return explorer.fight(war);
 				const cell = current?.cellAt(e.offsetX, e.offsetY) ?? -1;
 				if (cell < 0 || world.mesh.water[cell]) shown.close();
 				else shown.open({ kind: 'place', cell }, phone.current ? 'peek' : 'half');
@@ -156,6 +159,7 @@
 			{@render charting()}
 		{:else if history && renderer}
 			<Explorer
+				bind:this={explorer}
 				seed={data.seed}
 				world={doc}
 				{history}

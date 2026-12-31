@@ -41,7 +41,7 @@ import { foliageTexture } from './trees.ts';
 import { Trade } from './trade.ts';
 import { Volcanoes } from './volcanoes.ts';
 import { CANAL, ROAD } from './layouts.ts';
-import { besieged, Works } from './works.ts';
+import { besieged, turnOf, Works } from './works.ts';
 import { Lakes } from './lakes.ts';
 import { library, tickWater } from './water.ts';
 import { weatherTexture } from './weather.ts';
@@ -469,6 +469,14 @@ export class MapRenderer {
 		this.travel(x, y, mpp || 500, pitch, this.camera!.bearing, left / 2, (below - top) / 2);
 	}
 
+	/** Flies right down to a battle (its place, as loadSpot tells it), to look along the lines between those who fight. */
+	watch(site: number[], war: number): void {
+		const { left, top, below } = this.hidden;
+		this.battles?.again();
+		const turn = 2 * Math.PI * turnOf(site, war) + 0.35;
+		this.travel(site[0], site[1], 0.075, 68 * DEGREE, turn, left / 2, (below - top) / 2);
+	}
+
 	/** Flies to a view. */
 	show([x, y, mpp, pitch, bearing]: View): void {
 		this.travel(x, y, mpp, pitch * DEGREE, bearing * DEGREE);
@@ -503,6 +511,11 @@ export class MapRenderer {
 	async picture(): Promise<Blob> {
 		const canvas = await new Promise<HTMLCanvasElement>((taken) => (this.taken = taken));
 		return new Promise((done) => canvas.toBlob((blob) => done(blob!), 'image/jpeg', 0.92));
+	}
+
+	/** The war whose sign on the map is under screen point (x, y), or -1. */
+	warAt(x: number, y: number): number {
+		return this.labels?.wars.find(([a, b]) => Math.hypot(a - x, b - y) < 20)?.[2] ?? -1;
 	}
 
 	/** The cell under screen point (x, y), or -1 off the map. */

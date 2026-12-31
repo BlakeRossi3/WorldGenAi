@@ -1910,3 +1910,13 @@ Blake: "the biggest issue is still rendering when zooming".
 **Next** a click on a war goes to its soldiers, and they fight (TIME-067); then people at work (D13).
 
 ![Four cities of worlds 7 and 42](devlog/2026-12-31-variety.jpg)
+
+## 2026-12-31 (session 8) — A war leads to its soldiers, and they fight (TIME-067)
+**Asked for.** Blake: "when you click a war, it should bring you to a view of the actual soldiers and they should literally fight."
+**Looked first** at a film of a battle: a war in the lists led to the defender's seat, seen from far above. On the field itself two lines stood 42 m from the middle for ten seconds and walked for 35 more, and then poked at the air.
+**Done** (D-113): a war, its swords on the map or an army's banner leads to the field of its battle, in its year, close above the line. The armies charge within seconds. Men strike and cover themselves in turns, with spears, axes and swords; shields bear the colours of their realm; arrows fly; one side breaks and runs, and the winners stand among the dead.
+**Speed** the same view of 800 men, measured in turns against the build before: 1,307 ms a frame against 1,266 (two runs each, drawn in software), 3% more.
+**Limits** a war without a battle (142 of 1,412 in world 7) still leads to the defender's seat; two armies fight as one line each, with no flanking; the pictures were taken with the clock run faster than this machine draws; nobody has seen it on a phone yet.
+**Next** people at work (D13): masons, miners, trees that fall.
+
+![Charge, melee, press and rout](devlog/2026-12-31-battle.jpg)
