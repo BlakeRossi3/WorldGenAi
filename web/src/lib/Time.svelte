@@ -1,0 +1,365 @@
+<script lang="ts">
+	import {
+		AGES,
+		count,
+		dated,
+		placeOf,
+		yearAt,
+		type History,
+		type Moment
+	} from '#lib/data/history.ts';
+
+	/** The time bar: what year it is, how to get to another, and what is happening. */
+	let {
+		history,
+		now,
+		headline,
+		year = $bindable(),
+		playing = $bindable(),
+		turn,
+		tell,
+		step
+	}: {
+		history: History;
+		now: Moment;
+		/** What matters most this year. */
+		headline: string;
+		year: number;
+		playing: boolean;
+		/** Goes to a year. */
+		turn: (year: number) => void;
+		/** Shows what is happening. */
+		tell: () => void;
+		/** Goes to the next great event, or with -1 to the last one. */
+		step: (by: 1 | -1) => void;
+	} = $props();
+
+	/** Seconds all of it takes to play, and what each pace is called. */
+	const PACES = [
+		[90, '1×'],
+		[30, '3×'],
+		[360, '¼×']
+	] as const;
+	let pace = $state(0);
+	let asking = $state(false);
+
+	const { doc, ages, dawn } = $derived(history);
+	const age = $derived(ages.findLastIndex((from) => from <= year));
+	const alive = $derived(now.people.reduce((sum, n) => sum + n, 0));
+	const warmth = $derived(doc.warmth[Math.floor(year / doc.frame)]);
+	const marks = $derived(
+		ages
+			.map(
+				(from) =>
+					`linear-gradient(var(--ink), var(--ink)) ${100 * placeOf(history, from)}% 100% / 1px 45% no-repeat`
+			)
+			.join()
+	);
+	/** How many people there were all along, drawn behind the slider. */
+	const crowd = $derived.by(() => {
+		const all = history.alive();
+		const most = Math.max(...all);
+		return all
+			.map(
+				(n, i) =>
+					`${(100 * placeOf(history, i * doc.frame)).toFixed(2)} ${(10 - (9 * n) / most).toFixed(2)}`
+			)
+			.join('L');
+	});
+
+	$effect(() => {
+		if (!playing) return;
+		let place = year === doc.years ? 0 : placeOf(history, year);
+		let last = performance.now();
+		const timer = setInterval(() => {
+			const time = performance.now();
+			place = Math.min(1, place + (time - last) / 1000 / PACES[pace][0]);
+			last = time;
+			year = yearAt(history, place);
+			if (place === 1) playing = false;
+		}, 100);
+		return () => clearInterval(timer);
+	});
+
+	function ask(e: SubmitEvent & { currentTarget: HTMLFormElement }) {
+		e.preventDefault();
+		const to = Number(new FormData(e.currentTarget).get('year'));
+		asking = false;
+		if (Number.isFinite(to)) turn(Math.max(0, dawn + to));
+	}
+	const focus = (input: HTMLInputElement) => input.select();
+</script>
+
+<div class="time paper" role="group" aria-label="Time">
+	<button
+		type="button"
+		class="play"
+		onclick={() => (playing = !playing)}
+		aria-label={playing ? 'Pause' : 'Play'}
+	>
+		<svg viewBox="0 0 24 24" aria-hidden="true">
+			<path d={playing ? 'M7 5h3v14H7ZM14 5h3v14h-3Z' : 'M8 5v14l11-7Z'} />
+		</svg>
+	</button>
+	<div class="when">
+		{#if asking}
+			<form onsubmit={ask}>
+				<label>
+					Go to year
+					<input
+						type="number"
+						name="year"
+						value={Math.max(1, year - dawn)}
+						min={-dawn}
+						max={doc.years - dawn}
+						inputmode="numeric"
+						{@attach focus}
+						onblur={() => setTimeout(() => (asking = false), 200)}
+					/>
+				</label>
+				<button type="submit">Go</button>
+			</form>
+		{:else}
+			<button type="button" class="year" onclick={() => (asking = true)} title="Go to a year">
+				{#if year > dawn}Year {(year - dawn).toLocaleString('en-US')}{:else}{(
+						dawn - year
+					).toLocaleString('en-US')} years before the realms{/if}
+			</button>
+			<span class="about">
+				{AGES[age].age}{#if Math.abs(warmth) > 0.4}<i>
+						, {warmth < 0 ? 'cold' : 'warm'} years
+					</i>{/if} · {count(alive)}<i>&nbsp;people</i>
+			</span>
+		{/if}
+		<button
+			type="button"
+			class="pace"
+			onclick={() => (pace = (pace + 1) % PACES.length)}
+			aria-label="Speed: {PACES[pace][1]}"
+		>
+			{PACES[pace][1]}
+		</button>
+	</div>
+	<div class="line">
+		<svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+			<path d="M0 10L{crowd}L100 10Z" />
+		</svg>
+		<input
+			type="range"
+			min="0"
+			max="1"
+			step="0.0005"
+			value={placeOf(history, year)}
+			oninput={(e) => {
+				playing = false;
+				year = yearAt(history, e.currentTarget.valueAsNumber);
+			}}
+			style:--ages={marks}
+			aria-label="Year"
+			aria-valuetext="Year {dated(history, year)}, {AGES[age].age}"
+		/>
+	</div>
+	<div class="news">
+		<button type="button" onclick={() => step(-1)} aria-label="The great event before">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h2v14H7ZM19 5v14L10 12Z" /></svg>
+		</button>
+		<button
+			type="button"
+			class="headline"
+			onclick={tell}
+			aria-label="What is happening: {headline}"
+		>
+			{headline || 'What is happening'}
+		</button>
+		<button type="button" onclick={() => step(1)} aria-label="The next great event">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5h2v14h-2ZM5 5v14l9-7Z" /></svg>
+		</button>
+	</div>
+</div>
+
+<style>
+	.time {
+		position: absolute;
+		z-index: 3;
+		left: 0.75rem;
+		right: 0.75rem;
+		bottom: 0.75rem;
+		height: calc(var(--bar) - 0.75rem);
+		max-width: 60rem;
+		margin-inline: auto;
+		display: grid;
+		grid-template: auto 1fr auto / 3.25rem 1fr;
+		column-gap: 0.5rem;
+		padding: 0.3rem 0.75rem 0.15rem 0.6rem;
+	}
+	@media (max-width: 900px) and (orientation: portrait) {
+		.time {
+			inset: auto 0 0;
+			height: var(--bar);
+			border-width: 1px 0 0;
+			border-radius: 0;
+			padding-bottom: env(safe-area-inset-bottom);
+		}
+	}
+	button {
+		padding: 0;
+		font: inherit;
+		color: inherit;
+		background: none;
+		border: 0;
+		cursor: pointer;
+	}
+	.play {
+		grid-row: 1 / 4;
+		align-self: center;
+		width: 3.25rem;
+		height: 3.25rem;
+		color: var(--parchment);
+		background: var(--accent);
+		border-radius: 50%;
+	}
+	.play svg {
+		width: 2rem;
+		fill: currentColor;
+		vertical-align: middle;
+	}
+	.when {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		height: 2rem;
+		white-space: nowrap;
+	}
+	.year {
+		height: 100%;
+		font-family: var(--font-display);
+		font-weight: 700;
+		font-size: 1.05rem;
+		font-variant-numeric: tabular-nums;
+		text-decoration: underline dotted 1px;
+		text-underline-offset: 0.25em;
+	}
+	.about {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-align: right;
+		text-overflow: ellipsis;
+	}
+	.about i {
+		font-style: normal;
+	}
+	form {
+		flex: 1;
+		display: flex;
+		gap: 0.5rem;
+	}
+	form input {
+		width: 6rem;
+		height: 1.8rem;
+		font: inherit;
+		font-size: 1rem; /* smaller, and a phone zooms in on it */
+		color: inherit;
+		background: rgb(255 250 235 / 0.8);
+		border: 1px solid var(--ink-faded);
+	}
+	form button {
+		padding: 0 0.8rem;
+		color: var(--parchment);
+		background: var(--accent);
+		border-radius: 1rem;
+	}
+	.pace {
+		flex: none;
+		width: 2.4rem;
+		height: 1.6rem;
+		font-family: var(--font-ui);
+		font-size: 0.8rem;
+		border: 1px solid var(--ink-faded);
+		border-radius: 1rem;
+	}
+	.line {
+		position: relative;
+		min-height: 1.75rem;
+	}
+	.line svg {
+		position: absolute;
+		inset: 0.1rem 0 0.4rem;
+		width: 100%;
+		height: calc(100% - 0.5rem);
+		fill: var(--ink-faded);
+		opacity: 0.35;
+	}
+	.line input {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		margin: 0;
+		appearance: none;
+		background: transparent;
+		cursor: pointer;
+		touch-action: none;
+	}
+	/* A ruled line with a mark where each age begins. */
+	.line input::-webkit-slider-runnable-track {
+		height: 1.45rem;
+		border-bottom: 2px solid var(--ink);
+		background: var(--ages);
+	}
+	.line input::-moz-range-track {
+		height: 1.45rem;
+		border-bottom: 2px solid var(--ink);
+		background: var(--ages);
+	}
+	.line input::-webkit-slider-thumb {
+		appearance: none;
+		width: 1.35rem;
+		height: 1.35rem;
+		margin-top: 0.75rem;
+		border: 2px solid var(--parchment);
+		border-radius: 50%;
+		background: var(--accent);
+		box-shadow: 0 1px 3px rgb(59 47 36 / 0.5);
+	}
+	.line input::-moz-range-thumb {
+		width: 1.1rem;
+		height: 1.1rem;
+		border: 2px solid var(--parchment);
+		border-radius: 50%;
+		background: var(--accent);
+	}
+	.news {
+		display: flex;
+		align-items: center;
+		height: 2.25rem;
+		margin-left: -0.5rem;
+	}
+	.news > button {
+		flex: none;
+		width: 2.75rem;
+		height: 100%;
+	}
+	.news svg {
+		width: 1.2rem;
+		fill: currentColor;
+		vertical-align: middle;
+	}
+	.news .headline {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		font-style: italic;
+	}
+	@media (max-width: 640px) {
+		.about i {
+			display: none;
+		}
+		.about,
+		.news {
+			font-size: 0.9rem;
+		}
+	}
+</style>

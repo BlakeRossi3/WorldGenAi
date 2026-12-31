@@ -99,6 +99,7 @@ uniform vec3 uRect;
 uniform vec4 uTile; // the tile: its corner and width, map units; metres in one
 uniform sampler2D uRealms;
 uniform float uHistory;
+uniform float uRealm; // whether whose land it is shows
 uniform vec2 uWorld;
 ${library}
 ${cellLibrary()}
@@ -280,7 +281,7 @@ void main() {
 		}
 	}
 	// Whose land it is, on the wide map: a wash that keeps the ground's own light and shade.
-	float told = uHistory * smoothstep(50.0, 600.0, uMpp);
+	float told = uHistory * uRealm * smoothstep(50.0, 600.0, uMpp);
 	if (told > 0.0) {
 		vec4 realm = texture(uRealms, (uTile.xy + vUV * uTile.z) / uWorld) * told;
 		c = c * (1.0 - realm.a) + realm.rgb * (0.45 + 1.1 * dot(c, vec3(0.3, 0.5, 0.2)));

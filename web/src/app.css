@@ -6,11 +6,16 @@
 
 :root {
 	--parchment: #efe3c8;
+	--paper: #f3e9d3;
 	--parchment-deep: #e2d2ae;
 	--ink: #3b2f24;
 	--ink-faded: #8a7558;
 	--sea: #c9d3c4;
 	--accent: #7a2e1f;
+
+	/* How much of the screen the search above and the time bar below take. */
+	--top: calc(6.4rem + env(safe-area-inset-top));
+	--bar: calc(6.6rem + env(safe-area-inset-bottom));
 
 	--font-display: 'Cinzel', 'Times New Roman', serif;
 	--font-book: 'EB Garamond', Georgia, serif;
@@ -32,6 +37,121 @@ html,
 body {
 	margin: 0;
 	min-height: 100%;
+}
+
+/* What lies over the map: a sheet, a bar, a round button. */
+.paper {
+	color: var(--ink);
+	background: rgb(243 233 211 / 0.96);
+	border: 1px solid rgb(138 117 88 / 0.6);
+	border-radius: 0.9rem;
+	box-shadow: 0 2px 12px rgb(59 47 36 / 0.22);
+}
+
+/* Something to choose: a list, a sort, a time of day. */
+.chip,
+.choices > button {
+	flex: none;
+	min-height: 2.25rem;
+	padding: 0 0.9rem;
+	font: inherit;
+	font-size: 0.95rem;
+	color: var(--ink);
+	background: rgb(243 233 211 / 0.96);
+	border: 1px solid rgb(138 117 88 / 0.6);
+	border-radius: 1.2rem;
+	cursor: pointer;
+}
+.chip {
+	font-family: var(--font-display);
+	font-weight: 500;
+	font-size: 0.88rem;
+	box-shadow: 0 1px 6px rgb(59 47 36 / 0.2);
+}
+:is(.chip, .choices > button)[aria-pressed='true'] {
+	color: var(--parchment);
+	background: var(--accent);
+	border-color: var(--accent);
+}
+.choices {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	margin: 0.5rem 0;
+}
+
+/* A line that floats over the time bar. */
+.pill {
+	position: absolute;
+	z-index: 1;
+	left: 50%;
+	bottom: calc(var(--bar) + 0.75rem);
+	translate: -50%;
+	max-width: calc(100% - 9rem);
+	margin: 0;
+	padding: 0.4rem 1.1rem;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font: inherit;
+	color: var(--ink);
+	background: rgb(243 233 211 / 0.96);
+	border: 1px solid rgb(138 117 88 / 0.6);
+	border-radius: 1.2rem;
+	box-shadow: 0 2px 10px rgb(59 47 36 / 0.2);
+}
+button.pill {
+	cursor: pointer;
+}
+[role='status'].pill {
+	animation: breathe 1.4s ease-in-out infinite alternate;
+}
+@keyframes breathe {
+	to {
+		opacity: 0.6;
+	}
+}
+
+/* What a sheet holds. */
+.page {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	overscroll-behavior: contain;
+	padding: 0 1rem 1rem;
+}
+.page h2 {
+	margin: 0 0 0.3rem;
+	font-family: var(--font-display);
+	font-size: 1.2rem;
+	line-height: 1.25;
+}
+.page h3 {
+	margin: 1rem 0 0.2rem;
+	font-family: var(--font-display);
+	font-size: 1rem;
+	color: var(--accent);
+}
+.page p {
+	margin: 0.3rem 0;
+}
+.page label {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+	min-height: 2.5rem;
+	cursor: pointer;
+}
+.page small {
+	color: var(--ink-faded);
+}
+.page label small {
+	display: block;
+}
+input[type='checkbox'] {
+	width: 1.15rem;
+	height: 1.15rem;
+	accent-color: var(--accent);
 }
 
 :focus-visible {

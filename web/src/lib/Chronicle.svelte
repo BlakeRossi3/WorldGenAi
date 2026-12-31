@@ -3,7 +3,6 @@
 	import { armsOf, SHIELDS } from '#lib/data/arms.ts';
 	import { dated, seatOf, type History, type Moment } from '#lib/data/history.ts';
 	import Arms from './Arms.svelte';
-	import Card from './Card.svelte';
 
 	/** What happened to one realm, as it tells it; each line takes you there. */
 	let {
@@ -11,14 +10,12 @@
 		all,
 		now,
 		realm,
-		close,
 		visit
 	}: {
 		history: History;
 		all: Happening[];
 		now: Moment;
 		realm: number;
-		close: () => void;
 		visit: (happening: Happening) => void;
 	} = $props();
 
@@ -32,13 +29,14 @@
 	const seat = $derived(seatOf(history.doc.realms[realm], year));
 </script>
 
-<Card title="Chronicle of {history.doc.realms[realm].name}" label="Chronicle" {close}>
-	{#snippet sign()}
+<div class="page">
+	<h2>
 		<Arms
 			arms={armsOf(history.doc, history.hues, realm, year)}
 			shield={now.craft[seat] >= SHIELDS}
 		/>
-	{/snippet}
+		Chronicle of {history.doc.realms[realm].name}
+	</h2>
 	{#if lines.some((line) => !line.song)}
 		<p>As its own scribes tell it.</p>
 	{/if}
@@ -57,7 +55,7 @@
 			</li>
 		{/each}
 	</ol>
-</Card>
+</div>
 
 <style>
 	ol {

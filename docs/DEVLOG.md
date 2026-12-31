@@ -1868,3 +1868,10 @@ Blake: "the biggest issue is still rendering when zooming".
 **Done.** Worlds and histories in columns (`Packed`, `packed.ts`; D-109): 502 → 299 KB and 973 → 707 KB, the same to the last number. 5 tiles at the start, not 17; scans when the view comes near; the code beside the world. A real document of world 7 was compared before and after: only the numbering of Voronoi corners differs.
 **Goldens**: the files' form changed, so world and history hashes did; tiles are the same. Schema 28 stays: the documents are.
 
+
+## 2026-12-31 (session 4) — An interface that keeps out of the way
+**Asked for.** Blake: "Also ui rework with more quality of life improvements."
+**Done** (D-110, plan and sources in PLAN-ui): one sheet that rests at a peek, half or all of a phone's screen, with a way back through its pages; search and lists always at hand; a journey ends with what this is in a peek and the place in the middle of what is left of the map; back to where I was, year and all; the year can be typed, great events stepped through, three speeds, the number of people behind the slider; one page for light, season, names, borders and saving battery; saved places, sharing, a picture to keep, nothing but the map; another world from the menu; a front page with a real picture that lists the worlds one has been to; our own icon, and the app can be put on a phone's home screen.
+**Looked at** in a phone-sized and a wide window. The engine is unchanged.
+**Not done** a picture of its own for each shared world (WEB-002); the phone's back gesture leaves the world rather than closing the sheet.
+**Blake, meanwhile:** "all the cities look the same to me". He is right: at 5 m a pixel every city is one even carpet of small dark roofs with a clean edge, and harbour towns stand back from the water. Next (ZOOM-022).

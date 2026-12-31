@@ -31,28 +31,25 @@
 	import { loadSpot } from '#lib/data/world.ts';
 	import Wares from './Wares.svelte';
 	import Arms from './Arms.svelte';
-	import Card from './Card.svelte';
+	import type { Shown } from './shown.svelte.ts';
 
 	/** Who lives in one cell at one moment, and how. */
 	let {
+		shown,
 		world,
 		history,
 		now,
 		cell,
-		close,
-		chronicle,
-		family,
+		town,
 		visit
 	}: {
+		shown: Shown;
 		world: WorldDocument;
 		history: History;
 		now: Moment;
 		cell: number;
-		close: () => void;
-		/** Shows what happened to a realm. */
-		chronicle: (realm: number) => void;
-		/** Shows the family tree of its rulers. */
-		family: (realm: number) => void;
+		/** The name of the town here, if there is one. */
+		town: string | undefined;
 		/** Goes to a spot, as loadSpot takes it. */
 		visit: (spot: string) => void;
 	} = $props();
@@ -141,16 +138,22 @@
 	});
 </script>
 
-<Card
-	title={realm?.name ?? (people > 0 ? AGES[age].people : 'Empty land')}
-	label="This place in {date(year)}"
-	{close}
->
-	{#snippet sign()}
+<div class="page">
+	<h2>
 		{#if realm}
 			<Arms arms={armsOf(doc, history.hues, id, year)} shield={now.craft[seat] >= SHIELDS} />
 		{/if}
-	{/snippet}
+		{town ?? realm?.name ?? (people > 0 ? AGES[age].people : 'Empty land')}
+	</h2>
+	{#if town}
+		<p>
+			{!realm
+				? 'Under no ruler'
+				: seat === cell
+					? `The seat of ${realm.name}`
+					: `In ${realm.name}`}, {count(people)} people in and around it.
+		</p>
+	{/if}
 	{#if realm}
 		<p>
 			{kind}, founded in {date(realm.founded)} by {realm.rulers[0].name}{#if realm.parent >= 0},
@@ -219,10 +222,22 @@
 				{/if}
 			</p>
 		{/each}
-		<button type="button" onclick={() => chronicle(id)}>Its chronicle</button>
-		{#if ruler.kin !== 4}
-			<button type="button" onclick={() => family(id)}>Its ruling house</button>
-		{/if}
+		<div class="choices">
+			<button
+				type="button"
+				onclick={() => shown.open({ kind: 'chronicle', realm: id }, shown.size, true)}
+			>
+				Its chronicle
+			</button>
+			{#if ruler.kin !== 4}
+				<button
+					type="button"
+					onclick={() => shown.open({ kind: 'family', realm: id }, shown.size, true)}
+				>
+					Its ruling house
+				</button>
+			{/if}
+		</div>
 	{:else}
 		<p>{people > 0 ? 'No one rules here.' : 'No one lives here.'}</p>
 	{/if}
@@ -356,7 +371,7 @@
 			<dd>{faith.name}, of {REVERES[faith.reveres]}</dd>
 		{/if}
 	</dl>
-</Card>
+</div>
 
 <style>
 	p {
@@ -374,21 +389,13 @@
 	small {
 		color: var(--ink-faded);
 	}
-	button {
-		margin-top: 0.4rem;
-		padding: 0.25rem 0.6rem;
-		min-height: 2rem;
-		font: inherit;
-		color: var(--ink);
-		background: none;
-		border: 1px solid var(--ink-faded);
-		cursor: pointer;
-	}
 	.there {
-		margin: 0;
 		padding: 0;
-		min-height: 0;
+		font: inherit;
+		color: inherit;
+		background: none;
 		border: 0;
+		cursor: pointer;
 		text-decoration: underline;
 	}
 	dl {

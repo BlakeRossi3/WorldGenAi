@@ -57,6 +57,12 @@ Rule: colors are hand-tuned and stored as data. Never random.
 | UI (panels, controls) | Inter (variable) | OFL |
 Self-hosted through Fontsource npm packages (no third-party font CDN at runtime).
 
+## Interface (WEB-005)
+- The map comes first. What lies over it is light parchment (`.paper`) with round corners and a soft shadow: search and lists above, the time below, one sheet between, round buttons at the right.
+- Something to choose is a pill (`.chip`, `.choices`); the chosen one is sealing-wax red. Every button is at least 36 px high, those used most 44.
+- Book type for words, Cinzel for titles and the year, Inter only for the smallest figures.
+- A sheet says in its first line what it is about. Plain words, no jargon: "The whole map", not "Fit".
+
 ## Map rendering rules
 - Layers bottom → top: terrain (land, rivers, water, trees), borders, icons, labels. Labels never under icons.
 - Looks straight down, north up, unless the reader tilts or turns it (D-033); the compass and Fit always lead back.

@@ -3,15 +3,9 @@
 	import { dated, seatOf, type History, type Moment } from '#lib/data/history.ts';
 	import { houses, type Member } from '#lib/data/house.ts';
 	import Arms from './Arms.svelte';
-	import Card from './Card.svelte';
 
 	/** The family tree of the houses that ruled a realm, up to the year shown. */
-	let {
-		history,
-		now,
-		realm,
-		close
-	}: { history: History; now: Moment; realm: number; close: () => void } = $props();
+	let { history, now, realm }: { history: History; now: Moment; realm: number } = $props();
 
 	const { doc } = $derived(history);
 	const date = (year: number) => dated(history, year);
@@ -62,20 +56,21 @@
 	</ul>
 {/snippet}
 
-<Card title="Houses of {name}" label="Family tree" {close}>
-	{#snippet sign()}
+<div class="page">
+	<h2>
 		<Arms
 			arms={armsOf(doc, history.hues, realm, year)}
 			shield={now.craft[seatOf(doc.realms[realm], year)] >= SHIELDS}
 		/>
-	{/snippet}
+		Houses of {name}
+	</h2>
 	{#each all as { first, members } (first)}
 		<h3>House of {rulers[first].name}</h3>
 		{@render branch(members)}
 	{:else}
 		<p>No house ever ruled here.</p>
 	{/each}
-</Card>
+</div>
 
 <style>
 	h3 {

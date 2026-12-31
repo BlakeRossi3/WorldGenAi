@@ -475,17 +475,17 @@ export const tell = (h: Happening, year: number, realm = -1): string =>
 	(!h.song && h.sides?.[realm]) ||
 	`${h.text}${h.outcome && (h.to ?? h.year) <= year ? `. ${h.outcome}` : ''}`;
 
-/** What matters most in `year`: the weightiest thing going on or just past, fading over 60 years; '' if nothing is. */
-export function news(all: Happening[], ages: number[], year: number): string {
+/** What matters most in `year`: the weightiest thing going on or just past, fading over 60 years; or in words that a new age begins, or '' if nothing is. */
+export function news(all: Happening[], ages: number[], year: number): Happening | string {
 	const age = ages.findLastIndex((from) => from <= year);
 	if (age > 0 && year - ages[age] < 60) return `The first ${AGES[age].people.toLowerCase()} appear`;
-	let [best, text] = [0, ''];
+	let [best, most]: [number, Happening | string] = [0, ''];
 	for (const h of all) {
 		if (h.year > year) break;
 		const weight = h.weight * (1 - Math.max(0, year - (h.to ?? h.year)) / 60);
-		if (weight > best) [best, text] = [weight, tell(h, year)];
+		if (weight > best) [best, most] = [weight, h];
 	}
-	return text;
+	return most;
 }
 
 /** The `most` weightiest happenings from `from` to `to`, in order: all, or one realm's. */

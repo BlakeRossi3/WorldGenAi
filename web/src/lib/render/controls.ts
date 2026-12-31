@@ -228,8 +228,11 @@ export class Controls {
 	/** Keeps the point looked at on the map. */
 	private settle(): void {
 		const c = this.camera;
-		c.x = clamp(c.x, 0, this.limits.width);
-		c.y = clamp(c.y, 0, this.limits.height);
+		const { width, height } = this.limits;
+		// From so far that all of it shows, the map may lie beside what hides the middle.
+		const free = Math.max(0, (Math.min(c.width, c.height) * c.mpp) / c.metresPerUnit / width - 1);
+		c.x = clamp(c.x, 0 - free * width, (1 + free) * width);
+		c.y = clamp(c.y, 0 - free * height, (1 + free) * height);
 		c.update();
 	}
 

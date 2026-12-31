@@ -14,10 +14,18 @@
 		type Way
 	} from '#lib/data/atlas.ts';
 	import { around, tell, told, type About, type Happening } from '#lib/data/chronicle.ts';
-	import { AGES, count, dated, GOODS, type History, type Moment } from '#lib/data/history.ts';
+	import {
+		AGES,
+		count,
+		dated,
+		GOODS,
+		inYear,
+		type History,
+		type Moment
+	} from '#lib/data/history.ts';
 	import type { Story } from '#lib/data/stories.ts';
-	import type { Town } from '#lib/data/world.ts';
-	import { TABS, type Shown } from './shown.svelte.ts';
+	import { cellOf, type Town } from '#lib/data/world.ts';
+	import type { Page, Shown } from './shown.svelte.ts';
 	import Arms from './Arms.svelte';
 	import Lands from './Lands.svelte';
 	import Tales from './Tales.svelte';
@@ -34,9 +42,7 @@
 		great,
 		go,
 		turn,
-		play,
-		chronicle,
-		family
+		play
 	}: {
 		shown: Shown;
 		world: WorldDocument;
@@ -48,14 +54,11 @@
 		summits: number[][];
 		all: Happening[];
 		great: Story[];
-		/** Goes to a place, and to a year if one is given. */
-		go: (way: Way, year?: number) => void;
+		/** Goes to a place, and to a year if one is given; `about` tells what is there. */
+		go: (way: Way, year?: number, about?: Page) => void;
 		/** Goes to a year. */
 		turn: (year: number) => void;
 		play: (story: Story) => void;
-		/** Shows a nation's chronicle, or the family tree of its rulers. */
-		chronicle: (realm: number) => void;
-		family: (realm: number) => void;
 	} = $props();
 
 	const ABOUT: [About, string][] = [
@@ -77,8 +80,15 @@
 	const near = $derived(around(history, new Map([...towns].map(([c, t]) => [c, t.name]))));
 	const query = $derived(shown.query.trim().toLowerCase());
 	const has = (...texts: string[]) => texts.some((text) => text.toLowerCase().includes(query));
-	const by = <T,>(list: T[], how: string, ways: Record<string, (a: T, b: T) => number>) =>
-		list.toSorted(ways[how]);
+	/** Sorted one of the `ways`; and of what a search finds, that whose name begins so first. */
+	const by = <T extends { name: string }>(
+		list: T[],
+		how: string,
+		ways: Record<string, (a: T, b: T) => number>
+	) => {
+		const begins = (a: T) => Number(!!query && a.name.toLowerCase().startsWith(query));
+		return list.toSorted(ways[how]).sort((a, b) => begins(b) - begins(a));
+	};
 
 	const realms = $derived(nations(history, now));
 	const listedRealms = $derived(
@@ -160,11 +170,24 @@
 		];
 	};
 	const happened = (h: Happening) =>
-		go({ x: sites[2 * h.cell], y: sites[2 * h.cell + 1], mpp: 60, spot: h.spot }, h.year);
+		go({ x: sites[2 * h.cell], y: sites[2 * h.cell + 1], mpp: 60, spot: h.spot }, h.year, {
+			...{
+				kind: 'here',
+				title: inYear(history, h.year),
+				text: tell(h, h.to ?? h.year)
+			},
+			cell: h.cell
+		});
+	const see = (s: Sight) =>
+		go(s, year, { kind: 'here', title: s.name, text: s.about, cell: cellOf(world.mesh, s) });
+	const settle = (c: City) => go(town(c), year, { kind: 'place', cell: c.cell });
 	const surprise = () => {
 		const best = views.filter((s) => s.spot || s.kind === 'Volcanoes');
-		const from = [...best, ...places.slice(0, 12).map(town)];
-		go(from[Math.floor(Math.random() * from.length)]);
+		const from = [
+			...best.map((s) => () => see(s)),
+			...places.slice(0, 12).map((c) => () => settle(c))
+		];
+		from[Math.floor(Math.random() * from.length)]();
 	};
 
 	const kept: Attachment<HTMLElement> = (list) => {
@@ -175,11 +198,13 @@
 	};
 </script>
 
-<svelte:window onkeydown={({ key }) => key === 'Escape' && (shown.open = false)} />
-
 {#snippet nation(n: Nation)}
 	<li class:gone={!n.stands}>
-		<button type="button" class="line" onclick={() => go(...land(n))}>
+		<button
+			type="button"
+			class="line"
+			onclick={() => go(...land(n), { kind: 'place', cell: n.seat })}
+		>
 			<Arms
 				arms={armsOf(doc, history.hues, n.id, Math.min(year, n.ended))}
 				shield={now.craft[n.seat] >= SHIELDS}
@@ -204,17 +229,34 @@
 				<span class="much">{count(n.people)}<small>{count(n.cells * CELL)} km²</small></span>
 			{/if}
 		</button>
-		<span class="also">
-			<button type="button" onclick={() => go(seat(n), land(n)[1])}>Capital</button>
-			<button type="button" onclick={() => chronicle(n.id)}>Its story</button>
-			<button type="button" onclick={() => family(n.id)}>Rulers</button>
-		</span>
+		{#if !query}
+			<span class="also">
+				<button
+					type="button"
+					onclick={() => go(seat(n), land(n)[1], { kind: 'place', cell: n.seat })}
+				>
+					Capital
+				</button>
+				<button
+					type="button"
+					onclick={() => shown.open({ kind: 'chronicle', realm: n.id }, shown.size, true)}
+				>
+					Its story
+				</button>
+				<button
+					type="button"
+					onclick={() => shown.open({ kind: 'family', realm: n.id }, shown.size, true)}
+				>
+					Rulers
+				</button>
+			</span>
+		{/if}
 	</li>
 {/snippet}
 
 {#snippet city(c: City, place?: number)}
 	<li>
-		<button type="button" class="line" onclick={() => go(town(c))}>
+		<button type="button" class="line" onclick={() => settle(c)}>
 			{#if place !== undefined}<span class="place">{place + 1}</span>{/if}
 			<span class="what">
 				<strong>{c.name}</strong>
@@ -240,7 +282,7 @@
 
 {#snippet sight(s: Sight)}
 	<li>
-		<button type="button" class="line" onclick={() => go(s)}>
+		<button type="button" class="line" onclick={() => see(s)}>
 			<span class="what"><strong>{s.name}</strong><small>{s.about}</small></span>
 		</button>
 	</li>
@@ -263,255 +305,156 @@
 {/snippet}
 
 {#snippet sorts(now: string, set: (how: string) => void, ways: [string, string][])}
-	<div class="sorts" role="group" aria-label="Sort by">
+	<div class="choices" role="group" aria-label="Sort by">
 		{#each ways as [how, name] (how)}
 			<button type="button" aria-pressed={now === how} onclick={() => set(how)}>{name}</button>
 		{/each}
 	</div>
 {/snippet}
 
-<section aria-label="Atlas">
-	<div class="top">
-		<input
-			type="search"
-			bind:value={shown.query}
-			placeholder="Search nations, cities, events…"
-			aria-label="Search the world"
-		/>
-		<button type="button" class="close" onclick={() => (shown.open = false)} aria-label="Close">
-			×
-		</button>
-	</div>
-	{#if !query}
-		<div class="tabs" role="tablist">
-			{#each TABS as tab (tab)}
-				<button
-					type="button"
-					role="tab"
-					aria-selected={shown.tab === tab}
-					onclick={() => ([shown.tab, shown.top] = [tab, 0])}
-				>
-					{tab}
-				</button>
-			{/each}
-		</div>
-	{/if}
-	{#key [shown.tab, !query].join()}
-		<div class="list" {@attach kept}>
-			{#if query}
-				{@const found = [listedRealms, listedCities, listedViews, events]}
-				{#if found.every((list) => !list.length)}<p>Nothing here is called that.</p>{/if}
-				{#if listedRealms.length}<h3>Nations</h3>
-					<ul>
-						{#each listedRealms.slice(0, FEW) as n (n.id)}{@render nation(n)}{/each}
-					</ul>{/if}
-				{#if listedCities.length}<h3>Cities</h3>
-					<ul>
-						{#each listedCities.slice(0, FEW) as c (c.cell)}{@render city(c)}{/each}
-					</ul>{/if}
-				{#if listedViews.length}<h3>Sights</h3>
-					<ul>
-						{#each listedViews.slice(0, FEW) as s (s)}{@render sight(s)}{/each}
-					</ul>{/if}
-				{#if events.length}<h3>History</h3>
-					<ul>
-						{#each events.slice(0, more * MANY) as h (h)}{@render event(h)}{/each}
-					</ul>
-					{@render rest(events.length)}{/if}
-			{:else if shown.tab === 'Now'}
-				<button type="button" class="more" onclick={surprise}>Take me somewhere</button>
-				{#if wars.length}
-					<h3>Wars being fought</h3>
-					<ul>
-						{#each wars as h (h)}{@render event(h)}{/each}
-					</ul>
-				{/if}
-				<h3>Lately</h3>
-				{#if !lately.length}<p>Nothing much has happened for 60 years.</p>{/if}
+{#key [shown.tab, !query].join()}
+	<div class="page list" {@attach kept}>
+		{#if query}
+			{@const found = [listedRealms, listedCities, listedViews, events]}
+			{#if found.every((list) => !list.length)}<p>Nothing here is called that.</p>{/if}
+			{#if listedRealms.length}<h3>Nations</h3>
 				<ul>
-					{#each lately as h (h)}{@render event(h)}{/each}
-				</ul>
-				{#if great.length}
-					<h3>Great stories of this world</h3>
-					<Tales stories={great} {play} />
-				{/if}
-			{:else if shown.tab === 'Nations'}
-				{@render sorts(shown.nations, (how) => (shown.nations = how), [
-					['people', 'People'],
-					['land', 'Land'],
-					['age', 'Oldest'],
-					['name', 'A–Z']
-				])}
-				<label><input type="checkbox" bind:checked={shown.past} /> Fallen ones too</label>
-				{#if !listedRealms.length}<p>There are no nations in this year yet.</p>{/if}
+					{#each listedRealms.slice(0, FEW) as n (n.id)}{@render nation(n)}{/each}
+				</ul>{/if}
+			{#if listedCities.length}<h3>Cities</h3>
 				<ul>
-					{#each listedRealms as n (n.id)}{@render nation(n)}{/each}
-				</ul>
-			{:else if shown.tab === 'Cities'}
-				{@render sorts(shown.cities, (how) => (shown.cities = how), [
-					['people', 'People'],
-					['nation', 'Nation'],
-					['name', 'A–Z']
-				])}
-				<p>
-					{places.length || 'No'} towns in this year, with the people in and around each.
-				</p>
+					{#each listedCities.slice(0, FEW) as c (c.cell)}{@render city(c)}{/each}
+				</ul>{/if}
+			{#if listedViews.length}<h3>Sights</h3>
 				<ul>
-					{#each listedCities as c, k (c.cell)}{@render city(c, k)}{/each}
-				</ul>
-			{:else if shown.tab === 'History'}
-				{#if doc.realms.length}
-					<Lands {history} {year} {turn} tell={(realm: number) => (shown.realm = realm)} />
-				{/if}
-				<div class="sorts" role="group" aria-label="About">
-					<button type="button" aria-pressed={!shown.about} onclick={() => (shown.about = '')}>
-						All
-					</button>
-					{#each ABOUT as [about, name] (about)}
-						<button
-							type="button"
-							aria-pressed={shown.about === about}
-							onclick={() => (shown.about = about)}
-						>
-							{name}
-						</button>
-					{/each}
-				</div>
-				<select bind:value={shown.realm} aria-label="Nation">
-					<option value={-1}>All nations</option>
-					{#each doc.realms
-						.map(({ name }, id) => ({ name, id }))
-						.sort((a, b) => a.name.localeCompare(b.name)) as { name, id } (id)}
-						<option value={id}>{name}</option>
-					{/each}
-				</select>
-				<label><input type="checkbox" bind:checked={shown.main} /> Main events only</label>
-				<label><input type="checkbox" bind:checked={shown.latest} /> Latest first</label>
-				{#if !events.length}<p>Nothing of that kind happened.</p>{/if}
+					{#each listedViews.slice(0, FEW) as s (s)}{@render sight(s)}{/each}
+				</ul>{/if}
+			{#if events.length}<h3>History</h3>
 				<ul>
-					{#each events.slice(0, more * MANY) as h, k (h)}
-						{@const age = ageOf(h)}
-						{#if !k || age !== ageOf(events[k - 1])}<li class="age">
-								<h3>{AGES[age].age}</h3>
-							</li>{/if}
-						{@render event(h)}
-					{/each}
+					{#each events.slice(0, more * MANY) as h (h)}{@render event(h)}{/each}
 				</ul>
-				{@render rest(events.length)}
-			{:else}
-				<div class="sorts" role="group" aria-label="Kind">
-					<button type="button" aria-pressed={!shown.sight} onclick={() => (shown.sight = '')}>
-						All
-					</button>
-					{#each SIGHTS as kind (kind)}
-						<button
-							type="button"
-							aria-pressed={shown.sight === kind}
-							onclick={() => (shown.sight = kind)}
-						>
-							{kind}
-						</button>
-					{/each}
-				</div>
-				{#each SIGHTS.filter((kind) => !shown.sight || shown.sight === kind) as kind (kind)}
-					{@const some = listedViews.filter((s) => s.kind === kind)}
-					{#if some.length}
-						<h3>{kind} <small>{some.length}</small></h3>
-						<ul>
-							{#each some.slice(0, shown.sight ? more * MANY : FEW) as s (s)}{@render sight(
-									s
-								)}{/each}
-						</ul>
-						{#if shown.sight}{@render rest(some.length)}{:else if some.length > FEW}
-							<button type="button" class="more" onclick={() => (shown.sight = kind)}>
-								All {some.length}
-							</button>
-						{/if}
-					{:else if shown.sight}
-						<p>There are none in this year.</p>
-					{/if}
-				{/each}
+				{@render rest(events.length)}{/if}
+		{:else if shown.tab === 'Now'}
+			<button type="button" class="more" onclick={surprise}>Take me somewhere</button>
+			{#if wars.length}
+				<h3>Wars being fought</h3>
+				<ul>
+					{#each wars as h (h)}{@render event(h)}{/each}
+				</ul>
 			{/if}
-		</div>
-	{/key}
-</section>
+			<h3>Lately</h3>
+			{#if !lately.length}<p>Nothing much has happened for 60 years.</p>{/if}
+			<ul>
+				{#each lately as h (h)}{@render event(h)}{/each}
+			</ul>
+		{:else if shown.tab === 'Stories'}
+			<p>The great stories of this world. Each flies you through where it happened.</p>
+			<Tales stories={great} {play} />
+		{:else if shown.tab === 'Nations'}
+			{@render sorts(shown.nations, (how) => (shown.nations = how), [
+				['people', 'People'],
+				['land', 'Land'],
+				['age', 'Oldest'],
+				['name', 'A–Z']
+			])}
+			<label><input type="checkbox" bind:checked={shown.past} /> Fallen ones too</label>
+			{#if !listedRealms.length}<p>There are no nations in this year yet.</p>{/if}
+			<ul>
+				{#each listedRealms as n (n.id)}{@render nation(n)}{/each}
+			</ul>
+		{:else if shown.tab === 'Cities'}
+			{@render sorts(shown.cities, (how) => (shown.cities = how), [
+				['people', 'People'],
+				['nation', 'Nation'],
+				['name', 'A–Z']
+			])}
+			<p>
+				{places.length || 'No'} towns in this year, with the people in and around each.
+			</p>
+			<ul>
+				{#each listedCities as c, k (c.cell)}{@render city(c, k)}{/each}
+			</ul>
+		{:else if shown.tab === 'History'}
+			{#if doc.realms.length}
+				<Lands {history} {year} {turn} tell={(realm: number) => (shown.realm = realm)} />
+			{/if}
+			<div class="choices" role="group" aria-label="About">
+				<button type="button" aria-pressed={!shown.about} onclick={() => (shown.about = '')}>
+					All
+				</button>
+				{#each ABOUT as [about, name] (about)}
+					<button
+						type="button"
+						aria-pressed={shown.about === about}
+						onclick={() => (shown.about = about)}
+					>
+						{name}
+					</button>
+				{/each}
+			</div>
+			<select bind:value={shown.realm} aria-label="Nation">
+				<option value={-1}>All nations</option>
+				{#each doc.realms
+					.map(({ name }, id) => ({ name, id }))
+					.sort((a, b) => a.name.localeCompare(b.name)) as { name, id } (id)}
+					<option value={id}>{name}</option>
+				{/each}
+			</select>
+			<label><input type="checkbox" bind:checked={shown.main} /> Main events only</label>
+			<label><input type="checkbox" bind:checked={shown.latest} /> Latest first</label>
+			{#if !events.length}<p>Nothing of that kind happened.</p>{/if}
+			<ul>
+				{#each events.slice(0, more * MANY) as h, k (h)}
+					{@const age = ageOf(h)}
+					{#if !k || age !== ageOf(events[k - 1])}<li class="age">
+							<h3>{AGES[age].age}</h3>
+						</li>{/if}
+					{@render event(h)}
+				{/each}
+			</ul>
+			{@render rest(events.length)}
+		{:else}
+			<div class="choices" role="group" aria-label="Kind">
+				<button type="button" aria-pressed={!shown.sight} onclick={() => (shown.sight = '')}>
+					All
+				</button>
+				{#each SIGHTS as kind (kind)}
+					<button
+						type="button"
+						aria-pressed={shown.sight === kind}
+						onclick={() => (shown.sight = kind)}
+					>
+						{kind}
+					</button>
+				{/each}
+			</div>
+			{#each SIGHTS.filter((kind) => !shown.sight || shown.sight === kind) as kind (kind)}
+				{@const some = listedViews.filter((s) => s.kind === kind)}
+				{#if some.length}
+					<h3>{kind} <small>{some.length}</small></h3>
+					<ul>
+						{#each some.slice(0, shown.sight ? more * MANY : FEW) as s (s)}{@render sight(s)}{/each}
+					</ul>
+					{#if shown.sight}{@render rest(some.length)}{:else if some.length > FEW}
+						<button type="button" class="more" onclick={() => (shown.sight = kind)}>
+							All {some.length}
+						</button>
+					{/if}
+				{:else if shown.sight}
+					<p>There are none in this year.</p>
+				{/if}
+			{/each}
+		{/if}
+	</div>
+{/key}
 
 <style>
-	section {
-		position: absolute;
-		z-index: 2;
-		top: 0.75rem;
-		left: 0.75rem;
-		bottom: 7.5rem; /* above the time bar, so the year can be changed */
-		width: 25rem;
-		max-width: calc(100% - 1.5rem);
-		display: flex;
-		flex-direction: column;
-		font-size: 0.95rem;
-		line-height: 1.3;
-		color: var(--ink);
-		background: rgb(239 227 200 / 0.97);
-		border: 1px solid var(--ink-faded);
-		box-shadow: 0 2px 14px rgb(59 47 36 / 0.3);
-	}
-	@media (max-width: 900px) {
-		section {
-			top: 0.5rem;
-			left: 0.5rem;
-			max-width: none;
-			width: calc(100% - 1rem);
-		}
-	}
-	button {
+	:is(.line, .more, .also button) {
 		font: inherit;
 		color: inherit;
 		background: none;
 		border: 0;
 		cursor: pointer;
-	}
-	.top {
-		display: flex;
-		gap: 0.25rem;
-		padding: 0.5rem 0.25rem 0 0.75rem;
-	}
-	.top input {
-		flex: 1;
-		min-width: 0;
-		height: 2.5rem;
-		padding: 0 0.7rem;
-		font: inherit;
-		font-size: 1rem; /* smaller, and a phone zooms in on it */
-		color: inherit;
-		background: rgb(255 250 235 / 0.7);
-		border: 1px solid var(--ink-faded);
-	}
-	.close {
-		width: 2.75rem;
-		font-size: 1.6rem;
-	}
-	.tabs {
-		display: flex;
-		padding: 0.35rem 0.5rem 0;
-		border-bottom: 1px solid var(--ink-faded);
-	}
-	.tabs button {
-		flex: 1;
-		height: 2.5rem;
-		padding: 0 0.1rem;
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		border-bottom: 3px solid transparent;
-	}
-	.tabs [aria-selected='true'] {
-		color: var(--accent);
-		font-weight: 700;
-		border-color: var(--accent);
-	}
-	.list {
-		flex: 1;
-		overflow: auto;
-		overscroll-behavior: contain;
-		padding: 0.6rem 0.75rem 1rem;
 	}
 	ul {
 		margin: 0;
@@ -524,24 +467,14 @@
 	.gone {
 		opacity: 0.65;
 	}
-	h3 {
-		margin: 0.9rem 0 0.2rem;
-		font-family: var(--font-display);
-		font-size: 0.95rem;
-		color: var(--accent);
-	}
 	.age {
 		position: sticky;
-		top: -0.6rem;
-		background: var(--parchment);
+		top: 0;
+		background: var(--paper);
 	}
 	.age h3 {
 		margin: 0;
 		padding: 0.5rem 0 0.2rem;
-	}
-	p {
-		margin: 0.4rem 0;
-		color: var(--ink-faded);
 	}
 	.line {
 		display: flex;
@@ -590,44 +523,26 @@
 		padding: 0 0 0.45rem 2.4rem;
 	}
 	.also button,
-	.sorts button,
 	.more {
 		min-height: 2rem;
 		padding: 0.15rem 0.7rem;
 		font-size: 0.88rem;
-		border: 1px solid var(--ink-faded);
-	}
-	.sorts {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.35rem;
-		margin: 0.3rem 0 0.5rem;
-	}
-	.sorts [aria-pressed='true'],
-	.more:hover {
-		color: var(--parchment);
-		background: var(--accent);
-		border-color: var(--accent);
+		border: 1px solid rgb(138 117 88 / 0.6);
+		border-radius: 1rem;
 	}
 	.more {
 		width: 100%;
 		min-height: 2.5rem;
 		margin-top: 0.5rem;
 	}
-	label {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.35rem;
-		min-height: 2rem;
-		margin-right: 0.8rem;
-		cursor: pointer;
-	}
 	select {
 		width: 100%;
-		height: 2.25rem;
+		height: 2.5rem;
+		padding: 0 0.6rem;
 		font: inherit;
 		color: inherit;
 		background: rgb(255 250 235 / 0.7);
 		border: 1px solid var(--ink-faded);
+		border-radius: 1.2rem;
 	}
 </style>

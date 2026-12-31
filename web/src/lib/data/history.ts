@@ -474,6 +474,9 @@ export function count(n: number): string {
 /** A year as people write it. */
 export const dated = ({ dawn }: Pick<History, 'dawn'>, year: number): string =>
 	year > dawn ? `${year - dawn}` : `${dawn - year} before the realms`;
+/** The same standing alone, as in a title. */
+export const inYear = ({ dawn }: Pick<History, 'dawn'>, year: number): string =>
+	year > dawn ? `Year ${year - dawn}` : `${dawn - year} years before the realms`;
 
 /** How much of the slider the years before the first realm have: they are over half of all, and little happens in them. */
 const PROLOGUE = 0.15;

@@ -1,10 +1,32 @@
+import { MediaQuery } from 'svelte/reactivity';
 import type { About } from '#lib/data/chronicle.ts';
+import { keep, kept } from '#lib/data/kept.ts';
+import type { Season } from '#lib/render/seasons.ts';
 
-export const TABS = ['Now', 'Nations', 'Cities', 'History', 'Sights'] as const;
+export const TABS = ['Now', 'Stories', 'Nations', 'Cities', 'History', 'Sights'] as const;
 
-/** What the atlas shows; the page keeps it, so that it opens where it was left. */
+/** What the sheet can show: `here` says where one has just come to. */
+export type Page =
+	| { kind: 'atlas' | 'look' | 'menu' }
+	| { kind: 'place'; cell: number }
+	| { kind: 'chronicle' | 'family'; realm: number }
+	| { kind: 'here'; title: string; text: string; cell: number };
+
+/** How much of a phone's screen the sheet takes. */
+export type Size = 'peek' | 'half' | 'full';
+
+/** A phone held upright: the sheet comes from below, not at the side. */
+export const phone = new MediaQuery('(max-width: 900px) and (orientation: portrait)', false);
+
+/** All that is shown over the map, and how; the page keeps it, so that everything opens where it was left. */
 export class Shown {
-	open = $state(false);
+	/** The page in the sheet, after those that led to it; empty when it is closed. */
+	pages = $state.raw<Page[]>([]);
+	size = $state<Size>('half');
+	readonly page = $derived(this.pages.at(-1));
+	/** Whether everything but the map is hidden. */
+	bare = $state(false);
+
 	tab = $state<(typeof TABS)[number]>('Now');
 	query = $state('');
 	/** How each list is sorted. */
@@ -21,4 +43,29 @@ export class Shown {
 	sight = $state('');
 	/** How far down it was scrolled. */
 	top = 0;
+
+	/** 0 day, 0.5 dusk, 1 night. */
+	hour = $state(0);
+	season = $state<Season>('summer');
+	names = $state(true);
+	borders = $state(true);
+	cells = $state(false);
+	/** Whether to draw less, to save a phone's battery. */
+	saving = $state(kept('saving', false));
+
+	/** Opens a page after the one shown, or in place of all. */
+	open(page: Page, size: Size = 'half', after = false): void {
+		this.pages = after ? [...this.pages, page] : [page];
+		this.size = size;
+	}
+	back(): void {
+		this.pages = this.pages.slice(0, -1);
+		if (this.size === 'peek') this.size = 'half';
+	}
+	close(): void {
+		this.pages = [];
+	}
+	save(on: boolean): void {
+		keep('saving', (this.saving = on));
+	}
 }

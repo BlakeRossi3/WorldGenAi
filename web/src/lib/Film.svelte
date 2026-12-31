@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { dated, type History } from '#lib/data/history.ts';
+	import { inYear, type History } from '#lib/data/history.ts';
 	import type { Story } from '#lib/data/stories.ts';
 	import { loadSpot, type Town } from '#lib/data/world.ts';
 	import type { MapRenderer } from '#lib/render/MapRenderer.ts';
@@ -101,7 +101,7 @@
 			{#if chapter}
 				<h2>{chapter.title}</h2>
 				<p class="when">
-					{chapter.year > history.dawn ? 'Year ' : ''}{dated(history, chapter.year)}
+					{inYear(history, chapter.year)}
 				</p>
 			{:else if at < 0}
 				<h1>{story.title}</h1>

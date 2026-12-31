@@ -54,8 +54,6 @@ const DEGREE = Math.PI / 180;
 const TILTED = 58 * DEGREE;
 /** Tilt from which the horizon can show: from a high peak the land's far edge lies well below level. */
 const HORIZON = 50 * DEGREE;
-/** Pixels the title takes at the top, and the time bar at the bottom. */
-const [TITLE, TIME] = [70, 125];
 /** Milliseconds after the view last changed that it counts as still. */
 const STILL = 400;
 /** Seconds from day to night, or back. */
@@ -100,11 +98,19 @@ export class MapRenderer {
 	private told?: [History, Moment];
 	/** Whether the year has moved since shadows were drawn. */
 	private moved = false;
+	/** Takes the next picture drawn, if one was asked for. */
+	private taken?: (picture: HTMLCanvasElement) => void;
 	private stop = () => {};
 	private destroyed = false;
 	/** The hour it is, or is becoming: 0 day, 0.5 dusk, 1 night. */
 	hour = 0;
 	season: Season = 'summer';
+	/** Whether to draw less, so that a phone stays cool. */
+	saving = false;
+	/** Whether names are written on it. */
+	names = true;
+	/** How many of its pixels lie under something. */
+	private hidden = { left: 0, top: 100, below: 105 };
 	/** Whether a menu hides it. */
 	covered = false;
 	/** Whether all there is to see has arrived. */
@@ -114,7 +120,6 @@ export class MapRenderer {
 	async mount(
 		host: HTMLElement,
 		world: WorldDocument,
-		showMesh: boolean,
 		view: View | null,
 		moved: (view: View) => void
 	): Promise<void> {
@@ -159,6 +164,7 @@ export class MapRenderer {
 			uSeason: { value: SEASONS.summer },
 			uRealms: { value: null },
 			uHistory: uniform(0),
+			uRealm: uniform(1),
 			uWorld: { value: [map.width, map.height] },
 			uYear: uniform(0),
 			uPast: { value: whole },
@@ -190,7 +196,7 @@ export class MapRenderer {
 		const table = frame(shared);
 		const heaven = sky(shared);
 		const lines = (this.lines = meshLines(world, metres));
-		lines.visible = showMesh;
+		lines.visible = false;
 		const summits = loadSummits(world.seed);
 		const volcanoes = (this.volcanoes = new Volcanoes(
 			world,
@@ -315,11 +321,11 @@ export class MapRenderer {
 						? FAR_OFF
 						: RESTING;
 			const ms = Math.max(0, now - last);
-			if (still && ms < rest) return;
+			if (ms < (still ? rest : this.saving ? 30 : 0)) return;
 			last = now;
 			// A moving view is drawn as sharply as the device keeps up with, a still one always sharply.
-			if (!still) pace.frame(ms);
-			const ratio = still ? dpr : dpr * pace.scale;
+			if (!still && !this.saving) pace.frame(ms);
+			const ratio = dpr * (this.saving ? 0.6 : still ? 1 : pace.scale);
 			const dt = Math.min(0.1, ms / 1000);
 			controls.tick(dt);
 			// Stand on the ground looked at, and never inside a mountain behind the eye.
@@ -375,8 +381,12 @@ export class MapRenderer {
 			finish.draw(scene, camera, ratio / dpr, glowing);
 			if (tiles.charted) {
 				charted();
+				labels.canvas.hidden = !this.names;
 				labels.draw(camera, hour.value, (x, y) => tiles.heightAt(x, y));
 			}
+			// Read before the browser takes the picture away.
+			this.taken?.(portrait(renderer.domElement, ...(this.names ? [labels.canvas] : [])));
+			this.taken = undefined;
 			const view: View = [
 				camera.x,
 				camera.y,
@@ -445,26 +455,54 @@ export class MapRenderer {
 		this.uniforms.uMotif.value = customs?.motif ?? 0;
 	}
 
-	/** Flies to map point (x, y): close enough to see the country around it, or as close as `mpp` metres a pixel, looking across. */
-	visit(x: number, y: number, mpp?: number): void {
-		this.controls?.travel({ x, y, mpp: mpp ?? 500, pitch: mpp ? TILTED : 0 });
+	/** Says how many pixels of the map something lies over, at its left, above and below; the whole map, if that is what is shown, moves to what is left. */
+	hide(hidden: MapRenderer['hidden']): void {
+		const whole = this.camera!.mpp > 0.98 * this.whole().mpp;
+		this.hidden = hidden;
+		if (whole) this.fit();
+	}
+
+	/** Flies to map point (x, y), in the middle of what isn't hidden: close enough to see the country around it, or as close as `mpp` metres a pixel, looking across. */
+	visit(x: number, y: number, mpp = 0): void {
+		const { left, top, below } = this.hidden;
+		const pitch = mpp ? TILTED : 0;
+		this.travel(x, y, mpp || 500, pitch, this.camera!.bearing, left / 2, (below - top) / 2);
+	}
+
+	/** Flies to a view. */
+	show([x, y, mpp, pitch, bearing]: View): void {
+		this.travel(x, y, mpp, pitch * DEGREE, bearing * DEGREE);
+	}
+
+	/** Flies to where (x, y) lies some pixels right of the middle and above it. */
+	private travel(
+		...[x, y, mpp, pitch, bearing, right = 0, up = 0]: [...View, right?: number, up?: number]
+	): void {
+		const units = mpp / this.camera!.metresPerUnit;
+		const [across, down] = [-right * units, (up * units) / Math.cos(pitch)];
+		const [sin, cos] = [Math.sin(bearing), Math.cos(bearing)];
+		this.controls!.travel({
+			...{ x: x + across * cos - down * sin, y: y + across * sin + down * cos },
+			...{ mpp, pitch, bearing }
+		});
 	}
 
 	/** Flies to (x, y) for a story: the place stands above the words at the foot of the screen. From `mpp` 100 on it is a map more than a view. */
 	stage(x: number, y: number, mpp: number, bearing: number): void {
-		const { height, metresPerUnit } = this.camera!;
 		const pitch = mpp < 100 ? TILTED : TILTED / 2;
-		const down = (0.14 * height * mpp) / Math.cos(pitch) / metresPerUnit;
-		this.controls!.travel({
-			...{ x: x - Math.sin(bearing) * down, y: y + Math.cos(bearing) * down },
-			...{ mpp, pitch, bearing }
-		});
+		this.travel(x, y, mpp, pitch, bearing, 0, 0.14 * this.camera!.height);
 	}
 
 	/** Turns the view slowly from now on, `speed` radians a second, until something else moves it. */
 	drift(speed: number): void {
 		if (this.controls && !matchMedia('(prefers-reduced-motion: reduce)').matches)
 			this.controls.drift = speed;
+	}
+
+	/** A picture of the view, as it is on the screen, as a JPEG. */
+	async picture(): Promise<Blob> {
+		const canvas = await new Promise<HTMLCanvasElement>((taken) => (this.taken = taken));
+		return new Promise((done) => canvas.toBlob((blob) => done(blob!), 'image/jpeg', 0.92));
 	}
 
 	/** The cell under screen point (x, y), or -1 off the map. */
@@ -491,9 +529,10 @@ export class MapRenderer {
 		this.controls?.flyTo({ bearing: 0 });
 	}
 
-	/** Shows or hides the Voronoi cell outlines (debug view). */
-	setMeshVisible(visible: boolean): void {
-		if (this.lines) this.lines.visible = visible;
+	/** Shows or hides whose land it is, and the outlines of the cells. */
+	mark(borders: boolean, cells: boolean): void {
+		this.uniforms!.uRealm.value = Number(borders);
+		this.lines!.visible = cells;
 	}
 
 	destroy(): void {
@@ -504,15 +543,29 @@ export class MapRenderer {
 	private whole() {
 		const { limits } = this.controls!;
 		const { width, height } = this.camera!;
-		const units = Math.max(limits.width / width / 0.92, limits.height / (height - TITLE - TIME));
+		const { left, top, below } = this.hidden;
+		const units = Math.max(
+			limits.width / (width - left) / 0.92,
+			limits.height / (height - top - below) / 0.96
+		);
 		return {
-			x: limits.width / 2,
-			y: limits.height / 2 + (units * (TIME - TITLE)) / 2,
+			x: limits.width / 2 - (units * left) / 2,
+			y: limits.height / 2 + (units * (below - top)) / 2,
 			mpp: units * this.camera!.metresPerUnit,
 			pitch: 0,
 			bearing: 0
 		};
 	}
+}
+
+/** Canvases drawn over each other, as one. */
+function portrait(...layers: HTMLCanvasElement[]): HTMLCanvasElement {
+	const canvas = document.createElement('canvas');
+	const [{ width, height }] = layers;
+	Object.assign(canvas, { width, height });
+	const draw = canvas.getContext('2d')!;
+	for (const layer of layers) draw.drawImage(layer, 0, 0, width, height);
+	return canvas;
 }
 
 /** The Voronoi cell outlines (debug view), one pixel wide at every zoom. */

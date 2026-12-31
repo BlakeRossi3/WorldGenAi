@@ -218,7 +218,8 @@ see WORLD_BIBLE "Terrain shapes history" and D-015.
 - [x] RENDER-050 Trees with real leaves (Blake, 2026-12-31) — AC: boughs from photo-scanned models by kind, in every season, at no slower frame. *Done 2026-12-31 (D-107).*
 - [x] RENDER-051 People and animals with bodies (Blake, 2026-12-31) — AC: no boxes; clothes by people and rank; each species known by its shape. *Done 2026-12-31 (D-108).*
 - [x] PERF-009 A lighter first load (Blake, 2026-12-31: "Does cellular connection affect how fast things are loading?") — AC: a phone's opening view needs under 2.5 MB, no photo or tile that isn't seen. *Done 2026-12-31 (D-109).*
-- [ ] WEB-005 Interface rework (Blake, 2026-12-31: "ui rework with more quality of life improvements") — AC: [PLAN-ui](PLAN-ui.md) U1–U12, looked at on a phone's screen and a wide one.
+- [x] WEB-005 Interface rework (Blake, 2026-12-31: "ui rework with more quality of life improvements") — AC: [PLAN-ui](PLAN-ui.md) U1–U12, looked at on a phone's screen and a wide one. *Done 2026-12-31.*
+- [ ] ZOOM-022 Cities that don't look alike (Blake, 2026-12-31: "all the cities look the same to me") — AC: of ten cities of two worlds, seen at 5 m a pixel side by side, each can be told from the others by shape, colour and at least one landmark; harbour towns touch the water.
 - [ ] RENDER-052 Town walls and tower tops with real shapes, the rest of T2 (Blake, 2026-12-31) — AC: merlons one can see the sky between, on towers too; walls with walks, towers and gates.
 - [ ] WEB-002 Share button + Open Graph image per world.
 - [x] CORE-004 Text seeds ("dragonfall") hashed to `WorldSeed` — D-030.

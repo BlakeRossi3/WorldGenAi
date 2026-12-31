@@ -39,6 +39,7 @@ export type Shared = Record<
 		/** Realms and cleared land (realms.ts), its strength, and the map's width and height. */
 		uRealms: IUniform<Texture | null>;
 		uHistory: IUniform<number>;
+		uRealm: IUniform<number>;
 		uWorld: IUniform<number[]>;
 		/** What the year has made of the land (past.ts), the same 40 years before, and the map's width and height in metres. */
 		uYear: IUniform<number>;

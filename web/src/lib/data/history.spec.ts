@@ -122,7 +122,9 @@ describe('History', () => {
 	it('names who began a war, and why', () => {
 		const h = history();
 		const all = happenings(h, h.first);
-		expect(news(all, h.ages, 165)).toBe('Ana of Ora attacks Ora to take its woods');
+		expect(news(all, h.ages, 165)).toMatchObject({
+			text: 'Ana of Ora attacks Ora to take its woods'
+		});
 		expect(told(all, 0, 200, 9, 0).map((e) => e.year)).toEqual([150, 160, 180]);
 		expect(told(all, 0, 200, 9, 0)[2].text).toBe(
 			'Ana moves the capital of Ora to another town, out of the reach of enemies'
