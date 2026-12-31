@@ -1980,3 +1980,12 @@ Blake: "the biggest issue is still rendering when zooming".
 **Next** close-ups (D16).
 
 ![Twenty-four worlds, of all nine kinds](devlog/2026-12-31-kinds.jpg)
+
+## 2026-12-31 (session 13) — The black lines (RENDER-048)
+**Asked for.** Blake, 2026-12-30: "There's also these horizontal black lines that are appearing across the screen when I'm in 3D mode."
+**Seen at last** on open sea in a view of 800 × 500: a dark patch with level lines across it, at the same place of the screen in two worlds at two heights. So no thing in the world cast it. With the shade in corners switched off it is gone; without the sun's shadows it stays.
+**Cause** that shade is worked out at half the picture's sharpness, so each of its pixels lies right between four of the depth's, and rounding picked one. On ground seen aslant the depth changes from row to row, and a wrong pick looks like a step. Whether and where depends on the size of the screen and on the graphics chip: at 391 × 663 nothing shows here. The pass went in on the morning of the day he saw the lines.
+**Done** each look goes to the middle of a depth pixel. No more work for a frame than some rounding.
+**Limits** not looked at on his phone, so it is likely but not certain that these were his lines.
+
+![Before and after](devlog/2026-12-31-lines.jpg)

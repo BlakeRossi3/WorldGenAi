@@ -71,17 +71,19 @@ ${sunLibrary}
 uniform float uDist, uBeams;
 uniform float uPixel; // metres a pixel of the picture covers a metre off
 void main() {
-	vec3 p = spot(vUV);
+	// This is drawn coarser than the depth, so its pixels lie right between those: each look goes to the middle of one, or
+	// rounding picks, and level ground seen aslant gets dark lines across it (RENDER-048).
+	vec2 size = vec2(textureSize(uDepth, 0)), d = 1.0 / size, uv = (floor(vUV * size - 0.25) + 0.5) * d;
+	vec3 p = spot(uv);
 	if (-p.z > 0.9 * uLens.w) { outColour = vec4(1.0, 0.0, 0.0, 1.0); return; }
-	vec2 d = 1.0 / vec2(textureSize(uDepth, 0));
 	// The way the surface faces, from the nearer neighbour on either side, so that edges don't bend it.
-	vec3 e = spot(vUV + vec2(d.x, 0.0)) - p, w = p - spot(vUV - vec2(d.x, 0.0)), n = spot(vUV + vec2(0.0, d.y)) - p, s = p - spot(vUV - vec2(0.0, d.y));
+	vec3 e = spot(uv + vec2(d.x, 0.0)) - p, w = p - spot(uv - vec2(d.x, 0.0)), n = spot(uv + vec2(0.0, d.y)) - p, s = p - spot(uv - vec2(0.0, d.y));
 	vec3 facing = normalize(cross(abs(e.z) < abs(w.z) ? e : w, abs(n.z) < abs(s.z) ? n : s));
 	float reach = 34.0, around = reach * uPixel * -p.z, turn = 6.2832 * grain(gl_FragCoord.xy), hidden = 0.0;
 	const int SAMPLES = 12;
 	for (int k = 0; k < SAMPLES; k++) {
 		float t = (float(k) + 0.5) / float(SAMPLES), a = turn + 2.39996 * float(k);
-		vec3 way = spot(vUV + (1.5 + reach * t * t) * vec2(cos(a), sin(a)) * d) - p;
+		vec3 way = spot((floor(uv * size + (1.5 + reach * t * t) * vec2(cos(a), sin(a))) + 0.5) * d) - p;
 		float far = length(way);
 		hidden += max(0.0, dot(way, facing) / (far + 1e-4) - 0.12) * clamp(1.6 - far / around, 0.0, 1.0);
 	}
