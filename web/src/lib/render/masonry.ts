@@ -169,7 +169,7 @@ export const masonry = [STRETCH, ROUND, SQUARE].map((shape) => {
 						[0, 3, 0.45],
 						[1, 1.7, 0.45],
 						[1, 1.9, 0.65],
-						[1, 2.9, 0.65]
+						[1, 2.2, 0.65]
 					],
 					TURRET
 				);
@@ -188,11 +188,48 @@ export const masonry = [STRETCH, ROUND, SQUARE].map((shape) => {
 					bx,
 					by,
 					1,
-					2.9,
+					2.2,
 					0.65 * Math.sign(bx - at[0]),
 					0.65 * Math.sign(by - at[1])
 				])
 			);
+			// Merlons round its top, five to a side.
+			for (let k = 0; k < 25; k++) {
+				const cell = [(k % 5) - 2, Math.floor(k / 5) - 2];
+				if (Math.max(...cell.map(Math.abs)) < 2) continue;
+				const corner = (e: number, s: number, up: number): Corner => {
+					const outer = [e, s].map((v, a) => v * cell[a] === 2);
+					const [cx, cy] = [e, s].map((v, a) => at[a] + 0.115 * cell[a] + 0.03 * v);
+					return [cx, cy, 1, up, outer[0] ? 0.65 * e : 0, outer[1] ? 0.65 * s : 0];
+				};
+				const [low, top] = [2.2, 3.1];
+				face(
+					TURRET,
+					[[0, 0, 1]],
+					...[corner(-1, -1, top), corner(1, -1, top), corner(1, 1, top), corner(-1, 1, top)]
+				);
+				for (const [e, s] of [
+					[1, 0],
+					[0, 1],
+					[-1, 0],
+					[0, -1]
+				]) {
+					const [a, b] = [
+						[e - s, s + e],
+						[e + s, s - e]
+					];
+					face(
+						TURRET,
+						[[e, s, 0]],
+						...[
+							corner(a[0], a[1], low),
+							corner(b[0], b[1], low),
+							corner(b[0], b[1], top),
+							corner(a[0], a[1], top)
+						]
+					);
+				}
+			}
 			face(
 				ROOF,
 				[[0.6 * way[0], 0.6 * way[1], 0.8]],
@@ -278,9 +315,10 @@ void main() {
 	int part = int(-aOut.z + 0.5);
 	vec2 half_ = 0.5 * size.xy;
 	if (wood && uShape == ${STRETCH}) half_.y = 0.25;
+	if (wood && size.y > 4.0) return; // the way in through a palisade
 	// Nothing of these on a palisade or a ruin; turrets on keeps alone, a roof only where there is one.
 	if (merlon && (wood || broken || uMpp > 3.0)) return;
-	if (!merlon && (part == 2 && (made.y > 4.5 || broken) || part == 3 && (!keep || size.x < 9.0) || part == 4 && ruin > 0)) return;
+	if (!merlon && (part == 2 && (made.y > 4.5 || broken) || part == 3 && (!keep || size.x < 9.0) || part == 4 && broken)) return;
 	vec3 at, n = aNormal;
 	float run = 0.0;
 	if (merlon) {
@@ -304,8 +342,9 @@ void main() {
 		vec2 out_ = top && (wood || broken) || wood ? vec2(0.0) : aOut.xy;
 		if (broken && top) out_ = min(abs(aOut.xy), 0.0) * out_;
 		at = vec3(aPosition.xy * half_ + out_, aPosition.z * size.z + (top && (wood || broken) ? 0.0 : aPosition.w));
+		if (ruin == -3 && top && n.z > 0.95) at.z = max(at.z - 1.4, 0.1); // as high as all its masons are
 		if (part == 2 && aPosition.w > 0.5) at.z = size.z - 1.3 + (uShape == ${ROUND} ? 0.95 : 0.5) * size.y;
-		run = uShape == ${ROUND} ? atan(aNormal.y, aNormal.x) * half_.x : abs(aNormal.x) > abs(aNormal.y) ? at.y : at.x;
+		run = uShape == ${ROUND} ? atan(aNormal.y, aNormal.x) * half_.x : dot(at.xy, normalize(vec2(-aNormal.y, aNormal.x) + 1e-5));
 		if (uShape == ${ROUND} && aPosition.x == 1.0 && aPosition.y < 0.0) run = -run;
 	}
 	vec2 along = aPlace.zw, across = vec2(-along.y, along.x);
@@ -356,6 +395,14 @@ void main() {
 	if (vRuin > 0 && (level || up > high * brokenAt(vFace.x, look))) discard;
 	if (vRuin == -3 && !level && up > high - 1.4 * hash(floor(vFace.x / 2.6) + look)) discard;
 	if (wood && !level && uShape == ${STRETCH} && pixel < 0.6 && up > high - abs(fract(vFace.x / 0.28) - 0.5)) discard;
+	// The way in: an arch as high as a loaded cart, which one sees through, and a grating drawn up in it.
+	vec2 arch = vec2(vFace.x, up - 2.1), beyond = behind(arch, vSize.y);
+	bool way_ = gate && !wood && !broken && !level && opening(arch, 3.4, 4.6) > 0.5, grating = way_ && pixel < 0.25 && arch.y > 1.3 && min(fract(arch.x / 0.4), fract(arch.y / 0.4)) < 0.25;
+	if (way_ && !grating) {
+		// Where the look meets the street, or comes out behind.
+		if (beyond.y < -2.1) beyond = mix(arch, beyond, (arch.y + 2.1) / (arch.y - beyond.y));
+		if (uCast.w > 0.0 || dot(vView, vNormal) < 0.0 || opening(beyond, 3.4, 4.6) > 0.5) discard;
+	}
 	if (uCast.w > 0.0) {
 		outColour = vec4(0.0);
 		return;
@@ -391,13 +438,8 @@ void main() {
 		if (!wood && !broken) {
 			float body = high - 3.0;
 			if (gate) {
-				// The way in: an arch as high as a loaded cart, its doors open, and a grating drawn up in it.
-				vec2 p = vec2(vFace.x, up - 2.1);
-				float way_ = opening(p, 3.4, 4.6);
-				c = mix(c, 1.2 * stone, opening(p, 4.6, 5.8) * step(-2.2, p.y));
-				c = mix(c, mix(vec3(0.07, 0.06, 0.05), vec3(0.22, 0.17, 0.12), step(3.6, up) * step(0.35, fract(vFace.x / 0.45))), way_);
-				hole = way_;
-				inner = 0.0;
+				c = mix(c, 1.2 * stone, opening(arch, 4.6, 5.8));
+				if (way_) (c = grating ? vec3(0.12, 0.11, 0.1) : 0.3 * stone, hole = 1.0);
 			} else if (keep) {
 				// Rooms, one over the other, with pairs of windows; the lowest is a cellar.
 				float storey = max(body / max(floor(body / 5.5), 1.0), 3.0), bay = 5.2;

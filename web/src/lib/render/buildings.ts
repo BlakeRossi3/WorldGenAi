@@ -175,7 +175,7 @@ ${pastLibrary}
 // This year's building: as it is at its best, or what stood there before (TIME-020); and whether that is so.
 vec4 size, made;
 bool old = false;
-int ruin = 0; // 1 fallen in since people left, 2 burnt, -1 being built, -3 a great work as far as its walls have come, -2 with stones out of ruins near by
+int ruin = 0; // 1 fallen in since people left, 2 burnt, -1 being built, -3 walls of stone as far as they have come, -2 with stones out of ruins near by
 // Works them out from the state of the land in 'past', and returns how much of it stands, 0 to 1.
 float raised(vec4 past) {
 	(size = aSize, made = aMade, old = false);
@@ -261,6 +261,12 @@ float raised() {
 	}
 	if (ruin == 0 && stands > 0.0 && aSize.w < 1.5 && size.w < 1.5 && fract(aGround.x * 61.7 + floor(uYear / 10.0) * 0.618) < 0.03) ruin = -1;
 	if (ruin == 0 && stands > 0.0 && aSize.w < 1.5 && 5.0 * once.g > 3.9 && fract(aGround.x * 23.1) < 0.6 && grown(aSince.x, once) > grown(aSince.x, past) + 0.1) ruin = -2;
+	if (ruin == 0 && stands > 0.0 && stands < 0.97 && aSize.w > 3.5 && aSize.w < 6.5) {
+		// Masons take years to raise a town's walls; a palisade goes up in a summer.
+		if (made.x < 1.5) return step(0.5, stands);
+		(size.z = max(size.z * stands, 0.8), ruin = -3);
+		return 1.0;
+	}
 	// Stone outlasts wood and mud.
 	if (ruin > 0) size.z = max(0.5, size.z * (made.x > 1.5 && made.x < 3.5 ? 0.35 + 0.4 * luck : ruin == 2 ? 0.6 : 0.12 + 0.2 * luck));
 	return stands;

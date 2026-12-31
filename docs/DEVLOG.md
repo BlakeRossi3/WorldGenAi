@@ -1887,3 +1887,15 @@ Blake: "the biggest issue is still rendering when zooming".
 **Next** town walls and turret tops with real shapes (RENDER-052); work seen live (D13).
 
 ![Cities of worlds 7 and 42](devlog/2026-12-31-cities.jpg)
+
+
+## 2026-12-31 (session 6) — Walls and gates with real shapes (engine 0.81.0, RENDER-052)
+**Asked for.** The rest of T2: town walls and tower tops with real shapes.
+**Looked first.** Town walls have had real merlons and walks since RENDER-047, so less was missing than the list said: a gate was a black arch painted on a wall, metres of wall were missing beside gate towers, the turrets of keeps were flat on top, and a wall that was only begun lay in the fields as planks and red discs (Metu, world 7).
+**Done.** One sees through a gate to the street behind, past its grating drawn up. It costs no geometry: the shader follows the look through the passage, and leaves out what meets the street or comes out behind. The ring runs up to its gate towers. Turrets have merlons. A wall of stone being built stands as high as its masons have come, with a ragged top and without battlements; a palisade stands or does not. The way in through a palisade is open.
+**Goldens**: walls beside gates change tiles, nothing else.
+**Limits** of the 34 gate towers of the twelve greatest towns of world 42, two stand apart from the wall, where a brook runs.
+**Next** people at work (D13): masons at these walls, miners, trees that fall.
+
+![A gate of Saska, and its castle](devlog/2026-12-31-walls.jpg)
+

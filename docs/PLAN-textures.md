@@ -10,7 +10,7 @@ Blake, 2026-12-30: "I just want like realistic looking people, realistic looking
 
 ## How, without a slower frame
 - [x] **T1 One set of scans for everything** ([Poly Haven](https://polyhaven.com/license), CC0): some twenty layers in one texture array, so that a frame binds two textures however many materials it shows. Small ones: at the closest zoom a pixel is centimetres wide. A read of a scan replaces many lines of formula, so walls should get cheaper.
-- [ ] **T2 Castles (done), churches (done) and town walls with real shapes**: round towers that widen at the foot, battlements, pointed roofs, arched gates, buttresses, a plan that follows its hill. They are few, so triangles are cheap; pixels are what costs.
+- [x] **T2 Castles, churches and town walls with real shapes**: round towers that widen at the foot, battlements, pointed roofs, arched gates, buttresses, a plan that follows its hill. They are few, so triangles are cheap; pixels are what costs.
 - [x] **T3 Houses**: scanned stone, plaster, planks, thatch, slate and tile, tinted by the country's own stone as now.
 - [x] **T4 Towns that aren't round**: along their roads, on one bank of their river, off the steep ground, walls with corners where the land has them.
 - [x] **T5 Ground**: grass, soil, forest floor, gravel, sand, rock and snow from scans.

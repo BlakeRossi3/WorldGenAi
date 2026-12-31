@@ -388,6 +388,26 @@ public class SettlementTests
     }
 
     [Fact]
+    public void A_towns_wall_runs_up_to_the_towers_of_its_gates()
+    {
+        int towers = 0, joined = 0;
+        foreach (Settlement town in People.Towns.Take(12))
+        {
+            IReadOnlyList<Building> all = People.PlanOf(town).Buildings;
+            Vec2[] ends = [.. all.Where(b => b is { Kind: BuildingKind.Wall, Depth: 2.4 }).SelectMany(b => new[] { -0.5, 0.5 }.Select(end => new Vec2(b.At.X + (end * b.Width / Unit * b.Way.X), b.At.Y + (end * b.Width / Unit * b.Way.Y))))];
+            foreach (Building gate in all.Where(b => b is { Kind: BuildingKind.Wall, Depth: 9 }))
+            {
+                foreach (Building tower in all.Where(b => b.Kind == BuildingKind.Tower && b.Height == gate.Height + 5 && b.At.DistanceSquaredTo(gate.At) < Math.Pow(9 / Unit, 2)))
+                {
+                    towers++;
+                    joined += ends.Any(end => end.DistanceSquaredTo(tower.At) < Math.Pow(7 / Unit, 2)) ? 1 : 0;
+                }
+            }
+        }
+        Assert.True(towers > 30 && joined > 0.9 * towers, $"{joined} of {towers} towers"); // the rest stand at a brook
+    }
+
+    [Fact]
     public void Neighbouring_tiles_agree_on_fields_and_roads()
     {
         Vec2 at = People.Towns[0].At;

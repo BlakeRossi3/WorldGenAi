@@ -685,7 +685,19 @@ public sealed partial class Settlements
                 var middle = new Vec2((a.X + b.X) / 2, (a.Y + b.Y) / 2);
                 var way = new Vec2((b.X - a.X) / length, (b.Y - a.Y) / length);
                 byte turn = (byte)(k * 254 / count); // it is built stretch after stretch (buildings.ts)
-                if (!gates.Exists(gate => gate.DistanceSquaredTo(middle) < 100))
+                int at = gates.FindIndex(gate => gate.DistanceSquaredTo(middle) < 100);
+                if (at >= 0)
+                {
+                    // What is left of the stretch runs up to the tower beside the gate.
+                    foreach (Vec2 end in new[] { a, b }.Where(end => end.DistanceSquaredTo(gates[at]) > 100))
+                    {
+                        Vec2 tower = Beside(gates[at], -8), other = Beside(gates[at], 8);
+                        tower = other.DistanceSquaredTo(end) < tower.DistanceSquaredTo(end) ? other : tower;
+                        double left = Math.Sqrt(end.DistanceSquaredTo(tower));
+                        Build(new Vec2((end.X + tower.X) / 2, (end.Y + tower.Y) / 2), new Vec2((end.X - tower.X) / left, (end.Y - tower.Y) / left), left + 1, 2.4, high, BuildingKind.Wall, crowded: true, look: turn);
+                    }
+                }
+                else
                 {
                     Build(middle, way, length + 1, 2.4, high, BuildingKind.Wall, crowded: true, look: turn);
                     if (k % 4 == 0)
@@ -696,12 +708,13 @@ public sealed partial class Settlements
             }
             foreach (Vec2 gate in gates)
             {
-                double off = Length(gate);
-                var out_ = new Vec2(gate.X / off, gate.Y / off);
-                Build(At(out_, off, 8), out_, 9, 8, high + 6, BuildingKind.Tower, crowded: true, look: 0);
-                Build(At(out_, off, -8), out_, 9, 8, high + 6, BuildingKind.Tower, crowded: true, look: 0);
-                Build(gate, out_, 5, 9, high + 1, BuildingKind.Wall, crowded: true, look: 0);
+                Build(Beside(gate, 8), Out(gate), 9, 8, high + 6, BuildingKind.Tower, crowded: true, look: 0);
+                Build(Beside(gate, -8), Out(gate), 9, 8, high + 6, BuildingKind.Tower, crowded: true, look: 0);
+                Build(gate, Out(gate), 5, 9, high + 1, BuildingKind.Wall, crowded: true, look: 0);
             }
+
+            static Vec2 Out(Vec2 gate) => new(gate.X / Length(gate), gate.Y / Length(gate));
+            static Vec2 Beside(Vec2 gate, double metres) => At(Out(gate), Length(gate), metres);
         }
 
         // A keep within walls; that of a city has a gatehouse, a tower on every side, a great hall and a chapel, the greatest a second wall within.
