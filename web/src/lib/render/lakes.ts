@@ -320,8 +320,8 @@ export class Lakes {
 		this.history = history;
 	}
 
-	/** Places those near the point looked at for a frame, asks the engine where they lie, and keeps trees out of them (uLakes, uDams). */
-	update(camera: Camera): void {
+	/** Places those near the point looked at for a frame, asks the engine where they lie once the ground is `settled`, and keeps trees out of them (uLakes, uDams). */
+	update(camera: Camera, settled: boolean): void {
 		const { mesh, seed } = this.world;
 		const metres = camera.metresPerUnit;
 		const [lakes, dams] = [
@@ -341,7 +341,7 @@ export class Lakes {
 			.filter(({ far }) => far < reach && camera.mpp < ASKED)
 			.sort((a, b) => a.far - b.far);
 		const next = near.find(({ number }) => !this.spots.has(number));
-		if (next && !this.asking) {
+		if (next && settled && !this.asking) {
 			this.asking = true;
 			void loadSpot(seed, `lakes/${next.number}`).then((spot) => {
 				this.spots.set(next.number, spot.length ? unpack(spot) : null);

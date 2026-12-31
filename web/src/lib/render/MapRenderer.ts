@@ -344,10 +344,10 @@ export class MapRenderer {
 			this.local(world, camera);
 			settled = tiles.update(camera);
 			volcanoes.update(camera);
-			works.update(camera);
-			armies.update(camera);
+			works.update(camera, settled);
+			armies.update(camera, settled);
 			battles.update(camera);
-			lakes.update(camera);
+			lakes.update(camera, settled);
 			trade.update(camera, dt);
 			snowfall.update(
 				camera,

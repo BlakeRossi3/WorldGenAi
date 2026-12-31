@@ -144,13 +144,14 @@ export class Armies {
 			.slice(0, MARCHES);
 	}
 
-	update(camera: Camera): void {
+	/** `settled`: the ground is there, so the engine is free to be asked for roads. */
+	update(camera: Camera, settled: boolean): void {
 		this.group.visible = false;
 		if (camera.mpp > ASKED) return;
 		const away = ([x, y]: number[]) => Math.hypot(x - camera.x, y - camera.y);
 		const reach = 40 + (1.5 * camera.distance) / camera.metresPerUnit;
 		for (const march of this.marches)
-			if (!march.road && away(march.to) < reach) {
+			if (settled && !march.road && away(march.to) < reach) {
 				march.road = [];
 				const [x, y] = march.to.map(Math.round);
 				void loadSpot(this.world.seed, `roads/${x}/${y}`).then((road) => {

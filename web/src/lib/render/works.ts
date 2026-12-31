@@ -51,8 +51,8 @@ export const [MANNED, ROTS] = [300, 100];
 const [SEEN, MOST, CLEARED] = [9, 6, 4];
 /** From this close the engine is asked for their spots, so forts have their sign on the map where they stand. */
 const ASKED = 120;
-/** How many spots the engine is asked for at once. */
-const AT_ONCE = 6;
+/** How many spots the engine is asked for at once: the ground comes first, and each takes it a good while (D-103). */
+const AT_ONCE = 2;
 
 /** A work as it is in the year told: `ruin` 0 kept up, 1 fallen in. */
 interface Standing {
@@ -216,8 +216,8 @@ export class Works {
 		this.now = now;
 	}
 
-	/** Places those near the point looked at for a frame, asks the engine for spots it needs, and clears the woods from them (uWorks). */
-	update(camera: Camera): void {
+	/** Places those near the point looked at for a frame, asks the engine for spots it needs once the ground is `settled`, and clears the woods from them (uWorks). */
+	update(camera: Camera, settled: boolean): void {
 		const { mesh } = this.world;
 		const metres = camera.metresPerUnit;
 		const room = new Array<number>(3 * CLEARED).fill(0);
@@ -226,16 +226,19 @@ export class Works {
 		if (camera.mpp > ASKED) return;
 		const reach = (1.5 * camera.distance) / metres + 1;
 		const away = (x: number, y: number) => Math.hypot(x - camera.x, y - camera.y);
-		const beside = (cell: number) =>
-			away(mesh.sites[2 * cell], mesh.sites[2 * cell + 1]) < reach + 10;
+		const beside = (cell: number, strays: number) =>
+			away(mesh.sites[2 * cell], mesh.sites[2 * cell + 1]) < reach + strays;
 		const near = [
-			...this.works.filter(({ cell }) => beside(cell)),
-			...(this.group.visible && this.now ? caves(this.now, beside) : [])
+			...this.works.filter(({ cell }) => beside(cell, 10)),
+			...(this.group.visible && this.now ? caves(this.now, (cell) => beside(cell, 7.5)) : [])
 		];
 		const far = (cell: number) => away(mesh.sites[2 * cell], mesh.sites[2 * cell + 1]);
 		const missing = near.filter(
 			({ spot, what }) =>
-				!this.sites.has(spot) && !this.asking.has(spot) && (what === FORT || camera.mpp < 4 * SEEN)
+				settled &&
+				!this.sites.has(spot) &&
+				!this.asking.has(spot) &&
+				(what === FORT || camera.mpp < 4 * SEEN)
 		);
 		// A few at a time: the ground comes first.
 		for (const { spot } of missing
