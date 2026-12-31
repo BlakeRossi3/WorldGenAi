@@ -23,7 +23,7 @@ Decision / findings:
 | PixiJS | 8.23 | |
 | pixi-viewport | 7.1 | Peer dep `pixi.js >= 8`. Works for pan/zoom/pinch/momentum. |
 | Delaunator (C#) | 1.0.11 (`nol1fe/delaunator-sharp`, MIT, netstandard2.0) | Not referenced until M1 (GEO-002). |
-| Anthropic C# SDK | `Anthropic` 13.20 (official, MIT) | Out of beta; much newer than the "v10+" in KICKOFF. Not referenced until M7. |
+| Anthropic C# SDK | `Anthropic` 13.25 (official, Apache-2.0) | Out of beta; much newer than the "v10+" in KICKOFF. Used by the API server only (D-118). |
 | xUnit | `xunit.v3` 4.0 | v3 test projects are executables (D-003). |
 | FsCheck | 3.6 + `FsCheck.Xunit.v3` | |
 | Playwright | 1.66 latest; container ships 1.63 | Visual tests arrive in M1 (QA-004). |
@@ -768,3 +768,11 @@ Turned down: light thrown back from what stands near, gathered on the screen. Ev
 Sixteen worlds side by side showed two faults. There were three shapes, always the same way up (twin kingdoms always parted from north to south), and one climate pattern: a green windward side and a dry lee.
 Six recipes join the three (WORLD_BIBLE), each with its own shape gate (QUALITY), and every recipe is mirrored or turned by three coin flips at the start of its "terrain" stream. Rain now falls less around 26 degrees north, down to about half, as [air that rose at the equator sinks there](https://pubs.usgs.gov/gip/deserts/atmosphere) and most great deserts lie beneath it. A map spans some 11 degrees, so one world can run from steppe to jungle. Each world's seas also give 0.75 to 1.4 times the rain, as cold or warm currents would. Both sets of numbers are ours, set by eye.
 Because the kind is drawn from the list of recipes, most seeds became another world (as D-014 allows). Turned down: a gate on climate. A land of deserts is a kind of world too, and its peoples had a history in all 32 worlds played out.
+
+## D-118 Claude retells stories for whoever has a key (2026-12-31)
+The design and its reasons are in PLAN-claude; steps 1 and 2 are built. The web app sends the story it has found to `POST /api/retell`; the server asks Claude Sonnet, checks the answer against the story, and says "no content" when there is no key, no answer or a doubt. Then the film is what it always was.
+- **The key** is the server's own, `CHRONICLER_ANTHROPIC_KEY`, in user secrets or the environment. The SDK would also find other sign-ins on the machine, so a client is made only when our key is set, and is given that key.
+- **Off on the public site** (wherever `VERCEL_ENV` is set), key or not. The request holds the story's text, so anyone could have any text rewritten at our cost. It can go on once the server finds the stories itself (step 6 of the plan).
+- **Years aren't sent.** The app counts from the world's beginning, the texts by its own calendar; the first real story read that way seemed to contradict itself.
+- **No streaming**, unlike KICKOFF 9.2: the check has to see all of an answer before anyone reads a word of it.
+- What the check can't see is who did what to whom. A person has to read some 30 stories before this is called good (step 3), which needs a real key.

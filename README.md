@@ -4,9 +4,9 @@
 with family trees and coats of arms, succession crises, feuds that last generations, and wars that redraw the map,
 all written up as in-world chronicles. Every world is different. Every world is good.*
 
-> **Status:** the land is done, its people are next. Each seed raises a continent from drifting plates, wears it down with
-> rivers, gives it a climate and forests, and shows it as a 3D map you can tilt, turn and zoom from the whole world down to
-> a single tree. See the [roadmap](docs/ROADMAP.md).
+> **Status:** land and history are there. Each seed raises a continent from drifting plates, wears it down with rivers, and
+> plays out 10,000 years on it, from the first campfires to realms that rise, feud and fall. It is shown as a 3D map you can
+> tilt, turn and zoom down to a single house, in any year. See the [roadmap](docs/ROADMAP.md).
 
 ![Six seeds across three archetypes](docs/devlog/2026-12-12-render002-gallery.jpg)
 
@@ -43,6 +43,15 @@ cd web && npm install && npm run dev     # open http://localhost:5173
 ```
 Scroll to zoom from the continent down to close-up terrain, drag to pan; `/w/<seed>` opens a world directly.
 CLI: `cd engine && dotnet run --project src/Chronicler.Cli -- gen --seed 42 --out world.json`
+
+### With Claude, if you like
+Nothing needs a key. With one of your own, [Claude](https://platform.claude.com) retells each world's great stories in better
+words, and code checks that they keep to the facts. Each story costs about a cent, once, by our estimate:
+```bash
+cd engine && dotnet user-secrets set CHRONICLER_ANTHROPIC_KEY <key> --project src/Chronicler.Api
+dotnet run -c Release --project src/Chronicler.Api      # says "Stories are retold by ..." when it found the key
+```
+Set a monthly limit for that key in the Claude Console. The public site doesn't use one yet ([why](docs/PLAN-claude.md)).
 
 ## Repository
 ```

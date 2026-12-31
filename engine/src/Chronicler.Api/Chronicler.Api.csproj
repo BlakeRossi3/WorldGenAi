@@ -1,13 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-  <!-- ASP.NET Core minimal API: serves worlds during development; later LLM chronicles and caching. -->
+  <!-- ASP.NET Core minimal API: serves worlds during development; with a key, has Claude retell its stories (D-118). -->
   <PropertyGroup>
     <!-- A host, not generation logic: it may read the clock (logging, caching headers). -->
     <AllowNondeterministicApis>true</AllowNondeterministicApis>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <!-- A world is made once, on one core: all code at its best from the start halves the wait (PERF-008). -->
     <TieredCompilation>false</TieredCompilation>
+    <UserSecretsId>chronicler-api</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Chronicler.Export/Chronicler.Export.csproj" />
+    <PackageReference Include="Anthropic" />
+    <EmbeddedResource Include="retell.md" LogicalName="retell.md" />
+    <InternalsVisibleTo Include="Chronicler.Api.Tests" />
   </ItemGroup>
 </Project>

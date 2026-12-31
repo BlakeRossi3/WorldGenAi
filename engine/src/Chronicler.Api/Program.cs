@@ -7,6 +7,7 @@ using Chronicler.Worldgen;
 using System.IO.Compression;
 using System.Net;
 using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.ResponseCompression;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -54,6 +55,13 @@ async Task<Found?> Told(WorldSeed seed)
         return null;
     }
 }
+
+// Better words for a story, if whoever runs the server gave it a key for Claude (D-118); else "no content", and the story is told as it is.
+// Not on the public site: there anyone could have any text rewritten at our cost, until the server finds the stories itself.
+string? key = builder.Configuration["CHRONICLER_ANTHROPIC_KEY"];
+Storyteller? teller = string.IsNullOrEmpty(key) || Environment.GetEnvironmentVariable("VERCEL_ENV") is not null ? null : Storyteller.With(key, app.Logger);
+app.MapPost("/api/retell", [RequestSizeLimit(16_000)] async (Story story) =>
+    teller is not null && await teller.Retell(story) is Retelling told ? Results.Ok(told) : Results.NoContent());
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok", engineVersion = EngineInfo.EngineVersion }));
 

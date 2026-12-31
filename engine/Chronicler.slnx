@@ -11,6 +11,7 @@
     <Project Path="src/Chronicler.Worldgen/Chronicler.Worldgen.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Chronicler.Api.Tests/Chronicler.Api.Tests.csproj" />
     <Project Path="tests/Chronicler.Core.Tests/Chronicler.Core.Tests.csproj" />
     <Project Path="tests/Chronicler.Export.Tests/Chronicler.Export.Tests.csproj" />
     <Project Path="tests/Chronicler.Geometry.Tests/Chronicler.Geometry.Tests.csproj" />

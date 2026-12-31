@@ -1,6 +1,6 @@
 # Plan: Claude, if you have a key (D17)
 
-Research and design, 2026-12-30. No code was changed. The app stays complete without a key.
+Research and design, 2026-12-30. **Steps 1 and 2 were built on 2026-12-31** (D-118, AI-001); 3 and 6 are AI-002 and AI-003. The app stays complete without a key.
 Line numbers are those on disk that evening; `stories.ts`, `Film.svelte` and `Program.cs` were still being edited.
 **[?]** marks what could not be confirmed. Sources are at the end.
 

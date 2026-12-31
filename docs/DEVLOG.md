@@ -2015,3 +2015,11 @@ There was one, three taps deep in the menu, and any tap on the map brought every
 **Next** Claude, if one has a key (D17).
 
 ![A phone before, now, and with everything hidden](devlog/2026-12-31-hide.jpg)
+
+## 2026-12-31 (session 13) — Claude, if you have a key (AI-001)
+**Asked for.** Blake: "someone might be able to plug a claude api key into the app to make stories and generation better without making it necessary" (D17).
+**Done** The first two steps of PLAN-claude. When a story's film starts, the web app sends its title and texts to the server. With a key, the server has Claude tell it better, and checks what comes back: names and numbers the story doesn't have, magic outside the tale, missing or endless chapters. What passes is kept in a file, so a story is paid for once. If it arrives before the first chapter, the film uses it for the whole story and says "Retold by AI from this world's records". Otherwise, and always without a key, the film is what it was.
+**Not done** No real answer from Claude has been seen: there is no key here. How well it writes, how long it takes, what it costs and how often the check refuses are still estimates (AI-002). On the public site it stays off, because anyone could send any text (AI-003).
+**Tested** 15 real stories pass their own check; invented people, wrong numbers and curses don't. End to end with a stand-in for Claude on the same machine: a good answer, a false one, a refusal and an error; a second request that cost nothing; no request at all when only another tool's key is set, or on the public site. The longest text allowed fits a 375 by 667 screen.
+**Found on the way** The app's years and the years in the texts are two calendars; only the texts are sent. A title said "Burnt Three times".
+**Next** AI-002 with a key; AI-003 for the public site; pictures for shared links (WEB-002).

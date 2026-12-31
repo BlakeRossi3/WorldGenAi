@@ -1,8 +1,8 @@
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { HistoryDocument, RulerInfo, WarInfo } from './contract.ts';
 import type { History } from './history.ts';
 import { byname, cause } from './names.ts';
-import { stories } from './stories.ts';
+import { retell, stories } from './stories.ts';
 
 const ruler = (name: string, from: number, more: Partial<RulerInfo> = {}) => ({
 	...{ name, from, born: from - 30, kin: 1, gift: 0, death: 0, aim: 1, target: -1 },
@@ -82,4 +82,22 @@ it('says why a war was begun, also for a ruler who had no faith when they came t
 	const history = past([ruler('Ana', 200, { faith: -1 })]);
 	const war = { attacker: 0, defender: 1, from: 210, reason: 4 } as WarInfo;
 	expect(cause(history, war)).toBe('to spread their faith');
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('takes other words for a story only when the server has them for every chapter', async () => {
+	const chapters = [1, 2].map((year) => ({ title: 'War', text: 'They fight.', year, cell: 0 }));
+	const story = { title: 'A War', hook: 'There was a war.', chapters, tale: 'They say.' };
+	const better = { chapters: ['Swords.', 'Fire.'], tale: 'They say more.' };
+	const ask = vi.fn<typeof fetch>();
+	vi.stubGlobal('fetch', ask);
+	ask.mockResolvedValueOnce(Response.json(better));
+	expect(await retell(story)).toEqual(better);
+	expect(ask.mock.calls[0][1]!.body).toContain('{"title":"War","text":"They fight."}'); // nothing else of a chapter
+	ask.mockResolvedValueOnce(Response.json({ ...better, chapters: ['Swords.'] }));
+	ask.mockResolvedValueOnce(new Response(null, { status: 204 }));
+	ask.mockResolvedValueOnce(new Response(null, { status: 500 }));
+	ask.mockRejectedValueOnce(new TypeError('no network'));
+	for (let i = 0; i < 4; i++) expect(await retell(story)).toBeNull();
 });

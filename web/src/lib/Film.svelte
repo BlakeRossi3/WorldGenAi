@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { inYear, type History } from '#lib/data/history.ts';
-	import type { Story } from '#lib/data/stories.ts';
+	import { retell, type Retelling, type Story } from '#lib/data/stories.ts';
 	import { loadSpot, type Town } from '#lib/data/world.ts';
 	import type { MapRenderer } from '#lib/render/MapRenderer.ts';
 
@@ -34,8 +34,18 @@
 	let paused = $state(false);
 	const { chapters } = $derived(story);
 	const chapter = $derived(chapters[at]);
-	const text = $derived(chapter?.text ?? (at < 0 ? story.hook : story.tale));
+	/** Better words, if there are any before the first chapter: never half in one voice and half in another. */
+	let told = $state.raw<Retelling | null>(null);
+	const text = $derived(
+		chapter ? (told ? told.chapters[at] : chapter.text) : at < 0 ? story.hook : (told ?? story).tale
+	);
 	const step = (by: number) => (at = Math.min(chapters.length, Math.max(-1, at + by)));
+
+	$effect(() => {
+		void retell(story).then((better) => {
+			if (untrack(() => at) < 0) told = better;
+		});
+	});
 
 	// As it was before, once the story is over.
 	$effect(() => {
@@ -109,6 +119,7 @@
 				<h1>{story.title}</h1>
 			{/if}
 			<p class:tale={at === chapters.length}>{text}</p>
+			{#if told && at >= 0}<small>Retold by AI from this world's records</small>{/if}
 		</div>
 	{/key}
 	<nav>
@@ -196,6 +207,10 @@
 		margin: 0;
 		font-size: 1.12rem;
 		line-height: 1.45;
+	}
+	small {
+		font-size: 0.8rem;
+		opacity: 0.6;
 	}
 	.when {
 		margin-bottom: 0.35rem;

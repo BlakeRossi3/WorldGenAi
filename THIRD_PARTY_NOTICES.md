@@ -16,6 +16,7 @@
 |---|---|
 | System.CommandLine | MIT |
 | Delaunator (delaunator-sharp, by Patryk Grech; port of Mapbox Delaunator) | MIT |
+| Anthropic (C# SDK for Claude; API server only) | Apache-2.0 |
 | Microsoft.CodeAnalysis.BannedApiAnalyzers (build only) | MIT |
 | xunit.v3, FsCheck, FsCheck.Xunit.v3 (tests only) | Apache-2.0 / BSD-3-Clause |
 

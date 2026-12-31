@@ -40,7 +40,7 @@ Status: `[ ]` open · `[~]` begun · `[x]` done · `[-]` tried and dropped, with
 - [x] **D16 Close-ups** (the third of the six). Trees, houses and people that hold up from near by; no change you notice as you zoom. *Done 2026-12-31 (RENDER-056): people, gardens, tufts of grass, roads, and no pattern in the woods. Trees and walls had their turn with RENDER-050 to 053.*
 
 ### And beside it
-- [~] **D17 Claude, if you have a key** (8). The design is in [PLAN-claude](PLAN-claude.md); its steps 1 and 2 need no key to build. Research and a design first: what it would add to the stories and the world, what it may never touch (the simulation, the seed), what it costs, and where the key lives (on the server only, as CLAUDE.md says). Without a key nothing is missing.
+- [x] **D17 Claude, if you have a key** (8). *Done 2026-12-31 as far as it goes without a key (AI-001): stories are retold, and what a retelling makes up is refused, as far as code can see. Reading real answers (AI-002) needs a key; the public site needs AI-003.* The design is in [PLAN-claude](PLAN-claude.md). Research and a design first: what it would add to the stories and the world, what it may never touch (the simulation, the seed), what it costs, and where the key lives (on the server only, as CLAUDE.md says). Without a key nothing is missing.
 - **Speed** (1): frame times before and after each step that touches the picture, as before. Nothing ships that makes a frame notably slower without a reason written down.
 
 ## Findings

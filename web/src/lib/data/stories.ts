@@ -27,6 +27,27 @@ export interface Story {
 	tale: string;
 }
 
+/** What a story says in better words: a text for each chapter, and the tale. */
+export interface Retelling {
+	chapters: string[];
+	tale: string;
+}
+
+/** A story as Claude retells it, if whoever runs the server gave it a key (D-118); null to tell it as it is. */
+export async function retell({ title, hook, chapters, tale }: Story): Promise<Retelling | null> {
+	const facts = {
+		title,
+		hook,
+		chapters: chapters.map(({ title, text }) => ({ title, text })),
+		tale
+	};
+	const headers = { 'content-type': 'application/json' };
+	const asked = { method: 'POST', headers, body: JSON.stringify(facts) };
+	const response = await fetch('/api/retell', asked).catch(() => null);
+	const told = response?.status === 200 ? ((await response.json()) as Retelling) : null;
+	return told?.chapters.length === chapters.length ? told : null;
+}
+
 type Found = Story & {
 	kind: Kind;
 	/** How great it is, against others of its kind. */
@@ -494,7 +515,7 @@ export function stories(history: History, towns: Map<number, string>): Story[] {
 			realms: [masters[0].realm, now],
 			title: say(
 				cell,
-				`The Town That Burnt ${upper(times)}`,
+				`The Town That Burnt ${times.split(' ').map(upper).join(' ')}`,
 				`${town(cell)}, the Town Everyone Wanted`
 			),
 			hook: `${town(cell)} has changed hands ${number(masters.length - 1)} times. It was stormed and burnt ${times}, and rebuilt every time.`,
