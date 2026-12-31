@@ -1989,3 +1989,20 @@ Blake: "the biggest issue is still rendering when zooming".
 **Limits** not looked at on his phone, so it is likely but not certain that these were his lines.
 
 ![Before and after](devlog/2026-12-31-lines.jpg)
+
+## 2026-12-31 (session 13) — Close-ups (RENDER-056)
+**Asked for.** Blake: "I just want like realistic looking people, realistic looking grass"; the third of the six improvements he picked (D16).
+**Done**
+- *People* right before the eye are made more finely, with shoulders that run into loose sleeves, folds that hang from the belt, a nose, eyes, brows and a mouth. The face comes in by degrees, or it would look like sunglasses from ten metres.
+- *Gardens* were green slabs. Now one looks into rows of cabbages, leeks and flowers with soil between them, traced inside the bed's own box. In winter most are bare.
+- *Grass* stood in strips like combs, and turned to rows of dashes a pixel high further off. Tufts now fan out and are highest in the middle; one that would be only a few pixels high is left out.
+- *Roads* have verges of trodden earth, uneven in width, and mud lies over the cobbles in places.
+- *Wooded hills* showed a woven pattern from 1 to 5 m a pixel: the photo of rough ground is 64 m wide, and what chose the piece of it changed too slowly to hide its repeating. It changes twice as fast now, and every other piece is mirrored.
+- *Trees* near the eye that give way to it lose their leaves rather than turning to a wire mesh.
+**Looked for in the wrong place first**: the pattern in the woods was taken for the crowns drawn from afar, then for the trees themselves. Switching things off one by one found it.
+**Speed** (ms a frame in software, the build before and this one, in turns): a walled town 1,117 and 1,117; a garden from near by 717 to 733 for both; a meadow 917, 933 and 950, 950; a wooded hill 750, 767, 783 and 800, 817, about 5% more, for reading the photo in more scattered places. People from 5 m: 917 and 967, 1,017, about 8% more, in the nearest views only. A frame that costs this much here is no measure of a phone; the shares are.
+**Goldens** unchanged: nothing in the engine changed.
+**Limits** roads have no ruts: a tile knows how far a pixel is from the road, not where across it. Faces are all of one kind. Hands and feet are stumps.
+**Next** Claude, if one has a key (D17).
+
+![Before and after: people, a garden, a meadow with its road](devlog/2026-12-31-close.jpg)

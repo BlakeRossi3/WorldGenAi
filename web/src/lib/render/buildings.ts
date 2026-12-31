@@ -322,6 +322,7 @@ void main() {
 	int kind = int(size.w + 0.5);
 	gl_Position = vec4(0.0);
 	if (stands == 0.0) return;
+	if (kind == 11 && uCast.w == 0.0) size.z = mix(0.6, size.z, smoothstep(0.1, 0.25, uMpp)); // room for what grows there
 	vec2 along = aPlace.zw, across = vec2(-along.y, along.x), top = roof(kind), half_ = 0.5 * size.xy;
 	vec3 at = vec3(aPosition.xy * half_, aPosition.z < 0.5 ? -3.5 : size.z);
 	vec3 n = aNormal;
@@ -401,6 +402,7 @@ void main() {
 	vSnow = snowed(now, 1000.0);
 	vLeaves = vec4(turning(vec3(0.36, 0.46, 0.18), now, fract(aGround.x * 7.0)), leafless(now));
 	if (aNormal.x * vRoof != 0.0 && top.y == 1.0) at = vec3(0.0); // no hipped end over a gable
+	if (kind == 11) (vRight = at, vNormal = vec3(along, 0.0), vSize.xy = size.xy); // see grown()
 	vRuin = ruin;
 	if ((ruin > 0 || ruin == -3) && vRoof > 0.5) at = vec3(0.0); // open to the sky
 	vec2 off = at.x * along + at.y * across;
@@ -441,6 +443,37 @@ float lines(float x, float apart, float wide, float pixel) {
 	float d = abs(fract(x / apart + 0.5) - 0.5) * apart, seen = smoothstep(1.0, 3.0, apart / pixel);
 	return mix(wide / apart, 1.0 - smoothstep(0.5 * wide, 0.5 * wide + pixel, d), seen);
 }
+// What stands at p in a garden 'wide' metres, by its look: how high, m, 0 for bare soil; of what sort it is, and its own number.
+vec3 plant(vec2 p, vec2 wide, float look) {
+	float bed = floor(p.x / 2.4), x = p.x - 2.4 * bed - 0.3, sort = hash(bed + look), gap = sort < 0.4 ? 0.6 : sort < 0.7 ? 0.3 : 0.45;
+	vec2 cell = vec2(x, p.y) / gap, rim = 0.5 * wide - abs(p);
+	float own = hash(floor(cell.x) + 57.0 * floor(cell.y) + 9.0 * bed + look);
+	if (x < 0.0 || x > 1.8 || min(rim.x, rim.y) < 0.25 || own < 0.07) return vec3(0.0, sort, own);
+	vec2 q = (fract(cell) - 0.5 + 0.24 * (vec2(own, fract(own * 17.0)) - 0.5)) / 0.47;
+	float r = dot(q, q) * (1.0 + 0.3 * sin(5.0 * atan(q.y, q.x + 1e-4) + 40.0 * own));
+	return vec3((sort < 0.4 ? 0.3 : sort < 0.7 ? 0.5 : 0.42) * (0.65 + 0.5 * own) * sqrt(max(0.0, 1.0 - r)) * (sort < 0.4 ? 1.0 : 1.0 - 0.9 * vLeaves.a), sort, own);
+}
+// Looks into a garden's box, from 'at' on the outside of it, for what the eye meets there: its colour, and which way it faces.
+vec3 grown(vec3 at, float look, out vec3 n) {
+	vec2 along = vNormal.xy, wide = vSize.xy;
+	vec3 way = -vec3(dot(vView.xy, along), dot(vView.xy, vec2(-along.y, along.x)), max(vView.z, 0.05));
+	float pace = max(at.z, 0.02) / -way.z / 14.0;
+	vec3 here = vec3(0.0);
+	for (int k = 0; k < 14; k++) {
+		here = plant(at.xy, wide, look);
+		if (here.x > at.z) break;
+		at += way * pace;
+	}
+	if (max(abs(at.x) - 0.5 * wide.x, abs(at.y) - 0.5 * wide.y) > 0.0) discard;
+	float speck = hash(floor(at.x / 0.07) + 31.0 * floor(at.y / 0.07) + look);
+	if (here.x < 0.03) return (n = vec3(0.0, 0.0, 1.0), vec3(0.3, 0.22, 0.15) * (0.8 + 0.4 * speck));
+	vec2 d = vec2(plant(at.xy + vec2(0.05, 0.0), wide, look).x, plant(at.xy + vec2(0.0, 0.05), wide, look).x) - here.x;
+	d = clamp(-d / 0.05, -1.5, 1.5);
+	n = normalize(vec3(d.x * along + d.y * vec2(-along.y, along.x), 1.0));
+	vec3 leaf = here.y < 0.2 ? vec3(0.31, 0.39, 0.31) : here.y < 0.4 ? vec3(0.36, 0.41, 0.24) : here.y < 0.7 ? vec3(0.28, 0.36, 0.21) : vec3(0.4, 0.42, 0.25);
+	if (here.y > 0.8 && speck > 0.75) leaf = here.y > 0.9 ? vec3(0.72, 0.6, 0.28) : vec3(0.62, 0.32, 0.32); // in flower
+	return leaf * (0.75 + 0.3 * here.z + 0.25 * speck) * mix(0.45, 1.1, smoothstep(0.0, 0.3, at.z));
+}
 void main() {
 	int kind = int(vSize.z + 0.5), walls = int(vMade.x + 0.5), roof = int(vMade.y + 0.5);
 	float look = vSize.w, own = hash(look), pixel = vMpp;
@@ -454,6 +487,7 @@ void main() {
 	}
 	vec3 c, stone = mix(countryStone(vMade.z, vMade.w), vec3(0.72, 0.68, 0.6), 0.35), earth = mix(vec3(0.63, 0.53, 0.4), vec3(0.72, 0.52, 0.36), vMade.w);
 	float sky = 1.0;
+	vec3 green = vec3(0.0, 0.0, 1.0); // the way a garden's leaves face
 	// What its surface is a scan of, if of any (scans.ts), and where on that this is.
 	int skin = -1;
 	vec2 at_ = vFace + 7.3 * vec2(own, hash(look + 0.4));
@@ -576,9 +610,9 @@ void main() {
 		c = vFace.y > 0.9 ? vec3(0.4, 0.31, 0.22) : vec3(0.16, 0.13, 0.11);
 	} else if (kind == 10) c = mix(vec3(0.72, 0.6, 0.34), vec3(0.58, 0.5, 0.32), own) * (0.9 + 0.2 * hash(floor(vFace.x / 0.3) + 5.0 * floor(vFace.y / 0.25)));
 	else if (kind == 11) {
-		// Beds of greens in rows, each of its own kind.
-		float bed = floor(vFace.x / 3.0), row = smoothstep(0.55, 0.3, abs(fract(vFace.x / 0.75) - 0.5) + 0.25 * (hash(floor(vFace.y / 0.4) + 7.0 * floor(vFace.x / 0.75)) - 0.5));
-		c = mix(vec3(0.36, 0.28, 0.2), mix(vec3(0.24, 0.38, 0.15), vec3(0.45, 0.48, 0.22), hash(bed + look)), mix(0.55, row, smoothstep(0.4, 0.15, pixel)));
+		// Beds of greens in rows, each of its own kind; from afar their mean.
+		if (pixel < 0.25 && uCast.w == 0.0) c = grown(vRight, look, green);
+		else c = mix(vec3(0.33, 0.25, 0.17), mix(vec3(0.24, 0.34, 0.15), vec3(0.36, 0.4, 0.2), hash(floor(vRight.x / 2.4) + look)), 0.6);
 	} else if (vRoof > 0.5) {
 		bool level = vNormal.z > 0.99;
 		if (level) {
@@ -722,7 +756,7 @@ void main() {
 		outColour = vec4(0.0);
 		return;
 	}
-	vec3 n = normalize(vNormal);
+	vec3 n = kind == 11 ? green : normalize(vNormal);
 	float open = 1.0;
 	if (skin >= 0) {
 		c *= scanned(at_, skin);

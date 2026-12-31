@@ -617,11 +617,12 @@ vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 	float grain = 0.0;
 	for (float w = 64.0; w >= 2.0; w *= 0.5) grain += (1.0 - smoothstep(14.0, 40.0, w / mpp)) * seenNoise(g.w + w, w);
 	shade *= 1.0 + (trees ? 0.08 : 0.22) * (1.0 - 0.7 * g.snow) * (1.0 - 0.8 * g.sand) * (1.0 - 0.6 * farmed) * grain;
-	// Roads of trodden earth: a line at least a pixel wide, the fainter the wider that is.
-	float road = (1.0 - smoothstep(0.35, 1.0, g.road)) * mix(0.35, 1.0, smoothstep(0.2, 0.7, g.craft)) * mix(0.9, 0.4, smoothstep(6.0, 150.0, uPixel)) * (1.0 - 0.5 * built * step(8.0, uPixel)) * (1.0 - 0.6 * g.white);
+	// Roads of trodden earth: a line at least a pixel wide, the fainter the wider that is; close up, with uneven verges.
+	float verge = resolved(3.0) * (1.8 * vnoise(g.m / 3.0, 93) + 0.8 * vnoise(g.m / 0.9, 94)) / uPixel;
+	float road = (1.0 - smoothstep(0.35, 1.0, g.road - verge)) * mix(0.35, 1.0, smoothstep(0.2, 0.7, g.craft)) * mix(0.9, 0.4, smoothstep(6.0, 150.0, uPixel)) * (1.0 - 0.5 * built * step(8.0, uPixel)) * (1.0 - 0.6 * g.white);
 	vec3 way = vec3(0.67, 0.59, 0.46);
-	float cobbled = g.paved > 0.0 ? 1.0 : built > 0.0 ? sm((g.use - 0.92) / 0.05) * (0.75 + 0.25 * sm(0.5 + mosaic(g.m, 25.0, 58))) : 0.0; // in a town, worn and dirty in places
-	way = mix(way, g.paved > 0.0 ? vec3(0.64, 0.62, 0.57) : vec3(0.62, 0.56, 0.47), cobbled);
+	float cobbled = g.paved > 0.0 ? (1.0 - smoothstep(0.2, 1.0, g.road - 0.2 * verge)) * (1.0 - 0.7 * resolved(6.0) * sm(3.0 * mosaic(g.m, 25.0, 95) - 0.2)) : built > 0.0 ? sm((g.use - 0.92) / 0.05) * (0.75 + 0.25 * sm(0.5 + mosaic(g.m, 25.0, 58))) : 0.0; // in a town, worn and dirty in places
+	way = mix(way, g.paved > 0.0 ? vec3(0.56, 0.54, 0.49) : vec3(0.62, 0.56, 0.47), cobbled);
 	c = mix(c, way * (1.0 + 0.15 * mosaic(g.m, 20.0, 54)), road);
 	c = mix(c, SNOW * (1.0 + 0.05 * patchy), g.snow);
 	float iced = smoothstep(-4.0, 4.0, g.ice + 6.0 * mosaic(g.m, 60.0, 87));

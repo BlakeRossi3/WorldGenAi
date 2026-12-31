@@ -379,7 +379,8 @@ out vec4 outColour;
 ${airLibrary.replace(/^in .*$/gm, '')}
 
 void main() {
-	if (vOpen > fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))))) discard;
+	// It gives way leaf by leaf, so that half gone it is a thin tree.
+	if (vOpen > 0.0 && 1.2 * vOpen > texture(uFoliage, (vWide > 0.0 ? 0.5 * vCorner + float(vLeaf) : vAt.xy + vAt.yz) * 1.7 + vSeed).z) discard;
 	if (vBark > 1) {
 		// Bark, and on top the pale wood with its rings.
 		float r = length(vAt.xy) / vNormal.z, top = step(0.49, vAt.z);

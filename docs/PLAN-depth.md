@@ -37,7 +37,7 @@ Status: `[ ]` open · `[~]` begun · `[x]` done · `[-]` tried and dropped, with
 - [x] **D13 Everything at work** (7). In any year: battles fought, stone and ore dug and carted off, houses and great works going up, trees felled one by one.
 - [x] **D14 More kinds of world** (6, and the fourth of the six). More templates, and climate and plates that make each feel different. *Done 2026-12-31 (WG-044, D-117): nine kinds in place of three, each mirrored or turned; a dry belt around 26° north, and seas that give more rain or less. Plates were left as they are: they already shape every world.*
 - [x] **D15 Light** (the second of the six). Shadows that move with the sun, haze at dawn (RENDER-055, D-116). Light thrown back by walls was built twice and dropped: nobody could see it beside the warm light houses already get from the ground.
-- [ ] **D16 Close-ups** (the third of the six). Trees, houses and people that hold up from near by; no change you notice as you zoom.
+- [x] **D16 Close-ups** (the third of the six). Trees, houses and people that hold up from near by; no change you notice as you zoom. *Done 2026-12-31 (RENDER-056): people, gardens, tufts of grass, roads, and no pattern in the woods. Trees and walls had their turn with RENDER-050 to 053.*
 
 ### And beside it
 - [~] **D17 Claude, if you have a key** (8). The design is in [PLAN-claude](PLAN-claude.md); its steps 1 and 2 need no key to build. Research and a design first: what it would add to the stories and the world, what it may never touch (the simulation, the seed), what it costs, and where the key lives (on the server only, as CLAUDE.md says). Without a key nothing is missing.

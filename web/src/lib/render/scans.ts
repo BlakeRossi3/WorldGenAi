@@ -105,18 +105,21 @@ vec3 reliefOf(vec2 at, int which) { return texture(uRelief, scanAt(at, which)).r
 export const strewnLibrary = /* glsl */ `
 ${scanLibrary}
 // Lays a scan over the ground at w (metres east and south), and adds what it changes, times 'share': to the colour, as a share of it, and to how the
-// ground leans. Which piece of it lies where hangs on 'wander', noise a few pieces wide, so that it never shows its repeating.
+// ground leans. Which piece of it lies where hangs on 'wander', noise a few pieces wide, so that it never shows its repeating; every other piece is mirrored
+// about the diagonal, so that its rows cross.
 void strew(vec2 w, int which, float wander, float share, inout vec3 tone, inout vec2 lean) {
 	if (share < 0.02) return;
-	float at = 7.0 * wander + 64.0, piece = floor(at), next = smoothstep(0.3, 0.7, at - piece);
+	float at = 7.0 * wander + 64.0, piece = floor(at), next = smoothstep(0.4, 0.6, at - piece);
 	vec2 dx = dFdx(w) / WIDE[which], dy = dFdy(w) / WIDE[which];
 	for (float k = 0.0; k < 2.0; k++) {
 		float weight = share * (k > 0.5 ? next : 1.0 - next);
 		if (weight < 0.01) continue;
-		vec3 uv = vec3(w / WIDE[which] + fract((piece + k) * vec2(0.7549, 0.5698)), float(which));
-		vec3 rise = textureGrad(uRelief, uv, dx, dy).rgb;
-		tone += weight * (2.0 * textureGrad(uScan, uv, dx, dy).rgb * (0.4 + 0.6 * rise.b / 0.9) - 1.0);
-		lean += weight * vec2(2.0 * rise.r - 1.0, 1.0 - 2.0 * rise.g);
+		bool over = mod(piece + k, 2.0) > 0.5;
+		vec3 uv = vec3((over ? w.yx : w) / WIDE[which] + fract((piece + k) * vec2(0.7549, 0.5698)), float(which));
+		vec3 rise = textureGrad(uRelief, uv, over ? dx.yx : dx, over ? dy.yx : dy).rgb;
+		tone += weight * (2.0 * textureGrad(uScan, uv, over ? dx.yx : dx, over ? dy.yx : dy).rgb * (0.4 + 0.6 * rise.b / 0.9) - 1.0);
+		vec2 tilt = vec2(2.0 * rise.r - 1.0, 1.0 - 2.0 * rise.g);
+		lean += weight * (over ? tilt.yx : tilt);
 	}
 }
 `;
