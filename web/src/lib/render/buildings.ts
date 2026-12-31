@@ -64,7 +64,16 @@ function shrine({ road, use, cover }: TerrainTile, size: number, pixel: number, 
 		return [
 			{
 				...{ x: (i + 0.5) / size, y: (j + 0.5) / size, way: [e / far, s / far] },
-				...{ width: 0.9, depth: 0.9, height: 1.9, kind: 36, look: luck >>> 24, walls: 2, roof: 1 }
+				...{
+					width: 0.9,
+					depth: 0.9,
+					height: 1.9,
+					kind: 36,
+					look: luck >>> 24,
+					walls: 2,
+					roof: 1,
+					tint: [0, 0] as [number, number]
+				}
 			}
 		];
 	}
@@ -77,7 +86,7 @@ const inYard = (kind: number) => kind === 8 || kind === 11 || kind === 28 || kin
  * A tile's buildings as the shaders take them, STRIDE floats each: x, y (metres from the tile's corner), the way the longer
  * side runs, its length, the shorter side's, height of the walls, kind, look (0–1), the ground's height (m) and its rise
  * over run east and south, the shares of the sun and the sky its hills leave it, the year's mean temperature and its swing, what
- * the walls and the roof are made of, and which stone and how dry the country is (stoneLibrary), and when it stands (past.ts): the rank of its place and how far that must have grown. `east` and `south`: the tile's corner, m.
+ * the walls and the roof are made of, with a tenth of their tint each, and which stone and how dry the country is (stoneLibrary), and when it stands (past.ts): the rank of its place and how far that must have grown. `east` and `south`: the tile's corner, m.
  */
 export function raise(
 	tile: TerrainTile,
@@ -92,7 +101,7 @@ export function raise(
 	const free = ({ x, y }: { x: number; y: number }) =>
 		(road[Math.floor(y * size) * size + Math.floor(x * size)] / 32) * pixel > 3;
 	const built = [
-		...buildings.filter((b) => b.kind < 25 || (b.kind !== 29 && free(b))),
+		...buildings.filter((b) => b.kind < 25 || (b.kind < 37 && b.kind !== 29 && free(b))),
 		...shrine(tile, size, pixel, hash(Math.round(east), Math.round(south), 7))
 	];
 	const out = new Float32Array(built.length * STRIDE);
@@ -107,7 +116,10 @@ export function raise(
 		built.filter(({ kind }) => inYard(kind) === yard)
 	);
 	[...homes, ...yards].forEach(
-		({ x, y, way: [e, s], width, depth, height, kind, look, walls, roof }, k) => {
+		(
+			{ x, y, way: [e, s], width, depth, height, kind, look, walls, roof, tint: [clay, wash] },
+			k
+		) => {
 			const [i, j] = [Math.floor(x * size), Math.floor(y * size)];
 			const p = j * size + i;
 			const t = temperature(line, at(i, j));
@@ -119,7 +131,7 @@ export function raise(
 					(at(i + 1, j) - at(i - 1, j)) / (2 * pixel),
 					(at(i, j + 1) - at(i, j - 1)) / (2 * pixel),
 					...[1 - shadow[p] / 255, sky[p] / 255],
-					...[t, swing(line, 16 * rain[p]), walls, roof, region],
+					...[t, swing(line, 16 * rain[p]), walls + 0.1 * wash, roof + 0.1 * clay, region],
 					Math.min(Math.max(4 * (0.95 - (16 * rain[p]) / dryLimit(t)), 0), 1),
 					// Bridges come with the roads, walls, mills and quarries once there is a town of some size, kilns, vines and feasts sooner; the rest from the middle outwards, not quite in order.
 					kind === 7 ? 255 : rank[p],
@@ -128,8 +140,8 @@ export function raise(
 						: kind > 24
 							? 0.4
 							: (kind > 3 && kind < 7) || kind > 14
-								? kind < 6 && look < 255 // a town's wall goes up stretch after stretch (Plans.cs)
-									? 0.6 + 0.2 * (look / 255)
+								? kind < 6 && look < 255 // a town's wall goes up stretch after stretch (Plans.cs), and soon closes
+									? 0.6 + 0.04 * (look / 255)
 									: 0.7
 								: clamp(0.02 + 0.9 * builtFrom(use[p] / 255, rank[p]) + 0.1 * (look / 255 - 0.5))
 				],
@@ -242,7 +254,9 @@ float raised() {
 	} else {
 		// Whoever leaves takes the beams along, and neighbours fetch the stones: few are left standing.
 		stands = once.r > 0.0 ? raised(once) : 0.0;
-		if (luck > (made.x > 1.5 && made.x < 3.5 ? 0.25 : 0.08)) return 0.0;
+		bool lived = grown(aSince.x, past) > 0.1; // a town that has shrunk: it keeps its walls, and has cleared its empty streets
+		if (lived && size.w > 3.5 && size.w < 5.5) return stands;
+		if (luck > (made.x > 1.5 && made.x < 3.5 ? 0.25 : 0.08) * (lived ? 0.2 : 1.0)) return 0.0;
 		ruin = 1;
 	}
 	if (ruin == 0 && stands > 0.0 && aSize.w < 1.5 && size.w < 1.5 && fract(aGround.x * 61.7 + floor(uYear / 10.0) * 0.618) < 0.03) ruin = -1;
@@ -555,7 +569,7 @@ void main() {
 			// Trodden mud or flagstones behind a parapet, with a hatch to climb out of.
 			vec2 in_ = 0.5 * vSize.xy - abs(vFace);
 			skin = kind < 3 ? PLASTER : walls == 1 ? PLANKS : COBBLES;
-			c = (kind < 3 ? mix(earth * mix(vec3(0.82, 0.8, 0.8), vec3(1.05, 0.98, 0.9), hash(look + 0.2)), vec3(0.86, 0.81, 0.71), own > 0.78 ? 0.8 : 0.35 * own) : walls == 1 ? vec3(0.42, 0.35, 0.27) : 0.95 * stone) * (0.94 + 0.08 * own);
+			c = (kind < 3 ? mix(earth * mix(vec3(0.82, 0.8, 0.8), vec3(1.05, 0.98, 0.9), hash(look + 0.2)), limewash(vMade.x), hash(look + 0.7) < (vMade.x > 4.05 ? 0.5 : 0.15) ? 0.75 : 0.3 * own) : walls == 1 ? vec3(0.42, 0.35, 0.27) : 0.95 * stone) * (0.94 + 0.08 * own);
 			if (kind < 3) {
 				c *= mix(1.15, 0.85, smoothstep(0.35 - 0.5 * pixel, 0.35 + 0.5 * pixel, min(in_.x, in_.y)));
 				vec2 hatch = abs(vFace - 0.25 * vSize.xy * vec2(own - 0.5, 0.6));
@@ -568,10 +582,9 @@ void main() {
 			}
 		} else {
 			c = roof == 0 ? (walls == 6 ? mix(vec3(0.55, 0.45, 0.29), vec3(0.4, 0.34, 0.25), own) : mix(vec3(0.62, 0.53, 0.35), vec3(0.45, 0.4, 0.32), own)) // greyer with age
-				: roof == 1 ? mix(mix(vec3(0.62, 0.38, 0.27), vec3(0.5, 0.35, 0.27), own), vec3(0.7, 0.5, 0.36), 0.6 * smoothstep(0.9, 1.4, vNormal.z / length(vNormal.xy)))
-				: roof == 2 ? mix(vec3(0.45, 0.47, 0.5), mix(stone, vec3(0.57, 0.53, 0.4), 0.5 * fract(7.0 * own)), 0.2 + 0.6 * own) // slates blue and brown, some yellow with lichen
-				: roof == 3 ? mix(vec3(0.42, 0.33, 0.24), vec3(0.47, 0.45, 0.42), own) // silver with age
-				: mix(vec3(0.37, 0.41, 0.24), vec3(0.48, 0.45, 0.3), own);
+				: roof == 1 ? mix(roofColour(vMade.y, look), vec3(0.7, 0.5, 0.36), 0.35 * smoothstep(0.9, 1.4, vNormal.z / length(vNormal.xy)))
+				: roof == 2 ? mix(roofColour(vMade.y, look), mix(stone, vec3(0.57, 0.53, 0.4), 0.5 * fract(7.0 * own)), 0.6 * own) // some yellow with lichen
+				: roofColour(vMade.y, look);
 			skin = roof == 0 || roof == 4 ? REED : roof == 1 ? TILES : SLATES;
 			at_.y = at_.y / max(length(vNormal.xy), 0.2); // up the slope, not up
 			c *= 1.0 - 0.18 * smoothstep(0.3 + pixel, 0.3, vSize.x - vFace.y) + 0.12 * smoothstep(1.4, 0.4, vSize.x - vFace.y); // the ridge, bleached beside its cap
@@ -584,7 +597,7 @@ void main() {
 		if (walls == 0) {
 			// Limewash between timbers.
 			float timber = max(lines(at.x, bay, 0.18, pixel), lines(up, storey, 0.22, pixel)) * step(0.3, hash(look + 0.1));
-			c = mix(vec3(0.83, 0.78, 0.66), kind == 0 ? vec3(0.66, 0.57, 0.44) : vec3(0.8, 0.68, 0.5), hash(look + 0.7));
+			c = kind == 0 ? mix(vec3(0.83, 0.78, 0.66), vec3(0.66, 0.57, 0.44), hash(look + 0.7)) : mix(vec3(0.83, 0.78, 0.66), limewash(vMade.x), min(1.0, 1.5 * hash(look + 0.7)));
 			c = mix(c, vec3(0.27, 0.2, 0.14), (kind == 1 ? 0.85 : 0.4) * timber);
 			skin = timber > 0.5 ? PLANKS : PLASTER;
 		} else if (walls == 1) {
@@ -600,7 +613,7 @@ void main() {
 			if (lines(up, home ? storey : 4.0, 0.25, pixel) > 0.5) c *= 1.12; // a course set on edge
 		} else if (walls == 4) {
 			skin = PLASTER;
-			c = mix(earth, own > 0.9 ? vec3(0.8, 0.6, 0.45) : vec3(0.88, 0.83, 0.73), own > 0.78 ? 0.8 : 0.35 * own) * (0.95 + 0.1 * hash(look + 0.4));
+			c = mix(earth, limewash(vMade.x), kind > 1 ? 0.0 : hash(look + 0.7) < (vMade.x > 4.05 ? 0.6 : 0.15) ? 0.85 : 0.3 * own) * (0.95 + 0.1 * hash(look + 0.4));
 			c *= 1.0 - 0.12 * smoothstep(1.2, 0.0, up); // splashed by the rain
 			if (roof == 5) c = mix(c, vec3(0.3, 0.22, 0.15), lines(at.x, 0.9, 0.2, pixel) * step(abs(up - vSize.y + 0.55), 0.1)); // ends of the beams
 		} else if (walls == 5) (c = mix(vec3(0.36, 0.36, 0.22), vec3(0.4, 0.33, 0.23), own) * (1.0 - 0.3 * lines(up, 0.24, 0.05, pixel)), skin = REED);
@@ -699,12 +712,13 @@ void main() {
 		c *= scanned(at_, skin);
 		vec3 tilt = reliefOf(at_, skin);
 		n = normalize(n + tilt.x * vRight + tilt.y * (vNormal.z > 0.99 ? vec3(vRight.y, -vRight.x, 0.0) : cross(vRight, n) * sign(cross(vRight, n).z)));
-		open = tilt.z;
+		open = 1.4 * tilt.z; // 0.7 is their mean
 	}
 	// Snow slides off here and there, sooner on the sunny side.
 	if (vRoof > 0.5) c = mix(c, vec3(0.88, 0.91, 0.95), vSnow * (0.65 + 0.3 * own) * (1.0 - 0.35 * max(0.0, dot(n.xy, SUN.xy))));
 	sky = vLight.y * open * (vRoof > 0.5 ? 1.0 : mix(0.45, 0.9, clamp(vFace.y / 4.0, 0.0, 1.0)));
-	outColour = vec4(air(shown(lit(c, daylight(dot(n, SUN), n.z, vLight.x, sky) + BOUNCE * vLight.x * sky, vec3(0.0))), uMpp), unsunned(dot(n, SUN), n.z, vLight.x, sky));
+	float facing = vRoof > 0.5 ? roofed(dot(n, SUN)) : dot(n, SUN);
+	outColour = vec4(air(shown(lit(c, daylight(facing, n.z, vLight.x, sky) + BOUNCE * vLight.x * sky, vec3(0.0))), uMpp), unsunned(facing, n.z, vLight.x, sky));
 }
 `;
 
@@ -843,7 +857,7 @@ export function sorted(buildings: Float32Array) {
 	]);
 	for (let k = 0; k < buildings.length; k += STRIDE) {
 		const one = Array.from(buildings.subarray(k, k + STRIDE));
-		const shape = shapeOf(one[7], one[16]);
+		const shape = shapeOf(one[7], Math.round(one[16]));
 		const [x, y, e, s, long, wide, high] = one;
 		const add = (shape: number, bay = 0, of = 1) => {
 			out[shape + 1][0].push(...one);

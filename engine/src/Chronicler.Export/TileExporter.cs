@@ -101,7 +101,7 @@ public static class TileExporter
             (rest[4], rest[5]) = ((byte)(sbyte)Math.Round(b.Way.X * 127), (byte)(sbyte)Math.Round(b.Way.Y * 127));
             BinaryPrimitives.WriteUInt16LittleEndian(rest[6..], (ushort)Math.Round(b.Width * 10));
             BinaryPrimitives.WriteUInt16LittleEndian(rest[8..], (ushort)Math.Round(b.Depth * 10));
-            (rest[10], rest[11], rest[12], rest[13]) = (Byte(b.Height * 4), (byte)b.Kind, b.Look, (byte)((int)b.Walls | ((int)b.Roof << 3)));
+            (rest[10], rest[11], rest[12], rest[13]) = (Byte(b.Height * 4), (byte)((int)b.Kind | ((b.Tint & 3) << 6)), b.Look, (byte)((int)b.Walls | ((int)b.Roof << 3) | ((b.Tint >> 2) << 6)));
             rest = rest[BuildingBytes..];
         }
         return bytes;

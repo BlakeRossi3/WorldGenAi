@@ -24,6 +24,8 @@ export interface Building {
 	walls: number;
 	/** 0 thatch, 1 tiles, 2 slate, 3 shingle, 4 turf, 5 flat. */
 	roof: number;
+	/** Which of 4 colours of roofs and 4 of limewash its country has (tonesLibrary). */
+	tint: [roof: number, wash: number];
 }
 
 /** Of the values of a tile's planes, in their order (TileExporter). */
@@ -108,10 +110,11 @@ export function decodeTile(buffer: ArrayBuffer, map: MapInfo): TerrainTile {
 			width: view.getUint16(p + 6, true) / 10,
 			depth: view.getUint16(p + 8, true) / 10,
 			height: bytes[p + 10] / 4,
-			kind: bytes[p + 11],
+			kind: bytes[p + 11] & 63,
 			look: bytes[p + 12],
 			walls: bytes[p + 13] & 7,
-			roof: bytes[p + 13] >> 3
+			roof: (bytes[p + 13] >> 3) & 7,
+			tint: [bytes[p + 11] >> 6, bytes[p + 13] >> 6]
 		});
 	const plane = (k: number) => {
 		const values = new Uint8Array(buffer, 8 + n * 2 + k * size * size, size * size);

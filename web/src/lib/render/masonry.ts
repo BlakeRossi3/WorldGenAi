@@ -207,10 +207,26 @@ export const masonry = [STRETCH, ROUND, SQUARE].map((shape) => {
 	return { position, out, normal, index };
 });
 
+/** Roofs and limewash have the colour of what is dug near by, so a town is known by them from afar: `made` is what they are made of (tiles.ts), and tenths for which of four. */
+export const tonesLibrary = /* glsl */ `
+float hash(float a) { return fract(sin(a * 127.1 + 3.7) * 43758.5453); }
+float toneOf(float made) { return floor(10.0 * fract(made) + 0.5); }
+vec3 oneOf(float tone, vec3 a, vec3 b, vec3 c, vec3 d) { return tone < 0.5 ? a : tone < 1.5 ? b : tone < 2.5 ? c : d; }
+vec3 limewash(float made) { return oneOf(toneOf(made), vec3(0.9, 0.87, 0.8), vec3(0.85, 0.68, 0.42), vec3(0.8, 0.58, 0.47), vec3(0.68, 0.73, 0.72)); }
+vec3 roofColour(float made, float look) {
+	float own = hash(look), tone = toneOf(made);
+	int covered = int(made + 0.5);
+	return covered == 0 ? mix(oneOf(tone, vec3(0.66, 0.56, 0.35), vec3(0.62, 0.53, 0.35), vec3(0.56, 0.5, 0.38), vec3(0.6, 0.48, 0.32)), vec3(0.45, 0.4, 0.32), own) // greyer with age
+		: covered == 1 ? mix(oneOf(tone, vec3(0.7, 0.44, 0.32), vec3(0.55, 0.32, 0.27), vec3(0.76, 0.6, 0.47), vec3(0.62, 0.47, 0.34)), vec3(0.5, 0.35, 0.27), 0.7 * own * own)
+		: covered == 2 ? mix(oneOf(tone, vec3(0.51, 0.56, 0.64), vec3(0.71, 0.7, 0.66), vec3(0.5, 0.59, 0.5), vec3(0.62, 0.51, 0.49)), vec3(0.5, 0.5, 0.48), 0.7 * own)
+		: covered == 3 ? mix(oneOf(tone, vec3(0.5, 0.37, 0.25), vec3(0.58, 0.55, 0.5), vec3(0.5, 0.27, 0.21), vec3(0.36, 0.3, 0.26)), vec3(0.47, 0.45, 0.42), 0.8 * own) // silver with age
+		: covered == 4 ? mix(vec3(0.37, 0.41, 0.24), vec3(0.48, 0.45, 0.3), own) : vec3(0.7, 0.62, 0.5);
+}
+`;
+
 /** How walls of stone show, for what has vNormal, vRight and vView: what stands in front of what, how they weather, and how scans lie on them. */
 export const stoneworkLibrary = /* glsl */ `
-float hash(float a) { return fract(sin(a * 127.1 + 3.7) * 43758.5453); }
-// How much of its height a ruin's wall still has, stone by stone, \`along\` metres on: low here, higher there.
+${tonesLibrary}// How much of its height a ruin's wall still has, stone by stone, \`along\` metres on: low here, higher there.
 float brokenAt(float along, float look) {
 	float block = floor(along / 0.5), at = 0.1 * block + 50.0 * look, k = floor(at);
 	return 0.3 + 0.65 * mix(hash(k), hash(k + 1.0), smoothstep(0.0, 1.0, at - k)) + 0.05 * hash(block + look);
@@ -224,26 +240,21 @@ void weather(inout vec3 c, inout float open, vec2 at, vec3 n, float up, float hi
 	c = mix(c, c * vec3(0.72, 0.78, 0.55), (1.0 - dry) * clamp(smoothstep(4.5, 0.0, up + 9.0 * worn) * (0.75 - 0.5 * dot(n, SUN)), 0.0, 1.0));
 	open = mix(0.5, 1.0, smoothstep(0.0, 6.0, up));
 }
-vec3 roofColour(int covered, float look) {
-	float own = hash(look);
-	return covered == 0 ? mix(vec3(0.62, 0.53, 0.35), vec3(0.45, 0.4, 0.32), own) // greyer with age
-		: covered == 1 ? mix(vec3(0.62, 0.38, 0.27), vec3(0.5, 0.35, 0.27), own)
-		: covered == 2 ? mix(vec3(0.36, 0.38, 0.42), vec3(0.42, 0.42, 0.4), own)
-		: covered == 3 ? mix(vec3(0.42, 0.33, 0.24), vec3(0.47, 0.45, 0.42), own) // silver with age
-		: covered == 4 ? mix(vec3(0.37, 0.41, 0.24), vec3(0.48, 0.45, 0.3), own) : vec3(0.7, 0.62, 0.5);
-}
+// How a roof faces the sun, by its cosine: light that haze scatters reaches around to its far side too, and the more air lies between the more of it
+// shows. Without it a town seen from the south is all black slopes and no colour.
+float roofed(float facing) { float around = mix(0.2, 0.7, smoothstep(0.3, 3.0, uMpp)); return (facing + around) / (1.0 + around); }
 int roofSkin(int covered) { return covered == 0 || covered == 4 ? REED : covered == 1 ? TILES : covered == 5 ? PLASTER : SLATES; }
 // Lays a scan ('skin', or -1) over it, snow on that, and light: 'open', the share of the sky it sees, and 'light', what the hills leave of sun and sky.
-vec4 laid(vec3 c, vec2 at, vec3 n, int skin, bool level, float open, float snow, vec2 light) {
+vec4 laid(vec3 c, vec2 at, vec3 n, int skin, bool level, bool roof, float open, float snow, vec2 light) {
 	if (skin >= 0) {
 		c *= scanned(at, skin);
 		vec3 tilt = reliefOf(at, skin), rise = level ? vec3(vRight.y, -vRight.x, 0.0) : cross(vRight, n);
 		n = normalize(n + 1.3 * tilt.x * vRight + 1.3 * tilt.y * rise * (level || rise.z > 0.0 ? 1.0 : -1.0));
-		open *= tilt.z;
+		open *= 1.4 * tilt.z; // 0.7 is their mean
 	}
 	c = mix(c, vec3(0.88, 0.91, 0.95), 0.85 * snow);
-	float sky = light.y * open;
-	return vec4(air(shown(lit(c, daylight(dot(n, SUN), n.z, light.x, sky) + vec3(0.13, 0.1, 0.05) * light.x * sky, vec3(0.0))), uMpp), unsunned(dot(n, SUN), n.z, light.x, sky));
+	float sky = light.y * open, facing = roof ? roofed(dot(n, SUN)) : dot(n, SUN);
+	return vec4(air(shown(lit(c, daylight(facing, n.z, light.x, sky) + vec3(0.13, 0.1, 0.05) * light.x * sky, vec3(0.0))), uMpp), unsunned(facing, n.z, light.x, sky));
 }
 `;
 
@@ -355,7 +366,7 @@ void main() {
 	float hole = 0.0, open = 1.0, inner = 1.0;
 	vec2 back = level || roof ? vec2(0.0) : behind(vec2(0.0), 0.5);
 	if (roof) {
-		c = roofColour(covered, look);
+		c = roofColour(vMade.y, look);
 		skin = roofSkin(covered);
 		at.y /= max(length(n.xy), 0.2);
 	} else if (level) {
@@ -413,6 +424,6 @@ void main() {
 		open *= (broken ? 1.0 : 1.0 - 0.5 * smoothstep(high - 5.0, high - 2.9, up) * step(up, high - 2.9));
 	}
 	if (vRuin > 0) c = mix(c * (vRuin == 2 ? 0.5 : 0.85), vec3(0.3, 0.34, 0.2), vRuin == 2 ? 0.0 : 0.35 * hash(floor(vFace.x / 0.5) + 9.0 * floor(up / 0.4)));
-	outColour = laid(c, at, n, hole < 0.5 ? skin : -1, level, open, level || roof ? vSnow : 0.0, vLight.xy);
+	outColour = laid(c, at, n, hole < 0.5 ? skin : -1, level, roof, open, level || roof ? vSnow : 0.0, vLight.xy);
 }
 `;

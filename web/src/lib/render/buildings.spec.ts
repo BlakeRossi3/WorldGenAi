@@ -14,7 +14,8 @@ describe('raise', () => {
 			height: 1,
 			look: 0,
 			walls: 0,
-			roof: 0
+			roof: 0,
+			tint: [0, 0]
 		};
 		const flat = new Float32Array(100);
 		const tile = {
@@ -69,7 +70,8 @@ describe('raise', () => {
 					kind: 1,
 					look: 0,
 					walls: 3,
-					roof: 1
+					roof: 1,
+					tint: [0, 0]
 				}
 			]
 		} as unknown as TerrainTile;

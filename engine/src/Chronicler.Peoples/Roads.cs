@@ -140,6 +140,14 @@ public sealed partial class Settlements
         }
         double[] covered = new double[Corners];
         bool level = (town.Key >> 52) % 3 == 0 && ways.Length > 0;
+        // Some keep to one long street, on a ridge or beside a river.
+        Vec2? street = (town.Key >> 56) % 4 == 0 && ways.Length > 0 ? Leads() : null;
+        Vec2 Leads()
+        {
+            Vec2 on = ways.Select(way => way.FirstOrDefault(at => at.DistanceSquaredTo(town.At) > across * across * square * square, way[^1])).First();
+            double off = Math.Sqrt(on.DistanceSquaredTo(town.At));
+            return new Vec2((on.X - town.At.X) / off, (on.Y - town.At.Y) / off);
+        }
         var done = new HashSet<(int, int)>();
         var open = new PriorityQueue<(int X, int Y), double>([((0, 0), 0)]);
         for (int left = (int)(3.1416 * across * across); left > 0 && open.TryDequeue(out var here, out double gone);)
@@ -156,6 +164,11 @@ public sealed partial class Settlements
             }
             bool wet = !site.Dry || site.Bank < square * Unit / 2;
             double effort = road.Contains(here) ? 0.3 : wet ? 10 : (1 + (site.Slope * site.Slope / 0.02)) * (1 + (0.35 * _wander.Sample(4 * at.X, 4 * at.Y)));
+            if (street is { } line)
+            {
+                double aside = ((here.X * line.Y) - (here.Y * line.X)) / across;
+                effort *= 1 + (9 * aside * aside);
+            }
             left -= wet ? 0 : 1;
             level &= !wet && site.Slope < 0.1;
             for (int k = 0; k < 16; k++)
@@ -177,9 +190,7 @@ public sealed partial class Settlements
         }
         if (level)
         {
-            Vec2 on = ways.Select(way => way.FirstOrDefault(at => at.DistanceSquaredTo(town.At) > across * across * square * square, way[^1])).First();
-            double off = Math.Sqrt(on.DistanceSquaredTo(town.At));
-            var main = new Vec2((on.X - town.At.X) / off, (on.Y - town.At.Y) / off);
+            Vec2 main = Leads();
             return town with
             {
                 Laid = main,

@@ -559,7 +559,7 @@ void main() {
 		at.y /= max(length(n.xy), 0.25);
 		if (part == ${SPIRE} && covered == 5) (c = vec3(0.8, 0.75, 0.66), skin = PLASTER);
 		else if (part == ${SPIRE} && covered == 2) c = 0.94 * stone; // of stone to the tip
-		else (c = roofColour(covered, look), skin = roofSkin(covered));
+		else (c = roofColour(vMade.y, look), skin = roofSkin(covered));
 	} else {
 		if (wood) (c = mix(vec3(0.46, 0.33, 0.21), vec3(0.5, 0.45, 0.38), hash(look)), skin = PLANKS);
 		else if (walls == 3 && !trim) (c = vec3(0.58, 0.36, 0.27), skin = BRICK);
@@ -594,7 +594,7 @@ void main() {
 		if (part == ${WALL}) open *= 1.0 - 0.4 * smoothstep(high - 3.0, high - 0.7, up) * step(float(uShape), 5.5) * step(up, high);
 	}
 	if (roof) c *= 0.94 + 0.24 * (texture(uRock, at / vec2(9.0, 23.0)).b - 0.5);
-	outColour = laid(c, at, n, hole < 0.5 ? skin : -1, level, open, vSnow * (roof || level ? 1.0 : 0.0), vLight.xy);
+	outColour = laid(c, at, n, hole < 0.5 ? skin : -1, level, roof, open, vSnow * (roof || level ? 1.0 : 0.0), vLight.xy);
 	if (ruin > 0) outColour.rgb *= ruin == 2 ? 0.5 : 0.85;
 }
 `;

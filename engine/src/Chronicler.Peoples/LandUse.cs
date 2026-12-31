@@ -33,7 +33,7 @@ public sealed partial class Settlements
     /// <summary>The first zoom at which tiles show people; before that they lie under the map of realms.</summary>
     public const int VillagesFrom = 5;
 
-    private const int LanesFrom = 8, PlansFrom = 9, BuildingsFrom = 10; // zooms
+    private const int LanesFrom = 8, PlansFrom = 9, BuildingsFrom = 10, TownsFrom = 6; // zooms
 
     /// <summary>What people have made of the ground of <paramref name="tile"/> (<paramref name="z"/>, <paramref name="x"/>, <paramref name="y"/>).</summary>
     public LandUse Of(TerrainTile tile, int z, int x, int y)
@@ -92,6 +92,11 @@ public sealed partial class Settlements
                     buildings.AddRange(plan.Buildings);
                 }
             }
+        }
+        if (z is >= TownsFrom and < BuildingsFrom)
+        {
+            buildings.AddRange(towns.Where(town => Near(town.At, 1.6 * town.Radius)).Select(town =>
+                MaterialsOf(town).Usual(new Vec2(Math.Clamp(town.At.X, left, left + size - (pixel / 2)), Math.Clamp(town.At.Y, top, top + size - (pixel / 2))), town.Radius)));
         }
         return new LandUse(use, road, rank, [.. buildings.Where(b => b.At.X >= left && b.At.Y >= top && b.At.X < left + size && b.At.Y < top + size)
             .Select(b => b with { At = new Vec2((b.At.X - left) / size, (b.At.Y - top) / size) })]);

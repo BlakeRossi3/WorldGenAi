@@ -38,7 +38,7 @@ describe('decodeTile', () => {
 				...planes,
 				...[1, 0, 1, 0], // one brook of one point
 				...new Uint8Array(new Float32Array([0.5, 1, 3, 100, 250]).buffer),
-				...[0, 128, 0, 64, 127, 0, 95, 0, 44, 1, 17, 2, 51, 26]
+				...[0, 128, 0, 64, 127, 0, 95, 0, 44, 1, 17, 2 + (1 << 6), 51, 26 + (3 << 6)]
 			],
 			8 + n * 2
 		);
@@ -73,7 +73,8 @@ describe('decodeTile', () => {
 				kind: 2,
 				look: 51,
 				walls: 2,
-				roof: 3
+				roof: 3,
+				tint: [1, 3]
 			}
 		]);
 	});

@@ -61,6 +61,20 @@ public class SettlementTests
     }
 
     [Fact]
+    public void Port_cities_come_down_to_the_water_but_stand_on_land()
+    {
+        const double Unit = TerrainDetail.KilometresPerUnit * 1000;
+        int border = Detail.World.Mesh.BoundaryRegionCount;
+        Centre[] centres = [.. Enumerable.Range(border, Detail.World.Biomes.Length - border).Where(r => Detail.World.Land.CoastDistance[r] == 1).Where((_, k) => k % 20 == 0).Take(12).Select(r => new Centre(r - border, 20000, true))];
+        Settlement[] ports = [.. new Settlements(Detail, centres).Towns.Where(town => town.Kind != SettlementKind.Town)];
+        Assert.InRange(ports.Length, 6, 12);
+        int DryAt(Settlement port, double share) => Enumerable.Range(0, 24).Select(k => (Way: Settlement.Turned(k / 2.0), Far: share * port.Radius / Unit))
+            .Count(at => Detail.SiteAt(port.At.X + (at.Far * at.Way.X), port.At.Y + (at.Far * at.Way.Y), true).Dry);
+        Assert.All(ports, port => Assert.True(DryAt(port, 0) == 24 && DryAt(port, 0.4) > 12, $"{port}"));
+        Assert.True(ports.Count(port => DryAt(port, 1.1) < 24) > ports.Length / 2);
+    }
+
+    [Fact]
     public void A_world_settled_from_what_another_server_found_is_the_same()
     {
         var web = new JsonSerializerOptions(JsonSerializerDefaults.Web); // as servers send it
@@ -74,8 +88,7 @@ public class SettlementTests
     [Fact]
     public void No_town_lies_in_the_sea_close_up()
     {
-        var detail = new TerrainDetail(WorldGenerator.Generate(new WorldSeed(11)));
-        Assert.All(new Settlements(detail, []).Towns.Take(40), town => Assert.True(detail.SiteAt(town.At.X, town.At.Y, close: true).Dry, $"{town}"));
+        Assert.All(People.Towns.Take(150), town => Assert.True(Detail.SiteAt(town.At.X, town.At.Y, close: true).Dry, $"{town}"));
     }
 
     [Fact]

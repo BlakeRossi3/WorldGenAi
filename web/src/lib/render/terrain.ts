@@ -335,6 +335,7 @@ export interface TileTextures {
 	used: DataTexture;
 	/** Colour, and on the finest tiles what the ground is made of (rock, stones, snow) with its share of the sun, and what grows on it (ground.ts). */
 	paint: WebGLRenderTarget;
+	towns: Prepared['towns'];
 }
 
 function data(
@@ -364,6 +365,7 @@ export function tileTextures(tile: Prepared, size: number): TileTextures {
 		wet: data(tile.wet, size, RGBAFormat, UnsignedByteType),
 		near: data(tile.near, size, RGBAFormat, UnsignedByteType),
 		used: data(tile.used, size, RGBAFormat, UnsignedByteType),
-		paint
+		paint,
+		towns: tile.towns
 	};
 }

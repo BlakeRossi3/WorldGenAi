@@ -169,7 +169,7 @@ public sealed partial class Settlements
         return [.. towns.Select((town, i) =>
         {
             double radius = Math.Min(750, 230 * Math.Sqrt(Math.Max(Usual, town.People) / Usual));
-            return new Settlement(names[i], i == 0 ? SettlementKind.Capital : town.People > 2 * Usual ? SettlementKind.City : SettlementKind.Town, town.At, radius, 3800 + (8 * (radius - 230)),
+            return new Settlement(names[i], i == 0 ? SettlementKind.Capital : town.People > 2 * Usual ? SettlementKind.City : SettlementKind.Town, town.People > 2 * Usual ? Waterside(town.At, radius) : town.At, radius, 3800 + (8 * (radius - 230)),
                 StableHash.Combine(StableHash.Combine(_world.Seed.Key, "towns"), (ulong)i));
         })];
     }
@@ -247,13 +247,50 @@ public sealed partial class Settlements
                     int wet = Ways.Count(way => !_detail.SiteAt(x + (0.5 * way.X), y + (0.5 * way.Y)).Dry);
                     water = Math.Max(water, wet is >= 1 and <= 5 ? (port ? 2 : 0.8) + (0.1 * wet) - Ease((site.Metres - 8) / 20) : 0); // the more of a bay, the better
                 }
-                (best, most) = score + water > most ? (spot, score + water) : (best, most);
+                score += water;
+                score -= score > most && Inlet(spot) ? port ? 1 : 9 : 0;
+                (best, most) = score > most ? (spot, score) : (best, most);
             }
         }
         return best;
     }
 
-    // Whether the sea may cover the site close up, where hollows are cut into the hills: seldom above 12 m, never above 90.
+    // Whether an inlet of the sea may run in here between the hills, which shows only close up: never far from a shore that shows from afar.
+    private bool Inlet(Vec2 at) => _detail.SiteAt(at.X, at.Y).Worn && Ways.Any(way => !_detail.SiteAt(at.X + (0.9 * way.X), at.Y + (0.9 * way.Y)).Dry || !_detail.SiteAt(at.X + (0.4 * way.X), at.Y + (0.4 * way.Y)).Dry);
+
+    // Moves a city to its water, if there is some near: so near that its houses come down to it, but with ground for most of them.
+    private Vec2 Waterside(Vec2 spot, double radius)
+    {
+        int region = Enumerable.Range(0, _world.Biomes.Length).MinBy(r => _world.Mesh.RegionPosition(r).DistanceSquaredTo(spot));
+        Vec2 middle = _world.Mesh.RegionPosition(region);
+        var around = new List<int>(8);
+        _world.Mesh.RegionsAroundRegion(region, around);
+        return Enumerable.Range(0, 49).Select(k => new Vec2(spot.X + (0.28 * ((k % 7) - 3)), spot.Y + (0.28 * ((k / 7) - 3))))
+            .Where(at => !around.Exists(n => _world.Mesh.RegionPosition(n).DistanceSquaredTo(at) < middle.DistanceSquaredTo(at)))
+            .MaxBy(Fits);
+
+        // Close looks are dear, so only where water may run in between the hills.
+        Site Look(Vec2 at, bool inlet = false) => _detail.SiteAt(at.X, at.Y) is var site && site is { Dry: true, Metres: >= 2.5 } && (inlet || Drowns(site)) ? _detail.SiteAt(at.X, at.Y, true) : site;
+        double Fits(Vec2 at)
+        {
+            if (Look(at, Inlet(at)) is not { Dry: true, Metres: >= 2.5, Slope: < 0.15 })
+            {
+                return at == spot ? 0 : -1;
+            }
+            (double land, double water) = (0, 0);
+            for (int n = 0; n < 16; n++)
+            {
+                Vec2 way = Settlement.Turned(n * 12 / 16.0);
+                double far = radius * (n % 2 == 0 ? 0.5 : 0.85) / Unit;
+                Site there = Look(new Vec2(at.X + (far * way.X), at.Y + (far * way.Y)));
+                land += there is { Dry: true, Metres: >= 1.5, Slope: < 0.3 } ? 1 : 0;
+                water += there.Dry && there.Bank > 40 ? 0 : 1;
+            }
+            return (2 * Math.Min(1, land / 11)) + Math.Min(1, water / 4) - (0.15 * Math.Sqrt(at.DistanceSquaredTo(spot)));
+        }
+    }
+
+    // Whether the sea may cover the site close up, where hollows are cut into the hills: seldom above 12 m, hardly ever above 90 but by an Inlet.
     private static bool Drowns(Site site, double most = 90) => site.Worn && site.Metres < most;
 
     /// <summary>The village of parish (<paramref name="column"/>, <paramref name="row"/>), if people live there.</summary>

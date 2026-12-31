@@ -1875,3 +1875,15 @@ Blake: "the biggest issue is still rendering when zooming".
 **Looked at** in a phone-sized and a wide window. The engine is unchanged.
 **Not done** a picture of its own for each shared world (WEB-002); the phone's back gesture leaves the world rather than closing the sheet.
 **Blake, meanwhile:** "all the cities look the same to me". He is right: at 5 m a pixel every city is one even carpet of small dark roofs with a clean edge, and harbour towns stand back from the water. Next (ZOOM-022).
+
+
+## 2026-12-31 (session 5) — Cities one can tell apart (engine 0.80.0)
+**Asked for.** Blake: "all the cities look the same to me." Ten cities of worlds 7 and 42 side by side proved it: one cobweb of equal blocks, one church in one place, a castle on the rim, roofs almost black, harbour towns back from the water.
+**Found on the way.** Roofs were black for three reasons: with the sun in the north-west one looks at their shaded side, scans took 30% of the sky's light from every wall and roof even from afar, and slate was drawn darker than slate is. And about one town in a hundred stood in an inlet of the sea that only shows close up (Ranirba in world 42, a city, had no houses at all).
+**Done** (D-111): what a city grew from shapes it: inner walls, straight new quarters, long towns, orchards and gardens within the walls, rich quarters, towers of families, four kinds of cathedral, guildhalls, cities without a castle. Cities come down to their river, lake or sea, with jetties. Each country has its own clay, slate and limewash, seen from afar too. Light reaches around roofs. A town that has shrunk keeps its walls and clears its ruins.
+**Measured.** Finding a new world's towns takes 9 to 10 s, was about 5: once for each world, when nobody has opened it before. Tiles are as large as they were.
+**Goldens**: towns stand elsewhere and buildings differ, so worlds, histories and tiles do.
+**Limits** a hamlet of a harbour may still stand in an inlet (one or two among some 1,000 towns); a few roads cross a bay, as before.
+**Next** town walls and turret tops with real shapes (RENDER-052); work seen live (D13).
+
+![Cities of worlds 7 and 42](devlog/2026-12-31-cities.jpg)

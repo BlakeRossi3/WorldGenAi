@@ -66,6 +66,8 @@ public enum BuildingKind : byte
     Fair = 34,
     /// <summary>A white heap of salt.</summary>
     Salt,
+    /// <summary>A whole town, on tiles that don't show its houses: what most of them are made of.</summary>
+    Town = 37,
 }
 
 /// <summary>A building.</summary>
@@ -78,7 +80,8 @@ public enum BuildingKind : byte
 /// <param name="Look">Its own number, for its colours.</param>
 /// <param name="Walls">What its walls are made of.</param>
 /// <param name="Roof">What its roof is made of.</param>
-public readonly record struct Building(Vec2 At, Vec2 Way, double Width, double Depth, double Height, BuildingKind Kind, byte Look, Walls Walls, Roof Roof);
+/// <param name="Tint">Which of 16 colours of clay and limewash its country uses (buildings.ts).</param>
+public readonly record struct Building(Vec2 At, Vec2 Way, double Width, double Depth, double Height, BuildingKind Kind, byte Look, Walls Walls, Roof Roof, byte Tint = 0);
 
 /// <summary>How a settlement is laid out.</summary>
 public sealed record Plan(IReadOnlyList<Building> Buildings, IReadOnlyList<Road> Streets);
@@ -118,6 +121,7 @@ public sealed partial class Settlements
         private const int Square = 32; // metres
         private readonly Pcg32 _rng = new(place.Key, 3);
         private readonly Pcg32 _made = new(place.Key, 7);
+        private readonly Pcg32 _wards = new(place.Key, 17);
         private readonly Dictionary<(int, int), List<(Vec2 At, Vec2 Way, double Width, double Depth)>> _built = [];
         private readonly List<(Vec2 A, Vec2 B, double Half)> _avenues = []; // no house stands on these
 
@@ -292,7 +296,7 @@ public sealed partial class Settlements
                 _sites.Add((At(along, (k - ((count - 1) / 2.0)) * step, 0), Market));
             }
             Vec2 castle = default;
-            if (great || _rng.Chance(0.5))
+            if (_wards.Chance(great ? 0.8 : 0.5)) // some are ruled by their merchants
             {
                 Vec2 hill = Enumerable.Range(0, 16).Select(k => Round(k / 16.0)).Where(way => gates.TrueForAll(gate => (gate.X * way.X) + (gate.Y * way.Y) < 0.85 * Length(gate)))
                     .DefaultIfEmpty(along).MaxBy(way => Height(way, 0.8 * Reach(way)));
@@ -300,11 +304,14 @@ public sealed partial class Settlements
                 _sites.Add((castle, Castled));
             }
             Vec2 Stalls(Vec2 towards) => _sites.Where(site => site.Use == Market).MinBy(site => site.At.DistanceSquaredTo(towards)).At;
+            var through = new List<Vec2>(); // where streets pass the old wall
             void Radial(Vec2 end, double width)
             {
                 double off = Length(end), bend = _rng.NextDouble(-0.12, 0.12) * off;
                 var out_ = new Vec2(end.X / off, end.Y / off);
-                Faced([At(out_, 0.6 * step, 0, Stalls(end)), At(out_, 0.4 * off, bend), At(out_, 0.75 * off, 0.7 * bend), end], width);
+                Vec2[] street = [At(out_, 0.6 * step, 0, Stalls(end)), At(out_, 0.4 * off, bend), At(out_, 0.75 * off, 0.7 * bend), end];
+                Faced(street, width);
+                through.Add(Leaves(street));
             }
             if (place.Laid is not null)
             {
@@ -317,7 +324,7 @@ public sealed partial class Settlements
             if (great && place.Laid is null)
             {
                 // Where the first wall stood, a street runs around the old town.
-                Faced([.. Enumerable.Range(0, 25).Select(k => Round(k / 24.0)).Select(way => At(way, 0.5 * Reach(way), 0))], 5.5);
+                Faced([.. Enumerable.Range(0, 25).Select(k => Round(k / 24.0)).Select(way => At(way, Old * Reach(way), 0))], 5.5);
             }
             // Lesser streets lead where no road does.
             var ends = gates.ToList();
@@ -338,19 +345,36 @@ public sealed partial class Settlements
                 Suburb(road, -1);
                 Suburb(road, 1);
             }
+            // Past the old wall a lord may have laid out a new town, all in straight streets, on one side of the old.
+            Vec2 newer = Round(_wards.NextDouble());
+            bool grew = great && place.Laid is null && _wards.Chance(0.6);
+            bool New(Vec2 at) => grew && (at.X * newer.X) + (at.Y * newer.Y) > 0.25 * Length(at) && !Inside(at, -14, Old);
+            for (int i = 0; grew && i * Pitch < 2 * place.Radius; i++)
+            {
+                for (int j = (int)(-2 * place.Radius / 46); j < 2 * place.Radius / 46; j++)
+                {
+                    Vec2 at = At(newer, i * Pitch, j * 46);
+                    if (New(at) && Inside(at, 12) && Room(at, 38))
+                    {
+                        _sites.Add((at, 0));
+                    }
+                }
+            }
             // The rest fills up outwards from the market, in blocks that grow larger.
+            double grain = _wards.NextDouble(0.85, 1.5);
             for (double ring = 30; place.Laid is null && ring < _far.Max(); ring += 30)
             {
-                double turn = _rng.NextDouble(), size = _rng.NextDouble(42, 58) + (14 * ring / radius);
+                double turn = _rng.NextDouble(), size = (_rng.NextDouble(42, 58) + (14 * ring / radius)) * grain;
                 for (int k = 0, around = (int)(6.28 * ring / 22); k < around; k++)
                 {
                     Vec2 way = Round(turn + ((k + _rng.NextDouble(-0.3, 0.3)) / around)), at = At(way, ring + _rng.NextDouble(-8, 8), 0);
-                    if (Inside(at, 16) && Room(at, size))
+                    if (!New(at) && Inside(at, 16) && Room(at, size))
                     {
                         _sites.Add((at, _rng.Chance(great ? 0.05 : 0.02) ? Churchyard : 0));
                     }
                 }
             }
+            Wards(great);
             if (castle != default)
             {
                 Castle(castle, new Vec2(castle.X / Length(castle), castle.Y / Length(castle)), keep);
@@ -369,7 +393,16 @@ public sealed partial class Settlements
             }
             // Stalls in rows, and the hall where the market is held.
             Vec2 other = At(along, -((count - 1) * step / 2) - 4, 0);
-            Build(other, along, 9 + (3 * count), 9, 5.5, BuildingKind.House);
+            if (great && _wards.Chance(0.6))
+            {
+                // The hall of the guilds, and the bell that tells the hours over it.
+                Build(other, along, 12 + (4 * count), 12, 9, BuildingKind.Church);
+                Build(At(along, -10 - (2 * count), 0, other), along, 7.5, 7.5, _wards.NextDouble(30, 48), BuildingKind.Keep, crowded: true, look: Part);
+            }
+            else
+            {
+                Build(other, along, 9 + (3 * count), 9, 5.5, BuildingKind.House);
+            }
             for (int k = 0; k < 16 * count; k++)
             {
                 if (_rng.Chance(0.7))
@@ -380,7 +413,12 @@ public sealed partial class Settlements
             if (walled)
             {
                 Ring(gates, great ? 9 : 7);
+                if (great && place.Laid is null && _wards.Chance(0.6))
+                {
+                    Ring(through, 7, Old);
+                }
             }
+            Jetties();
             Mills(500, 900, great ? 5 : 2);
             if (materials.Great == Walls.Stone)
             {
@@ -389,10 +427,38 @@ public sealed partial class Settlements
             Trades();
         }
 
-        private const int Main = 1, Market = 2, Castled = 3, Churchyard = 4; // what blocks are for; 0: houses
+        private const int Main = 1, Market = 2, Castled = 3, Churchyard = 4, Gardens = 5, Rich = 6; // what blocks are for; 0: houses
+        private const double Old = 0.5; // how far the first town reached, of what it does now
         private readonly List<(Vec2 At, int Use)> _sites = []; // the middles of the blocks
-        private readonly double _keep = place.Kind == SettlementKind.Town ? 22 : Math.Clamp(0.09 * place.Radius, 32, 56); // half the width of its castle, metres
+        private readonly double _keep = place.Kind == SettlementKind.Town ? 22 : Math.Clamp((0.065 + (0.05 * ((place.Key >> 44) % 16) / 15)) * place.Radius, 30, 66); // half the width of its castle, metres
+        private readonly double _core = place.Radius > 300 ? 5.0 * ((place.Key >> 48) % 16) / 15 : 0; // how much higher than elsewhere houses are built where ground is dear, metres
         private const byte Part = 255; // the look of what belongs to a greater building
+
+        // No quarter is like the next: gardens and orchards where walls took in more than was ever built on, the rich in wide houses around courts,
+        // and in some towns families that build towers against each other.
+        private void Wards(bool great)
+        {
+            double green = _wards.NextDouble(), rich = great ? _wards.NextDouble(0.12, 0.32) : 0.1;
+            List<(Vec2 At, double Far)> gardens = [.. Enumerable.Range(0, green < 0.25 ? 0 : (int)(6 * green)).Select(_ => Round(_wards.NextDouble()))
+                .Select(way => (At(way, _wards.NextDouble(0.62, 0.95) * Reach(way), 0), _wards.NextDouble(0.14, 0.34) * place.Radius))];
+            Vec2 court = Round(_wards.NextDouble());
+            court = At(court, _wards.NextDouble(0.3, 0.6) * Reach(court), 0);
+            for (int k = 0; k < _sites.Count; k++)
+            {
+                (Vec2 at, int use) = _sites[k];
+                if (use == 0)
+                {
+                    _sites[k] = (at, gardens.Exists(garden => garden.At.DistanceSquaredTo(at) < garden.Far * garden.Far) ? Gardens
+                        : court.DistanceSquaredTo(at) < rich * rich * place.Radius * place.Radius ? Rich : 0);
+                }
+            }
+            if (great && materials.Great is Walls.Stone or Walls.Brick && _wards.Chance(0.4))
+            {
+                _towers = _wards.NextInt(8, 36);
+            }
+        }
+
+        private int _towers; // of its families, still to be built
 
         // A street with houses facing each other: each block along it has its mirror image on the other side.
         private void Faced(Vec2[] way, double width)
@@ -501,6 +567,14 @@ public sealed partial class Settlements
                 return;
             }
             double outer = Math.Min(1, off / place.Radius);
+            if (_towers > 0 && use != Gardens && outer < 0.6 && _wards.Chance(0.4))
+            {
+                (Vec2 corner, Vec2 next) = (edges[0].From, edges[1].From);
+                double side = Math.Max(1, Math.Sqrt(corner.DistanceSquaredTo(next)));
+                Vec2 along = new((next.X - corner.X) / side, (next.Y - corner.Y) / side);
+                double wide = _wards.NextDouble(6, 8.5);
+                _towers -= Build(At(along, wide, (wide / 2) + 0.2, new Vec2(middle.X + corner.X, middle.Y + corner.Y)), along, wide, wide, _wards.NextDouble(19, 26) + (22 * _wards.NextDouble() * (1 - outer)), BuildingKind.Keep, look: Part) ? 1 : 0;
+            }
             var lanes = new List<Road>();
             var fronts = new List<(Building House, Vec2 At, Vec2 Inward, double Room)>();
             for (int e = 0; e < edges.Count; e++)
@@ -522,8 +596,9 @@ public sealed partial class Settlements
                 for (double x = 0.2; x < length - 4.5;)
                 {
                     // Narrow and tall by the market, low and wide by the wall.
-                    double wide = Math.Min(_rng.NextDouble(5, 8) + (3 * outer), length - x), deep = Math.Min(_rng.NextDouble(8.5, 12), room - 2), high = _rng.NextDouble(3.4, 5.6) + (3.4 * (use == Main ? 1 : _rng.NextDouble()) * (1 - outer));
-                    bool empty = _rng.NextDouble() < (0.45 * outer * outer * outer) + 0.03;
+                    double wide = Math.Min((_rng.NextDouble(5, 8) + (3 * outer)) * (use == Rich ? 1.9 : 1), length - x), deep = Math.Min(_rng.NextDouble(8.5, 12) + (use == Rich ? 2.5 : 0), room - 2);
+                    double high = use == Rich ? _rng.NextDouble(7.5, 10.5) : _rng.NextDouble(3.4, 5.6) + (3.4 * (use == Main ? 1 : _rng.NextDouble()) * (1 - outer)) + (_core * (1 - outer) * (1 - outer));
+                    bool empty = _rng.NextDouble() < (use == Gardens ? 0.88 : (0.45 * outer * outer * outer) + 0.03);
                     Vec2 at = At(way, x + (wide / 2), deep / 2, a);
                     if (deep > 4.5 && !empty && Build(at, way, wide - 0.1, deep, high, BuildingKind.House))
                     {
@@ -542,7 +617,20 @@ public sealed partial class Settlements
             }
             if (use == Churchyard)
             {
-                Church(middle, Round(_rng.NextDouble()), 8, 19);
+                Cloister(middle, Round(_rng.NextDouble()), edges.Min(edge => Length(edge.From)));
+            }
+            if (use == Gardens)
+            {
+                // Beds and rows of fruit trees behind the few houses.
+                Vec2 rows = new(edges[1].From.X - edges[0].From.X, edges[1].From.Y - edges[0].From.Y);
+                rows = new(rows.X / Math.Max(1, Length(rows)), rows.Y / Math.Max(1, Length(rows)));
+                double far = 0.62 * edges.Min(edge => Length(edge.From));
+                bool trees = _wards.Chance(0.55);
+                for (int n = 0; n < (trees ? 16 : 6); n++)
+                {
+                    Vec2 at = trees ? At(rows, far * (((n % 4) / 1.5) - 1), far * (((n / 4) / 1.5) - 1), middle) : At(rows, 0, far * ((n / 2.5) - 1), middle);
+                    Build(at, rows, trees ? 3 : 1.6 * far, trees ? 3 : 0.34 * far, trees ? 5 : 0.15, trees ? BuildingKind.Fruit : BuildingKind.Garden);
+                }
             }
             // Behind the houses their wings, then sheds, and fences between the yards.
             foreach ((Building house, Vec2 at, Vec2 inward, double room) in fronts)
@@ -586,10 +674,10 @@ public sealed partial class Settlements
             }
         }
 
-        private void Ring(List<Vec2> gates, double high)
+        private void Ring(List<Vec2> gates, double high, double share = 1)
         {
-            int count = (int)(place.Radius * 6.28 / 13);
-            Vec2[] ring = [.. Enumerable.Range(0, count).Select(k => Round((double)k / count)).Select(way => new Vec2(way.X * Reach(way), way.Y * Reach(way)))];
+            int count = (int)(place.Radius * share * 6.28 / 13);
+            Vec2[] ring = [.. Enumerable.Range(0, count).Select(k => Round((double)k / count)).Select(way => At(way, share * Reach(way), 0))];
             for (int k = 0; k < count; k++)
             {
                 (Vec2 a, Vec2 b) = (ring[k], ring[(k + 1) % count]);
@@ -672,7 +760,7 @@ public sealed partial class Settlements
             }
         }
 
-        // A great church, its front with two towers looking along `way`: a nave between lower aisles, crossed by another under a tower, and a round end.
+        // A great church looking along `way`: a nave between lower aisles, crossed by another, and a round end. Which towers it has is what a town is known by from afar.
         private void Cathedral(Vec2 at, Vec2 way, double wide, double long_)
         {
             if (!Build(at, way, long_, 2 * wide, 0.7 * wide, BuildingKind.Church))
@@ -680,16 +768,81 @@ public sealed partial class Settlements
                 return;
             }
             Building whole = Buildings[^1] with { Look = Part };
-            void Add(double along, double aside, Vec2 front, double width, double depth, double high, BuildingKind kind) =>
-                Build(At(way, along, aside, at), front, width, depth, high, kind, crowded: true, like: whole);
-            Vec2 across = new(-way.Y, way.X);
-            Add(0, 0, way, long_, wide, 1.6 * wide, BuildingKind.Church);
-            Add(-0.18 * long_, 0, across, 3 * wide, 0.95 * wide, 1.6 * wide, BuildingKind.Church);
-            Add(-0.18 * long_, 0, way, 0.8 * wide, 0.8 * wide, 2.5 * wide, BuildingKind.Steeple);
-            Add(-long_ / 2, 0, new Vec2(0.7071 * (way.X + across.X), 0.7071 * (way.Y + across.Y)), 0.9 * wide, 0.9 * wide, 1.3 * wide, BuildingKind.Church);
-            foreach (int side in new[] { -1, 1 })
+            void Add(double along, double aside, Vec2 front, double width, double depth, double high, BuildingKind kind, Roof? roof = null) =>
+                Build(At(way, along, aside, at), front, width * wide, depth * wide, high * wide, kind, crowded: true, like: whole with { Roof = roof ?? whole.Roof });
+            void Both(double along, double aside, double thick, double high)
             {
-                Add(long_ / 2, 0.65 * side * wide, way, 0.72 * wide, 0.72 * wide, 2.8 * wide, BuildingKind.Steeple);
+                Add(along, aside, way, thick, thick, high, BuildingKind.Steeple);
+                Add(along, -aside, way, thick, thick, high, BuildingKind.Steeple);
+            }
+            Vec2 across = new(-way.Y, way.X);
+            double front = long_ / 2, crossing = -0.18 * long_;
+            Add(0, 0, way, long_ / wide, 1, 1.6, BuildingKind.Church);
+            Add(crossing, 0, across, 3, 0.95, 1.6, BuildingKind.Church);
+            Add(-front, 0, new Vec2(0.7071 * (way.X + across.X), 0.7071 * (way.Y + across.Y)), 0.9, 0.9, 1.3, BuildingKind.Church);
+            switch (_wards.NextInt(4))
+            {
+                case 0: // two towers at the front
+                    Add(crossing, 0, way, 0.8, 0.8, 2.5, BuildingKind.Steeple);
+                    Both(front, 0.65 * wide, 0.72, 2.8);
+                    break;
+                case 1: // one, as high as they dared
+                    Add(front, 0, way, 1.15, 1.15, 4.3, BuildingKind.Steeple);
+                    break;
+                case 2: // a dome, and the bells in a tower of their own
+                    Add(crossing, 0, way, 1.5, 1.5, 2.1, BuildingKind.Steeple, Roof.Flat);
+                    Add(0.3 * long_, 1.9 * wide, way, 0.7, 0.7, 4, BuildingKind.Steeple);
+                    break;
+                default: // four, about a great one
+                    Add(crossing, 0, way, 1, 1, 3.3, BuildingKind.Steeple);
+                    Both(front, 0.8 * wide, 0.55, 2.1);
+                    Both(-0.42 * long_, 0.8 * wide, 0.55, 2.1);
+                    break;
+            }
+        }
+
+        // A house of monks or nuns: a church with a court beside it, low wings around that, and a garden.
+        private void Cloister(Vec2 at, Vec2 way, double room)
+        {
+            Church(room > 22 ? At(way, 0, -9, at) : at, way, 8, 19);
+            if (room > 22)
+            {
+                Vec2 across = new(-way.Y, way.X);
+                Build(At(way, 0, 14, at), way, 24, 5.5, 4, BuildingKind.House);
+                Build(At(way, -9.2, 3.2, at), across, 15, 5.5, 4, BuildingKind.House);
+                Build(At(way, 9.2, 3.2, at), across, 15, 5.5, 4, BuildingKind.House);
+                Build(At(way, 0, 3.2, at), way, 9, 9, 0.15, BuildingKind.Garden);
+            }
+        }
+
+        // Where a street leaves the old town.
+        private Vec2 Leaves(Vec2[] street)
+        {
+            int k = Array.FindLastIndex(street, at => Inside(at, 0, Old));
+            if (k < 0 || k == street.Length - 1)
+            {
+                return street[^1];
+            }
+            Vec2 On(int n) => new(street[k].X + (n / 50.0 * (street[k + 1].X - street[k].X)), street[k].Y + (n / 50.0 * (street[k + 1].Y - street[k].Y)));
+            return On(Enumerable.Range(0, 50).First(n => !Inside(On(n + 1), 0, Old)));
+        }
+
+        // Where a town ends at the water, planks on piles go out to the ships.
+        private void Jetties()
+        {
+            for (int k = 0; k < _far.Length; k++)
+            {
+                Vec2 way = new(_edge[k].X / _far[k], _edge[k].Y / _far[k]);
+                bool Wet(double far)
+                {
+                    Vec2 at = Map(At(way, far, 0));
+                    return !detail.SiteAt(at.X, at.Y, true).Dry;
+                }
+                double shore = Enumerable.Range(0, 12).Select(n => _far[k] + (6.0 * n)).FirstOrDefault(Wet), long_ = _wards.NextDouble(26, 48);
+                if (shore > 0 && Wet(shore + long_) && Wet(shore + (long_ / 2)))
+                {
+                    Buildings.Add(new Building(Map(At(way, shore + (long_ / 2) - 6, 0)), way, long_, 3.4, 1.2, BuildingKind.Bridge, 0, Walls.Log, Roof.Flat));
+                }
             }
         }
 
@@ -754,7 +907,7 @@ public sealed partial class Settlements
                 // How high each can be built, and is worth heating; stilts lift it.
                 high = walls switch { Walls.Turf => 2.1, Walls.Log => Math.Min(high, 5.4), Walls.Earth => Math.Min(high, 6.2), Walls.Reed => Math.Min(high, 4.2) + 1.1, _ => high };
             }
-            Buildings.Add(new Building(map, way, wide, deep, high, kind, like?.Look ?? look ?? (byte)_rng.NextInt(Part), walls, roof));
+            Buildings.Add(new Building(map, way, wide, deep, high, kind, like?.Look ?? look ?? (byte)_rng.NextInt(Part), walls, roof, materials.Tint));
             return true;
         }
 
@@ -839,10 +992,11 @@ public sealed partial class Settlements
             return site.Dry && site.Bank >= 4 + half && site.Metres >= lowest && site.Slope <= Steepest;
         }
 
-        private bool Inside(Vec2 at, double margin)
+        // Whether this lies so far within the town, or within the part of it that reaches `share` as far.
+        private bool Inside(Vec2 at, double margin, double share = 1)
         {
             double far = Math.Max(Length(at), 1e-6);
-            return far < Reach(new Vec2(at.X / far, at.Y / far)) - margin;
+            return far < (share * Reach(new Vec2(at.X / far, at.Y / far))) - margin;
         }
 
         private double Height(Vec2 way, double far)

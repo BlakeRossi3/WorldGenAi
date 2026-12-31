@@ -3,6 +3,7 @@ import { picture, type Easel } from './easel.ts';
 import { snowline, TREE_PIXEL, type Square } from './prepare.ts';
 import { cellLibrary } from './cellular.ts';
 import { seasonLibrary } from './seasons.ts';
+import { tonesLibrary } from './masonry.ts';
 import { stoneLibrary } from './rock.ts';
 import { heightLibrary, type Shared } from './space.ts';
 import type { TileTextures } from './terrain.ts';
@@ -78,6 +79,7 @@ const colours = Object.entries({
 const glslTable = (name: string, rows: readonly (readonly number[])[]) =>
 	`const vec3 ${name}[${rows.length}] = vec3[](${rows.map((r) => `vec3(${r.map((v) => v.toFixed(4)).join(', ')})`).join(', ')});`;
 
+const TOWNS = 6; // the most a tile tells apart
 const paintFragment = /* glsl */ `
 precision highp float;
 precision highp int;
@@ -97,12 +99,14 @@ uniform float uPixel;    // metres per height sample
 uniform float uTrees;    // 1 on tiles that draw trees
 uniform vec2 uCorner;    // the tile's corner, metres
 uniform vec2 uWave;      // the corner modulo PERIOD, for the water library's periodic noise
+uniform vec4 uTowns[${TOWNS}]; // where towns lie, metres from the corner, and what their roofs and walls are made of; roofs below 0: none
 uniform vec2 uLine;      // the snowline at the tile's top and bottom edge, m
 ${library}
 ${cellLibrary()}
 ${heightLibrary}
 ${seasonLibrary}
 ${stoneLibrary}
+${tonesLibrary}
 ${colours}
 ${glslTable('GROVES', GROVES)}
 ${glslTable('COUPES', COUPES)}
@@ -431,7 +435,18 @@ vec3 town(Ground g, inout float shade) {
 	float own = fract(q.w * 9.1);
 	vec3 tiles = mix(vec3(0.56, 0.33, 0.23), vec3(0.5, 0.43, 0.32), max(own, sm((g.t - 16.0) / 3.0) * sm((g.rain - grassLimit(g.t)) / 200.0)));
 	tiles = mix(mix(tiles, vec3(0.42, 0.38, 0.31), sm((8.0 - g.t) / 4.0)), vec3(0.72, 0.6, 0.45), sm((1.5 - g.rain / dryLimit(g.t)) / 0.3));
-	tiles *= 1.0 + (1.0 - seen) * (0.35 * mosaic(g.m, 120.0, 55) - 0.22); // quarters of a town, crowded or full of yards, and the shade in its lanes
+	// A town has its own colour, as its houses have close up (buildings.ts).
+	float near_ = 2400.0;
+	vec3 its = tiles;
+	for (int k = 0; k < ${TOWNS} && uTowns[k].z >= 0.0; k++) {
+		float far = distance(uTowns[k].xy, vUV * 256.0 * uPixel);
+		if (far > near_) continue;
+		near_ = far;
+		bool level = uTowns[k].z > 4.5;
+		its = mix(level ? vec3(0.72, 0.6, 0.45) : roofColour(uTowns[k].z, own), limewash(uTowns[k].w), level ? 0.45 : 0.15);
+	}
+	tiles = mix(its, tiles, smoothstep(1700.0, 2400.0, near_));
+	tiles *= 1.0 + (1.0 - seen) * (0.35 * mosaic(g.m, 120.0, 55) - 0.16); // quarters of a town, crowded or full of yards, and the shade in its lanes
 	return mix(c, tiles, mix(0.9 * sm((g.use - 0.68) / 0.12), roof, seen));
 }
 
@@ -727,7 +742,8 @@ export class Painter {
 		uWild: { value: 0 },
 		uCorner: { value: null },
 		uWave: { value: null },
-		uLine: { value: null }
+		uLine: { value: null },
+		uTowns: { value: new Float32Array(4 * TOWNS) }
 	});
 
 	constructor(
@@ -758,6 +774,8 @@ export class Painter {
 		u.uCorner.value = corner;
 		u.uWave.value = wrapped(...corner);
 		u.uLine.value = [snowline(map, y * size), snowline(map, (y + 1) * size)];
+		for (let k = 0; k < TOWNS; k++)
+			(u.uTowns.value as Float32Array).set(textures.towns[k] ?? [0, 0, -1, 0], 4 * k);
 		this.easel.paint(this.material, textures.paint);
 	}
 

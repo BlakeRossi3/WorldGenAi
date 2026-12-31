@@ -33,6 +33,8 @@ export interface Prepared {
 	trees: Float32Array | null;
 	/** raise's output: the buildings on it. */
 	buildings: Float32Array;
+	/** Of the towns on tiles that don't show their houses: x, y (metres from the corner), and what their roofs and walls are made of (tonesLibrary). */
+	towns: [x: number, y: number, roof: number, walls: number][];
 	/** populate's output, on the finest tiles. */
 	life: Float32Array | null;
 }
@@ -83,6 +85,9 @@ export function prepare(
 		land: tile.cover.includes(0),
 		trees,
 		life: trees && populate(...fine, trees),
+		towns: tile.buildings
+			.filter((b) => b.kind === 37)
+			.map((b) => [b.x * span, b.y * span, b.roof + 0.1 * b.tint[0], b.walls + 0.1 * b.tint[1]]),
 		buildings: raise(tile, map.tileSize, pixel, (lines[0] + lines[1]) / 2, x * span, y * span)
 	};
 }

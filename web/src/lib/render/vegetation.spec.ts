@@ -104,7 +104,8 @@ describe('plantTrees', () => {
 			kind: 1,
 			look: 0,
 			walls: 0,
-			roof: 0
+			roof: 0,
+			tint: [0, 0] as [number, number]
 		};
 		wood.tile.buildings = [{ ...house, way: [0, 1] }];
 		const near = planted(wood).filter(([x, y]) => Math.abs(x - 32) < 5 && Math.abs(y - 32) < 10);
@@ -113,7 +114,16 @@ describe('plantTrees', () => {
 	});
 
 	it('plants orchards that suit the climate, clear of the road', () => {
-		const tree = { width: 3, depth: 3, height: 5, kind: 29, look: 0, walls: 0, roof: 0 };
+		const tree = {
+			width: 3,
+			depth: 3,
+			height: 5,
+			kind: 29,
+			look: 0,
+			walls: 0,
+			roof: 0,
+			tint: [0, 0] as [number, number]
+		};
 		const orchard = (t: number, rain: number, road = 255) => {
 			const land = flat(t, rain);
 			land.tile.use.fill(255);

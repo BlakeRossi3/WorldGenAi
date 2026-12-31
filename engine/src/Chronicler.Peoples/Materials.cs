@@ -1,3 +1,4 @@
+using Chronicler.Core.Hashing;
 using Chronicler.Core.Random;
 using Chronicler.Geometry;
 using Chronicler.Worldgen;
@@ -52,7 +53,8 @@ public sealed partial class Settlements
     /// <param name="Dry">Whether so little rain falls that roofs are flat.</param>
     /// <param name="Timber">How wooded the country is by nature, 0 to 1.</param>
     /// <param name="Celsius">The year's mean temperature.</param>
-    internal sealed record Materials(double[] Common, Walls Great, double Stony, bool Dry, double Timber, double Celsius)
+    /// <param name="Tint">See <see cref="Building"/>: a town has its own, villages one for every 50 km of country.</param>
+    internal sealed record Materials(double[] Common, Walls Great, double Stony, bool Dry, double Timber, double Celsius, byte Tint)
     {
         /// <summary>The walls and roof of the next building.</summary>
         public (Walls Walls, Roof Roof) Next(Pcg32 rng, BuildingKind kind)
@@ -67,16 +69,25 @@ public sealed partial class Settlements
             {
                 return (Stony > 0.5 ? Walls.Stone : Dry ? Walls.Earth : Walls.Timbered, Roof.Flat);
             }
-            return (walls, walls switch
-            {
-                Walls.Turf => Roof.Turf,
-                Walls.Reed => Roof.Thatch,
-                Walls.Log => kind == BuildingKind.Cottage && look < 0.45 ? Roof.Turf : Roof.Shingle,
-                _ when Dry => Roof.Flat,
-                _ when kind == BuildingKind.Cottage && look > Stony => Roof.Thatch,
-                _ => look < 0.1 + Stony ? Roof.Slate : Roof.Tiles,
-            });
+            return (walls, Over(walls, kind, look));
         }
+
+        /// <summary>A whole town in one: what most of its houses are made of.</summary>
+        public Building Usual(Vec2 at, double radius)
+        {
+            var walls = (Walls)Enumerable.Range(0, Common.Length).MaxBy(k => Common[k]);
+            return new Building(at, new Vec2(1, 0), radius, radius, 1, BuildingKind.Town, 0, walls, Over(walls, BuildingKind.House, 0.5), Tint);
+        }
+
+        private Roof Over(Walls walls, BuildingKind kind, double look) => walls switch
+        {
+            Walls.Turf => Roof.Turf,
+            Walls.Reed => Roof.Thatch,
+            Walls.Log => kind == BuildingKind.Cottage && look < 0.45 ? Roof.Turf : Roof.Shingle,
+            _ when Dry => Roof.Flat,
+            _ when kind == BuildingKind.Cottage && look > Stony => Roof.Thatch,
+            _ => look < 0.1 + Stony ? Roof.Slate : Roof.Tiles,
+        };
     }
 
     /// <summary>What there is to build with around <paramref name="place"/>.</summary>
@@ -113,6 +124,7 @@ public sealed partial class Settlements
         ];
         // What costs more is worth it where it is to last; a frame, sods and reeds don't.
         double[] lasting = [0, 1, 3, 2, 1, 0, 0];
-        return new Materials([.. worth.Select(w => w * w * w)], (Walls)Enumerable.Range(0, worth.Length).MaxBy(k => lasting[k] * worth[k]), stone, site.Rain < 1.35 * limit, timber, celsius);
+        return new Materials([.. worth.Select(w => w * w * w)], (Walls)Enumerable.Range(0, worth.Length).MaxBy(k => lasting[k] * worth[k]), stone, site.Rain < 1.35 * limit, timber, celsius,
+            (byte)((town ? place.Key >> 36 : StableHash.Combine(_villages, (ulong)((((int)place.At.X / 40) * 1000) + ((int)place.At.Y / 40)))) % 16));
     }
 }
