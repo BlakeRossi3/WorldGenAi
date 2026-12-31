@@ -45,9 +45,11 @@ public static class WorldGenerator
         Climate climate = Climate.Compute(mesh, water, settings.Height, WorldRng.Derive(seed.Key, "climate"), WorldRng.Derive(seed.Key, "wind"));
         water = water.Rain(climate.Rainfall);
         List<River> rivers = Rivers.Trace(mesh, water, WorldRng.Derive(seed.Key, "meanders"));
+        int courses = rivers.Count; // the arms of deltas come after
         IReadOnlyList<Delta> deltas = Deltas.Build(mesh, elevation, water, climate, rivers, WorldRng.Derive(seed.Key, "deltas"));
+        IReadOnlyList<Oxbow> oxbows = Oxbows.Find(mesh, water, rivers, courses, WorldRng.Derive(seed.Key, "oxbows"));
         return new GeneratedWorld(seed, settings, mesh, template.Archetype, rolls, elevation, water, land, volcanoes,
-            rivers, deltas, climate, land.Reefs(mesh, elevation, water.Cover, climate.Temperature),
+            rivers, deltas, oxbows, climate, land.Reefs(mesh, elevation, water.Cover, climate.Temperature),
             Biomes.Classify(mesh, elevation, water, land, climate));
     }
 }

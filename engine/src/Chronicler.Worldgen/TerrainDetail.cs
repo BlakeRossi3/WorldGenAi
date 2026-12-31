@@ -39,6 +39,7 @@ public sealed partial class TerrainDetail
     private readonly float[] _steep; // per node of that grid: how steep its faces are, elevation per map unit
     private readonly ConcurrentDictionary<(int Column, int Row), Lazy<(float[] H, float[] Brook)?>> _spurs = new(); // blocks of finer relief, made when first seen
     private readonly double[] _segments; // valley and channel segments: ax, ay, bx, by, floor half-width, reach, surface at a, b, box x0, y0, x1, y1
+    private readonly int _hollows; // the first segment of a loop that has silted up
     private readonly List<int>[] _buckets; // valley segments whose reach overlaps each BucketSize square
     private readonly Dictionary<long, List<int>> _channels = []; // channel segments overlapping each ChannelCell square
     private readonly int _bucketColumns, _bucketRows;
@@ -47,7 +48,7 @@ public sealed partial class TerrainDetail
     private const double LeastFall = 6 / MetresPerElevation; // drop over a step of its course from which a river falls
     private const double ChannelBank = TerrainTile.BankReach / MetresPerUnit, ChannelCell = 0.1; // bank width; channel grid square (map units)
     private const double SurfaceDetail = 0.05; // finest detail (map units, ~60 m) a river's surface is kept beneath
-    private const double MetresPerUnit = KilometresPerUnit * 1000;
+    internal const double MetresPerUnit = KilometresPerUnit * 1000;
     private const int ReliefCells = 6, ReliefFiner = 3; // nodes of the coarse relief grid per mesh spacing (~2 km); of the fine one per coarse node (~700 m)
     private const double FjordTemperature = 11, FjordDepth = 2.5; // °C at sea level below which ice shaped the coast; how much deeper it dug
     private const double ValleyWidening = 90, GorgeWall = 0.04; // map units of valley side per elevation unit it climbs, up to walls of ~200 m, higher ones being steeper
@@ -121,11 +122,12 @@ public sealed partial class TerrainDetail
         _bucketColumns = Bucket(world.Settings.Width) + 1;
         _bucketRows = Bucket(world.Settings.Height) + 1;
         _buckets = new List<int>[_bucketColumns * _bucketRows];
-        foreach (River river in world.Rivers)
+        ILookup<int, Oxbow> loops = world.Oxbows.ToLookup(loop => loop.River);
+        for (int r = 0; r < world.Rivers.Count; r++)
         {
             // The valley follows the course with its bends averaged out, and its flat floor spans the meander belt: as
             // far as the course strays from that line within two bends.
-            double[] p = river.Points;
+            double[] p = world.Rivers[r].Points;
             int n = p.Length / Rivers.Stride;
             double[] cx = Mean(Mean(p, 0, n), 0, n), cy = Mean(Mean(p, 1, n), 0, n), belt = new double[n], surface = new double[n], wall = new double[n];
             for (int k = 0; k < n; k++)
@@ -133,6 +135,13 @@ public sealed partial class TerrainDetail
                 for (int j = Math.Max(0, k - 12); j <= Math.Min(n - 1, k + 12); j++)
                 {
                     belt[k] = Math.Max(belt[k], Math.Sqrt(Square(p[j * Rivers.Stride] - cx[k]) + Square(p[(j * Rivers.Stride) + 1] - cy[k])));
+                }
+            }
+            foreach (Oxbow loop in loops[r])
+            {
+                for (int k = loop.From; k <= loop.From + Oxbows.Neck; k++)
+                {
+                    belt[k] = Enumerable.Range(0, loop.Points.Length / Rivers.Stride).Select(j => j * Rivers.Stride).Max(j => Math.Sqrt(Square(loop.Points[j] - cx[k]) + Square(loop.Points[j + 1] - cy[k])));
                 }
             }
 
@@ -180,11 +189,39 @@ public sealed partial class TerrainDetail
                 surface[k] = Math.Min(surface[k], Math.Min(left, k > 0 ? surface[k - 1] : double.MaxValue));
             }
         }
+        foreach (Oxbow loop in world.Oxbows)
+        {
+            (double from, double to) = (surfaces[loop.River][loop.From], surfaces[loop.River][loop.From + Oxbows.Neck]);
+            int last = (loop.Points.Length / Rivers.Stride) - 1;
+            // The older a hollow, the more of it has filled up, but for its ends, which meet the river.
+            double full = loop.Silted < Oxbows.Years ? 0.2 + (0.7 * Math.Min(1, (Oxbows.Years - loop.Silted) / 5000.0)) : 0;
+            surfaces.Add([.. Enumerable.Range(0, last + 1).Select(k =>
+            {
+                (double level, double x, double y) = (from + ((to - from) * k / last), loop.Points[k * Rivers.Stride], loop.Points[(k * Rivers.Stride) + 1]);
+                return k == 0 || k == last ? level : level + (full * Math.Max(0, Carve(x, y, GroundOrLake(x, y), false).Elevation - level));
+            })]);
+        }
         foreach ((River river, double[] surface) in world.Rivers.Zip(surfaces))
+        {
+            Channel(river.Points, surface);
+        }
+        // Those that have silted up are left as hollows, which hold no water, the shallower the older: last, to be told from the rest.
+        (Oxbow Loop, double[] Surface)[] cut = [.. world.Oxbows.Zip(surfaces.Skip(world.Rivers.Count))];
+        foreach ((Oxbow loop, double[] surface) in cut.Where(old => old.Loop.Silted >= Oxbows.Years))
+        {
+            Channel(loop.Points, surface);
+        }
+        _hollows = segments.Count / SegmentStride;
+        foreach ((Oxbow loop, double[] surface) in cut.Where(old => old.Loop.Silted < Oxbows.Years))
+        {
+            Channel(loop.Points, surface);
+        }
+        _segments = [.. segments];
+
+        void Channel(double[] p, double[] surface)
         {
             // The channel follows a Catmull-Rom curve through the course points, in four straight pieces a step, so it has no
             // corners close up (HYD-010); the first is short, and a fall comes down in it.
-            double[] p = river.Points;
             int n = surface.Length;
             double px = p[0], py = p[1];
             for (int k = 0; k + 1 < n; k++)
@@ -205,7 +242,6 @@ public sealed partial class TerrainDetail
                 }
             }
         }
-        _segments = [.. segments];
 
         double GroundOrLake(double x, double y)
         {
@@ -225,7 +261,7 @@ public sealed partial class TerrainDetail
     private int Node(double x, double y) =>
         (Math.Clamp((int)Math.Round(y / _step) + 2, 0, _rows - 1) * _columns) + Math.Clamp((int)Math.Round(x / _step) + 2, 0, _columns - 1);
 
-    /// <summary>The elevation of each river's water at each point of its course. Drops of over 6 m from one to the next are falls, just below the upper.</summary>
+    /// <summary>The elevation of each river's water at each point of its course, then that of each loop it cut off. Drops of over 6 m from one to the next are falls, just below the upper.</summary>
     public IReadOnlyList<double[]> RiverSurfaces { get; }
 
     /// <summary>The world this detail refines.</summary>

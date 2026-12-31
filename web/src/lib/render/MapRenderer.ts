@@ -25,6 +25,7 @@ import { MapLabels } from './labels.ts';
 import { colour } from './life.ts';
 import { Easel } from './easel.ts';
 import { Finish } from './finish.ts';
+import { YEARS } from './oxbows.ts';
 import { Pace } from './pace.ts';
 import { atlas } from './palette.ts';
 import { snowline } from './prepare.ts';
@@ -166,7 +167,7 @@ export class MapRenderer {
 			uHistory: uniform(0),
 			uRealm: uniform(1),
 			uWorld: { value: [map.width, map.height] },
-			uYear: uniform(0),
+			uYear: uniform(YEARS),
 			uPast: { value: whole },
 			uBefore: { value: whole },
 			uOnce: { value: null },
@@ -418,7 +419,7 @@ export class MapRenderer {
 		this.trade?.tell(history, now.year);
 		if (!this.realms || !this.uniforms) return;
 		this.realms.show(history, now);
-		if (this.tiles) this.tiles.reach = now.deltas;
+		if (this.tiles) [this.tiles.reach, this.tiles.shown] = [now.deltas, now.year];
 		const { uPast, uBefore, uOnce } = this.uniforms;
 		[uPast.value, uBefore.value, uOnce.value] = this.realms.past.textures;
 		this.uniforms.uYear.value = now.year;

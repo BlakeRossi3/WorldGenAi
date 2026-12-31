@@ -19,7 +19,8 @@ public sealed record WorldDocument(
     [property: Description("Cells holding coral reefs (warm, shallow sea near land), ascending.")] int[] Reefs,
     [property: Description("Named bodies of water: lakes, then parts of the sea, largest first of each.")] WaterInfo[] Waters,
     [property: Description("River courses, source first.")] RiverInfo[] Rivers,
-    [property: Description("Deltas, flat [x, y, radius] triples: where the river first splits, and how far its arms reach.")] double[] Deltas);
+    [property: Description("Deltas, flat [x, y, radius] triples: where the river first splits, and how far its arms reach.")] double[] Deltas,
+    [property: Description("Loops the rivers ran through until they cut them off.")] OxbowInfo[] Oxbows);
 
 /// <summary>A named body of water.</summary>
 [Description("A named body of water: a lake, or a part of the sea.")]
@@ -33,6 +34,16 @@ public sealed record WaterInfo(
 public sealed record RiverInfo(
     [property: Description("Its name, or null for a brook or an arm of a delta.")] string? Name,
     [property: Description("Flat [x, y, strength] triples. Strength is √(flux / riverFlux): 1 at a source, growing downstream; the river is min(400, 15 × strength^1.5) metres wide.")] double[] Points);
+
+/// <summary>A loop a river cut off.</summary>
+[Description("A loop a river ran through until it broke through its neck, a lake until it silted up.")]
+public sealed record OxbowInfo(
+    [property: Description("Its river, by number.")] int River,
+    [property: Description("The point of the river's course where it leaves it.")] int From,
+    [property: Description("The point where it comes back.")] int To,
+    [property: Description("The year the river broke through.")] int Year,
+    [property: Description("The year it has silted up, which may be after the last.")] int Silted,
+    [property: Description("Its course, as in RiverInfo.")] double[] Points);
 
 /// <summary>A mountain range.</summary>
 [Description("A mountain range: a connected area of mountain cells.")]
@@ -88,5 +99,5 @@ public sealed record CellMesh(
 public static class ContractInfo
 {
     /// <summary>Current version of the JSON shape. Bump on any breaking or additive change to the records.</summary>
-    public const int SchemaVersion = 28;
+    public const int SchemaVersion = 29;
 }

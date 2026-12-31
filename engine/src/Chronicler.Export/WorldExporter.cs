@@ -27,8 +27,9 @@ public static class WorldExporter
             [.. world.Volcanoes.Select((v, i) => new VolcanoInfo(names.Volcanoes[i], v.Region - boundary, v.Active))],
             [.. world.Reefs.Select(r => r - boundary)],
             [.. world.Land.Waters.Select((w, i) => new WaterInfo(names.Waters[i], w.Size, [.. w.Heart.Select(c => c - boundary)]))],
-            [.. world.Rivers.Select((river, i) => new RiverInfo(names.Rivers[i], [.. river.Points.Where((_, k) => k % Rivers.Stride != 3)]))],
-            [.. world.Deltas.SelectMany(d => new[] { Math.Round(d.Apex.X, 2), Math.Round(d.Apex.Y, 2), Math.Round(d.Radius, 2) })]);
+            [.. world.Rivers.Select((river, i) => new RiverInfo(names.Rivers[i], Course(river.Points)))],
+            [.. world.Deltas.SelectMany(d => new[] { Math.Round(d.Apex.X, 2), Math.Round(d.Apex.Y, 2), Math.Round(d.Radius, 2) })],
+            [.. world.Oxbows.Select(loop => new OxbowInfo(loop.River, loop.From, loop.From + Oxbows.Neck, loop.Year, loop.Silted, Course(loop.Points)))]);
     }
 
     /// <summary>Serializes a document to compact UTF-8 JSON. Byte-identical for identical documents.</summary>
@@ -42,6 +43,9 @@ public static class WorldExporter
     /// <summary>Parses a document produced by <see cref="ToJsonBytes"/>.</summary>
     public static WorldDocument? FromJson(ReadOnlySpan<byte> utf8Json) =>
         JsonSerializer.Deserialize(utf8Json, ContractJsonContext.Default.WorldDocument);
+
+    // A course without its levels, which come with the detail.
+    private static double[] Course(double[] points) => [.. points.Where((_, k) => k % Rivers.Stride != 3)];
 
     private static CellMesh ToCellMesh(GeneratedWorld world)
     {

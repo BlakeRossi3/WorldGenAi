@@ -225,5 +225,7 @@ see WORLD_BIBLE "Terrain shapes history" and D-015.
 - [x] TIME-067 A click on a war goes to its soldiers, and they fight (Blake, 2026-12-31) — AC: every war with a battle leads to its field in the year it was fought; the camera stands close; men strike, parry and fall before one's eyes.
 - [x] TIME-066 People at work in any year (D13) — AC: a wall that rises shows its masons, its scaffold and its courses; at a mine men dig and carry; a tree that is felled comes down before one's eyes; sellers stand at their stalls.
 - [x] RENDER-053 The ground holds up close by — AC: no square blocks on any surface laid from photos; streets and squares that are cobbled show cobbles.
+- [x] HYD-015 Rivers that move (Blake: "Maybe rivers should change shape over time. Nothing should drastically change in a year though") — AC: big rivers in level country ran through other loops once; each breaks through over decades, leaves a lake that silts up in 600 to 1,300 years, and a hollow that fades; no road, field, tree or house stands in the water of any year.
+- [x] RENDER-054 No line across a river — AC: looking aslant along a river, its foam and riffles go on without a straight edge.
 - [ ] WEB-002 Share button + Open Graph image per world.
 - [x] CORE-004 Text seeds ("dragonfall") hashed to `WorldSeed` — D-030.

@@ -16,6 +16,7 @@ import { BORDER } from '#lib/data/tiles.ts';
 import { houseMeshes, STRIDE, type Houses } from './buildings.ts';
 import type { Camera } from './camera.ts';
 import { reaches } from './deltas.ts';
+import { courses, Oxbows, YEARS } from './oxbows.ts';
 import type { Easel } from './easel.ts';
 import { GRASS, grassMaterial, TUFTS, tufts } from './grass.ts';
 import { lifeMeshes, type Life } from './life.ts';
@@ -42,8 +43,8 @@ interface Tile {
 	/** Its quarries, as raise has them, but for where they are: map units. */
 	pits: Float32Array[];
 	life: Life | null;
-	/** How far its deltas reach on it (deltas.ts). */
-	reach: number[];
+	/** What its rivers and deltas are like on it (`waters`). */
+	waters: string;
 	/** Milliseconds (performance.now) it was painted (0: not yet), for the fade-in, and last shown, for eviction. */
 	born: number;
 	/** What it is painted as: its season, and what the year has made of it. */
@@ -220,6 +221,9 @@ export class TileLayer {
 	private zoomedAt = 0;
 	/** How far each delta reaches in the year shown, as a share: all of it until its history is told. */
 	reach: number[];
+	/** The year shown. */
+	shown = YEARS;
+	private readonly oxbows: Oxbows;
 	/** Counts the seasons and years shown; the last of each. */
 	private moment = 0;
 	private season?: readonly number[];
@@ -235,8 +239,9 @@ export class TileLayer {
 	) {
 		this.map = world.map;
 		this.reach = Array.from({ length: world.deltas.length / 3 }, () => 1);
+		this.oxbows = new Oxbows(world);
 		this.metres = this.map.kilometresPerUnit * 1000;
-		this.rivers = [[0], STEPS].map((steps) => new Rivers(world.rivers, this.metres, steps));
+		this.rivers = [[0], STEPS].map((steps) => new Rivers(courses(world), this.metres, steps));
 		void loadRiverLevels(world.seed).then((levels) => {
 			for (const rivers of this.rivers) rivers.level(levels);
 		});
@@ -398,14 +403,17 @@ export class TileLayer {
 		return tile?.born ? tile : undefined;
 	}
 
-	/** How far its deltas reach on a square in the year shown. */
-	private reaches(s: Square): number[] {
-		return reaches(this.world.deltas, this.reach, this.map, s);
+	/** How far its deltas reach on a square in the year shown, and which loops of rivers are there. */
+	private waters(s: Square): { reach: number[]; near: number[] } {
+		return {
+			reach: reaches(this.world.deltas, this.reach, this.map, s),
+			near: this.oxbows.near(s, this.shown)
+		};
 	}
 
 	/** Whether the tile of a square is there as it is in the year shown. */
 	private fresh(s: Square): boolean {
-		return this.tiles.get(key(s))?.reach.join() === this.reaches(s).join();
+		return this.tiles.get(key(s))?.waters === JSON.stringify(this.waters(s));
 	}
 
 	/** The finest ready tile holding square `s`, from `s` itself up. */
@@ -566,8 +574,10 @@ export class TileLayer {
 		const { map, metres, world } = this;
 		this.pending.add(k);
 		const { seed, engineVersion, deltas } = world;
-		const reach = this.reaches(square);
-		const tile = await loadTile({ seed, engineVersion, map, square, deltas, reach });
+		const waters = this.waters(square);
+		const { reach, near } = waters;
+		const bends = this.oxbows.bends(near);
+		const tile = await loadTile({ seed, engineVersion, map, square, deltas, reach, bends });
 		// If the engine is away, update() asks again in a second.
 		if (!tile) return void setTimeout(() => this.pending.delete(k), 1000);
 		this.pending.delete(k);
@@ -587,7 +597,7 @@ export class TileLayer {
 		for (const things of [trees, houses, life]) if (things) this.group.add(things.group);
 		// Rivers are drawn at least a few pixels wide, so they reach further into coarse tiles.
 		const beside = (RIVER_REACH + 3 * pixel) / metres;
-		// One whose deltas have grown takes the place of the old one at once.
+		// One whose rivers or deltas have changed takes the place of the old one at once.
 		const old = this.tiles.get(k);
 		if (old) this.remove(k, old);
 		const textures = tileTextures(tile, map.tileSize);
@@ -605,7 +615,7 @@ export class TileLayer {
 			houses,
 			pits,
 			life,
-			reach,
+			waters: JSON.stringify(waters),
 			born: old?.born ?? 0,
 			moment: -1,
 			shown: performance.now()

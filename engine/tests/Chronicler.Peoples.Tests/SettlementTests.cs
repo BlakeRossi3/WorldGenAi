@@ -11,6 +11,10 @@ public class SettlementTests
     private static readonly TerrainDetail Detail = new(WorldGenerator.Generate(new WorldSeed(42)));
     private static readonly Settlements People = new(Detail, []);
 
+    private static Vec2 Middle(int cell) => Detail.World.Mesh.RegionPosition(Detail.World.RegionOfCell(cell));
+
+    private static int CellAt(Vec2 at) => Enumerable.Range(0, Detail.World.CellCount).MinBy(c => Middle(c).DistanceSquaredTo(at));
+
     private static Vec2 Towards(Vec2 from, Vec2 to)
     {
         double far = Math.Sqrt(from.DistanceSquaredTo(to));
@@ -35,8 +39,6 @@ public class SettlementTests
     [Fact]
     public void Towns_stand_at_the_centres_of_history_as_large_as_their_people_made_them()
     {
-        Vec2 Middle(int cell) => Detail.World.Mesh.RegionPosition(Detail.World.RegionOfCell(cell));
-        int CellAt(Vec2 at) => Enumerable.Range(0, Detail.World.Mesh.SolidRegionCount - Detail.World.Mesh.BoundaryRegionCount).MinBy(c => Middle(c).DistanceSquaredTo(at));
         Centre[] centres = [.. People.Towns.Where((_, i) => i % 3 == 0).Select((town, i) => new Centre(CellAt(town.At), 4000 * (i + 1), false))];
         var people = new Settlements(Detail, centres);
         foreach (Centre centre in centres)
@@ -198,13 +200,15 @@ public class SettlementTests
     [Fact]
     public void Cities_differ_in_shape_and_have_many_churches_several_squares_and_life_outside()
     {
-        Settlement[] cities = [.. People.Towns.Where(town => town.Kind != SettlementKind.Town).Take(8)];
+        var people = new Settlements(Detail, [.. People.Towns.Take(8).Select(town => new Centre(CellAt(town.At), 20_000, false))]);
+        Settlement[] cities = [.. people.Towns.Where(town => town.Kind != SettlementKind.Town)];
+        Assert.Equal(8, cities.Length);
         double[] roundness = [.. cities.Select(city => city.Outline.Min() / city.Outline.Max())];
         Assert.True(roundness.Count(share => share < 0.6) >= cities.Length / 2, string.Join(" ", roundness));
         int squares = 0;
         foreach (Settlement city in cities)
         {
-            Plan plan = People.PlanOf(city);
+            Plan plan = people.PlanOf(city);
             double Out(Vec2 at) => Math.Sqrt(at.DistanceSquaredTo(city.At)) * Unit;
             bool Without(Building b) => Out(b.At) > city.Reach(Towards(city.At, b.At)) + 15;
             Building[] outside = [.. plan.Buildings.Where(Without)];

@@ -1903,7 +1903,7 @@ Blake: "the biggest issue is still rendering when zooming".
 
 ## 2026-12-31 (session 7) — Cities with real variety (engine 0.82.0, ZOOM-023)
 **Asked for.** Blake: "I feel like there's no variation in cities still. Circular with a church in the middle and one square. … Multiple churches, more character, surrounding structures outside of the city walls- it's weird when there is a massive city and nothing for miles."
-**Looked first** at the plans of 24 cities of worlds 7, 42 and 3 side by side. He is right on every count: a blob or a rectangle, one market, one church at its end, one thin line of houses on a road, and a rule of our own that kept every village 1,100 m from a wall.
+**Looked first** at the plans of 24 cities of worlds 7, 42 and 3 side by side. Blake is right on every count: a blob or a rectangle, one market, one church at its end, one thin line of houses on a road, and a rule of our own that kept every village 1,100 m from a wall.
 **Done** (D-112): five ways to grow, along the roads; several squares and churches; abbeys, suburbs, inns, gardens, farms and hamlets outside.
 **Goldens**: plans, tiles and roads near towns change.
 **Limits** two of a world's cities can still grow alike; the ring street of a twin town is a perfect circle; roofs of one city share one colour, so its churches stand out by their towers alone.
@@ -1935,3 +1935,14 @@ Blake: "the biggest issue is still rendering when zooming".
 **Next** rivers that move (D10), then light (D15): shadows that follow the sun, light thrown back by walls.
 
 ![Masons on a rising wall, miners, a felled tree, a market](devlog/2026-12-31-work.jpg)
+
+## 2026-12-31 (session 10) — Rivers that move (engine 0.83.0, HYD-015, RENDER-054)
+**Asked for.** Blake: "Maybe rivers should change shape over time. Nothing should drastically change in a year though. All change should be gradual."
+**Done** (D-115): big rivers in level country (36 m wide and up) once ran through larger loops. In its own time each breaks through the neck, over about sixty years; the old loop is a lake whose ends fill first, narrows for 600 to 1,300 years, then is a green hollow that fades with age. World 7 has 298 such loops and world 42 has 207. World 1, whose rivers are all small, has none.
+**Found on the way** a straight line across every river seen aslant, where its foam jumped: the noise that keeps foam the same size at every zoom put its octaves in other places on either side of a power of two. The riffles also hung on the river's length divided by its width, which made them shift with the smallest change of width; they are counted in widths run now.
+**Speed** by a river, measured in turns against the build before (three runs each, drawn in software): 669 ms a frame against 659, 1.6% more. A world is 11 KB more to load (310 against 299).
+**Goldens** worlds and tiles change: loops are listed, and their channels lie in the ground. Histories do not. The test that cities have three squares on average had one city to judge by; it looks at eight now.
+**Limits** between two cuts a river stays where it is: bends do not creep. Before a river breaks through, a shallow hollow already lies where it will run. Where a loop touches rough ground its old bank shows as a low wall of rock. Looked at in single pictures, on no phone yet.
+**Next** light (D15): shadows that follow the sun, light thrown back by walls; then lakes that dams make (D8).
+
+![The Hatu of world 7 in the years 9000, 9180, 9500 and 9990](devlog/2026-12-31-rivers.jpg)

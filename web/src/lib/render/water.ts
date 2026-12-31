@@ -132,20 +132,24 @@ vec3 clouds(vec2 m) {
 const riverVertex = /* glsl */ `
 precision highp float;
 precision highp int;
+#define OPENS 40.0
 in vec4 aPosition; // on the course, map units: whole part, then fraction, so nothing is lost to rounding
 in vec4 aFlow;     // metres downstream from the source, across (±1: the banks), width m, how sharply it bends to +1's side
 in vec2 aTangent;  // downstream direction
-in float aMouth;   // metres to the nearer end, where it leaves a lake or runs into water
+in vec2 aMouth;    // metres to the nearer end, where it leaves a lake or runs into water, and how many of its widths it has run
+in vec2 aYears;    // when the river broke through here, and when the loop it left had silted up, 0 where that is no loop
 in vec2 aWater;    // the water's height, m, or 0 while not known, and how much it foams
 uniform sampler2D uElev;
 uniform vec4 uPatch; // see terrain.ts
 uniform vec3 uRect;
+uniform float uYear;
 uniform vec4 uTile;  // the tile's corner and width, map units, and metres in one
 out vec4 vFlow;
 out vec2 vTangent;
-out vec2 vEdge;
+out vec3 vEdge;
 out vec2 vUV;
 out float vFoam;
+out float vStill;
 ${heightLibrary}
 ${placeLibrary}
 void main() {
@@ -159,12 +163,16 @@ void main() {
 	place(corner + uv * metres, h);
 	vFoam = aWater.y;
 	// Drawn at true width, but never under about three device pixels, so rivers stay visible when zoomed out.
-	float halfWidth = max(0.5 * aFlow.z, 1.4 * vMpp);
+	// A river works its way through a neck within decades; the loop it leaves is a lake that narrows for centuries.
+	bool loop = aYears.y > 0.0;
+	float share = loop ? 1.0 - smoothstep(aYears.x, aYears.y, uYear) : smoothstep(aYears.x - OPENS, aYears.x + 0.5 * OPENS, uYear);
+	vStill = loop ? smoothstep(aYears.x, aYears.x + OPENS, uYear) : 0.0;
+	float halfWidth = share * max(0.5 * aFlow.z, 1.4 * vMpp * (1.0 - vStill));
 	vUV = uv + vec2(-aTangent.y, aTangent.x) * aFlow.y * halfWidth / metres;
 	gl_Position = lifted(place(corner + vUV * metres, h), 1.0 + 4.0 * uPatch.w * uLift + (2.0 + 4.0 * uPatch.w) * vFoam);
-	vFlow = aFlow;
+	vFlow = vec4(aFlow.xy, aFlow.z * share, aFlow.w);
 	vTangent = aTangent;
-	vEdge = vec2(2.0 * halfWidth, aMouth); // drawn width, metres to the nearer end
+	vEdge = vec3(2.0 * halfWidth, aMouth); // drawn width, metres to the nearer end, widths run
 }
 `;
 
@@ -173,9 +181,10 @@ precision highp float;
 precision highp int;
 in vec4 vFlow;
 in vec2 vTangent;
-in vec2 vEdge;
+in vec3 vEdge;
 in vec2 vUV;
 in float vFoam; // how much it foams, 0 to 1
+in float vStill; // 1 where it is a lake the river left behind
 uniform vec3 uRect;
 uniform float uMpp;
 out vec4 outColour;
@@ -225,7 +234,9 @@ float lodNoise(vec2 p, float size) {
 	float l = log2(max(size, 1.0));
 	float f = fract(l);
 	float lambda = exp2(floor(l) + 1.0);
-	return mix(noiseAt(p, lambda), noiseAt(p + 19.0, lambda * 2.0), f) / sqrt(f * f + (1.0 - f) * (1.0 - f));
+	// Each octave has its place whichever it is mixed with, or a line shows where the next pair takes over.
+	vec2 at = p + 19.0 * floor(l);
+	return mix(noiseAt(at, lambda), noiseAt(at + 19.0, lambda * 2.0), f) / sqrt(f * f + (1.0 - f) * (1.0 - f));
 }
 
 // Lines of foam and bubbles strung out along the current, broken into clumps, a few pixels wide at any zoom.
@@ -246,18 +257,18 @@ void main() {
 	float width = vFlow.z;
 	vec2 q = vec2(vFlow.x, across * 0.5 * width);
 	// Pools and riffles alternate every six widths or so: deep, dark and smooth, then shallow, quick and broken.
-	float riffle = smoothstep(0.15, 0.5, noiseAt(vec2(vFlow.x / (6.0 * width), 0.5), 1.0));
+	float riffle = smoothstep(0.15, 0.5, noiseAt(vec2(vEdge.z / 6.0, 0.5), 1.0));
 	// How steep the water itself hangs: what it sinks from pixel to pixel over how far it runs.
 	float fall = smoothstep(0.15, 0.4, length(vec2(dFdx(vHigh), dFdy(vHigh))) / (length(vec2(dFdx(vFlow.x), dFdy(vFlow.x))) + 1e-6));
-	riffle = max(riffle, vFoam);
-	float speed = (0.6 + width / 150.0) * (1.0 + 0.4 * riffle); // surface current in the middle, m/s
+	riffle = max(riffle, vFoam) * (1.0 - vStill);
+	float speed = (0.6 + width / 150.0) * (1.0 + 0.4 * riffle) * (1.0 - vStill); // surface current in the middle, m/s
 	float v = speed * (1.0 - 0.7 * a * a);                      // slower towards the banks
 	float chop = 0.02 + 0.02 * riffle + 0.05 * vFoam;
 
 	// The bed: deep outside a bend, where the current cuts its bank, and shallow inside, where it drops gravel. 0 at the
 	// water's level, 1 in the middle of a straight reach; where it rises above the water lie bars, islands in broad rivers.
 	float detail = smoothstep(3.0, 12.0, vEdge.x / mpp);
-	float uneven = noiseAt(vec2(vFlow.x / (2.5 * width), 0.8 * across), 1.0) + 0.5 * noiseAt(q, 16.0) * resolved(16.0);
+	float uneven = noiseAt(vec2(vEdge.z / 2.5, 0.8 * across), 1.0) + 0.5 * noiseAt(q, 16.0) * resolved(16.0);
 	float deep = 1.0 - a * a + detail * (1.3 * (uneven - 0.12) - 2.4 * clamp(vFlow.w, -0.4, 0.4) * across);
 
 	// Flow-map advection: two copies of the surface, half a cycle apart, are each carried at the local current for a
@@ -289,7 +300,7 @@ void main() {
 	float stones = noiseAt(q, 8.0) + 0.6 * noiseAt(q, 2.0) * resolved(2.0) + 0.4 * noiseAt(q, 0.5) * resolved(0.5);
 	vec3 bed = vec3(0.42, 0.38, 0.28) * (0.9 + 0.35 * stones);
 	bed *= 1.0 + 0.8 * caustics(carried) * exp(-depth / 1.5);
-	vec3 body = mix(vec3(0.1, 0.22, 0.22), bed, exp(-depth / vec3(0.8, 1.5, 2.2))); // red fades first
+	vec3 body = mix(mix(vec3(0.1, 0.22, 0.22), vec3(0.12, 0.17, 0.09), vStill), bed, exp(-depth / vec3(0.8, 1.5, 2.2))); // red fades first
 	vec3 colour = shadeWater(body, n, 0.0015 + hidden);
 	colour = mix(colour, SKY, clamp(hidden * 6.0, 0.0, 0.14));
 
@@ -323,7 +334,7 @@ void main() {
 	water *= 1.0 - fall * smoothstep(0.75, 1.0, a + 0.3 * strands); // frayed at the sides
 	colour = misty(colour, vUV, uWave + vUV * 256.0 * uPatch.w, 1.0, texture(uWet, vUV).a);
 	// What is too narrow to see from here fades out.
-	water *= mix(smoothstep(0.1, 1.5, width / mpp), 1.0, smoothstep(12.0, 15.0, width));
+	water *= mix(smoothstep(0.1, 1.5, width / mpp), 1.0, smoothstep(12.0, 15.0, width) * (1.0 - vStill));
 	outColour = vec4(air(shown(colour), uMpp), 1.0) * water * mouth();
 }
 `;
@@ -369,8 +380,37 @@ export interface RiverStrips {
 	/** Metres downstream, across, width, and how sharply the course bends to the side across points to, in widths. */
 	flow: number[];
 	tangent: number[];
+	/** Metres to the nearer end, and how many of its widths it has run. */
 	mouth: number[];
+	/** See riverVertex's aYears. */
+	years: number[];
 	index: number[];
+}
+
+/** A river's course, or a loop's that one left. */
+export interface Course {
+	/** Flat x, y, strength, map units. */
+	points: number[];
+	/** Where a river broke through, from point to point, and when. */
+	necks?: { from: number; to: number; year: number }[];
+	/** Of a loop: when its river left it, and when it had silted up. */
+	year?: number;
+	silted?: number;
+}
+
+/** Years before any history. */
+const EVER = -1e4;
+/** Years in which the ends of a loop fill up. */
+const PLUGGED = 60;
+
+/** What aYears says at `at` points along a course of `last` points. */
+function years({ necks, year = 0, silted }: Course, at: number, last: number): [number, number] {
+	if (silted) {
+		// The ends fill up first, which leaves a crescent.
+		const t = Math.min(1, Math.min(at, last - at) / 2);
+		return [year, year + PLUGGED + (silted - year - PLUGGED) * t];
+	}
+	return [necks?.find(({ from, to }) => at > from && at < to)?.year ?? EVER, 0];
 }
 
 /**
@@ -378,29 +418,46 @@ export interface RiverStrips {
  * Rivers are min(400, 15 × strength^1.5) m wide.
  */
 export function riverStrips(
-	rivers: { points: number[] }[],
+	rivers: Course[],
 	metresPerUnit: number,
 	steps: readonly number[]
 ): RiverStrips {
-	const out: RiverStrips = { position: [], flow: [], tangent: [], mouth: [], index: [] };
+	const out: RiverStrips = {
+		position: [],
+		flow: [],
+		tangent: [],
+		mouth: [],
+		years: [],
+		index: []
+	};
 	for (const river of rivers) {
-		const p = subdivide(river.points, steps);
-		const n = p.length / 3;
-		let along = 0;
-		const lengths = [0];
-		for (let k = 1; k < n; k++)
-			lengths.push(
-				(along += Math.hypot(p[k * 3] - p[k * 3 - 3], p[k * 3 + 1] - p[k * 3 - 2]) * metresPerUnit)
-			);
+		// Measured alike whatever the steps, or the water of far tiles would not go on into that of near ones.
+		const fine = subdivide(river.points, STEPS);
+		const wide = (k: number) => Math.min(400, 15 * fine[3 * k + 2] ** 1.5);
+		const [run, widths] = [[0], [0]];
+		for (let k = 1; k < fine.length / 3; k++) {
+			const [dx, dy] = [0, 1].map((axis) => fine[3 * k + axis] - fine[3 * k + axis - 3]);
+			const step = Math.hypot(dx, dy) * metresPerUnit;
+			run.push(run[k - 1] + step);
+			widths.push(widths[k - 1] + (2 * step) / (wide(k) + wide(k - 1)));
+		}
+		const every = STEPS.length / steps.length;
+		const last = river.points.length / 3 - 1;
+		const along = run[run.length - 1];
 		strip(
 			out,
-			lengths.map((from, k) => ({
-				x: p[k * 3],
-				y: p[k * 3 + 1],
-				width: Math.min(400, 15 * p[k * 3 + 2] ** 1.5),
-				along: from,
-				mouth: Math.min(from, along - from)
-			})),
+			Array.from({ length: last * steps.length + 1 }, (_, n) => {
+				const k = n * every;
+				return {
+					x: fine[3 * k],
+					y: fine[3 * k + 1],
+					width: wide(k),
+					along: run[k],
+					widths: widths[k],
+					mouth: river.silted ? Infinity : Math.min(run[k], along - run[k]),
+					years: years(river, Math.floor(n / steps.length) + steps[n % steps.length], last)
+				};
+			}),
 			metresPerUnit
 		);
 	}
@@ -410,11 +467,19 @@ export function riverStrips(
 /** Adds the strip through the points of one course to `out`: x and y in map units, the rest metres. */
 function strip(
 	out: RiverStrips,
-	points: { x: number; y: number; width: number; along: number; mouth: number }[],
+	points: {
+		x: number;
+		y: number;
+		width: number;
+		along: number;
+		widths?: number;
+		mouth: number;
+		years?: [number, number];
+	}[],
 	metresPerUnit: number
 ): void {
 	const first = out.position.length / 4;
-	points.forEach(({ x, y, width, along, mouth }, k) => {
+	points.forEach(({ x, y, width, along, widths = along / width, mouth, years = [EVER, 0] }, k) => {
 		const [a, b] = [points[Math.max(0, k - 1)], points[Math.min(points.length - 1, k + 1)]];
 		const [dx, dy] = [b.x - a.x, b.y - a.y];
 		const length = Math.hypot(dx, dy) || 1;
@@ -426,7 +491,8 @@ function strip(
 			out.position.push(ix, iy, x - ix, y - iy);
 			out.flow.push(along, side, width, bend);
 			out.tangent.push(dx / length, dy / length);
-			out.mouth.push(mouth);
+			out.mouth.push(Math.min(mouth, 1e6), widths);
+			out.years.push(...years);
 		}
 		if (k > 0) {
 			const v = first + 2 * k;
@@ -443,7 +509,8 @@ const attributes = (strips: RiverStrips, water: number[]): Record<string, Buffer
 		aPosition: attribute(strips.position, 4),
 		aFlow: attribute(strips.flow, 4),
 		aTangent: attribute(strips.tangent, 2),
-		aMouth: attribute(strips.mouth, 1),
+		aMouth: attribute(strips.mouth, 2),
+		aYears: attribute(strips.years, 2),
 		aWater: attribute(water, 2)
 	};
 };
@@ -457,7 +524,14 @@ export function brookGeometry(
 	metresPerUnit: number
 ): BufferGeometry | null {
 	if (!brooks.length) return null;
-	const strips: RiverStrips = { position: [], flow: [], tangent: [], mouth: [], index: [] };
+	const strips: RiverStrips = {
+		position: [],
+		flow: [],
+		tangent: [],
+		mouth: [],
+		years: [],
+		index: []
+	};
 	const water: number[] = [];
 	for (const run of brooks) {
 		// A point more between any two, on the curve through them.
@@ -494,7 +568,7 @@ export class Rivers {
 	private readonly squares = new Map<string, number[]>();
 
 	constructor(
-		rivers: { points: number[] }[],
+		rivers: Course[],
 		metresPerUnit: number,
 		private readonly steps: readonly number[]
 	) {

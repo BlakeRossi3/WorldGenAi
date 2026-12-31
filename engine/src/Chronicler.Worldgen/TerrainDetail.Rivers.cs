@@ -106,8 +106,10 @@ public sealed partial class TerrainDetail
                 {
                     double bed = inWater ? surface - EstuaryDepth : surface; // the sea or lake runs up the channel to its shore
                     e = Math.Min(e, bed + (Math.Max(0, ground - bed) * Ease(side * rough)));
-                    bank = Math.Min(bank, beyond);
-                    water = beyond > 0 ? water : Math.Min(water, surface);
+                    if (id < _hollows)
+                    {
+                        (bank, water) = (Math.Min(bank, beyond), beyond > 0 ? water : Math.Min(water, surface));
+                    }
                 }
             }
         }

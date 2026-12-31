@@ -16,10 +16,11 @@ namespace Chronicler.Worldgen;
 /// <param name="Volcanoes">Volcanoes raised by the terrain template.</param>
 /// <param name="Rivers">River courses, traced from <paramref name="Water"/>, then the arms of the deltas.</param>
 /// <param name="Deltas">Where big rivers have built land out into the sea.</param>
+/// <param name="Oxbows">Loops the rivers ran through until they cut them off.</param>
 /// <param name="Climate">Latitude and temperature.</param>
 /// <param name="Reefs">Regions holding coral reefs.</param>
 /// <param name="Biomes">Biome per solid mesh region.</param>
-public sealed record GeneratedWorld(WorldSeed Seed, WorldGenSettings Settings, DualMesh Mesh, string Archetype, IReadOnlyList<TerrainMetrics> TerrainRolls, float[] Elevation, Hydrology Water, Geography Land, IReadOnlyList<Volcano> Volcanoes, IReadOnlyList<River> Rivers, IReadOnlyList<Delta> Deltas, Climate Climate, int[] Reefs, Biome[] Biomes)
+public sealed record GeneratedWorld(WorldSeed Seed, WorldGenSettings Settings, DualMesh Mesh, string Archetype, IReadOnlyList<TerrainMetrics> TerrainRolls, float[] Elevation, Hydrology Water, Geography Land, IReadOnlyList<Volcano> Volcanoes, IReadOnlyList<River> Rivers, IReadOnlyList<Delta> Deltas, IReadOnlyList<Oxbow> Oxbows, Climate Climate, int[] Reefs, Biome[] Biomes)
 {
     /// <summary>Terrain rolls it took (1 = the first passed).</summary>
     public int TerrainAttempts => TerrainRolls.Count;

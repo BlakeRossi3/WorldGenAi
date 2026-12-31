@@ -31,7 +31,7 @@ Status: `[ ]` open · `[~]` begun · `[x]` done · `[-]` tried and dropped, with
 - [x] **D7 Growth you can see** (6). Towns that begin as a hamlet and grow outwards, in places upwards too; forests cleared from the towns outwards, and coming back.
 - [~] **D8 Nothing jumps** (6). Everything that changes with the years eases in and out: houses, fields, walls, borders, lakes, lava, great works.
 - [x] **D9 Cities with their villages** (6). Villages thicker round a city and along its roads, hamlets and lone farms further out; not everywhere.
-- [ ] **D10 Rivers that move** (6). Bends that wander and are cut off over centuries, and leave oxbow lakes. Slowly.
+- [x] **D10 Rivers that move** (6). Bends that are cut off over decades and leave oxbow lakes, which silt up over centuries (HYD-015, D-115). What does not move is the course between two cuts: bends don't creep.
 - [x] **D11 Castles** (6). From a mound with a palisade to a great castle with rings of walls, by how rich and how old a realm is.
 - [x] **D12 Great houses of faith** (6). Holy places that had centuries and the means get something huge, built over generations: you can see it half done.
 - [x] **D13 Everything at work** (7). In any year: battles fought, stone and ore dug and carted off, houses and great works going up, trees felled one by one.
