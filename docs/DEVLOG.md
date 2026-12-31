@@ -1899,3 +1899,14 @@ Blake: "the biggest issue is still rendering when zooming".
 
 ![A gate of Saska, and its castle](devlog/2026-12-31-walls.jpg)
 
+
+
+## 2026-12-31 (session 7) — Cities with real variety (engine 0.82.0, ZOOM-023)
+**Asked for.** Blake: "I feel like there's no variation in cities still. Circular with a church in the middle and one square. … Multiple churches, more character, surrounding structures outside of the city walls- it's weird when there is a massive city and nothing for miles."
+**Looked first** at the plans of 24 cities of worlds 7, 42 and 3 side by side. He is right on every count: a blob or a rectangle, one market, one church at its end, one thin line of houses on a road, and a rule of our own that kept every village 1,100 m from a wall.
+**Done** (D-112): five ways to grow, along the roads; several squares and churches; abbeys, suburbs, inns, gardens, farms and hamlets outside.
+**Goldens**: plans, tiles and roads near towns change.
+**Limits** two of a world's cities can still grow alike; the ring street of a twin town is a perfect circle; roofs of one city share one colour, so its churches stand out by their towers alone.
+**Next** a click on a war goes to its soldiers, and they fight (TIME-067); then people at work (D13).
+
+![Four cities of worlds 7 and 42](devlog/2026-12-31-variety.jpg)

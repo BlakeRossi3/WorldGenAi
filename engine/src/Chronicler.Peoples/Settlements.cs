@@ -21,6 +21,16 @@ public enum SettlementKind
     Mine,
 }
 
+/// <summary>How a town grew: evenly about its market; away from it to one side; both ways along a road or a river; towards a second one, an abbey's or a bishop's, until they were one; or out along its roads.</summary>
+internal enum Growth
+{
+    Round,
+    OneSided,
+    Long,
+    Twin,
+    Star,
+}
+
 /// <summary>A place where people live.</summary>
 /// <param name="Name">Its name; empty for a village or a mine.</param>
 /// <param name="Kind">How great it is.</param>
@@ -38,6 +48,9 @@ public sealed record Settlement(string Name, SettlementKind Kind, Vec2 At, doubl
 
     /// <summary>How far a town's houses reach, metres, at even turns from east towards south; empty for a village or a mine.</summary>
     public IReadOnlyList<double> Outline { get; init; } = [];
+
+    /// <summary>How a town that was not laid out grew.</summary>
+    internal Growth Growth => ((Key >> 32) % 10) switch { 0 => Growth.Round, 1 or 2 => Growth.OneSided, 3 or 4 => Growth.Long, 5 or 6 or 7 => Growth.Twin, _ => Growth.Star };
 
     /// <summary>The way the main street runs in a town that a lord laid out at one stroke, all its streets straight; null if it grew.</summary>
     public Vec2? Laid { get; init; }
@@ -109,7 +122,8 @@ public sealed partial class Settlements
     private readonly SimplexNoise _belts; // where good stone lies under the plains
     private readonly Vec2[] _springs; // of brine
     private readonly SimplexNoise _wander; // how roads stray where the ground does not lead them
-    private readonly ConcurrentDictionary<(int, int), Settlement?> _parishes = new(), _hamlets = new();
+    private readonly ConcurrentDictionary<(int, int), Settlement?> _parishes = new();
+    private readonly ConcurrentDictionary<(int, int), IReadOnlyList<Settlement>> _hamlets = new();
 
     /// <summary>Settles the world of <paramref name="detail"/>, with towns at the <paramref name="centres"/> of its history.</summary>
     public Settlements(TerrainDetail detail, IReadOnlyList<Centre> centres)
@@ -329,20 +343,34 @@ public sealed partial class Settlements
             : new Settlement("", SettlementKind.Village, best, 60 + (130 * size), MostFields * (0.4 + (0.6 * Math.Sqrt(size))), key);
     });
 
-    /// <summary>The hamlet that parish (<paramref name="column"/>, <paramref name="row"/>) has besides its village, if any: near a city most have one, for all it eats and burns comes from there.</summary>
-    internal Settlement? Hamlet(int column, int row) => _hamlets.GetOrAdd((column, row), at =>
+    /// <summary>The hamlets that parish (<paramref name="column"/>, <paramref name="row"/>) has besides its village: near a city most have one and those next to it more, for all it eats and burns comes from there.</summary>
+    internal IReadOnlyList<Settlement> Hamlets(int column, int row) => _hamlets.GetOrAdd((column, row), at =>
     {
-        ulong key = StableHash.Combine(StableHash.Combine(StableHash.Combine(_villages, "hamlet"), (ulong)at.Item1), (ulong)at.Item2);
+        var found = new List<Settlement>();
+        for (int n = 0; n < 6; n++)
+        {
+            if (Hamlet(at.Item1, at.Item2, n) is { } hamlet && found.TrueForAll(other => other.At.DistanceSquaredTo(hamlet.At) > 0.16))
+            {
+                found.Add(hamlet);
+            }
+        }
+        return found;
+    });
+
+    private Settlement? Hamlet(int column, int row, int n)
+    {
+        ulong key = StableHash.Combine(StableHash.Combine(StableHash.Combine(_villages, "hamlet"), (ulong)column), (ulong)row);
+        key = n > 0 ? StableHash.Combine(key, (ulong)n) : key;
         var rng = new Pcg32(key, key ^ 1);
-        var spot = new Vec2((at.Item1 + rng.NextDouble(0.05, 0.95)) * Parish, (at.Item2 + rng.NextDouble(0.05, 0.95)) * Parish);
-        double near = Towns.Max(town => Ease(1.4 * (1 - (Math.Sqrt(town.At.DistanceSquaredTo(spot)) / (town.Kind == SettlementKind.Town ? 8 : 16)))));
-        if (rng.NextDouble() >= 0.9 * near || (Village(at.Item1, at.Item2) is { } village && Math.Sqrt(village.At.DistanceSquaredTo(spot)) * Unit < village.Radius + 700))
+        var spot = new Vec2((column + rng.NextDouble(0.05, 0.95)) * Parish, (row + rng.NextDouble(0.05, 0.95)) * Parish);
+        double near = Towns.Max(town => Ease(1.4 * (1 - (Math.Sqrt(town.At.DistanceSquaredTo(spot)) / (n > 0 ? 0.004 * town.Radius + 2 : town.Kind == SettlementKind.Town ? 8 : 16)))));
+        if (rng.NextDouble() >= 0.9 * near || (Village(column, row) is { } village && Math.Sqrt(village.At.DistanceSquaredTo(spot)) * Unit < village.Radius + 700))
         {
             return null;
         }
         Site site = _detail.SiteAt(spot.X, spot.Y);
-        return Fit(site) && !Drowns(site) && site.Brook > 2 && Settled(spot, site) > 0.2 ? new Settlement("", SettlementKind.Village, spot, rng.NextDouble(30, 55), 900, key) : null;
-    });
+        return Fit(site) && !Drowns(site) && site.Brook > 2 && Settled(spot, site) > 0.2 ? new Settlement("", SettlementKind.Village, spot, rng.NextDouble(30, 55) + (n == 1 ? 25 : 0), 900, key) : null;
+    }
 
     // Level, dry ground above the river's floods.
     private static bool Fit(Site site) => site.Dry && site.Bank > TerrainTile.BankReach && site.Metres > 3 && site.Slope < 0.16;
@@ -357,7 +385,7 @@ public sealed partial class Settlements
         foreach (Settlement town in Towns)
         {
             double away = Math.Sqrt(town.At.DistanceSquaredTo(at));
-            if (away * Unit < town.Radius + 1100)
+            if (away * Unit < (1.5 * town.Radius) + 500)
             {
                 return 0; // its own fields
             }

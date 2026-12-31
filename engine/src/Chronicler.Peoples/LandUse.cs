@@ -81,8 +81,9 @@ public sealed partial class Settlements
         }
         if (z >= PlansFrom)
         {
-            foreach (Plan plan in villages.Concat(towns).Where(place => Near(place.At, place.Fields)).Select(PlanOf))
+            foreach (Settlement place in villages.Concat(towns).Where(place => Near(place.At, place.Fields)))
             {
+                Plan plan = PlanOf(place);
                 foreach (Road street in plan.Streets)
                 {
                     Draw(street, street.Width is Road.Street or Road.Gate ? LandUse.Main : LandUse.Nobody);
@@ -90,6 +91,18 @@ public sealed partial class Settlements
                 if (z >= BuildingsFrom)
                 {
                     buildings.AddRange(plan.Buildings);
+                }
+                foreach (Building house in plan.Buildings.Where(b => b.Kind is BuildingKind.Cottage or BuildingKind.House or BuildingKind.Church && Near(b.At, 60)))
+                {
+                    // Yards and trodden ground around those that stand outside, where the map else shows fields. Farms are there long before a town grows out of its gates.
+                    double off = Math.Sqrt(house.At.DistanceSquaredTo(place.At)), most = place.Rank > 0 ? 0.65 : 1;
+                    double edge = place.Reach(new Vec2((house.At.X - place.At.X) / Math.Max(off, 1e-9), (house.At.Y - place.At.Y) / Math.Max(off, 1e-9))) / Unit;
+                    float yard = (float)(LandUse.Tilled + ((1 - LandUse.Tilled) * most * (house.Kind == BuildingKind.Cottage ? 0.6 : 0.15)));
+                    if (off > edge)
+                    {
+                        double around = Math.Max(pixel * 0.75, ((house.Width / 2) + 7) / Unit);
+                        Each(house.At, around, (n, at) => (use[n], rank[n]) = yard > use[n] && at.DistanceSquaredTo(house.At) < around * around ? (yard, place.Rank) : (use[n], rank[n]));
+                    }
                 }
             }
         }
@@ -180,7 +193,7 @@ public sealed partial class Settlements
         {
             for (int column = Cell(left - margin); column <= Cell(left + size + margin); column++)
             {
-                villages.AddRange(new[] { Village(column, row), Hamlet(column, row) }.OfType<Settlement>());
+                villages.AddRange(new[] { Village(column, row) }.OfType<Settlement>().Concat(Hamlets(column, row)));
             }
         }
         return villages;

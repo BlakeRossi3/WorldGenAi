@@ -196,12 +196,42 @@ public class SettlementTests
     }
 
     [Fact]
+    public void Cities_differ_in_shape_and_have_many_churches_several_squares_and_life_outside()
+    {
+        Settlement[] cities = [.. People.Towns.Where(town => town.Kind != SettlementKind.Town).Take(8)];
+        double[] roundness = [.. cities.Select(city => city.Outline.Min() / city.Outline.Max())];
+        Assert.True(roundness.Count(share => share < 0.6) >= cities.Length / 2, string.Join(" ", roundness));
+        int squares = 0;
+        foreach (Settlement city in cities)
+        {
+            Plan plan = People.PlanOf(city);
+            double Out(Vec2 at) => Math.Sqrt(at.DistanceSquaredTo(city.At)) * Unit;
+            bool Without(Building b) => Out(b.At) > city.Reach(Towards(city.At, b.At)) + 15;
+            Building[] outside = [.. plan.Buildings.Where(Without)];
+            Assert.InRange(plan.Buildings.Count(b => b.Kind == BuildingKind.Steeple), 5, 80);
+            Assert.True(outside.Count(b => b.Kind is BuildingKind.House or BuildingKind.Cottage) > 60, $"{city.Name}: {outside.Length} outside");
+            Assert.Contains(outside, b => b.Kind == BuildingKind.Church);
+            // Stalls that stand well apart from those counted before are another square's.
+            var markets = new List<Vec2>();
+            foreach (Building stall in plan.Buildings.Where(b => b.Kind == BuildingKind.Stall && !Without(b)))
+            {
+                if (markets.TrueForAll(at => Math.Sqrt(at.DistanceSquaredTo(stall.At)) * Unit > 150))
+                {
+                    markets.Add(stall.At);
+                }
+            }
+            squares += markets.Count;
+        }
+        Assert.True(squares >= 3 * cities.Length, $"{squares} squares in {cities.Length} cities");
+    }
+
+    [Fact]
     public void Hamlets_gather_around_the_great_cities()
     {
         Vec2 city = People.Towns[0].At;
         int Hamlets(int near, int far) => (from row in Enumerable.Range(0, 390) from column in Enumerable.Range(0, 620)
             let away = Math.Sqrt(city.DistanceSquaredTo(new Vec2((column + 0.5) * 2.6, (row + 0.5) * 2.6)))
-            where away >= near && away < far && People.Hamlet(column, row) is not null select 1).Count();
+            where away >= near && away < far select People.Hamlets(column, row).Count).Sum();
         Assert.InRange(Hamlets(0, 12), 8, 60);
         Assert.InRange(Hamlets(20, 24), 0, 3); // but for another town's
     }
@@ -278,7 +308,7 @@ public class SettlementTests
                 found++;
                 Assert.Equal(town.At, city);
                 Assert.True(Detail.SiteAt(camp.At.X, camp.At.Y, close: true) is { Dry: true, Slope: < 0.2 });
-                Assert.InRange(Math.Sqrt(camp.At.DistanceSquaredTo(city)) * Unit, town.Radius * 0.7, (town.Radius * 1.5) + 220);
+                Assert.InRange((Math.Sqrt(camp.At.DistanceSquaredTo(city)) * Unit) - town.Reach(Towards(city, camp.At)), 205, 215);
             }
         }
         Assert.True(found > 4, $"{found} camps");

@@ -1,3 +1,4 @@
+using Chronicler.Core.Random;
 using System.Collections.Concurrent;
 using Chronicler.Geometry;
 using Chronicler.Worldgen;
@@ -118,6 +119,7 @@ public sealed partial class Settlements
 
     // The ground a town covers: what is quickest to reach from its market, as much of it as the town is large. Walking is easy along
     // a road, hard up a slope, and a river is crossed where a road crosses it, or by boat. So towns lie along their roads and on one bank of their river.
+    // Most have grown further one way than another, for a road, an abbey or a harbour drew people there.
     // One in three of those on level ground was founded instead: a rectangle about its main street.
     private Settlement Grown(Settlement town, Vec2[][] ways)
     {
@@ -140,14 +142,25 @@ public sealed partial class Settlements
         }
         double[] covered = new double[Corners];
         bool level = (town.Key >> 52) % 3 == 0 && ways.Length > 0;
-        // Some keep to one long street, on a ridge or beside a river.
-        Vec2? street = (town.Key >> 56) % 4 == 0 && ways.Length > 0 ? Leads() : null;
-        Vec2 Leads()
+        // The way each road leaves it.
+        Vec2[] leaving = [.. ways.Select(way =>
         {
-            Vec2 on = ways.Select(way => way.FirstOrDefault(at => at.DistanceSquaredTo(town.At) > across * across * square * square, way[^1])).First();
+            Vec2 on = way.FirstOrDefault(at => at.DistanceSquaredTo(town.At) > across * across * square * square, way[^1]);
             double off = Math.Sqrt(on.DistanceSquaredTo(town.At));
             return new Vec2((on.X - town.At.X) / off, (on.Y - town.At.Y) / off);
-        }
+        })];
+        Vec2 main = leaving.FirstOrDefault(new Vec2(1, 0));
+        // Some keep to one long street, on a ridge or beside a river.
+        Vec2? street = (town.Key >> 56) % 4 == 0 && ways.Length > 0 ? main : null;
+        var rng = new Pcg32(town.Key, 29);
+        Vec2[] drawn = town.Growth switch
+        {
+            Growth.Round => [],
+            Growth.Long => [main, new(-main.X, -main.Y)],
+            Growth.Star => leaving.Length > 1 ? leaving : [main, Settlement.Turned(rng.NextDouble(0, 12)), Settlement.Turned(rng.NextDouble(0, 12))],
+            _ => [rng.Chance(0.75) ? main : Settlement.Turned(rng.NextDouble(0, 12))],
+        };
+        double broad = rng.NextDouble(0.62, 0.88);
         var done = new HashSet<(int, int)>();
         var open = new PriorityQueue<(int X, int Y), double>([((0, 0), 0)]);
         for (int left = (int)(3.1416 * across * across); left > 0 && open.TryDequeue(out var here, out double gone);)
@@ -164,6 +177,16 @@ public sealed partial class Settlements
             }
             bool wet = !site.Dry || site.Bank < square * Unit / 2;
             double effort = road.Contains(here) ? 0.3 : wet ? 10 : (1 + (site.Slope * site.Slope / 0.02)) * (1 + (0.35 * _wander.Sample(4 * at.X, 4 * at.Y)));
+            if (drawn.Length > 0 && here != (0, 0) && !road.Contains(here))
+            {
+                double off = Math.Sqrt((here.X * here.X) + (here.Y * here.Y));
+                double pull = drawn.Max(to =>
+                {
+                    double ahead = Math.Max(0, ((here.X * to.X) + (here.Y * to.Y)) / off);
+                    return ahead * ahead * ahead * ahead;
+                });
+                effort *= Math.Min(1, off / 3) * (3 - (2.8 * pull));
+            }
             if (street is { } line)
             {
                 double aside = ((here.X * line.Y) - (here.Y * line.X)) / across;
@@ -190,11 +213,10 @@ public sealed partial class Settlements
         }
         if (level)
         {
-            Vec2 main = Leads();
             return town with
             {
                 Laid = main,
-                Outline = [.. Enumerable.Range(0, Corners).Select(k => Settlement.Turned(3.0 * k / (Corners / 4))).Select(way => Math.Round(town.Radius * Math.Min(1.03 / Math.Max(Math.Abs((way.X * main.X) + (way.Y * main.Y)), 0.01), 0.77 / Math.Max(Math.Abs((way.X * main.Y) - (way.Y * main.X)), 0.01))))],
+                Outline = [.. Enumerable.Range(0, Corners).Select(k => Settlement.Turned(3.0 * k / (Corners / 4))).Select(way => Math.Round(town.Radius * Math.Min(0.79 / broad / Math.Max(Math.Abs((way.X * main.X) + (way.Y * main.Y)), 0.01), broad / Math.Max(Math.Abs((way.X * main.Y) - (way.Y * main.X)), 0.01))))],
             };
         }
         // As far each way as covers as much there; to 1 m, as servers send each other towns.
