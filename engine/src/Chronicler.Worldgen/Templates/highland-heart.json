@@ -1,0 +1,21 @@
+{
+  "$schema": "schema/template.schema.json",
+  "archetype": "highland-heart",
+  "steps": [
+    // A continent around a high tableland where all great rivers rise, as around Tibet: cold and dry above, rich below.
+    { "op": "hill", "count": [1, 1], "x": [0.42, 0.58], "y": [0.42, 0.58], "height": [0.34, 0.4], "decay": [0.962, 0.968] },
+    { "op": "hill", "count": [3, 5], "x": [0.2, 0.8], "y": [0.25, 0.75], "height": [0.12, 0.2], "decay": [0.9, 0.93] },
+    { "op": "plates", "count": [4, 6], "height": [0.3, 0.45] },
+    { "op": "mask", "strength": [0.85, 0.95] },
+    { "op": "noise", "amplitude": [0.06, 0.09], "scale": [140, 190] },
+    { "op": "flood", "land": [0.3, 0.38] },
+    { "op": "plateau", "count": [2, 3], "x": [0.4, 0.6], "y": [0.4, 0.6], "height": [0.6, 0.7], "decay": [0.92, 0.94] },
+    { "op": "erode", "passes": [12, 16], "height": [0.6, 0.7] },
+    // Tablelands and volcanoes are young: rivers have only begun to cut into them.
+    { "op": "plateau", "count": [0, 1], "x": [0.2, 0.8], "y": [0.2, 0.8], "height": [0.45, 0.55], "decay": [0.84, 0.88] },
+    { "op": "volcano", "count": [0, 2], "x": [0.1, 0.9], "y": [0.1, 0.9], "height": [0.35, 0.5], "decay": [0.78, 0.83] },
+    { "op": "erode", "passes": [2, 2], "height": [0.6, 0.7] },
+    // Lake basins.
+    { "op": "pit", "count": [3, 6], "x": [0.2, 0.8], "y": [0.2, 0.8], "height": [0.15, 0.3], "decay": [0.66, 0.75] }
+  ]
+}

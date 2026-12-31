@@ -798,7 +798,7 @@ public sealed partial class Settlements
                 if (at >= 0)
                 {
                     // What is left of the stretch runs up to the tower beside the gate.
-                    foreach (Vec2 end in new[] { a, b }.Where(end => end.DistanceSquaredTo(gates[at]) > 100))
+                    foreach (Vec2 end in new[] { a, b }.Where(end => end.DistanceSquaredTo(gates[at]) > 36))
                     {
                         Vec2 tower = Beside(gates[at], -8), other = Beside(gates[at], 8);
                         tower = other.DistanceSquaredTo(end) < tower.DistanceSquaredTo(end) ? other : tower;

@@ -42,6 +42,7 @@ public static class WorldGenerator
             rolls.Add(TerrainMetrics.Measure(mesh, water.Cover, land.LandmassSizes));
         }
         while (rolls.Count < MaxTerrainAttempts && rolls[^1].Failures(template.Archetype).Length > 0);
+        volcanoes.RemoveAll(v => water.Cover[v.Region] != Water.Land); // a cone that never broke the surface, or too small an island to keep
         Climate climate = Climate.Compute(mesh, water, settings.Height, WorldRng.Derive(seed.Key, "climate"), WorldRng.Derive(seed.Key, "wind"));
         water = water.Rain(climate.Rainfall);
         List<River> rivers = Rivers.Trace(mesh, water, WorldRng.Derive(seed.Key, "meanders"));

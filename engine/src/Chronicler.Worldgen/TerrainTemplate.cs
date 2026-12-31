@@ -114,12 +114,19 @@ public sealed class TerrainTemplate
         float[] e = new float[mesh.RegionCount];
         var volcanoes = new List<Volcano>();
         List<int> melting = [];
+        // The same recipe lies another way in each world: mirrored, or turned on its side.
+        (bool turned, bool west, bool north) = (rng.Chance(0.5), rng.Chance(0.5), rng.Chance(0.5));
         foreach ((string op, Dictionary<string, (float Min, float Max)> ranges) in _steps)
         {
             // Parameters are drawn in the order the calls below are written: part of the determinism contract.
             float Sample(string name) => rng.NextFloat(ranges[name].Min, ranges[name].Max);
             int Whole(string name) => rng.NextInt((int)ranges[name].Min, (int)ranges[name].Max + 1);
-            int Cell(string x, string y) => NearestCell(mesh, Sample(x) * width, Sample(y) * height);
+            int Cell(string x, string y)
+            {
+                (float across, float down) = (Sample(x), Sample(y));
+                (across, down) = turned ? (down, across) : (across, down);
+                return NearestCell(mesh, (west ? 1 - across : across) * width, (north ? 1 - down : down) * height);
+            }
             switch (op)
             {
                 case "noise": Heightmap.Noise(mesh, e, rng, Sample("amplitude"), Sample("scale")); break;

@@ -16,7 +16,7 @@ dotnet test                                    # unit + property + golden tests
 dotnet run --project src/Chronicler.Cli -- gen --seed 42 --out ../artifacts/42.json
 dotnet run --project src/Chronicler.Cli -- types --out ../web/src/lib/data/contract.ts   # after contract changes
 dotnet run -c Release --project src/Chronicler.Cli -- batch --out ../artifacts/batch   # 500 worlds: terrain.csv + terrain.html
-dotnet run -c Release --project src/Chronicler.Cli -- histories --count 24   # what came of 24 histories: the table in SIMULATION.md
+dotnet run -c Release --project src/Chronicler.Cli -- histories --count 32   # what came of 32 histories: the table in SIMULATION.md
 dotnet run --project src/Chronicler.Cli -- templates validate src/Chronicler.Worldgen/Templates/*.json
 dotnet run --project src/Chronicler.Api        # http://localhost:5080
 CHRONICLER_UPDATE_GOLDENS=1 dotnet test        # ONLY for deliberate output changes (see below)

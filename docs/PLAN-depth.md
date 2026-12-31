@@ -35,7 +35,7 @@ Status: `[ ]` open · `[~]` begun · `[x]` done · `[-]` tried and dropped, with
 - [x] **D11 Castles** (6). From a mound with a palisade to a great castle with rings of walls, by how rich and how old a realm is.
 - [x] **D12 Great houses of faith** (6). Holy places that had centuries and the means get something huge, built over generations: you can see it half done.
 - [x] **D13 Everything at work** (7). In any year: battles fought, stone and ore dug and carted off, houses and great works going up, trees felled one by one.
-- [ ] **D14 More kinds of world** (6, and the fourth of the six). More templates, and climate and plates that make each feel different.
+- [x] **D14 More kinds of world** (6, and the fourth of the six). More templates, and climate and plates that make each feel different. *Done 2026-12-31 (WG-044, D-117): nine kinds in place of three, each mirrored or turned; a dry belt around 26° north, and seas that give more rain or less. Plates were left as they are: they already shape every world.*
 - [x] **D15 Light** (the second of the six). Shadows that move with the sun, haze at dawn (RENDER-055, D-116). Light thrown back by walls was built twice and dropped: nobody could see it beside the warm light houses already get from the ground.
 - [ ] **D16 Close-ups** (the third of the six). Trees, houses and people that hold up from near by; no change you notice as you zoom.
 

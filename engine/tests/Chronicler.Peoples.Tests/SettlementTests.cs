@@ -8,7 +8,7 @@ namespace Chronicler.Peoples.Tests;
 public class SettlementTests
 {
     private const double Unit = TerrainDetail.KilometresPerUnit * 1000;
-    private static readonly TerrainDetail Detail = new(WorldGenerator.Generate(new WorldSeed(42)));
+    private static readonly TerrainDetail Detail = new(WorldGenerator.Generate(new WorldSeed(42), WorldGenSettings.Default with { Archetype = "archipelago" })); // coasts, rivers and room for many towns
     private static readonly Settlements People = new(Detail, []);
 
     private static Vec2 Middle(int cell) => Detail.World.Mesh.RegionPosition(Detail.World.RegionOfCell(cell));
@@ -438,7 +438,7 @@ public class SettlementTests
                 }
             }
         }
-        Assert.True(towers > 30 && joined > 0.9 * towers, $"{joined} of {towers} towers"); // the rest stand at a brook
+        Assert.True(towers > 30 && joined == towers, $"{joined} of {towers} towers");
     }
 
     [Fact]

@@ -349,6 +349,7 @@
 			</ul>
 		{:else if shown.tab === 'Stories'}
 			<p>The great stories of this world. Each flies you through where it happened.</p>
+			{#if !towns.size}<p role="status">They are still being gathered…</p>{/if}
 			<Tales stories={great} {play} />
 		{:else if shown.tab === 'Nations'}
 			{@render sorts(shown.nations, (how) => (shown.nations = how), [

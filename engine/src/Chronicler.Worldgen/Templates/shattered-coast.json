@@ -1,0 +1,24 @@
+{
+  "$schema": "schema/template.schema.json",
+  "archetype": "shattered-coast",
+  "steps": [
+    // A broad land whose shores ice and sea have torn: long inlets from every side, and skerries before them.
+    { "op": "hill", "count": [1, 1], "x": [0.42, 0.58], "y": [0.42, 0.58], "height": [0.34, 0.4], "decay": [0.968, 0.974] },
+    { "op": "hill", "count": [2, 3], "x": [0.25, 0.75], "y": [0.3, 0.7], "height": [0.12, 0.2], "decay": [0.92, 0.94] },
+    { "op": "plates", "count": [5, 8], "height": [0.5, 0.65] },
+    { "op": "mask", "strength": [0.5, 0.6] },
+    { "op": "noise", "amplitude": [0.16, 0.2], "scale": [90, 120] },
+    { "op": "flood", "land": [0.32, 0.4] },
+    { "op": "trough", "count": [3, 5], "x": [0.05, 0.95], "y": [0.02, 0.1], "toX": [0.25, 0.75], "toY": [0.3, 0.45], "height": [0.45, 0.6], "decay": [0.55, 0.66] },
+    { "op": "trough", "count": [3, 5], "x": [0.05, 0.95], "y": [0.9, 0.98], "toX": [0.25, 0.75], "toY": [0.55, 0.7], "height": [0.45, 0.6], "decay": [0.55, 0.66] },
+    { "op": "trough", "count": [1, 3], "x": [0.02, 0.1], "y": [0.15, 0.85], "toX": [0.25, 0.4], "toY": [0.3, 0.7], "height": [0.45, 0.6], "decay": [0.55, 0.66] },
+    { "op": "trough", "count": [1, 3], "x": [0.9, 0.98], "y": [0.15, 0.85], "toX": [0.6, 0.75], "toY": [0.3, 0.7], "height": [0.45, 0.6], "decay": [0.55, 0.66] },
+    { "op": "erode", "passes": [8, 12], "height": [0.42, 0.54] },
+    // Tablelands and volcanoes are young: rivers have only begun to cut into them.
+    { "op": "plateau", "count": [0, 2], "x": [0.2, 0.8], "y": [0.2, 0.8], "height": [0.45, 0.55], "decay": [0.84, 0.88] },
+    { "op": "volcano", "count": [0, 1], "x": [0.1, 0.9], "y": [0.1, 0.9], "height": [0.35, 0.5], "decay": [0.78, 0.83] },
+    { "op": "erode", "passes": [2, 2], "height": [0.42, 0.54] },
+    // Lake basins.
+    { "op": "pit", "count": [3, 6], "x": [0.2, 0.8], "y": [0.2, 0.8], "height": [0.15, 0.3], "decay": [0.66, 0.75] }
+  ]
+}

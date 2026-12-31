@@ -5,7 +5,7 @@ namespace Chronicler.Worldgen.Tests;
 public class OxbowTests
 {
     [Theory]
-    [InlineData(7)]
+    [InlineData(5)]
     [InlineData(42)]
     public void Loops_leave_their_river_and_come_back_to_it_over_dry_land(uint seed)
     {

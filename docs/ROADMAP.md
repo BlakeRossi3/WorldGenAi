@@ -34,7 +34,7 @@ everything to simulate, by phase.
 
 ## M1 — Terrain that looks authored
 Tracked in [BACKLOG.md](BACKLOG.md). Exit criteria:
-- ✅ Dual mesh, plates and erosion (WG-026, WG-027), 3 archetypes, coasts by climate, landforms.
+- ✅ Dual mesh, plates and erosion (WG-026, WG-027), 9 kinds of world (WG-044), coasts by climate, landforms.
 - ✅ Realistic renderer in 3D (replaces the parchment look: D-033, D-034).
 - ✅ Terrain gates, `chronicler batch` metrics, and a 48-seed gallery contact sheet in CI.
 - Blake reviews the gallery and signs off.

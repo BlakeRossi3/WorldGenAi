@@ -23,7 +23,7 @@ const random = Array.from({ length: 24 }, () => String(Math.floor(Math.random() 
   const queue = [...fixed, ...random];
   async function worker() {
     for (let seed; (seed = queue.shift()) !== undefined; ) {
-      const page = await browser.newPage({ viewport: { width: 640, height: 400 } }); // its own, so a slow world can't hold up the next
+      const page = await browser.newPage({ viewport: { width: 960, height: 600 } }); // its own, so a slow world can't hold up the next
       let error = '';
       page.on('console', (m) => m.text().includes('Shader Error') && (error = m.text().split('\n')[0]));
       const started = Date.now();
@@ -33,9 +33,15 @@ const random = Array.from({ length: 24 }, () => String(Math.floor(Math.random() 
       try {
         await page.goto(`${url}/w/${encodeURIComponent(seed)}`, { timeout: 120000 });
         await page.waitForSelector('[data-settled=true], [role=alert]', { timeout: 120000 });
+        // The whole map without what lies over it.
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('0');
+        await page.addStyleTag({ content: '.world > :not(.map, [role=alert]) { display: none !important }' });
+        await page.waitForTimeout(3000);
+        await page.waitForSelector('[data-settled=true], [role=alert]', { timeout: 120000 });
         image = (await page.screenshot({ type: 'jpeg', quality: 80, timeout: 120000 })).toString('base64');
         failed = (await page.locator('[role=alert]').count()) > 0;
-        note = await page.locator(failed ? '[role=alert] p' : 'header .archetype').innerText();
+        note = failed ? await page.locator('[role=alert] p').innerText() : (await page.title()).split(' · ')[1];
         if (error) [failed, note] = [true, error];
       } catch (e) {
         note = e.message.split('\n')[0];

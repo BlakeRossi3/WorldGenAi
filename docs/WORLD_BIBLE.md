@@ -18,7 +18,11 @@ Everything here must be **original**: no names, houses, places or terms from exi
 ## Archetypes (enforced by templates and tests)
 Every world is one of: **Great Continent** (one broad landmass with bays and peninsulas, 28–55% land),
 **Twin Kingdoms** (two large realms across a narrow strait, the natural chokepoint), **Archipelago** (several large
-islands, middling ones and many islets, 15–40% land, as real island groups mix their sizes). Recipes: `engine/src/Chronicler.Worldgen/Templates/`.
+islands, middling ones and many islets, 15–40% land, as real island groups mix their sizes), **Great Isles** (three to five lands,
+each large enough for realms of its own), **Inland Sea** (highlands around a sea in the middle, with a strait to the ocean), **Highland Heart**
+(a continent around high tablelands where its rivers rise), **Island Arc** (islands along a bow, with volcanoes, as where one plate dives under
+another), **Narrow Land** (one long country with a spine of mountains) or **Shattered Coast** (a land torn by long inlets, with skerries before it).
+The same recipe lies another way in each world: mirrored, or turned on its side. Recipes: `engine/src/Chronicler.Worldgen/Templates/`.
 
 ## How the land came to be (WG-026..028)
 Each world has plates that drift. Where they close, ranges rise, or island arcs out at sea with volcanoes behind them; where

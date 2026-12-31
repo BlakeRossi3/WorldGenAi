@@ -5,7 +5,7 @@ namespace Chronicler.Worldgen;
 public sealed partial class TerrainDetail
 {
     private const double PoolStep = 0.3; // map units (~375 m) between the nodes on which the sea is traced
-    private const int PoolBlock = 64, PoolMargin = 40, PoolSide = PoolBlock + (2 * PoolMargin); // nodes to a block, and around it: pools up to ~15 km wide are seen whole
+    private const int PoolBlock = 64, PoolMargin = 80, PoolSide = PoolBlock + (2 * PoolMargin); // nodes to a block, and around it: pools up to ~30 km wide are seen whole
     private const double NeverLand = 0.04; // elevation the sea's bed lies below the sea where only a delta could raise it
 
     private readonly ConcurrentDictionary<(int Column, int Row), Lazy<byte[]>> _pools = new(); // per node of a block and its margin: 0 land, 1 open sea, 2 a pool

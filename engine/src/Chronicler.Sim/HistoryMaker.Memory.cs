@@ -77,7 +77,7 @@ public sealed partial class HistoryMaker
     {
         foreach (Monument work in _monuments.Where(m => m.Robbed == 0 && _people[m.Cell] > 1500))
         {
-            bool left = work.What == Work.Temple ? _craft[work.Cell] >= 2 && _belief[work.Cell] != _realms[work.Realm].Realm.Line[work.Ruler].Faith
+            bool left = work.What == Work.Temple ? _craft[work.Cell] >= 2 && _year - work.Last > 50 && _belief[work.Cell] != _realms[work.Realm].Realm.Line[work.Ruler].Faith
                 : work.What == Work.Fort && _craft[work.Cell] >= 4 && _year - work.Last > 300 * (1 + work.Greater.Count);
             work.Robbed = left && _rng.Chance(0.25) ? SomeYear() : 0;
         }

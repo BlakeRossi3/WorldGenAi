@@ -428,7 +428,7 @@ begin smooth and be given little noise of its own, or it wears that down instead
 ## D-052: Water that cannot reach the open sea is a lake, found block by block (2026-12-26)
 Any ground below the sea near a coast was sea, so hollows behind the shore had surf and tropical beaches. How low the land lies can't tell them from bays, so the sea is
 traced on a grid of ~375 m and what it does not reach is a lake. Tracing the whole coast would add a second or more to every world, so blocks of ~24 km are traced
-when a tile first needs them, each with 15 km around it: a pool wider than that may count as sea. A delta's lagoons drain and are calm already, so they stay as they are.
+when a tile first needs them, each with 30 km around it (15 km until engine 0.84.0): a pool wider than that may count as sea. A delta's lagoons drain and are calm already, so they stay as they are.
 
 ## D-053: The sea is parted where it narrows (2026-12-26)
 Seas have no edges of their own, so they are found by width: cells are filled from the widest places (farthest from any shore) outwards, and where two parts meet they
@@ -763,3 +763,8 @@ Real rivers cut far more often: the Sacramento [about 0.0029 times a year and ki
 Replaces "the sun does not move" of D-059. The way to the sun is one uniform now (`uSun`, `sunAt`), 35 degrees up by day and 13 at dusk and dawn, and all that was lit by a constant follows it: houses, trees, people, water, the shadows of what stands (drawn anew once it has moved a quarter of a degree) and those of clouds, which fall farther off. It stays in the north-west: ground is painted once, with hill shadows as they fall by day, and light from any other side would contradict them. Slopes are lit anew over that paint (`NOON` in space.ts), so a low sun picks out those that face it.
 The hour is a round of dawn, day, dusk and night, which always runs forward; by itself it takes three minutes.
 Turned down: light thrown back from what stands near, gathered on the screen. Even with twice the looks at the picture and four times as far, old and new could not be told apart: walls already get a share of warm light from the ground (`masonry.ts`).
+
+## D-117 Nine kinds of world, and a dry belt (2026-12-31)
+Sixteen worlds side by side showed two faults. There were three shapes, always the same way up (twin kingdoms always parted from north to south), and one climate pattern: a green windward side and a dry lee.
+Six recipes join the three (WORLD_BIBLE), each with its own shape gate (QUALITY), and every recipe is mirrored or turned by three coin flips at the start of its "terrain" stream. Rain now falls less around 26 degrees north, down to about half, as [air that rose at the equator sinks there](https://pubs.usgs.gov/gip/deserts/atmosphere) and most great deserts lie beneath it. A map spans some 11 degrees, so one world can run from steppe to jungle. Each world's seas also give 0.75 to 1.4 times the rain, as cold or warm currents would. Both sets of numbers are ours, set by eye.
+Because the kind is drawn from the list of recipes, most seeds became another world (as D-014 allows). Turned down: a gate on climate. A land of deserts is a kind of world too, and its peoples had a history in all 32 worlds played out.

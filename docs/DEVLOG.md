@@ -1967,3 +1967,16 @@ Blake: "the biggest issue is still rendering when zooming".
 **Next** worlds that feel different (D14).
 
 ![A lake of world 7 in 6512, 6525 and 6700; another silting up in 3950, 4080 and 4300](devlog/2026-12-31-lakes.jpg)
+
+## 2026-12-31 (session 13) — Nine kinds of world (WG-044)
+**Asked for.** Blake: "Add more templates"; "It should feel realistic and new each generation" (D14).
+**Looked first** at sixteen worlds side by side: three shapes, always the same way up, all green towards the wind and dry behind it. So he was right.
+**Done** (D-117): inland seas, highland hearts, great isles, island arcs, narrow lands and shattered coasts beside the three old kinds; each world's recipe mirrored or turned on its side; a dry belt around 26 degrees north, as on Earth, and seas that give more rain or less. There are jungle highlands now, desert ones, wet northern isles and dry steppes. The tab's title names the kind.
+**Found on the way**, by worlds that did not exist before: temples robbed of their stones before they were built (a temple must have stood fifty years now); windmills ten metres from a house (they look for open ground now); volcanoes listed on the bed of the sea; town walls that stopped 3 to 5 m short of a gate's tower where they ran in steeply (all 42 towers looked at are joined now); lagoons over 15 km long drawn as open sea (they are followed for 30 km now). The list of stories stood empty for some ten seconds while the towns got their names; it says so now. And the gallery showed little but menus since the new interface; it hides them and names each world's kind.
+**Goldens** all worlds, tiles and histories change (engine 0.84.0): the kind is picked from a longer list, and rain and the lie of the land differ. A seed shared before today shows another world.
+**Tests** a dozen named a seed for something it had (a glacier, a fall, a delta). Where they could, they now find it themselves; the others name a new seed or kind. Four ask for less than before: rivers may run above the land beside them at one point in a hundred (none before; 2 of 411 do in the larger world 42), volcanoes rise 400 m over their foot (600), the windward side gets 1.3 times the rain of the lee (1.5), and the highest falls show two fifths of their drop within 11 m (one fall used to be picked by hand).
+**Speed** a world takes as long as before to make; one in five is rolled again (QUALITY).
+**Limits** plates were left alone. A lagoon whose mouth is narrower than 375 m is still drawn as open sea, 24 km² of it beside a delta of world 5. Highland hearts reroll four times in ten. Some worlds in the dry belt are mostly desert, with half the people of others.
+**Next** close-ups (D16).
+
+![Twenty-four worlds, of all nine kinds](devlog/2026-12-31-kinds.jpg)

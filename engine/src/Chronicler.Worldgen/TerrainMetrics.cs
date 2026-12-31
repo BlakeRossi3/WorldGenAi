@@ -65,6 +65,12 @@ public sealed record TerrainMetrics(double LandRatio, int Landmasses, double Lar
         {
             "twin-kingdoms" => Landmasses < 2 || LargestShare > 0.7,
             "great-continent" => LargestShare < 0.9,
+            "highland-heart" => LargestShare < 0.85,
+            "inland-sea" => LargestShare < 0.5,
+            "island-arc" => Landmasses < 4 || LargestShare > 0.8,
+            "narrow-land" => LargestShare < 0.8,
+            "great-isles" => Landmasses < 3 || LargestShare > 0.65,
+            "shattered-coast" => LargestShare < 0.55 || CoastComplexity < 22,
             "archipelago" => Landmasses < 10 || LargestShare is < 0.2 or > 0.75,
             _ => false,
         } ? ["shape"] : Array.Empty<string>(),

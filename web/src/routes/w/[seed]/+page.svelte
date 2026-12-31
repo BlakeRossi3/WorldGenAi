@@ -20,6 +20,7 @@
 	let history = $state.raw<History | null>(null);
 	let lost = $state(false);
 	let year = $state(0);
+	let kind = $state(''); // of world, such as great continent
 	// three.js is loaded lazily so the landing page stays light, but beside the world, not after it.
 	const engine = import('#lib/render/MapRenderer.ts');
 	const shown = new Shown();
@@ -79,6 +80,7 @@
 				shown.open({ kind: 'atlas' });
 			}
 			visited(data.seed, world.map.archetype);
+			kind = world.map.archetype.replaceAll('-', ' ');
 			// A server takes a while to wake, and falls asleep when no one asks; one alone can't send all the tiles that a zoom needs (D-103).
 			const ready = () => fetch(`/api/worlds/${world.seed}/ready`).catch(() => {});
 			const wake = () => {
@@ -134,7 +136,7 @@
 </script>
 
 <svelte:head>
-	<title>World {data.seed} · Chronicler</title>
+	<title>World {data.seed}{kind && ` · ${kind}`} · Chronicler</title>
 </svelte:head>
 
 <div class="world">

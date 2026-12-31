@@ -28,8 +28,10 @@ public sealed record Climate(double North, double South, Vec2 Wind, float[] Temp
     private const double Recycle = 0.65; // share of the rain on land that evaporates back into the air
     private const double LakeUptake = 0.3; // share of the air's spare capacity a lake fills
     private const double MillimetresPerUnit = 30000; // rain in mm per unit of moisture
+    private const double DryBelt = 26, DryReach = 15; // latitude where air sinks and dries, and how far it does (degrees)
 
-    /// <summary>Draws the map's latitude (from <paramref name="latitude"/>) and wind (from <paramref name="wind"/>), then
+    /// <summary>Draws the map's latitude (from <paramref name="latitude"/>) and how much rain its seas give (both from
+    /// <paramref name="latitude"/>) and wind (from <paramref name="wind"/>), then
     /// computes each region's temperature and rainfall.</summary>
     public static Climate Compute(DualMesh mesh, Hydrology water, double height, Pcg32 latitude, Pcg32 wind)
     {
@@ -42,7 +44,7 @@ public sealed record Climate(double North, double South, Vec2 Wind, float[] Temp
             double metres = Math.Max(0, water.Level[r] - Heightmap.SeaLevel) * TerrainDetail.MetresPerElevation;
             climate.Temperature[r] = (float)(climate.AtSeaLevel(mesh.RegionPosition(r).Y / height) - (Lapse * metres / 1000));
         }
-        climate.Rain(mesh, water.Cover);
+        climate.Rain(mesh, water.Cover, height, latitude.NextDouble(0.75, 1.4)); // cold currents past its shores, or warm ones
         return climate;
     }
 
@@ -57,8 +59,8 @@ public sealed record Climate(double North, double South, Vec2 Wind, float[] Temp
     }
 
     // Carries moisture downwind, region by region from the windward edge: each region's air is the mean of its upwind
-    // neighbours'.
-    private void Rain(DualMesh mesh, Water[] cover)
+    // neighbours'. Less of it falls where the world's air sinks, in the belt of the great deserts.
+    private void Rain(DualMesh mesh, Water[] cover, double height, double wetness)
     {
         int count = Temperature.Length;
         double[] along = [.. Enumerable.Range(0, count).Select(r => (mesh.RegionPosition(r).X * Wind.X) + (mesh.RegionPosition(r).Y * Wind.Y))];
@@ -91,7 +93,8 @@ public sealed record Climate(double North, double South, Vec2 Wind, float[] Temp
                 h -= rain * (1 - Recycle);
             }
             humidity[r] = h;
-            Rainfall[r] = (float)(rain * MillimetresPerUnit);
+            double off = Math.Min(1, Math.Abs(North + ((South - North) * mesh.RegionPosition(r).Y / height) - DryBelt) / DryReach);
+            Rainfall[r] = (float)(rain * MillimetresPerUnit * wetness * (0.55 + (0.6 * off * off * (3 - (2 * off)))));
         }
     }
 

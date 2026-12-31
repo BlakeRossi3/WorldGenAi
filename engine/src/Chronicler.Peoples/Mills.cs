@@ -68,12 +68,13 @@ public sealed partial class Settlements
 
         private void Windmill(double reach)
         {
-            // The highest of a few spots outside the houses, not too far out. Its sails look west, where the wind comes from.
+            // The highest of a few spots outside the houses, not too far out and clear of what stands there already. Its sails look west,
+            // where the wind comes from.
             Vec2 best = Enumerable.Range(0, 20).Select(k => Round((k + _works.NextDouble()) / 20)).Select(way => At(way, Reach(way) + (reach * _works.NextDouble(0.2, 0.6)), 0)).MaxBy(at =>
             {
                 Vec2 map = Map(at);
                 Site site = detail.SiteAt(map.X, map.Y, true);
-                return site.Slope > 0.2 ? double.MinValue : site.Metres - (Length(at) / 50);
+                return site.Slope > 0.2 || !Free(at, new Vec2(1, 0), 50, 50) ? double.MinValue : site.Metres - (Length(at) / 50);
             });
             var wind = new Vec2(-0.92, -0.39);
             if (Build(best, new Vec2(-wind.Y, wind.X), 5.6, 5.4, 9, BuildingKind.Windmill))
