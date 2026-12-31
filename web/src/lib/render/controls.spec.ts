@@ -13,7 +13,7 @@ function controls() {
 	const camera = new Camera(1250);
 	Object.assign(camera, { x: 800, y: 500, mpp: 125, width: 800, height: 600 });
 	camera.update();
-	const limits = { width: 1600, height: 1000, nearest: 0.15, farthest: 5000 };
+	const limits = { width: 1600, height: 1000, nearest: 0.08, farthest: 5000 };
 	const c = new Controls(camera, host as unknown as HTMLElement, limits);
 	const send = (type: string, e: object = {}) => handlers[type]({ preventDefault: () => {}, ...e });
 	const finger = (type: string, pointerId: number, clientX: number, clientY: number, button = 0) =>
@@ -41,7 +41,7 @@ describe('Controls', () => {
 		expect(camera.unproject(600, 200)![0]).toBeCloseTo(under[0], 1);
 		send('wheel', { deltaY: -45000, deltaMode: 0, offsetX: 600, offsetY: 200 });
 		run(2);
-		expect(camera.mpp).toBe(0.15);
+		expect(camera.mpp).toBe(0.08);
 	});
 
 	it('pinches to zoom, twists to turn, and tilts with two fingers sliding together', () => {

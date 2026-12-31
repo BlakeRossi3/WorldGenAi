@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import type { MapInfo } from '#lib/data/contract.ts';
 import { BORDER, type Building } from '#lib/data/tiles.ts';
-import { BOAT, HERD, LIFE_STRIDE, populate, WALKER, WILD, WORKER } from './life.ts';
+import {
+	abroad,
+	BOAT,
+	DANCER,
+	FELLER,
+	GUARD,
+	HERD,
+	LIFE_STRIDE,
+	populate,
+	WALKER,
+	WILD,
+	WORKER
+} from './life.ts';
+import { SEASONS } from './seasons.ts';
+import type { Shared } from './space.ts';
 
 const SIZE = 256;
 const map = { tileSize: SIZE } as MapInfo;
@@ -71,5 +85,36 @@ describe('populate', () => {
 			depth.fill(40);
 		});
 		expect(kinds(sea)).toEqual(new Set([BOAT]));
+	});
+});
+
+describe('abroad', () => {
+	/** How many in a hundred of a kind are out. */
+	const out = (kind: number, night: number, others = 0) => {
+		const shared = {
+			uNight: { value: night },
+			uYear: { value: 9000 },
+			uSeason: { value: SEASONS.summer },
+			uHere: { value: [0, 0, 0, others] },
+			uWalled: { value: 1 }
+		} as unknown as Shared;
+		return Array.from({ length: 1000 }, (_, k) => +abroad(kind, k / 1000, shared)).reduce(
+			(sum, one) => sum + one / 10,
+			0
+		);
+	};
+
+	it('sends people home at night, and has few guards but in a siege', () => {
+		expect(out(WORKER, 0)).toBeCloseTo(100);
+		expect(out(WORKER, 1)).toBe(0);
+		expect(out(DANCER, 0) !== out(DANCER, 1)).toBe(true);
+		expect(out(HERD, 1)).toBeCloseTo(100);
+		expect(out(GUARD, 0)).toBeCloseTo(10);
+		expect(out(GUARD, 0, 2)).toBeCloseTo(100);
+	});
+
+	it('has a few trees felled at a time', () => {
+		expect(out(FELLER, 0)).toBeGreaterThan(1);
+		expect(out(FELLER, 0)).toBeLessThan(6);
 	});
 });

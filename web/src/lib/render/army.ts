@@ -213,6 +213,7 @@ export class Armies {
 				return this.heightAt(x, y);
 			});
 		const length = men.at(-1)![0];
+		let nearest = Infinity;
 		// They come from beyond one end of the road and leave by the other; at first they are halfway.
 		const head = ((far + length) / 2 + PACE * this.shared.uTime.value) % (far + length);
 		men.forEach(([back, side, kind, look], k) => {
@@ -220,6 +221,7 @@ export class Armies {
 			const gone = s < 0 || s > far;
 			const [x, y, e, n] = spot(Math.min(far, Math.max(0, s)));
 			const [i, t] = [Math.floor(Math.max(0, s) / STEP), (Math.max(0, s) / STEP) % 1];
+			nearest = Math.min(nearest, Math.hypot(x - camera.x, y - camera.y));
 			const ground = this.heights[i] * (1 - t) + (this.heights[i + 1] ?? this.heights[i]) * t;
 			rows.set(
 				[
@@ -230,6 +232,8 @@ export class Armies {
 				k * LIFE_STRIDE
 			);
 		});
+		// Where a pixel is 0.9 m life.ts shows no one.
+		this.group.visible = nearest * metres < (0.9 / this.shared.uMpp.value) * camera.distance;
 		this.life!.buffer.needsUpdate = true;
 		this.life!.uniforms.uCorner.value = [
 			(road[0] - camera.x) * metres,

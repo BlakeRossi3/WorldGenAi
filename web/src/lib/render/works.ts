@@ -305,11 +305,13 @@ export class Works {
 					(this.anchor[0] - camera.x) * metres,
 					(this.anchor[1] - camera.y) * metres
 				];
-		if (this.folk)
+		if (this.folk) {
+			this.folk.gather();
 			this.folk.uniforms.uOrigin.value = [
 				this.anchor[0] / this.world.map.width,
 				this.anchor[1] / this.world.map.height
 			];
+		}
 	}
 
 	/** A band around the fire before their cave, as populate gives those of a tile. */

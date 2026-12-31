@@ -1843,3 +1843,21 @@ Blake: "the biggest issue is still rendering when zooming".
 **What** D-105. Goldens: tiles changed (format, roads, towns); worlds and histories only in their version.
 **Measured** after it went live, same test, other cities of world 7: 19 to 21 s at 2 Mbit/s with no tile asked for twice (69 times before), and still about 10 s at 10 Mbit/s, where the servers and the 4 s flight are what one waits for.
 **Next** the page's first load (some 4 MB, half of it tiles for the whole map); churches (T2), trees (T6).
+
+## 2026-12-31 (session 2) — Churches, trees, people and animals
+**Why** Blake: "More realistic churches and trees" and "more realistic people and animals".
+
+**What**
+- Churches in bays with buttresses, portals, roses, apses and flying buttresses; windows set into the wall, on houses too (D-106).
+- Crowns from pictures of scanned boughs, bare twigs in winter, arching palm fronds (D-107).
+- People and beasts with bodies: gowns, hoods, cloaks, beards, helmets, eight kinds of animals told apart by shape. One can zoom in nearly twice as close, 0.08 m a pixel (D-108).
+- Ruins break off stone by stone in one way, for houses, castles and churches; before, flat bits of a church's roof hung in the air above them.
+- Nobody is sent to the graphics chip who is not out at that hour, season and decade (`abroad` in `life.ts`); most woodcutters never were.
+
+**Measured** in a software renderer, a brick cathedral's quarter of world 7, the densest view there is: 800 ms a frame, was about 670. A palm wood: 1180 ms, was 1030, from trunks and limbs with real shapes; its people cost less than a tenth of the triangles they did. What this means on a phone's graphics chip is not measured. The page is 0.2 MB heavier (the boughs).
+
+**Limits** shadows of two people on one spot still add up; turrets lack merlons and town walls are plain (rest of T2); the gallery was not made again.
+
+**Next** a lighter first load; town walls; work seen live (D13).
+
+![A brick cathedral with flying buttresses, and another among its houses](devlog/2026-12-31-churches.jpg)

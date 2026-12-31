@@ -1,6 +1,7 @@
 import {
 	Float32BufferAttribute,
 	Group,
+	InstancedBufferAttribute,
 	InstancedBufferGeometry,
 	InstancedInterleavedBuffer,
 	InterleavedBufferAttribute,
@@ -15,7 +16,25 @@ import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts'
 import { CASTS } from './sun.ts';
 import { builtFrom, pastLibrary } from './past.ts';
 import { dryLimit, noise, temperature } from './vegetation.ts';
-import { masonry, masonryFragment, masonryVertex, ROUND, SQUARE, STRETCH } from './masonry.ts';
+import {
+	APSE,
+	BAY,
+	churches,
+	churchFragment,
+	churchVertex,
+	END,
+	FLYER,
+	TOWER
+} from './churches.ts';
+import {
+	masonry,
+	masonryFragment,
+	masonryVertex,
+	ROUND,
+	SQUARE,
+	STRETCH,
+	stoneworkLibrary
+} from './masonry.ts';
 import { stoneLibrary } from './rock.ts';
 import { scanLibrary } from './scans.ts';
 
@@ -383,7 +402,7 @@ ${airLibrary}
 ${stoneLibrary}
 ${scanLibrary}
 const vec3 BOUNCE = vec3(0.13, 0.1, 0.05); // what sunlit streets and walls around throw back
-float hash(float a) { return fract(sin(a * 127.1 + 3.7) * 43758.5453); }
+${stoneworkLibrary}
 // 1 on lines 'wide' metres across, 'apart' metres from each other; the average where they are too fine to see.
 float lines(float x, float apart, float wide, float pixel) {
 	float d = abs(fract(x / apart + 0.5) - 0.5) * apart, seen = smoothstep(1.0, 3.0, apart / pixel);
@@ -393,7 +412,7 @@ void main() {
 	int kind = int(vSize.z + 0.5), walls = int(vMade.x + 0.5), roof = int(vMade.y + 0.5);
 	float look = vSize.w, own = hash(look), pixel = vMpp;
 	// Walls of a ruin end where they broke off.
-	if (vRuin > 0 && vFace.y > vSize.y * (0.35 + 0.65 * mix(hash(floor(vFace.x / 1.3) + look), hash(floor(vFace.x / 0.35) + look), 0.35))) discard;
+	if (vRuin > 0 && vFace.y > vSize.y * brokenAt(vFace.x, look)) discard;
 	if (vRuin == -3 && vFace.y > vSize.y - 1.4 * hash(floor(vFace.x / 2.6) + look)) discard; // some masons are further than others
 	if (vRuin == -1 && pixel < 0.4) {
 		// A house being built: a frame of posts and beams, or walls of stone half way up, under bare rafters.
@@ -612,10 +631,23 @@ void main() {
 				if (shop && door < 0.5) lamps = 0.7 * leaf * vec3(1.35, 0.82, 0.32);
 				window = 0.0;
 			}
-			window *= mix(0.12, (1.0 - smoothstep(half_.x, half_.x + pixel, in_.x)) * (1.0 - smoothstep(half_.y, half_.y + pixel, in_.y)), seen);
-			c = mix(c, vec3(0.1, 0.1, 0.12) + 0.22 * lines(in_.x, 9.0, 0.09, pixel) * step(pixel, 0.15), window);
+			float shutter = 0.0;
+			if (window > 0.5) {
+				window = mix(0.12, (1.0 - smoothstep(half_.x, half_.x + pixel, in_.x)) * (1.0 - smoothstep(half_.y, half_.y + pixel, in_.y)), seen);
+				vec3 dark = vec3(0.1, 0.1, 0.12);
+				if (pixel < 0.4) {
+					// Shutters folded back beside some, and the depth of the wall around what is behind them.
+					shutter = step(half_.x + 0.03, in_.x) * step(in_.x, 2.0 * half_.x) * step(in_.y, half_.y) * step(0.45, hash(look + 0.77)) * step(2.3 * half_.x, 0.5 * bay) * float(walls != 4);
+					float paint = hash(look + 0.12);
+					c = mix(c, (paint < 0.5 ? vec3(0.4, 0.29, 0.19) : paint < 0.75 ? vec3(0.3, 0.38, 0.33) : vec3(0.45, 0.2, 0.15)) * (1.0 - 0.3 * lines(up, 0.14, 0.03, pixel)), shutter);
+					vec2 deep = abs((fract(cell) - 0.5) * vec2(bay, storey) + behind(vec2(0.0), walls == 0 ? 0.12 : 0.28));
+					dark = deep.x < half_.x && deep.y < half_.y ? dark + 0.22 * lines(deep.x, 9.0, 0.09, pixel) * step(pixel, 0.15) : 0.6 * c;
+				}
+				c = mix(c, dark, window);
+			}
 			if (uNight > 0.0) lamps += window * step(0.5, hash(floor(cell.x) * 1.7 + floor(cell.y) * 9.1 + look * 23.0)) * vec3(1.35, 0.82, 0.32);
 			if (window > 0.5 || door > 0.5 && cell.y < 1.0 && in_.x < 0.5) skin = -1;
+			else if (shutter > 0.5) skin = PLANKS;
 			else if (up < 0.6 && walls != 4 && walls != 6) (c = 0.85 * stone, skin = RUBBLE); // on a foot of stone
 			vec2 block = vec2(at.x / 0.8 + 0.4 * floor(up / 0.45), up / 0.45);
 			float cut = hash(floor(block.x) + 17.0 * floor(block.y) + look);
@@ -623,14 +655,6 @@ void main() {
 			// Shade under the eaves, and under each floor that stands out over the one below.
 			c *= 1.0 - 0.38 * smoothstep(0.9, 0.0, vSize.y - up) * (roof == 5 ? 0.0 : 1.0);
 			if (walls == 0) c *= 1.0 - 0.4 * smoothstep(0.55, 0.0, storey - up) * step(up, storey) * step(1.4 * storey, vSize.y);
-		} else if (kind == 2 || kind == 3) {
-			// Tall windows, round at the top.
-			float bay = vSize.x / max(1.0, floor(vSize.x / 4.0)), high = 0.75 * vSize.y;
-			vec2 at = vec2((fract((vFace.x - 0.5 * vSize.x) / bay) - 0.5) * bay, max(vFace.y - high + 0.6, 0.0));
-			float window = (1.0 - smoothstep(0.6, 0.6 + pixel, length(at))) * smoothstep(0.25 * vSize.y, 0.25 * vSize.y + pixel, vFace.y);
-			c = mix(c, vec3(0.12, 0.13, 0.17), window);
-			if (window > 0.5) skin = -1;
-			lamps = window * vec3(0.85, 0.48, 0.18);
 		} else if (kind == 36) {
 			// A niche with an image in it, and a light before it at night.
 			vec2 p = vec2(vFace.x, up - 1.35);
@@ -652,11 +676,11 @@ void main() {
 	}
 	if (kind < 8) {
 		// Weather: patches of new plaster and old, streaks where rain runs down, tiles laid at another time, moss out of the sun.
-		if (kind > 1 && kind < 4 && vRoof < 0.5) c = mix(c, vec3(0.8, 0.75, 0.66), 0.35); // of the best stone
-		float worn = texture(uRock, vFace / 13.0 + 7.0 * vec2(own, look)).b - 0.5, streak = texture(uRock, vec2(vFace.x / 5.0, vFace.y / 40.0) + 3.0 * own).b - 0.5;
-		c *= 1.0 + 0.8 * worn + (vRoof > 0.5 ? 0.2 : 0.6) * streak;
+		// Read soft: stains have no edges.
+		float worn = texture(uRock, vFace / 13.0 + 7.0 * vec2(own, look), 3.0).b - 0.5, streak = texture(uRock, vec2(vFace.x / 5.0, vFace.y / 40.0) + 3.0 * own, 1.5).b - 0.5;
+		c *= 1.0 + 0.9 * worn + (vRoof > 0.5 ? 0.15 : 0.5) * streak;
 		if (vRoof > 0.5) c *= 0.84 + 0.3 * hash(look + 0.63);
-		if (vRoof > 0.5 && roof < 4) c = mix(c, vec3(0.33, 0.35, 0.2), clamp(0.35 - 4.0 * worn - 1.2 * dot(vNormal, SUN) - vMade.w, 0.0, 0.35));
+		if (vRoof > 0.5 && roof < 4) c = mix(c, vec3(0.36, 0.36, 0.24), clamp(0.1 - 4.0 * worn - 0.8 * dot(vNormal, SUN) - vMade.w, 0.0, 0.3) * step(0.4, hash(look + 0.27)));
 	}
 	if (vRuin == -1 && (vRoof > 0.5 || walls < 2 || walls > 4)) c = mix(vec3(0.66, 0.5, 0.32), vec3(0.74, 0.6, 0.42), own); // fresh from the wood
 	if (vRuin > 0) {
@@ -794,30 +818,56 @@ const shape = (() => {
 	return { position, normal, index, house };
 })();
 
-/** Which of the shapes of masonry.ts a building of this kind and these walls has, if any: walls 0, towers round or, of mud, square, keeps square. */
-const shapeOf = (kind: number, walls: number) =>
-	kind < 4 || kind > 6 || walls < 2
-		? -1
-		: kind === 4
-			? STRETCH
-			: kind === 6 || walls === 4
-				? SQUARE
-				: ROUND;
+/** The shapes of masonry.ts and churches.ts. */
+const shapes = [...masonry, ...churches];
 
-/** The buildings of raise's output by what draws them: houses, then each shape of masonry.ts; long walls in stretches. */
-function sorted(buildings: Float32Array): Float32Array[] {
-	const out: number[][] = [[], [], [], []];
+/** What draws a building of this kind and these walls: -1 as a house; walls, towers round or, of mud, square, and square keeps; churches and their towers. */
+const shapeOf = (kind: number, walls: number) =>
+	kind === 2
+		? BAY
+		: kind === 3
+			? TOWER
+			: kind < 4 || kind > 6 || walls < 2
+				? -1
+				: kind === 4
+					? STRETCH
+					: kind === 6 || walls === 4
+						? SQUARE
+						: ROUND;
+
+/** The buildings of raise's output by what draws them: houses, then each shape; long walls in stretches, churches in bays, and which bay each is. */
+export function sorted(buildings: Float32Array) {
+	const out = Array.from({ length: shapes.length + 1 }, (): [built: number[], bays: number[]] => [
+		[],
+		[]
+	]);
 	for (let k = 0; k < buildings.length; k += STRIDE) {
 		const one = Array.from(buildings.subarray(k, k + STRIDE));
 		const shape = shapeOf(one[7], one[16]);
-		const [x, y, e, s, long] = one;
-		const n = shape === STRETCH ? Math.ceil(long / 13) : 1;
-		for (let i = 0; i < n; i++) {
-			const off = ((i + 0.5) / n - 0.5) * long;
-			out[shape + 1].push(x + e * off, y + s * off, e, s, long / n, ...one.slice(5));
+		const [x, y, e, s, long, wide, high] = one;
+		const add = (shape: number, bay = 0, of = 1) => {
+			out[shape + 1][0].push(...one);
+			out[shape + 1][1].push(bay, of);
+		};
+		if (shape === STRETCH) {
+			const n = Math.ceil(long / 13);
+			for (let i = 0; i < n; i++) {
+				const off = ((i + 0.5) / n - 0.5) * long;
+				out[shape + 1][0].push(x + e * off, y + s * off, e, s, long / n, ...one.slice(5));
+			}
+		} else if (shape !== BAY) add(shape);
+		else if (long < 1.1 * wide) add(APSE);
+		else {
+			const n = Math.max(2, Math.round(long / (long > 40 ? 5.2 : 4)));
+			for (let i = 0; i < n; i++) add(BAY, i, n);
+			for (const end of [-1, 1]) add(END, end);
+			// A nave that rises over its aisles; its wings stand 0.18 of its length from the middle (Plans.cs).
+			if (high > 1.4 * wide && long > 5 * wide)
+				for (let i = 1; i < n; i++)
+					if (Math.abs((i / n - 0.5 + 0.18) * long) > 1.9 * wide) add(FLYER, i, n);
 		}
 	}
-	return out.map((list) => Float32Array.from(list));
+	return out;
 }
 
 /** The houses of a tile. */
@@ -825,7 +875,8 @@ export type Houses = ReturnType<typeof houseMeshes>;
 
 /** A tile's buildings, from raise's output. */
 export function houseMeshes(shared: Shared, built: Float32Array) {
-	const [buildings, ...works] = sorted(built);
+	const [[houses_], ...works] = sorted(built);
+	const buildings = Float32Array.from(houses_);
 	const instanced = (
 		position: number[],
 		normal: number[],
@@ -872,15 +923,19 @@ export function houseMeshes(shared: Shared, built: Float32Array) {
 			side: 2
 		})
 	);
-	const stones = works.flatMap((list, shape) => {
+	const stones = works.flatMap(([list, bays], shape) => {
 		if (!list.length) return [];
-		const { position, normal, out, index } = masonry[shape];
-		const buffer = new InstancedInterleavedBuffer(list, STRIDE);
+		const { position, normal, out, index } = shapes[shape];
+		const buffer = new InstancedInterleavedBuffer(Float32Array.from(list), STRIDE);
 		const geometry = instanced(position, normal, index, buffer, 4);
 		geometry.setAttribute('aOut', new Float32BufferAttribute(out, 3));
+		if (bays.length)
+			geometry.setAttribute('aBay', new InstancedBufferAttribute(Float32Array.from(bays), 2));
+		const church = shape >= masonry.length;
 		const look = material(
-			vertexHead.replace('in vec3 aPosition;', 'in vec4 aPosition;') + masonryVertex,
-			masonryFragment,
+			vertexHead.replace('in vec3 aPosition;', 'in vec4 aPosition;') +
+				(church ? churchVertex : masonryVertex),
+			church ? churchFragment : masonryFragment,
 			{ ...uniforms, uShape: { value: shape } },
 			{ side: 2 }
 		);

@@ -30,3 +30,4 @@
 
 ## Photo scans
 `web/src/lib/render/scans/colour.webp` and `relief.webp` are made from texture scans by [Poly Haven](https://polyhaven.com) ([CC0](https://polyhaven.com/license)); `tools/scans/pack.py` names each.
+`boughs.webp` shows boughs of its scanned trees (also CC0); `tools/scans/boughs.cjs` names each.

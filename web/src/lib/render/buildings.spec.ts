@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
-import { raise } from './buildings.ts';
+import { raise, sorted } from './buildings.ts';
+import { APSE, BAY, END, FLYER } from './churches.ts';
 
 describe('raise', () => {
 	it('puts fences and gardens last, to be left out from afar', () => {
@@ -80,4 +81,18 @@ describe('raise', () => {
 		expect(rest[6]).toBeCloseTo(0.8);
 		expect(rest.slice(10, 12)).toEqual([3, 1]);
 	});
+});
+
+it('builds a church in bays between two ends, and holds a high nave up from outside', () => {
+	const church = (long: number, wide: number, high: number) => {
+		const parts = sorted(
+			Float32Array.from([0, 0, 1, 0, long, wide, high, 2, ...new Array<number>(14).fill(0)])
+		);
+		return [BAY, END, APSE, FLYER].map((shape) => parts[shape + 1][0].length / 22);
+	};
+	const [bays, ends, , flyers] = church(104, 13, 21);
+	expect([bays, ends]).toEqual([20, 2]);
+	expect(flyers).toBeGreaterThan(4);
+	expect(church(28, 8, 8)).toEqual([7, 2, 0, 0]);
+	expect(church(12, 12, 17)).toEqual([0, 0, 1, 0]);
 });

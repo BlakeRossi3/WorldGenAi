@@ -1,4 +1,5 @@
 import {
+	ClampToEdgeWrapping,
 	LinearMipmapLinearFilter,
 	RepeatWrapping,
 	TextureLoader,
@@ -8,28 +9,38 @@ import { picture, type Easel } from './easel.ts';
 import type { Shared } from './space.ts';
 import colour from './scans/colour.webp';
 import relief from './scans/relief.webp';
+import boughs from './scans/boughs.webp';
 
 /*
  * Photo scans of real surfaces (D-102), twenty in one texture array, so a shader takes any of them without another texture to bind.
  * They hold only how a surface differs from its mean: the shaders say what colour it has here, and from afar it fades into that by itself.
- * tools/scans/pack.py makes the two pictures.
+ * tools/scans/pack.py makes the two pictures, and boughs.cjs a third, of boughs of scanned trees (D-107): on the left how leaves tilt and how
+ * light they are, on the right where there are any.
  */
 
-/** Pixels across a scan, how many there are, and how many lie side by side in the pictures. */
-const [SIZE, COUNT, ACROSS] = [256, 20, 4];
+/** Pixels across a scan. */
+const SIZE = 256;
 
-/** Loads them into uScan and uRelief; until then every surface is even. Returns what frees them. */
+/** The pictures: which uniform each fills, how many scans it holds and how many of them lie side by side. */
+const SHEETS = [
+	['uScan', colour, 20, 4],
+	['uRelief', relief, 20, 4],
+	['uBoughs', boughs, 6, 1]
+] as const;
+
+/** Loads them; until then every surface is even, and boughs are round. Returns what frees them. */
 export function loadScans(easel: Easel, shared: Shared): () => void {
-	const targets = [colour, relief].map((url, k) => {
-		const target = new WebGLArrayRenderTarget(SIZE, SIZE, COUNT, {
-			wrapS: RepeatWrapping,
-			wrapT: RepeatWrapping,
+	const targets = SHEETS.map(([name, url, count, across]) => {
+		const wrap = name === 'uBoughs' ? ClampToEdgeWrapping : RepeatWrapping;
+		const target = new WebGLArrayRenderTarget(SIZE, SIZE, count, {
+			...{ wrapS: wrap, wrapT: wrap },
 			minFilter: LinearMipmapLinearFilter,
 			generateMipmaps: true,
 			anisotropy: 4,
 			depthBuffer: false
 		});
-		shared[k ? 'uRelief' : 'uScan'].value = target.texture;
+		shared[name].value = target.texture;
+		const cut = name === 'uBoughs';
 		const copy = picture(
 			/* glsl */ `
 			precision highp float;
@@ -38,13 +49,17 @@ export function loadScans(easel: Easel, shared: Shared): () => void {
 			uniform float uLoaded;
 			in vec2 vUV;
 			out vec4 outColour;
-			void main() { outColour = uLoaded > 0.5 ? texture(uSheet, (uCell + vUV) / vec2(${ACROSS}, ${COUNT / ACROSS})) : vec4(vec3(0.5), 1.0); }
+			vec3 read(vec2 at) { return texture(uSheet, (uCell + at) / vec2(${across}, ${count / across})).rgb; }
+			void main() {
+				outColour = vec4(vec3(0.5), ${cut ? 'step(length(vUV - 0.5), 0.35)' : '1.0'});
+				if (uLoaded > 0.5) outColour = ${cut ? 'vec4(read(vec2(0.5 * vUV.x, 1.0 - vUV.y)), read(vec2(0.5 + 0.5 * vUV.x, 1.0 - vUV.y)).r)' : 'vec4(read(vUV), 1.0)'};
+			}
 			`,
 			{ uSheet: { value: null }, uCell: { value: [0, 0] }, uLoaded: { value: 0 } }
 		);
 		const paint = () => {
-			for (let slice = 0; slice < COUNT; slice++) {
-				copy.uniforms.uCell.value = [slice % ACROSS, Math.floor(slice / ACROSS)];
+			for (let slice = 0; slice < count; slice++) {
+				copy.uniforms.uCell.value = [slice % across, Math.floor(slice / across)];
 				easel.paint(copy, target, slice);
 			}
 		};

@@ -23,13 +23,13 @@ import { pastLibrary } from './past.ts';
 import { TREE_STRIDE } from './vegetation.ts';
 import { lavaMapLibrary } from './lava.ts';
 import { airLibrary, lightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
+import { scanLibrary } from './scans.ts';
 import { CASTS } from './sun.ts';
 
 /*
- * Trees (D-022, D-035, D-050): one instance a tree. Its crown is a round, lumpy volume by its shape, wrapped from above and
- * from the sides in one texture of foliage: boughs of twigs of leaves, bumpy to the light and ragged at the outline, all of
- * which averages out by itself with distance. Palms are a picture of fronds, drawn from above over a drooping disc. The
- * sun sees them too, for their shadows (sun.ts).
+ * Trees (D-022, D-035, D-050, D-107): one instance a tree. Its boughs are photographs of scanned trees (scans.ts) that face the
+ * eye and grow outwards, around a dark core wrapped in one texture of foliage; from near by, limbs carry them. A palm's fronds arch
+ * out of its top. The sun sees them too, for their shadows (sun.ts).
  */
 
 /** Metres the texture of foliage spans. */
@@ -133,8 +133,8 @@ float crownDepth(int shape, float radius, float height) {
 const vertexHead = /* glsl */ `
 precision highp float;
 precision highp int;
-in vec3 aPosition; // the way out from the trunk, and how far down the crown, 0 to 1; on the trunk 2 at its foot, 3 on top
-in vec3 aBough;    // on a bough: its corner across and up, -1 to 1, and its half width in crown radii, else 0
+in vec3 aPosition; // the way out from the trunk, and how far down the crown, 0 to 1; on the trunk 2 at its foot, 3 on top; on a limb 4 at the trunk, 5 at its end
+in vec4 aBough;    // on a bough: its corner across and up, -1 to 1, its half width in crown radii, else 0, and its number; on a limb the way from its middle
 in vec4 aTree;     // x, y (metres from the tile's corner), crown radius, height (m)
 in vec4 aLook;     // shape, form seed, lean x, y (m)
 in vec4 aColour;   // sunlit foliage rgb, bloom
@@ -211,10 +211,12 @@ out vec3 vAt;      // on the crown, metres east, south and up from the tree's fo
 out vec3 vNormal;
 out vec2 vCorner;  // on a bough, -1 to 1 across it
 flat out float vWide; // a bough's half width, m; 0 on the rest of the tree
+flat out vec2 vSpin; // which way on its picture is outwards
+flat out int vLeaf; // which picture, or -1 for a palm's frond
+flat out int vBark; // 1 on the trunk and the limbs, 2 on a stump
 flat out float vDown; // how far down the crown, 0 to 1
 flat out vec3 vColour;
 flat out float vBloom;
-flat out float vTrunk;
 
 void main() {
 	gl_Position = place(uCorner + aTree.xy, aGround);
@@ -233,27 +235,51 @@ void main() {
 	float spin = 6.2832 * fract(aLook.y * 13.7), own = fract(sin(dot(aPosition, vec3(12.99, 78.23, 37.7)) + aLook.y * 90.0) * 4375.85);
 	vec2 dir = mat2(cos(spin), sin(spin), -sin(spin), cos(spin)) * aPosition.xy;
 	vec3 at;
-	vTrunk = u > 1.5 ? 1.0 : 0.0;
+	vBark = u > 1.5 ? 1 : 0;
 	vNormal = vec3(dir, 0.0);
 	vWide = 0.0;
+	vSpin = vec2(0.0, 1.0);
+	vLeaf = 0;
+	vCorner = aBough.xy;
+	float girth = (0.08 + H / 90.0) * (shape == 8 || shape == 10 ? 0.0 : 1.0);
 	if (stands < 0.0) {
 		// A stump: the crown's core drawn as a short log.
-		if (vTrunk > 0.5 || aBough.z > 0.0) return;
+		if (u > 1.5 || aBough.z > 0.0) return;
 		float r = 0.15 + H / 60.0;
 		at = vec3(dir * r * (u < 0.5 ? 1.0 : 1.2), u < 0.5 ? 0.5 : -0.2);
-		vTrunk = 2.0;
+		vBark = 2;
 		vNormal = vec3(dir * r, r);
-	} else if (vTrunk > 0.5) {
+	} else if (u > 3.5) {
+		// A limb, from the trunk into the crown.
+		if (shape == 0 || shape > 4 && shape != 6) return;
+		vec2 aside = vec2(-dir.y, dir.x);
+		at = u < 4.5 ? vec3(0.0, 0.0, H - deep * (0.8 + 0.25 * own)) : vec3(dir * 0.72 * R, H - 0.4 * deep) + vec3(crownOffset(), 0.0);
+		vNormal = vec3(aside * aBough.x, aBough.y);
+		at += vNormal * girth * (u < 4.5 ? 0.6 : 0.15);
+	} else if (u > 1.5) {
 		// The trunk: thicker at the foot, up into the crown; boulders and shrubs have none.
 		bool up = u > 2.5;
-		at = vec3(dir * (up ? 0.0 : 1.0) * (0.08 + H / 90.0) * (shape == 8 || shape == 10 ? 0.0 : 1.0), up ? (palm ? H : H - 0.4 * deep) : -0.4);
+		at = vec3(dir * (up ? palm ? 0.7 : 0.25 : 1.0) * girth, up ? (palm ? H : H - 0.35 * deep) : -0.4);
 		if (up) at.xy += crownOffset();
+	} else if (palm) {
+		// Fronds, each of so many pieces along it: the young ones stand up, the old ones hang.
+		if (aBough.z == 0.0) return;
+		float count = floor(pow(2.7 / aBough.z, 2.0) + 0.5), pieces = count > 10.0 ? 2.0 : 1.0, fronds = floor(count / pieces), frond = mod(aBough.w, fronds);
+		float s = (floor(aBough.w / fronds) + 0.5 + 0.5 * aBough.y) / pieces, age = frond / fronds, turn = 2.39996 * frond + 6.2832 * fract(aLook.y * 13.7);
+		if (frond >= fronds || aBough.w >= fronds * pieces) return;
+		vec2 out_ = vec2(cos(turn), sin(turn));
+		float rise = mix(1.25, -0.15, age), fall = mix(0.95, 0.75, age), slope = rise - 2.0 * fall * s;
+		vec3 aside = normalize(vec3(-out_.y, out_.x, 0.5 * sin(5.0 * frond)));
+		vWide = 0.18 * R;
+		at = vec3(out_ * R * (s - 0.15 * s * s * (1.0 + rise)), H + R * (rise * s - fall * s * s) * 0.8) + aside * aBough.x * vWide;
+		at.xy += crownOffset() * (1.0 + s);
+		vNormal = normalize(vec3(-out_ * slope, 1.0) + 0.3 * aBough.x * aside);
+		vCorner = vec2(aBough.x, s);
+		vLeaf = -1;
+		u = age;
 	} else {
 		float round_ = 3.1416 * u, wide = sin(round_), down = 0.5 - 0.5 * cos(round_);
-		if (palm) {
-			wide = min(1.25 * u, 1.0);
-			down = 0.55 * R / deep * wide * wide;
-		} else if (shape == 0) {
+		if (shape == 0) {
 			wide = u < 0.85 ? u / 0.85 : 3.0 * (1.0 - u); // a spire's skirt
 			down = u;
 			vNormal = vec3(dir, 0.4);
@@ -263,45 +289,46 @@ void main() {
 			if (shape == 4 && u > 0.5) wide = mix(1.0, wide, 0.5); // willows hang
 			vNormal = vec3(dir * sin(round_), cos(round_) * 2.0 * R / deep);
 		}
-		bool leafy = !palm && shape != 10;
-		if (!palm) {
-			// No crown is round: boughs reach further on some sides.
-			float turn = atan(dir.y, dir.x + 1e-5), a = aLook.y * 90.0;
-			wide *= 1.0 + (shape == 0 || shape == 5 ? 0.06 : 0.2) * (sin(2.0 * turn + a + 3.0 * u) + sin(3.0 * turn + 1.7 * a - 4.0 * u));
-		}
+		// No crown is round: boughs reach further on some sides.
+		float turn = atan(dir.y, dir.x + 1e-5), a = aLook.y * 90.0;
+		wide *= 1.0 + (shape == 0 || shape == 5 ? 0.06 : 0.2) * (sin(2.0 * turn + a + 3.0 * u) + sin(3.0 * turn + 1.7 * a - 4.0 * u));
 		at = vec3(dir * wide * R, H - deep * down);
 		if (aBough.z > 0.0) {
 			// Boughs face the eye, around the core. Those of spires reach out from the trunk, drooping.
-			if (!leafy) return;
+			if (shape == 10) return;
 			vec3 across = vec3(viewMatrix[0][0], -viewMatrix[1][0], viewMatrix[2][0]);
 			vec3 along = vec3(viewMatrix[0][1], -viewMatrix[1][1], viewMatrix[2][1]);
-			vWide = aBough.z * R * (0.8 + 0.4 * own);
+			vWide = aBough.z * R * (1.0 + 0.45 * own);
 			vec2 size = vec2(vWide);
+			vLeaf = shape == 0 ? 3 : shape == 1 ? 2 : shape == 5 || shape == 8 ? 4 : shape == 2 && fract(aLook.y * 37.0) < 0.6 ? 0 : 1;
 			if (shape == 0) {
-				vWide = (0.15 + 0.6 * wide) * R;
-				vec2 out_ = vec2(dot(vec3(dir, -0.4), across), dot(vec3(dir, -0.4), along));
-				float far = length(out_);
-				out_ = far > 0.01 ? out_ / far : vec2(1.0, 0.0);
-				across = out_.x * across + out_.y * along;
-				along = cross(normalize(vView), across);
-				size = vWide * vec2(max(far, 0.6), 0.7);
-				at.xy *= 0.5;
+				// It lies as a branch does, turned a little towards the eye.
+				vWide = (0.22 + 0.62 * wide) * R;
+				across = normalize(vec3(dir, -0.15 - 0.45 * u));
+				along = normalize(mix(vec3(-dir.y, dir.x, 0.0) * sign(dot(cross(across, vec3(-dir.y, dir.x, 0.0)), vView) + 1e-4), cross(normalize(vView), across), 0.75));
+				size = vWide * vec2(1.0, 1.0) * max(1.0, 1.6 * aBough.z);
+				at.xy *= 0.55;
 			} else {
 				if (shape == 5) size *= vec2(0.7, 1.1);
+				vec3 out_ = vNormal + vec3(0.0, 0.0, shape == 4 ? -0.8 : 0.5);
+				float jitter = 1.2 * (fract(own * 17.3) - 0.5);
+				vSpin = normalize(vec2(dot(out_, across), dot(out_, along)) + vec2(0.01, 0.02));
+				vSpin = mat2(cos(jitter), sin(jitter), -sin(jitter), cos(jitter)) * vSpin;
 				at = mix(vec3(0.0, 0.0, H - 0.5 * deep), at, (shape == 5 ? 0.66 : 0.68) + (shape == 5 ? 0.2 : 0.38) * fract(own * 7.3));
 			}
+			if (vLeafless > 0.1 + 0.75 * fract(own * 5.7)) vLeaf = 5; // one after the other they shed their leaves
 			// However tall and slim the tree, its boughs leave no gaps.
-			if (shape == 0 || shape == 5) size.y = max(size.y, 0.2 * deep * aBough.z * aBough.z);
+			if (shape == 5) size.y = max(size.y, 0.2 * deep * aBough.z * aBough.z);
 			at += aBough.x * size.x * across + aBough.y * size.y * along;
-		} else if (leafy) {
-			float core = (shape == 1 || shape == 3 || shape == 0 ? 0.4 : shape == 5 ? 0.78 : 0.66) * (1.0 - 0.7 * vLeafless);
+		} else if (shape != 10) {
+			if (shape == 0) at = vec3(dir * mix(wide, 0.0, step(0.8, u)) * R, max(at.z, H - 0.86 * deep));
+			float core = (shape == 1 || shape == 3 ? 0.2 : shape == 0 ? 0.6 : shape == 5 ? 0.72 : 0.6) * (1.0 - vLeafless);
 			at = mix(vec3(0.0, 0.0, H - 0.5 * deep), at, vec3(core, core, shape == 0 || shape == 5 ? 0.97 : core));
 		}
 		at.xy += crownOffset();
 	}
 	gl_Position = place(uCorner + aTree.xy + grown * at.xy, aGround + grown * at.z / uLift);
-	vAt = vec3(at.xy - (vTrunk > 0.5 ? vec2(0.0) : crownOffset()), at.z);
-	vCorner = aBough.xy;
+	vAt = vec3(at.xy - (vBark > 0 ? vec2(0.0) : crownOffset()), at.z);
 	vDown = u;
 	vShape = aLook.x;
 	vSeed = aLook.y;
@@ -314,6 +341,7 @@ void main() {
 
 const crownFragment = /* glsl */ `${common}
 ${lightLibrary}
+${scanLibrary}
 in vec3 vAt;
 in vec3 vNormal;
 in vec2 vCorner;
@@ -321,7 +349,10 @@ flat in float vWide;
 flat in float vDown;
 flat in vec3 vColour;
 flat in float vBloom;
-flat in float vTrunk;
+flat in vec2 vSpin;
+flat in int vLeaf;
+flat in int vBark;
+uniform sampler2DArray uBoughs;
 flat in float vLeafless;
 flat in float vSnow;
 flat in float vOpen;
@@ -331,104 +362,67 @@ uniform vec4 uCast;
 out vec4 outColour;
 ${airLibrary.replace(/^in .*$/gm, '')}
 
-// A palm from above, p in crown radii: how much of the pixel it covers, the way it faces, its colour and brightness.
-float palm(vec2 p, int shape, inout vec3 n, inout vec3 colour, inout float tone) {
-	// Palms: feathered fronds arching out of the crown, lower ones older and drooping; date palms (9) more of
-	// them, stiffer and grey.
-	bool date = shape == 9;
-	float r = length(p), th = atan(p.y, p.x), px = vMpp / vRadius;
-	float count = date ? 14.0 + floor(rnd(1.0) * 5.0) : 7.0 + floor(rnd(1.0) * 4.0);
-	float bend = (rnd(2.0) - 0.5) * (date ? 0.5 : 1.3);
-	float best = -1.0;
-	float alpha = 0.0;
-	n = vec3(0.0, 0.0, 1.0);
-	for (int k = 0; k < 19; k++) {
-		float fk = float(k);
-		if (fk >= count) break;
-		float phi = TAU * (vSeed * 7.0 + (fk + 0.35 * rnd(fk + 10.0)) / count);
-		float len = mix(0.75, 1.0, rnd(fk + 30.0));
-		float lower = mod(fk, 2.0);
-		float dth = mod(th - phi - bend * r + 3.14159265, TAU) - 3.14159265;
-		float along = r * cos(dth) / len;
-		float across = r * sin(dth);
-		if (along <= 0.0 || along >= 1.0) continue;
-		float w = (date ? 0.13 : 0.2) * pow(sin(3.14159 * min(along * 1.15, 1.0)), 0.6);
-		float rib = abs(across);
-		// Leaflets angled back from the rib, fading once they are under a few pixels apart.
-		float pairs = date ? 16.0 : 11.0;
-		float leaflets = fract(along * len * pairs - rib * 7.0);
-		float sharp = smoothstep(2.0, 4.0, len / pairs / px);
-		float leaf = smoothstep(w + px, w - px, rib) * mix(1.0, smoothstep(0.2, 0.4, leaflets), sharp);
-		float cover = max(leaf, smoothstep(0.02 + px, 0.02, rib));
-		float z = (1.0 - 0.35 * lower) * sin(3.14159 * along) - 0.2 * lower;
-		if (cover > 0.3 && z > best) {
-			best = z;
-			vec2 dir = vec2(cos(phi + bend * r), sin(phi + bend * r));
-			vec2 aside = vec2(-dir.y, dir.x) * sign(across);
-			n = normalize(vec3(-dir * cos(3.14159 * along) * 0.9 + aside * 0.45, 1.0));
-			tone = 0.8 * (1.0 - 0.25 * lower) * mix(1.0, 0.8 + 0.3 * leaflets, sharp);
-			colour = mix(vColour, vec3(0.55, 0.47, 0.25), (date ? 0.35 : 0.2) * lower * smoothstep(0.6, 1.0, along));
-		}
-		alpha = max(alpha, cover);
-	}
-	// The crown's heart: the shaft, with a cluster of nuts on coconut palms.
-	if (r < 0.1) {
-		alpha = 1.0;
-		n = normalize(vec3(p * 3.0, 1.0));
-		colour = date ? vec3(0.42, 0.36, 0.22) : vec3(0.4, 0.42, 0.18);
-		tone = date ? 1.0 : 0.8;
-	}
-	return alpha;
-}
-
 void main() {
 	if (vOpen > fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))))) discard;
-	if (vTrunk > 1.5) {
+	if (vBark > 1) {
 		// Bark, and on top the pale wood with its rings.
 		float r = length(vAt.xy) / vNormal.z, top = step(0.49, vAt.z);
 		vec3 wood = mix(vec3(0.76, 0.6, 0.4), vec3(0.62, 0.45, 0.28), 0.5 + 0.5 * sin(40.0 * r)) * (r > 0.88 ? 0.5 : 1.0);
 		outColour = vec4(air(shown(lit(mix(vec3(0.33, 0.26, 0.2), wood, top), daylight(top > 0.5 ? SUN.z : dot(normalize(vec3(vNormal.xy, 0.0)), SUN), top, 1.0, 0.8), vec3(0.0))), vMpp), 1.0);
 		return;
 	}
-	if (vTrunk > 0.5) {
+	if (vBark > 0) {
 		if (vRadius < 2.0 * vMpp) discard;
-		outColour = vec4(air(lit(vec3(0.36, 0.3, 0.25), daylight(dot(normalize(vNormal), SUN), 0.0, 0.6, 0.6), vec3(0.0)), vMpp), 1.0);
+		// A palm's is grey, ringed where fronds have been; the rest by its tree's own number from grey to brown.
+		bool palm = vShape > 6.5 && vShape < 9.5;
+		vec3 n = normalize(vNormal), bark = palm ? vec3(0.5, 0.44, 0.36) * (0.85 + 0.15 * smoothstep(0.2, 0.5, abs(fract(vAt.z / 0.3) - 0.5))) : mix(vec3(0.42, 0.33, 0.25), vec3(0.5, 0.47, 0.42), rnd(3.0));
+		vec2 at = vec2(0.5 * atan(vAt.y, vAt.x), vAt.z);
+		vec3 tilt = reliefOf(at, BARK);
+		n = normalize(n + tilt.x * vec3(-n.y, n.x, 0.0) + vec3(0.0, 0.0, 0.5 * tilt.y));
+		// Under its own crown.
+		float open = mix(1.0, 0.45, smoothstep(0.35, 0.75, vAt.z / vHeight));
+		outColour = vec4(air(shown(lit(bark * scanned(at, BARK), daylight(dot(n, SUN), 0.0, 0.8 * open, 0.8 * open * tilt.z), vec3(0.0))), vMpp), 1.0);
 		return;
 	}
 	int shape = int(vShape + 0.5);
 	vec3 n = normalize(vNormal);
 	vec3 colour = vColour;
 	float tone = 1.0, alpha = 1.0, sun = 1.0, sky = 1.0;
-	if (shape == 7 || shape == 9) {
-		n = vec3(0.0, 0.0, 1.0);
-		alpha = palm(vAt.xy / vRadius, shape, n, colour, tone);
+	vec3 across = vec3(viewMatrix[0][0], -viewMatrix[1][0], viewMatrix[2][0]);
+	vec3 along = vec3(viewMatrix[0][1], -viewMatrix[1][1], viewMatrix[2][1]);
+	if (vLeaf < 0 && vWide > 0.0) {
+		// A frond: a rib, and leaflets that leave it towards the tip, too fine to tell apart from afar.
+		float side = abs(vCorner.x) * vWide, s = vCorner.y, long_ = s * vRadius, reach = vWide * pow(sin(3.1416 * min(0.06 + 0.94 * s, 1.0)), 0.5) * (1.0 - 0.3 * s);
+		float comb = fract((long_ - 0.8 * side) / 0.11), seen = smoothstep(0.2, 0.06, vMpp);
+		alpha = smoothstep(0.5, -0.5, (side - reach * (0.85 + 0.15 * hash12(floor(vec2((long_ - 0.8 * side) / 0.11, vCorner.x > 0.0 ? 1.0 : 3.0))))) / vMpp) * mix(0.8, smoothstep(0.55, 0.4, abs(comb - 0.5) * (0.6 + 0.8 * side / vWide)), seen);
+		alpha = max(alpha, smoothstep(0.05 + 0.5 * vMpp, 0.02, side));
+		if (n.z < 0.0) n = -n;
+		n = normalize(n + 0.45 * vec3(sign(vCorner.x) * across.xy, 0.0));
+		tone = mix(1.0, 0.75 + 0.5 * comb, seen);
+		colour = mix(mix(colour, vec3(0.55, 0.47, 0.25), 0.7 * smoothstep(0.7, 1.0, vDown)), vec3(0.55, 0.55, 0.3), smoothstep(0.06, 0.03, side) * seen);
+		sky = mix(1.0, 0.6, vDown);
 	} else if (vWide > 0.0) {
-		// A bough: a puff of leaves with a ragged edge, lit as its part of the crown and as a lump of its own.
-		float r = dot(vCorner, vCorner);
-		if (r > 1.0) discard;
-		vec2 at = vCorner * vWide / ${FOLIAGE}.0 * (shape == 0 ? vec2(2.0, 1.4) : vec2(1.0));
-		vec4 leaf = texture(uFoliage, at + 7.0 * vNormal.xy + vSeed * vec2(37.0, 53.0), -1.2);
-		// Close up, sprays of single leaves.
-		float fine = smoothstep(0.4, 0.15, vMpp);
-		if (fine > 0.0) {
-			vec4 spray = texture(uFoliage, 3.7 * at + 5.0 * vNormal.yz, -1.0);
-			leaf.xyz += fine * vec3(0.6 * (spray.xy - 0.5), 0.55 * (spray.z - 0.38));
-		}
-		alpha = smoothstep(-0.05, 0.05, leaf.z - mix(shape == 1 || shape == 3 || shape == 6 ? 0.3 : 0.1, 0.85, r) - 0.3 * vLeafless);
-		vec3 across = vec3(viewMatrix[0][0], -viewMatrix[1][0], viewMatrix[2][0]);
-		vec3 along = vec3(viewMatrix[0][1], -viewMatrix[1][1], viewMatrix[2][1]);
-		vec2 bulge = 0.5 * vCorner - 3.2 * (leaf.xy - 0.5);
-		n = normalize(n + bulge.x * across + bulge.y * along);
+		// A bough, lit as its part of the crown, as a lump of its own, and leaf by leaf.
+		vec2 beside = vec2(vSpin.y, -vSpin.x);
+		vec4 leaf = texture(uBoughs, vec3(0.5 + 0.5 * vec2(dot(vCorner, beside), dot(vCorner, vSpin)), float(vLeaf)));
+		float light = (leaf.b - 0.25) / 0.75, wood = smoothstep(0.24, 0.2, leaf.b);
+		// Seen from afar gaps and leaves blur into each other: let more of it count, or crowns would thin out.
+		float cut = mix(0.45, 0.22, smoothstep(0.02, 0.12, vMpp / vWide));
+		alpha = clamp((leaf.a - cut) / max(fwidth(leaf.a), 0.08) + 0.5, 0.0, 1.0);
+		vec2 tilt = 2.0 * leaf.rg - 1.0;
+		tilt = 0.5 * vCorner + 0.75 * (tilt.x * beside + tilt.y * vSpin);
+		n = normalize(n + tilt.x * across + tilt.y * along);
 		float low = smoothstep(0.3, 1.0, vDown);
-		tone = (0.9 + 0.2 * fract(7.3 * dot(vNormal, vec3(3.1, 5.7, 1.9)) + vSeed * 9.0)) * (0.9 + 0.2 * leaf.w);
-		sky = (0.45 + leaf.z) * (1.0 - 0.5 * low);
-		sun = smoothstep(0.0, 0.4, leaf.z) * (1.0 - 0.3 * low);
-		colour *= mix(vec3(0.8, 0.88, 0.95), vec3(1.2, 1.16, 0.9), smoothstep(0.15, 0.65, leaf.z)); // young leaves at the tips are lighter and yellower
+		tone = (0.88 + 0.24 * fract(7.3 * dot(vNormal, vec3(3.1, 5.7, 1.9)) + vSeed * 9.0)) * (0.7 + 0.7 * light);
+		sky = (0.5 + 0.7 * light) * (1.0 - 0.45 * low);
+		sun = smoothstep(-0.05, 0.4, light) * (1.0 - 0.3 * low);
+		colour *= mix(vec3(0.8, 0.88, 0.95), vec3(1.2, 1.16, 0.9), light); // young leaves at the tips are lighter and yellower
 		if (vBloom > 0.5) {
 			int b = int(vBloom + 0.5);
 			vec3 flower = b == 1 ? vec3(0.78, 0.16, 0.15) : b == 2 ? vec3(0.93, 0.52, 0.12) : b == 3 ? vec3(0.95, 0.83, 0.25) : b == 4 ? vec3(0.62, 0.36, 0.72) : vec3(0.95, 0.86, 0.86);
-			colour = mix(colour, flower, 0.8 * smoothstep(0.3, 0.55, leaf.z) * (1.0 - low));
+			colour = mix(colour, flower, 0.8 * smoothstep(0.3, 0.6, light) * (1.0 - low));
 		}
+		if (wood > 0.5) (colour = vLeaf == 5 ? vec3(0.42, 0.36, 0.31) : vec3(0.17, 0.16, 0.1), tone = 1.0, sun = 0.6, sky = 0.6);
 	} else {
 		// The foliage on each of three sides, by how squarely it faces them: no side is ever stretched.
 		vec3 w = pow(abs(n), vec3(4.0)), q = (shape == 5 ? vec3(4.0, 4.0, 1.5) : vec3(1.0)) * vAt / ${FOLIAGE}.0 + vSeed * vec3(37.0, 53.0, 71.0);
@@ -455,7 +449,7 @@ void main() {
 		return;
 	}
 	tone *= 1.0 + 0.25 * vLeafless; // light falls through bare boughs
-	colour = mix(colour, vec3(0.88, 0.91, 0.95), vSnow * 0.9 * smoothstep(shape == 10 ? 0.35 : 0.1, 0.8, n.z + 0.3 * (tone - 1.0)));
+	colour = mix(colour, vec3(0.88, 0.91, 0.95), vSnow * (vLeaf == 5 ? 0.6 : 0.9) * smoothstep(shape == 10 ? 0.35 : 0.1, 0.8, n.z + 0.3 * (tone - 1.0)));
 	alpha *= GROW;
 	if (alpha < 0.12) discard;
 	// Leaves let some light through, so a crown's far side isn't black.
@@ -478,9 +472,9 @@ interface Form {
 
 /**
  * A tree: a core in rings this far down the crown, 0 at the top to 1, each in `sides` steps; boughs spread evenly around it
- * like the seeds of a sunflower; and a three-sided trunk under it, ending in a point.
+ * like the seeds of a sunflower; a trunk under it of so many sides, and limbs that carry it.
  */
-function tree(rings: number[], sides: number, boughs: number): Form {
+function tree(rings: number[], sides: number, boughs: number, round = 3, limbs = 0): Form {
 	const position = [0, 0, 0];
 	const index: number[] = [];
 	const ring = (down: number, steps: number, shift = 0) => {
@@ -498,10 +492,27 @@ function tree(rings: number[], sides: number, boughs: number): Form {
 		}
 	});
 	const foot = position.length / 3;
-	ring(2, 3);
-	ring(3, 1);
-	for (let s = 0; s < 3; s++) index.push(foot + s, foot + ((s + 1) % 3), foot + 3);
-	const bough = position.map(() => 0);
+	const tube = (first: number) => {
+		for (let s = 0; s < round; s++) {
+			const next = (s + 1) % round;
+			index.push(first + s, first + next, first + round + s);
+			index.push(first + next, first + round + next, first + round + s);
+		}
+	};
+	ring(2, round);
+	ring(3, round);
+	tube(foot);
+	const bough = new Array<number>((position.length / 3) * 4).fill(0);
+	for (let k = 0; k < limbs; k++) {
+		tube(position.length / 3);
+		const a = k * 2.39996;
+		for (const end of [4, 5])
+			for (let s = 0; s < round; s++) {
+				const b = (2 * Math.PI * s) / round;
+				position.push(Math.cos(a), Math.sin(a), end);
+				bough.push(Math.cos(b), Math.sin(b), 0, k);
+			}
+	}
 	for (let k = 0; k < boughs; k++) {
 		const a = k * 2.39996;
 		const down = Math.acos(1 - (1.8 * (k + 0.5)) / boughs) / Math.PI;
@@ -513,7 +524,7 @@ function tree(rings: number[], sides: number, boughs: number): Form {
 			[-1, 1]
 		]) {
 			position.push(Math.cos(a), Math.sin(a), down);
-			bough.push(x, y, 2.7 / Math.sqrt(boughs));
+			bough.push(x, y, 2.7 / Math.sqrt(boughs), k);
 		}
 		index.push(corner, corner + 1, corner + 2, corner, corner + 2, corner + 3);
 	}
@@ -524,7 +535,7 @@ function tree(rings: number[], sides: number, boughs: number): Form {
 const FORMS: [least: number, Form][] = [
 	[0.3, tree([0.8], 5, 7)],
 	[0.1, tree([0.35, 0.85], 5, 14)],
-	[0, tree([0.2, 0.45, 0.7, 1], 8, 36)]
+	[0, tree([0.2, 0.45, 0.7, 1], 8, 36, 5, 5)]
 ];
 
 /** The trees of a tile. */
@@ -537,7 +548,7 @@ export function treeMeshes(shared: Shared, trees: Float32Array) {
 		const geometry = new InstancedBufferGeometry();
 		geometry.instanceCount = trees.length / TREE_STRIDE;
 		geometry.setAttribute('aPosition', new Float32BufferAttribute(position, 3));
-		geometry.setAttribute('aBough', new Float32BufferAttribute(bough, 3));
+		geometry.setAttribute('aBough', new Float32BufferAttribute(bough, 4));
 		for (const [name, size, offset] of [
 			['aTree', 4, 0],
 			['aLook', 4, 4],

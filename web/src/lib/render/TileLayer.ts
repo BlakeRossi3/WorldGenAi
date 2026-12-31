@@ -495,6 +495,7 @@ export class TileLayer {
 		}
 		if (tile.life) {
 			tile.life.group.visible = sees(corner, span) < 0.9; // beyond that life.ts shows no one
+			tile.life.gather();
 			tile.life.uniforms.uCorner.value = corner;
 			tile.life.uniforms.uOrigin.value = origin;
 		}

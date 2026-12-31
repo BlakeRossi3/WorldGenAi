@@ -207,6 +207,46 @@ export const masonry = [STRETCH, ROUND, SQUARE].map((shape) => {
 	return { position, out, normal, index };
 });
 
+/** How walls of stone show, for what has vNormal, vRight and vView: what stands in front of what, how they weather, and how scans lie on them. */
+export const stoneworkLibrary = /* glsl */ `
+float hash(float a) { return fract(sin(a * 127.1 + 3.7) * 43758.5453); }
+// How much of its height a ruin's wall still has, stone by stone, \`along\` metres on: low here, higher there.
+float brokenAt(float along, float look) {
+	float block = floor(along / 0.5), at = 0.1 * block + 50.0 * look, k = floor(at);
+	return 0.3 + 0.65 * mix(hash(k), hash(k + 1.0), smoothstep(0.0, 1.0, at - k)) + 0.05 * hash(block + look);
+}
+// Where the look at p on a wall (metres right and up) meets what lies 'deep' metres behind it.
+vec2 behind(vec2 p, float deep) { return p - deep * vec2(dot(vView, vRight), vView.z) / max(dot(vView, normalize(vNormal)), 0.3); }
+// Rain runs down from the top and leaves streaks; damp and moss climb from the ground, more on the side away from the sun; and there less of the sky is seen.
+void weather(inout vec3 c, inout float open, vec2 at, vec3 n, float up, float high, float dry) {
+	float worn = texture(uRock, at / vec2(17.0, 19.0), 2.5).b - 0.5, streak = texture(uRock, vec2(at.x / 6.0, at.y / 60.0), 1.0).b - 0.5;
+	c *= 1.0 + 0.45 * worn + 0.5 * streak * (0.4 + 0.6 * smoothstep(high - 14.0, high - 2.0, up));
+	c = mix(c, c * vec3(0.72, 0.78, 0.55), (1.0 - dry) * clamp(smoothstep(4.5, 0.0, up + 9.0 * worn) * (0.75 - 0.5 * dot(n, SUN)), 0.0, 1.0));
+	open = mix(0.5, 1.0, smoothstep(0.0, 6.0, up));
+}
+vec3 roofColour(int covered, float look) {
+	float own = hash(look);
+	return covered == 0 ? mix(vec3(0.62, 0.53, 0.35), vec3(0.45, 0.4, 0.32), own) // greyer with age
+		: covered == 1 ? mix(vec3(0.62, 0.38, 0.27), vec3(0.5, 0.35, 0.27), own)
+		: covered == 2 ? mix(vec3(0.36, 0.38, 0.42), vec3(0.42, 0.42, 0.4), own)
+		: covered == 3 ? mix(vec3(0.42, 0.33, 0.24), vec3(0.47, 0.45, 0.42), own) // silver with age
+		: covered == 4 ? mix(vec3(0.37, 0.41, 0.24), vec3(0.48, 0.45, 0.3), own) : vec3(0.7, 0.62, 0.5);
+}
+int roofSkin(int covered) { return covered == 0 || covered == 4 ? REED : covered == 1 ? TILES : covered == 5 ? PLASTER : SLATES; }
+// Lays a scan ('skin', or -1) over it, snow on that, and light: 'open', the share of the sky it sees, and 'light', what the hills leave of sun and sky.
+vec4 laid(vec3 c, vec2 at, vec3 n, int skin, bool level, float open, float snow, vec2 light) {
+	if (skin >= 0) {
+		c *= scanned(at, skin);
+		vec3 tilt = reliefOf(at, skin), rise = level ? vec3(vRight.y, -vRight.x, 0.0) : cross(vRight, n);
+		n = normalize(n + 1.3 * tilt.x * vRight + 1.3 * tilt.y * rise * (level || rise.z > 0.0 ? 1.0 : -1.0));
+		open *= tilt.z;
+	}
+	c = mix(c, vec3(0.88, 0.91, 0.95), 0.85 * snow);
+	float sky = light.y * open;
+	return vec4(air(shown(lit(c, daylight(dot(n, SUN), n.z, light.x, sky) + vec3(0.13, 0.1, 0.05) * light.x * sky, vec3(0.0))), uMpp), unsunned(dot(n, SUN), n.z, light.x, sky));
+}
+`;
+
 /** Follows vertexHead of buildings.ts, whose raised() says what stands this year. */
 export const masonryVertex = /* glsl */ `
 in vec3 aOut;
@@ -292,7 +332,7 @@ ${lightLibrary}
 ${airLibrary}
 ${stoneLibrary}
 ${scanLibrary}
-float hash(float a) { return fract(sin(a * 127.1 + 3.7) * 43758.5453); }
+${stoneworkLibrary}
 // An opening 'wide' and 'high' metres, round at the top, about p's origin: 1 in it.
 float opening(vec2 p, float wide, float high) {
 	p = vec2(abs(p.x), max(p.y - 0.5 * high + 0.5 * wide, 0.0) + max(-p.y - 0.5 * high, 0.0) * 9.0);
@@ -302,7 +342,7 @@ void main() {
 	int walls = int(vMade.x + 0.5), covered = int(vMade.y + 0.5);
 	float look = vLight.z, pixel = vMpp, up = vFace.y, high = vSize.z;
 	bool roof = vLight.w > 0.5, level = !roof && vNormal.z > 0.95, wood = walls < 2, broken = vRuin > 0 || vRuin == -3, keep = vSize.w > 5.5, gate = uShape == ${STRETCH} && vSize.y > 4.0;
-	if (vRuin > 0 && !level && up > high * (0.35 + 0.65 * mix(hash(floor(vFace.x / 1.7) + look), hash(floor(vFace.x / 0.45) + look), 0.35))) discard;
+	if (vRuin > 0 && (level || up > high * brokenAt(vFace.x, look))) discard;
 	if (vRuin == -3 && !level && up > high - 1.4 * hash(floor(vFace.x / 2.6) + look)) discard;
 	if (wood && !level && uShape == ${STRETCH} && pixel < 0.6 && up > high - abs(fract(vFace.x / 0.28) - 0.5)) discard;
 	if (uCast.w > 0.0) {
@@ -312,10 +352,11 @@ void main() {
 	vec3 n = normalize(vNormal), stone = mix(countryStone(vMade.z, vMade.w), vec3(0.7, 0.63, 0.52), 0.55), c = stone;
 	vec2 at = vFace.xy + 11.0 * vec2(hash(look), hash(look + 0.4));
 	int skin = wood ? BARK : walls == 3 ? BRICK : walls == 4 ? PLASTER : keep ? ASHLAR : RUBBLE;
-	float hole = 0.0, open = 1.0;
+	float hole = 0.0, open = 1.0, inner = 1.0;
+	vec2 back = level || roof ? vec2(0.0) : behind(vec2(0.0), 0.5);
 	if (roof) {
-		c = covered == 1 ? vec3(0.57, 0.35, 0.25) : covered == 0 ? vec3(0.55, 0.47, 0.32) : vec3(0.36, 0.38, 0.41);
-		skin = covered == 1 ? TILES : covered == 0 ? REED : SLATES;
+		c = roofColour(covered, look);
+		skin = roofSkin(covered);
 		at.y /= max(length(n.xy), 0.2);
 	} else if (level) {
 		skin = COBBLES;
@@ -345,6 +386,7 @@ void main() {
 				c = mix(c, 1.2 * stone, opening(p, 4.6, 5.8) * step(-2.2, p.y));
 				c = mix(c, mix(vec3(0.07, 0.06, 0.05), vec3(0.22, 0.17, 0.12), step(3.6, up) * step(0.35, fract(vFace.x / 0.45))), way_);
 				hole = way_;
+				inner = 0.0;
 			} else if (keep) {
 				// Rooms, one over the other, with pairs of windows; the lowest is a cellar.
 				float storey = max(body / max(floor(body / 5.5), 1.0), 3.0), bay = 5.2;
@@ -352,8 +394,10 @@ void main() {
 				float there = step(0.35, hash(cell.x * 3.1 + cell.y * 5.7 + look * 40.0)) * step(1.0, cell.y) * step(up, body) * step(3.4, vFace.z);
 				float frame = there * opening(p, 2.3, 2.7);
 				hole = there * max(opening(p - vec2(0.45, 0.0), 0.65, 1.7), opening(p + vec2(0.45, 0.0), 0.65, 1.7));
+				p += back;
+				inner = max(opening(p - vec2(0.45, 0.0), 0.65, 1.7), opening(p + vec2(0.45, 0.0), 0.65, 1.7));
 				c = mix(c, 1.22 * stone, 0.8 * frame);
-				lamps = hole * step(0.45, hash(cell.x + 9.1 * cell.y + look)) * vec3(1.35, 0.82, 0.32);
+				lamps = hole * inner * step(0.45, hash(cell.x + 9.1 * cell.y + look)) * vec3(1.35, 0.82, 0.32);
 			} else {
 				// Slits to shoot from.
 				vec2 apart = uShape == ${STRETCH} ? vec2(6.5, 99.0) : vec2(4.6, 5.2);
@@ -362,24 +406,13 @@ void main() {
 				if (uShape == ${STRETCH}) p.y = up - 0.55 * high;
 				hole = 0.8 * step(up, body) * opening(p, 0.34, 1.9) * smoothstep(1.0, 0.3, pixel);
 			}
-			c = mix(c, vec3(0.06, 0.06, 0.07), hole);
+			if (!gate) c = mix(c, mix(0.6 * stone, vec3(0.06, 0.06, 0.07), inner), hole);
 		}
-		// Rain runs down from the parapet and leaves streaks; damp and moss climb from the ground, more on the side away from the sun.
-		float worn = texture(uRock, at / vec2(17.0, 19.0)).b - 0.5, streak = texture(uRock, vec2(at.x / 6.0, at.y / 60.0)).b - 0.5;
-		c *= 1.0 + 0.45 * worn + 0.5 * streak * (0.4 + 0.6 * smoothstep(high - 14.0, high - 2.0, up));
-		c = mix(c, c * vec3(0.72, 0.78, 0.55), (1.0 - vMade.w) * clamp(smoothstep(4.5, 0.0, up + 9.0 * worn) * (0.75 - 0.5 * dot(n, SUN)), 0.0, 1.0));
-		// Less of the sky is seen near the ground, and below what stands out.
-		open = mix(0.5, 1.0, smoothstep(0.0, 6.0, up)) * (broken ? 1.0 : 1.0 - 0.5 * smoothstep(high - 5.0, high - 2.9, up) * step(up, high - 2.9));
-	}
-	if (hole < 0.5) {
-		c *= scanned(at, skin);
-		vec3 tilt = reliefOf(at, skin), rise = level ? vec3(vRight.y, -vRight.x, 0.0) : cross(vRight, n);
-		n = normalize(n + 1.3 * tilt.x * vRight + 1.3 * tilt.y * rise * (level || rise.z > 0.0 ? 1.0 : -1.0));
-		open *= tilt.z;
+		weather(c, open, at, n, up, high, vMade.w);
+		// Less of the sky is seen below what stands out.
+		open *= (broken ? 1.0 : 1.0 - 0.5 * smoothstep(high - 5.0, high - 2.9, up) * step(up, high - 2.9));
 	}
 	if (vRuin > 0) c = mix(c * (vRuin == 2 ? 0.5 : 0.85), vec3(0.3, 0.34, 0.2), vRuin == 2 ? 0.0 : 0.35 * hash(floor(vFace.x / 0.5) + 9.0 * floor(up / 0.4)));
-	if (level || roof) c = mix(c, vec3(0.88, 0.91, 0.95), 0.85 * vSnow);
-	float sky = vLight.y * open;
-	outColour = vec4(air(shown(lit(c, daylight(dot(n, SUN), n.z, vLight.x, sky) + vec3(0.13, 0.1, 0.05) * vLight.x * sky, vec3(0.0))), uMpp), unsunned(dot(n, SUN), n.z, vLight.x, sky));
+	outColour = laid(c, at, n, hole < 0.5 ? skin : -1, level, open, level || roof ? vSnow : 0.0, vLight.xy);
 }
 `;

@@ -1,0 +1,110 @@
+<!doctype html>
+<script type="importmap">{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }</script>
+<script type="module">
+	// Photographs boughs of scanned trees for trees.ts: see boughs.cjs.
+	import * as THREE from 'three';
+	import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+	const [SIZE, SHARP] = [256, 4];
+	const renderer = new THREE.WebGLRenderer({ preserveDrawingBuffer: true });
+	const load = (name) => new GLTFLoader().loadAsync(`/models/${name}/${name}.gltf`).then((m) => m.scene);
+
+	/** Which way each leaf faces, right and up, how light it is, darker the deeper it hangs; wood is the darkest fifth. */
+	const material = (map, wood) =>
+		new THREE.ShaderMaterial({
+			side: THREE.DoubleSide,
+			uniforms: { map: { value: map }, wood: { value: wood }, round: { value: 1 }, half_: { value: 1 } },
+			glslVersion: THREE.GLSL3,
+			vertexShader: `out vec2 vUv; out vec3 vN, vP; flat out vec3 vWhole;
+				void main() { vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); vP = vWhole = p.xyz + vec3(0.0, 0.0, 10.0); vN = normalMatrix * normal; gl_Position = projectionMatrix * p; }`,
+			fragmentShader: `uniform sampler2D map; uniform float wood, round, half_; in vec2 vUv; in vec3 vN, vP; flat in vec3 vWhole; out vec4 colour;
+				float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+				// The nearest of the clumps leaves grow in: where its middle is, and how far from it p lies as a share of its size.
+				vec4 clump(vec3 p) {
+					vec4 best = vec4(0.0, 0.0, 0.0, 9.0);
+					for (int k = 0; k < 40; k++) {
+						float i = float(k), down = 1.0 - (i + 0.5) / 20.0, turn = 2.39996 * i, flat_ = sqrt(1.0 - down * down);
+						vec3 at = vec3(flat_ * cos(turn), flat_ * sin(turn), down) * (0.45 + 0.3 * hash(vec3(i)));
+						float far = length((p - at) * vec3(1.0, 1.0, 0.8)) / (0.2 + 0.14 * hash(vec3(i + 0.5)));
+						if (far < best.w) best = vec4(at, far);
+					}
+					return best;
+				}
+				void main() {
+					// Whole leaves go, more of them the further from their clump, so that no edge looks cut.
+					vec3 q = vWhole / half_, n = normalize(vN);
+					vec4 of = clump(q);
+					if (round > 0.5 && of.w + (wood > 0.5 ? 0.4 : 0.5 * hash(floor(14.0 * q))) > 1.25) discard;
+					if (n.z < 0.0) n = -n;
+					float light = dot(texture(map, vUv).rgb, vec3(0.3, 0.6, 0.1)), near = smoothstep(-0.8, 0.6, vP.z / half_);
+					// Leaves on the face of their clump are lit, those behind it and between two are in the dark.
+					vec3 bulge = (vP / half_ - of.xyz) / 0.3;
+					if (round > 0.5) (near = (0.5 + 0.5 * near) * smoothstep(-1.1, 0.5, bulge.z), n = normalize(n + vec3(1.1 * bulge.xy, 0.7)));
+					float tone = wood > 0.5 ? 0.08 + 0.12 * near : 0.25 + 0.75 * clamp((0.15 + 0.85 * near) * (0.55 + 2.0 * light), 0.0, 1.0);
+					colour = vec4(0.5 + 0.5 * n.xy, tone, 1.0);
+				}`
+		});
+
+	/** One bough: `half`: half the metres it shows, and copies of trees: how they stand, east, up, south, and what is left out of them. */
+	async function bough({ half, round = true, copies }) {
+		const scene = new THREE.Scene();
+		for (const { name, only, skip, at = [0, 0, 0], turn = [0, 0, 0], scale = 1, centre } of copies) {
+			const tree = (await load(name)).clone();
+			const part = only ? tree.getObjectByName(only) : tree;
+			part.position.set(0, 0, 0);
+			const held = new THREE.Group().add(part);
+			held.traverse((mesh) => {
+				if (!mesh.isMesh) return;
+				if (skip?.test(mesh.material.name)) mesh.visible = false;
+				const dressed = material(mesh.material.map, !/leaves|twig/.test(mesh.material.name));
+				[dressed.uniforms.round.value, dressed.uniforms.half_.value] = [Number(round), half];
+				mesh.material = dressed;
+			});
+			part.position.set(...centre.map((v) => -v));
+			held.rotation.set(...turn);
+			held.scale.setScalar(scale);
+			held.position.set(...at);
+			scene.add(held);
+		}
+		const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0, 20);
+		camera.position.z = 10;
+		const target = new THREE.WebGLRenderTarget(SIZE * SHARP, SIZE * SHARP, {
+			...{ samples: 4, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }
+		});
+		renderer.setClearColor(0, 0);
+		renderer.setRenderTarget(target);
+		renderer.render(scene, camera);
+		renderer.setRenderTarget(null);
+		return target.texture;
+	}
+
+	window.make = async (boughs) => {
+		renderer.setSize(2 * SIZE, boughs.length * SIZE);
+		document.body.append(renderer.domElement);
+		const textures = [];
+		for (const one of boughs) textures.push(await bough(one));
+		const quad = new THREE.Mesh(
+			new THREE.PlaneGeometry(2, 2),
+			new THREE.ShaderMaterial({
+				uniforms: { shot: { value: null } },
+				vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+				// On the left what it shows, spread into the gaps so that no edge is dark; on the right where there is any of it.
+				fragmentShader: `uniform sampler2D shot; varying vec2 vUv;
+					void main() {
+						vec2 at = vec2(fract(2.0 * vUv.x), vUv.y);
+						vec4 c = vec4(0.5);
+						for (float l = 2.0; l < 11.0; l++) { c = textureLod(shot, at, l); if (c.a > 0.02) break; }
+						gl_FragColor = vUv.x < 0.5 ? vec4(c.rgb / max(c.a, 0.01), 1.0) : vec4(vec3(textureLod(shot, at, 2.0).a), 1.0);
+					}`
+			})
+		);
+		renderer.setClearColor(0, 1);
+		renderer.autoClear = false;
+		textures.forEach((texture, k) => {
+			renderer.setViewport(0, (boughs.length - 1 - k) * SIZE, 2 * SIZE, SIZE);
+			quad.material.uniforms.shot.value = texture;
+			renderer.render(quad, new THREE.Camera());
+		});
+		return renderer.domElement.toDataURL('image/webp', 0.86);
+	};
+</script>

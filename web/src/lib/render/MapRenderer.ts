@@ -138,6 +138,7 @@ export class MapRenderer {
 			uSharp: uniform(1),
 			uRock: { value: null },
 			uScan: { value: null },
+			uBoughs: { value: null },
 			uRelief: { value: null },
 			uFoliage: { value: null },
 			uWeather: { value: null },
@@ -234,7 +235,7 @@ export class MapRenderer {
 		const controls = (this.controls = new Controls(camera, host, {
 			width: map.width,
 			height: map.height,
-			nearest: 0.15,
+			nearest: 0.08,
 			farthest: 8000
 		}));
 		this.stop = () => {
