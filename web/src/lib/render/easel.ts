@@ -1,4 +1,5 @@
 import {
+	CustomBlending,
 	GLSL3,
 	Mesh,
 	OrthographicCamera,
@@ -43,11 +44,13 @@ export class Easel {
 		this.scene.add(this.canvas);
 	}
 
-	/** Fills `target` (the `slice` of it, if it is a solid one), or the canvas if null. */
+	/** Fills `target` (the `slice` of it, if it is a solid one), or the canvas if null; a material that blends mixes into it. */
 	paint(material: RawShaderMaterial, target: WebGLRenderTarget | null, slice = 0): void {
 		this.canvas.material = material;
 		this.renderer.setRenderTarget(target, slice);
+		this.renderer.autoClear = material.blending !== CustomBlending;
 		this.renderer.render(this.scene, this.eye);
+		this.renderer.autoClear = true;
 		this.renderer.setRenderTarget(null);
 	}
 

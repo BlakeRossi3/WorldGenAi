@@ -29,7 +29,7 @@ Status: `[ ]` open · `[~]` begun · `[x]` done · `[-]` tried and dropped, with
 
 ### Then: what the audits show, and what he asked for
 - [x] **D7 Growth you can see** (6). Towns that begin as a hamlet and grow outwards, in places upwards too; forests cleared from the towns outwards, and coming back.
-- [~] **D8 Nothing jumps** (6). Everything that changes with the years eases in and out: houses, fields, walls, borders, lakes, lava, great works.
+- [x] **D8 Nothing jumps** (6). Everything that changes with the years eases in and out: houses, fields, walls, borders, lakes, lava, great works (the last two, lakes and borders, with TIME-068).
 - [x] **D9 Cities with their villages** (6). Villages thicker round a city and along its roads, hamlets and lone farms further out; not everywhere.
 - [x] **D10 Rivers that move** (6). Bends that are cut off over decades and leave oxbow lakes, which silt up over centuries (HYD-015, D-115). What does not move is the course between two cuts: bends don't creep.
 - [x] **D11 Castles** (6). From a mound with a palisade to a great castle with rings of walls, by how rich and how old a realm is.
@@ -58,4 +58,4 @@ great works (there from one year to the next, whole), trees (a woodcutter swings
 What is still weak: from the air a city is one smooth oval of the same roofs, with neither castle nor church to be seen (D11, D12).
 
 **D11 and D12, after (2026-12-30, engine 0.76.0).** Six worlds: a temple that grew once in 20 a world (6 to 41), three times in 4 (0 to 9); castles with a second ring in 8, great castles in 6 (0 to 10). They rise course by course between scaffolds, over 40 to 120 years at the least a stage. Of D8 this does great works and
-town walls, which are built stretch after stretch; dammed lakes and borders still jump. Masons are seen at work on both since D13.
+town walls, which are built stretch after stretch; dammed lakes and borders followed in TIME-068. Masons are seen at work on both since D13.

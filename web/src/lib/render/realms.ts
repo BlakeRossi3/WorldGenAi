@@ -1,10 +1,13 @@
 import {
+	ConstantAlphaFactor,
+	CustomBlending,
 	DataTexture,
 	FloatType,
 	HalfFloatType,
 	NearestFilter,
 	LinearFilter,
 	LinearMipmapLinearFilter,
+	OneMinusConstantAlphaFactor,
 	RGBAFormat,
 	WebGLRenderTarget
 } from 'three';
@@ -19,6 +22,8 @@ import type { Square } from './prepare.ts';
 
 /** Cells to a row of the texture that says what goes on in each. */
 const ROW = 128;
+/** Seconds in which borders move. */
+const MELTS = 0.8;
 
 /** Which cell each map unit lies in: its nearest site, found by walking from the unit before it, neighbour by neighbour. */
 export function cellMap({ map, mesh }: Pick<WorldDocument, 'map' | 'mesh'>): Uint16Array {
@@ -57,6 +62,19 @@ export class Realms {
 		minFilter: LinearMipmapLinearFilter,
 		anisotropy: 4
 	});
+	/** The picture of the year asked for, which the one shown turns into. */
+	private readonly next = new WebGLRenderTarget(1600, 1000, { depthBuffer: false });
+	private readonly melt = Object.assign(
+		picture(meltFragment, { uNext: { value: this.next.texture } }),
+		{
+			blending: CustomBlending,
+			blendSrc: ConstantAlphaFactor,
+			blendDst: OneMinusConstantAlphaFactor
+		}
+	);
+	/** Seconds until it has, and since it last changed. */
+	private left = 0;
+	private passed = 0;
 	/** What this year, that 40 years before and that 120 years before made of the land close up (past.ts); the last with the share of the houses burnt in place of the woods. */
 	readonly past = new WebGLRenderTarget(400, 250, {
 		count: 3,
@@ -159,7 +177,19 @@ export class Realms {
 			);
 		});
 		this.state.needsUpdate = true;
-		this.easel.paint(this.brush, this.texture);
+		this.easel.paint(this.brush, this.next);
+		this.left = this.shown > 1 ? MELTS : 0.01;
+	}
+
+	/** Lets borders melt into those of the year asked for. */
+	update(seconds: number): void {
+		if (!this.left) return;
+		this.passed += seconds;
+		if (this.passed < 0.05 && this.passed < this.left) return; // more often than that nobody sees
+		this.melt.blendAlpha = Math.min(1, this.passed / this.left);
+		this.left = Math.max(0, this.left - this.passed);
+		this.passed = 0;
+		this.easel.paint(this.melt, this.texture);
 	}
 
 	/** What the year has made of a tile, in steps so small that its picture need only be painted anew when this changes. */
@@ -178,10 +208,19 @@ export class Realms {
 	}
 
 	destroy(): void {
-		const { texture, past, where, state, brush, soil } = this;
-		for (const it of [texture, past, where, state, brush, soil, ...this.traces]) it.dispose();
+		const { texture, next, melt, past, where, state, brush, soil } = this;
+		for (const it of [texture, next, melt, past, where, state, brush, soil, ...this.traces])
+			it.dispose();
 	}
 }
+
+const meltFragment = /* glsl */ `
+precision highp float;
+in vec2 vUV;
+out vec4 outColour;
+uniform sampler2D uNext;
+void main() { outColour = texture(uNext, vUV); }
+`;
 
 const fragment = /* glsl */ `
 precision highp float;

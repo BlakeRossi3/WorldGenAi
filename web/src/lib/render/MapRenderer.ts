@@ -357,12 +357,13 @@ export class MapRenderer {
 			shared.uLift.value = camera.lift;
 			this.local(world, camera);
 			if (Math.min(camera.mpp, controls.aim?.mpp ?? Infinity) < PHOTOS) photos.load();
+			realms.update(dt);
 			settled = tiles.update(camera, controls.aim);
 			volcanoes.update(camera);
 			works.update(camera, settled);
 			armies.update(camera, settled);
 			battles.update(camera);
-			lakes.update(camera, settled);
+			lakes.update(camera, settled, dt);
 			trade.update(camera, dt);
 			snowfall.update(
 				camera,

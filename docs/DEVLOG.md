@@ -1957,3 +1957,13 @@ Blake: "the biggest issue is still rendering when zooming".
 **Next** lakes that dams make and borders, the rest of D8; then worlds that feel different (D14).
 
 ![A town at dawn, dusk and night; a valley and a wood at dawn; Mudreklan at dusk](devlog/2026-12-31-light.jpg)
+
+## 2026-12-31 (session 12) — Lakes and borders that ease (TIME-068)
+**Asked for.** Blake: "Nothing should drastically change in a year though. All change should be gradual." The audit had left two things that jumped (D8).
+**Done** a lake behind a landslide fills over thirty years and runs out over thirty once its dam breaks, while the gap in the dam opens; one that lasts silts up from its shores over its last 400 years; the rubble of a broken dam sinks away over a century. When the slider moves, lakes follow it rather than leap, and borders and cleared land melt into those of the new year in under a second.
+**Speed** the wide map with time playing: 584 and 615 ms a frame against 534 and 554 (drawn in software), about 10% more for blending the picture of the realms; on a device with more than 20 frames a second it is done 20 times a second only. Nothing when time stands still.
+**Goldens** unchanged: nothing in the engine changed.
+**Limits** real dams of rubble fill within weeks and break within hours; ours take decades so that the eye can follow. Drained lakes turn from water to grass without a stretch of mud.
+**Next** worlds that feel different (D14).
+
+![A lake of world 7 in 6512, 6525 and 6700; another silting up in 3950, 4080 and 4300](devlog/2026-12-31-lakes.jpg)

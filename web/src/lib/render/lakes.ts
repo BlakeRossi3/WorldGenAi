@@ -40,14 +40,34 @@ const [ROCK, BASALT] = [
 /** Years drowned trees stand, and a drowned tower. */
 const [SNAGS, RUINS] = [150, 700];
 
-/** The lakes whose water or rubble shows in a year: how old the dam is, and whether it has broken, or the lake become a meadow. */
+/** Years a lake takes to fill or to run out, silt to fill it from its shores, and the rubble to go. */
+const [FILLS, SILTS, GOES] = [30, 400, 100];
+
+const ease = (t: number) => {
+	const u = Math.min(1, Math.max(0, t));
+	return u * u * (3 - 2 * u);
+};
+
+/**
+ * The lakes whose water or rubble shows in a year: how old the dam is, and as shares, how much of it stands, how wide it
+ * has broken, how high the water is behind it, and how much of the lake silt has turned to meadow.
+ */
 export function dammed({ doc }: History, year: number) {
 	return doc.lakes.flatMap(({ cell, from, to, lava }, number) => {
-		const there = year < to || to === doc.years;
-		const meadow = !there && to - from > SILTED;
-		return from <= year && (there || meadow || year < to + SCAR)
-			? [{ number, cell, lava, age: year - from, burst: !there && !meadow, meadow }]
-			: [];
+		const silts = to - from > SILTED;
+		const since = to === doc.years ? 0 : year - to;
+		if (year < from || (!silts && since >= SCAR)) return [];
+		const gap = silts ? 0 : ease(since / FILLS);
+		return {
+			number,
+			cell,
+			lava,
+			age: year - from,
+			stands: ease((year - from + 5) / 10) * (silts ? 1 : 1 - ease(1 + (since - SCAR) / GOES)),
+			gap,
+			full: ease((Math.min(year, to) - from) / Math.min(FILLS, (to - from) / 2 + 1)) * (1 - gap),
+			meadow: silts && to < doc.years ? ease(1 + since / SILTS) : 0
+		};
 	});
 }
 
@@ -126,7 +146,8 @@ function depths({ squares, level, foot }: Spot): (i: number, j: number) => numbe
 
 const waterVertex = /* glsl */ `
 precision highp float;
-in vec3 position; // metres from the dam, and how deep the water is
+in vec3 position; // metres from the dam, and how deep the water is when it is full
+uniform float uFull; // the share of that height it stands at
 uniform vec4 uCorner; // the dam's middle from the point looked at, the water's height, and where the waves' pattern begins
 uniform vec2 uWave;
 out vec2 vAt;
@@ -134,7 +155,7 @@ out float vDeep;
 ${placeLibrary}
 void main() {
 	vAt = uWave + position.xy;
-	vDeep = position.z;
+	vDeep = position.z * uFull;
 	gl_Position = place(uCorner.xy + position.xy, uCorner.z);
 }
 `;
@@ -145,7 +166,7 @@ precision highp int;
 in vec2 vAt;
 in float vDeep;
 uniform float uMpp;
-uniform float uMeadow; // 1 once silt has filled it
+uniform float uMeadow; // how much of it silt has filled, from the shores inwards
 out vec4 outColour;
 ${library}
 ${airLibrary}
@@ -162,17 +183,18 @@ void main() {
 	view = normalize(vView);
 	float e = max(0.25, mpp), h = heave(vAt), deep = max(vDeep, 0.0);
 	vec3 n = normalize(vec3(h - heave(vAt + vec2(e, 0.0)), h - heave(vAt + vec2(0.0, e)), e));
-	if (uMeadow > 0.5) {
+	float grown = uMeadow > 0.0 ? smoothstep(-0.05, 0.05, 1.25 * uMeadow - 0.1 + exp(-deep / 15.0) - 1.0 + 0.1 * noiseAt(vAt, 64.0)) : 0.0;
+	vec4 meadow = vec4(0.0);
+	if (grown > 0.0) {
 		// Reeds where it is still wet, sedge and grass around them.
 		float wet = smoothstep(0.1, 0.5, noiseAt(vAt, 64.0) + 0.5 * noiseAt(vAt, 16.0) + 0.02 * deep - 0.3);
 		vec3 c = mix(vec3(0.45, 0.49, 0.27), vec3(0.5, 0.47, 0.3), wet) * (0.95 + 0.3 * seenNoise(vAt, 16.0) + 0.3 * seenNoise(vAt, 4.0) + 0.25 * seenNoise(vAt, 1.0));
-		outColour = vec4(air(shown(lit(c, daylight(SUN.z, 1.0, 1.0, 1.0), vec3(0.0)) * clouds(vAt)), uMpp), 0.88);
-		return;
+		meadow = vec4(air(shown(lit(c, daylight(SUN.z, 1.0, 1.0, 1.0), vec3(0.0)) * clouds(vAt)), uMpp), 0.88);
 	}
 	// Silt from the river clouds it; the drowned slopes show through at the edge.
 	vec3 body = mix(vec3(0.09, 0.25, 0.26), vec3(0.42, 0.4, 0.28), exp(-deep / vec3(2.0, 3.5, 4.0)));
 	vec3 colour = shadeWater(body, n, 0.003 + 0.002 * smoothstep(1.0, 10.0, mpp));
-	outColour = vec4(air(shown(colour * clouds(vAt)), uMpp), 1.0);
+	outColour = mix(vec4(air(shown(colour * clouds(vAt)), uMpp), 1.0), meadow, grown);
 }
 `;
 
@@ -182,12 +204,13 @@ in vec3 position; // metres from the dam's middle, and above the water in the fi
 in vec3 normal;
 uniform vec4 uCorner;
 uniform float uLasts; // years until the last of it has rotted or fallen
+uniform float uFull; // how much of the water's height is there
 out vec3 vNormal;
 out float vUp;
 ${placeLibrary}
 void main() {
 	vNormal = normal;
-	vUp = position.z * clamp(1.0 - uCorner.w / uLasts, 0.0, 1.0) - 0.5;
+	vUp = position.z * clamp(1.0 - uCorner.w / uLasts, 0.0, 1.0) * smoothstep(0.7, 1.0, uFull) - 0.5;
 	gl_Position = place(uCorner.xy + position.xy, uCorner.z + vUp);
 }
 `;
@@ -212,14 +235,19 @@ const damVertex = /* glsl */ `
 precision highp float;
 in vec3 position; // metres from the dam's middle, and its height above the sea
 in vec3 normal;
+in vec3 aBroken; // the same once it has burst
+in vec3 aBrokenNormal;
+uniform float uGap; // how far it has
+uniform float uSunk; // metres it lies lower than whole
 uniform vec4 uCorner;
 out vec3 vAt;
 out vec3 vNormal;
 ${placeLibrary}
 void main() {
-	vAt = position;
-	vNormal = normal.z < 0.0 ? -normal : normal;
-	gl_Position = place(uCorner.xy + position.xy, position.z);
+	vAt = mix(position, aBroken, uGap);
+	vNormal = mix(normal, aBrokenNormal, uGap);
+	if (vNormal.z < 0.0) vNormal = -vNormal;
+	gl_Position = place(uCorner.xy + vAt.xy, vAt.z - uSunk);
 }
 `;
 
@@ -300,11 +328,13 @@ function postMesh(posts: number[][]): [vertices: number[], index: number[]] {
 
 export class Lakes {
 	readonly group = new Group();
-	private lakes: ReturnType<typeof dammed> = [];
 	private history?: History;
+	/** The year asked for, and the one shown, which follows it. */
+	private told = 0;
+	private year = 0;
 	private readonly spots = new Map<number, Spot | null>();
 	private readonly drawn = new Map<
-		string,
+		number,
 		{ meshes: Mesh<BufferGeometry, RawShaderMaterial>[]; uniforms: ReturnType<Lakes['uniforms']> }
 	>();
 	private asking = false;
@@ -316,12 +346,15 @@ export class Lakes {
 
 	/** Shows them as they were in a `year` of `history`. */
 	tell(history: History, year: number): void {
-		this.lakes = dammed(history, year);
-		this.history = history;
+		if (history !== this.history || Math.abs(year - this.year) > 100) this.year = year;
+		[this.history, this.told] = [history, year];
 	}
 
 	/** Places those near the point looked at for a frame, asks the engine where they lie once the ground is `settled`, and keeps trees out of them (uLakes, uDams). */
-	update(camera: Camera, settled: boolean): void {
+	update(camera: Camera, settled: boolean, seconds: number): void {
+		if (!this.history) return;
+		this.year += (this.told - this.year) * (1 - Math.exp(-3 * seconds));
+		if (Math.abs(this.told - this.year) < 0.1) this.year = this.told;
 		const { mesh, seed } = this.world;
 		const metres = camera.metresPerUnit;
 		const [lakes, dams] = [
@@ -330,7 +363,7 @@ export class Lakes {
 		];
 		[this.shared.uLakes.value, this.shared.uDams.value] = [lakes, dams];
 		const reach = (1.5 * camera.distance) / metres + 8;
-		const near = this.lakes
+		const near = dammed(this.history, this.year)
 			.map((lake) => ({
 				...lake,
 				far: Math.hypot(
@@ -348,24 +381,32 @@ export class Lakes {
 				this.asking = false;
 			});
 		}
-		const wanted = new Set<string>();
+		const wanted = new Set<number>();
 		const shown = near.flatMap((lake) => {
 			const spot = this.spots.get(lake.number);
 			return spot && camera.mpp < SEEN ? [{ ...lake, spot }] : [];
 		});
-		shown.slice(0, MOST).forEach(({ number, cell, age, burst, meadow, lava, spot }, k) => {
-			const [x, y] = [(spot.x - camera.x) * metres, (spot.y - camera.y) * metres];
-			const key = `${number},${burst},${meadow}`;
-			wanted.add(key);
-			if (!this.drawn.has(key))
-				this.drawn.set(key, this.build(spot, number, cell, burst, meadow, lava));
-			this.drawn.get(key)!.uniforms.uCorner.value = [x, y, spot.level, age];
-			if (burst) return;
-			const { east, south, radius } = spot;
-			const middle = [(east - camera.x) * metres, (south - camera.y) * metres];
-			lakes.splice(4 * k, 4, ...middle, radius * metres + 60, spot.level);
-			dams.splice(4 * k, 4, x, y, ...spot.up);
-		});
+		shown
+			.slice(0, MOST)
+			.forEach(({ number, cell, age, stands, gap, full, meadow, lava, spot }, k) => {
+				const [x, y] = [(spot.x - camera.x) * metres, (spot.y - camera.y) * metres];
+				wanted.add(number);
+				if (!this.drawn.has(number)) this.drawn.set(number, this.build(spot, number, cell, lava));
+				const { meshes, uniforms } = this.drawn.get(number)!;
+				const deep = spot.level - spot.foot;
+				const down = (1 - full) * deep;
+				uniforms.uCorner.value = [x, y, spot.level - down, age];
+				uniforms.uFull.value = full;
+				uniforms.uMeadow.value = meadow;
+				uniforms.uGap.value = gap;
+				uniforms.uSunk.value = (1 - stands) * (deep + 40);
+				meshes.forEach((mesh, i) => (mesh.visible = !i || full > 0.01));
+				if (full <= 0.01) return;
+				const { east, south, radius } = spot;
+				const middle = [(east - camera.x) * metres, (south - camera.y) * metres];
+				lakes.splice(4 * k, 4, ...middle, radius * metres + 60, spot.level - down);
+				dams.splice(4 * k, 4, x, y, ...spot.up);
+			});
 		for (const [key, { meshes }] of this.drawn)
 			if (!wanted.has(key)) {
 				for (const mesh of meshes) {
@@ -382,22 +423,17 @@ export class Lakes {
 			...this.shared,
 			uCorner: { value: [0, 0, 0, 0] },
 			uWave: { value: wave },
+			uFull: { value: 0 },
 			uMeadow: { value: 0 },
+			uGap: { value: 0 },
+			uSunk: { value: 0 },
 			uRock: { value: ROCK }
 		};
 	}
 
-	private build(
-		spot: Spot,
-		number: number,
-		cell: number,
-		burst: boolean,
-		meadow: boolean,
-		lava: boolean
-	) {
+	private build(spot: Spot, number: number, cell: number, lava: boolean) {
 		const metres = 1000 * this.world.map.kilometresPerUnit;
 		const uniforms = this.uniforms(wrapped(spot.x * metres, spot.y * metres));
-		uniforms.uMeadow.value = Number(meadow);
 		if (lava) uniforms.uRock.value = BASALT;
 		const add = (
 			vertices: number[],
@@ -422,24 +458,27 @@ export class Lakes {
 			this.group.add(mesh);
 			return mesh;
 		};
-		const meshes = [add(...this.rubble(spot, burst, metres), damVertex, damFragment)];
-		if (!burst) meshes.push(add(...this.water(spot, metres), waterVertex, waterFragment));
-		if (!burst && !meadow) {
-			const { doc, first } = this.history!;
-			const { from, homeless } = doc.lakes[number];
-			const stand = (posts: number[][], lasts: number, tint: number[]) =>
-				posts.length &&
-				meshes.push(
-					add(...postMesh(posts), postVertex, postFragment, {
-						uLasts: { value: lasts },
-						uTint: { value: tint }
-					})
-				);
-			if (first.trees[cell] > 1e6) stand(this.drowned(spot, metres), SNAGS, [0.4, 0.36, 0.31]);
-			// The tower of a village's temple.
-			if (homeless >= HAMLET && this.history!.craftAt(cell, from) >= 3.5)
-				stand(this.drowned(spot, metres, true), RUINS, [0.62, 0.58, 0.5]);
-		}
+		const [whole, broken] = [false, true].map((burst) =>
+			add(...this.rubble(spot, burst, metres), damVertex, damFragment)
+		);
+		whole.geometry.setAttribute('aBroken', broken.geometry.getAttribute('position'));
+		whole.geometry.setAttribute('aBrokenNormal', broken.geometry.getAttribute('normal'));
+		this.group.remove(broken);
+		const meshes = [whole, add(...this.water(spot, metres), waterVertex, waterFragment)];
+		const { doc, first } = this.history!;
+		const { from, homeless } = doc.lakes[number];
+		const stand = (posts: number[][], lasts: number, tint: number[]) =>
+			posts.length &&
+			meshes.push(
+				add(...postMesh(posts), postVertex, postFragment, {
+					uLasts: { value: lasts },
+					uTint: { value: tint }
+				})
+			);
+		if (first.trees[cell] > 1e6) stand(this.drowned(spot, metres), SNAGS, [0.4, 0.36, 0.31]);
+		// The tower of a village's temple.
+		if (homeless >= HAMLET && this.history!.craftAt(cell, from) >= 3.5)
+			stand(this.drowned(spot, metres, true), RUINS, [0.62, 0.58, 0.5]);
 		return { meshes, uniforms };
 	}
 

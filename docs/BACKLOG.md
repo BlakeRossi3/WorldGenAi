@@ -228,5 +228,6 @@ see WORLD_BIBLE "Terrain shapes history" and D-015.
 - [x] HYD-015 Rivers that move (Blake: "Maybe rivers should change shape over time. Nothing should drastically change in a year though") — AC: big rivers in level country ran through other loops once; each breaks through over decades, leaves a lake that silts up in 600 to 1,300 years, and a hollow that fades; no road, field, tree or house stands in the water of any year.
 - [x] RENDER-054 No line across a river — AC: looking aslant along a river, its foam and riffles go on without a straight edge.
 - [x] RENDER-055 A sun that moves — AC: shadows, slopes and clouds follow the sun as it sinks to dusk; a dawn with mist and haze; the day can go by by itself; the day itself looks and costs the same.
+- [x] TIME-068 Lakes and borders that ease — AC: a dammed lake fills and runs out over some thirty years, silt closes it from its shores, rubble sinks away; borders melt into the new ones; no share changes by more than a fifth in a year.
 - [ ] WEB-002 Share button + Open Graph image per world.
 - [x] CORE-004 Text seeds ("dragonfall") hashed to `WorldSeed` — D-030.
