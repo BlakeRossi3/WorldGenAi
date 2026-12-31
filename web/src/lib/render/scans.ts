@@ -1,5 +1,6 @@
 import {
 	ClampToEdgeWrapping,
+	LinearFilter,
 	LinearMipmapLinearFilter,
 	RepeatWrapping,
 	TextureLoader,
@@ -34,6 +35,7 @@ export function scans(easel: Easel, shared: Shared) {
 		const wrap = name === 'uBoughs' ? ClampToEdgeWrapping : RepeatWrapping;
 		const target = new WebGLArrayRenderTarget(SIZE, SIZE, count, {
 			...{ wrapS: wrap, wrapT: wrap },
+			magFilter: LinearFilter, // array textures are blocky up close by default
 			minFilter: LinearMipmapLinearFilter,
 			generateMipmaps: true,
 			anisotropy: 4,
