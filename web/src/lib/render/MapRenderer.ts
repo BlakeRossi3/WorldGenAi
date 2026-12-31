@@ -445,10 +445,11 @@ export class MapRenderer {
 		const siege = doc.disasters.some((d) => besieged(history, d, year) && far(d) < CELL);
 		const others = siege ? 2 : Math.max(0, ...pilgrims);
 		this.uniforms.uHere.value = [+dug, +paved, +watered, others];
-		const [, since] = [...history.walls]
-			.map(([cell, since]) => [far({ cell }), since])
-			.reduce((a, b) => (b[0] < a[0] ? b : a), [1.6 * CELL, Infinity]);
-		this.uniforms.uWalled.value = Number(since <= year);
+		const [, since, seat] = [...history.walls]
+			.map(([cell, since]) => [far({ cell }), since, cell])
+			.reduce((a, b) => (b[0] < a[0] ? b : a), [1.6 * CELL, Infinity, 0]);
+		const grown = this.realms.town(mesh.sites[2 * seat], mesh.sites[2 * seat + 1]);
+		this.uniforms.uWalled.value = since > year ? 0 : grown > 0.55 && grown < 0.7 ? 2 : 1; // (buildings.ts)
 		const who = folk[cell];
 		const customs = doc.folks[who] && customsOf(doc, mesh, who);
 		this.uniforms.uDyes.value = customs ? customs.dyes.flatMap(colour) : [...WOOL, ...WOOL];

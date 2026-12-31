@@ -120,6 +120,22 @@ export class Realms {
 		});
 	}
 
+	/** How much of a town is built at a spot in the year shown, as uPast has it. */
+	town(x: number, y: number): number {
+		const { map, mesh } = this.world;
+		let [sum, land] = [0, 0];
+		for (let k = 0; k < 25; k++) {
+			const [e, s] = [(k % 5) - 2, Math.floor(k / 5) - 2];
+			const i = Math.min(map.width - 1, Math.max(0, Math.floor(x + 2.5 * e)));
+			const j = Math.min(map.height - 1, Math.max(0, Math.floor(y + 2.5 * s)));
+			const cell = this.cells[j * map.width + i];
+			const share = mesh.water[cell] ? 0 : 1 / (1 + e * e + s * s);
+			sum += share * (this.traces[0].image.data as Float32Array)[4 * cell + 3];
+			land += share;
+		}
+		return land && sum / land;
+	}
+
 	/** Shows `now`, a moment of `history`. */
 	show(history: History, now: Moment): void {
 		const { first } = history;

@@ -119,7 +119,8 @@ vec3 cover(vec3 c, vec3 k, float worn, float rough, vec2 w, inout vec3 tilt) {
 	vec4 sward = uClose > 0.0 ? texture(uSward, vUV) : vec4(0.0);
 	float sown = smoothstep(0.35, 0.9, sward.a) * smoothstep(0.02, 0.1, max(k.y, k.x));
 	float far = noiseAt(w, 256.0), near = mpp < 2.0 ? noiseAt(w, 32.0) : 0.0, close = smoothstep(2.0, 0.8, mpp);
-	k.y *= (1.0 - 0.75 * sown) * (1.0 - worn);
+	float cobbled = uClose * smoothstep(0.87, 0.97, min(sward.r, sward.g)); // for rows, the lesser is 0.86 at most
+	k.y *= (1.0 - 0.75 * sown) * (1.0 - worn) * (1.0 - cobbled);
 	vec3 tone = vec3(1.0);
 	vec2 lean = vec2(0.0);
 	strew(w, PASTURE, far, k.y * (1.0 - rough), tone, lean);
@@ -130,6 +131,7 @@ vec3 cover(vec3 c, vec3 k, float worn, float rough, vec2 w, inout vec3 tilt) {
 	strew(w, GRIT, near, k.x * close * (1.0 - 0.6 * sandy), tone, lean);
 	strew(w, SHORE, near, k.x * close * sandy, tone, lean);
 	strew(w, EARTH, near, worn * close, tone, lean);
+	strew(w, COBBLES, near, cobbled * close, tone, lean);
 	strew(w, DRIFT, far, 0.35 * k.z, tone, lean);
 	if (k.y > 0.02 && mpp < 0.2) {
 		// Flowers in the green.

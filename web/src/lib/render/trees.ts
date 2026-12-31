@@ -158,6 +158,7 @@ flat out float vShape;
 flat out float vSeed;
 flat out float vRadius;
 flat out float vHeight;
+float fallen = 0.0; // how far it has tipped over under the axe, radians
 
 // Whether it stands this year: 1 grown, 0.5 young, 0 not at all, -1 a stump.
 bool there(vec4 past) {
@@ -177,6 +178,12 @@ float standing() {
 	if (stands && aSince.y > 1.5 && aLook.x < 7.5 && grown(aSince.x, texture(uPast, at)) > 0.3) {
 		float turn = fract(aLook.y * 91.7 + floor(uYear / 10.0) * 0.0309);
 		if (turn < 0.06) return turn < 0.03 ? -1.0 : 0.5;
+		if (turn > 0.97 && aTree.w > 7.0 && aYear.z < 1.5 && aSince.x < 250.5 && fract(aLook.y * 57.3) < 0.5) {
+			// The woodcutters are at this one (life.ts).
+			float at_ = felling(aLook.y, uTime);
+			fallen = 1.35 * pow(clamp((at_ - 0.1) * 200.0, 0.0, 1.0), 2.0);
+			return at_ < 0.2 ? 1.0 : at_ < 0.9 ? -1.0 : 10.0 * at_ - 9.0;
+		}
 	}
 	return stands ? (stood || aLook.x > 9.5 ? 1.0 : 0.5) : stood && aLook.x < 7.5 && aSince.y > 0.06 ? -1.0 : 0.0; // a road is cleared of its stumps
 }
@@ -234,7 +241,7 @@ void main() {
 	// No two trees have their boughs in the same places.
 	float spin = 6.2832 * fract(aLook.y * 13.7), own = fract(sin(dot(aPosition, vec3(12.99, 78.23, 37.7)) + aLook.y * 90.0) * 4375.85);
 	vec2 dir = mat2(cos(spin), sin(spin), -sin(spin), cos(spin)) * aPosition.xy;
-	vec3 at;
+	vec3 at, card = vec3(0.0); // where a bough is, and its corner from there, which faces the eye however the tree lies
 	vBark = u > 1.5 ? 1 : 0;
 	vNormal = vec3(dir, 0.0);
 	vWide = 0.0;
@@ -319,7 +326,8 @@ void main() {
 			if (vLeafless > 0.1 + 0.75 * fract(own * 5.7)) vLeaf = 5; // one after the other they shed their leaves
 			// However tall and slim the tree, its boughs leave no gaps.
 			if (shape == 5) size.y = max(size.y, 0.2 * deep * aBough.z * aBough.z);
-			at += aBough.x * size.x * across + aBough.y * size.y * along;
+			card = aBough.x * size.x * across + aBough.y * size.y * along;
+			if (shape == 0) (at += card, card = vec3(0.0));
 		} else if (shape != 10) {
 			if (shape == 0) at = vec3(dir * mix(wide, 0.0, step(0.8, u)) * R, max(at.z, H - 0.86 * deep));
 			float core = (shape == 1 || shape == 3 ? 0.2 : shape == 0 ? 0.6 : shape == 5 ? 0.72 : 0.6) * (1.0 - vLeafless);
@@ -327,6 +335,14 @@ void main() {
 		}
 		at.xy += crownOffset();
 	}
+	if (fallen > 0.0) {
+		vec2 to = vec2(cos(447.99 * aLook.y), sin(447.99 * aLook.y)); // away from who felled it
+		float c = cos(fallen), s = sin(fallen);
+		at.z -= 0.4;
+		at = vec3(at.xy + to * ((c - 1.0) * dot(at.xy, to) + s * at.z), c * at.z - s * dot(at.xy, to) + 0.4);
+		vNormal = vec3(vNormal.xy + to * ((c - 1.0) * dot(vNormal.xy, to) + s * vNormal.z), c * vNormal.z - s * dot(vNormal.xy, to));
+	}
+	at += card;
 	gl_Position = place(uCorner + aTree.xy + grown * at.xy, aGround + grown * at.z / uLift);
 	vAt = vec3(at.xy - (vBark > 0 ? vec2(0.0) : crownOffset()), at.z);
 	vDown = u;

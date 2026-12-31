@@ -35,6 +35,7 @@ import {
 	STRETCH,
 	stoneworkLibrary
 } from './masonry.ts';
+import { heap, heapFragment, heapVertex } from './heaps.ts';
 import { stoneLibrary } from './rock.ts';
 import { scanLibrary } from './scans.ts';
 
@@ -80,7 +81,11 @@ function shrine({ road, use, cover }: TerrainTile, size: number, pixel: number, 
 	return [];
 }
 
-const inYard = (kind: number) => kind === 8 || kind === 11 || kind === 28 || kind === 30;
+/** The kind of a scaffold before a rising wall, and how many metres further out it stands on both sides together. */
+const [SCAFFOLD, BOARDS] = [38, 2.4];
+
+const inYard = (kind: number) =>
+	kind === 8 || kind === 11 || kind === 28 || kind === 30 || kind === SCAFFOLD;
 
 /**
  * A tile's buildings as the shaders take them, STRIDE floats each: x, y (metres from the tile's corner), the way the longer
@@ -102,7 +107,10 @@ export function raise(
 		(road[Math.floor(y * size) * size + Math.floor(x * size)] / 32) * pixel > 3;
 	const built = [
 		...buildings.filter((b) => b.kind < 25 || (b.kind < 37 && b.kind !== 29 && free(b))),
-		...shrine(tile, size, pixel, hash(Math.round(east), Math.round(south), 7))
+		...shrine(tile, size, pixel, hash(Math.round(east), Math.round(south), 7)),
+		...buildings
+			.filter((b) => b.kind === 4 && b.look < 255)
+			.map((b) => ({ ...b, kind: SCAFFOLD, depth: b.depth + BOARDS }))
 	];
 	const out = new Float32Array(built.length * STRIDE);
 	const at = (i: number, j: number) => elevation[(j + BORDER) * (size + 2 * BORDER) + i + BORDER];
@@ -137,10 +145,10 @@ export function raise(
 					kind === 7 ? 255 : rank[p],
 					kind === 7
 						? 0.5
-						: kind > 24
+						: kind > 24 && kind < SCAFFOLD
 							? 0.4
 							: (kind > 3 && kind < 7) || kind > 14
-								? kind < 6 && look < 255 // a town's wall goes up stretch after stretch (Plans.cs), and soon closes
+								? (kind < 6 || kind === SCAFFOLD) && look < 255 // a town's wall goes up stretch after stretch (Plans.cs), and soon closes
 									? 0.6 + 0.04 * (look / 255)
 									: 0.7
 								: clamp(0.02 + 0.9 * builtFrom(use[p] / 255, rank[p]) + 0.1 * (look / 255 - 0.5))
@@ -218,6 +226,11 @@ float raised(vec4 past) {
 	}
 	// The ring about a town, not its castle (Plans.cs).
 	if (uWalled < 0.5 && (kind == 4 || kind == 5) && aGround.x < 0.999) return 0.0;
+	if (kind == ${SCAFFOLD}) {
+		if (uWalled < 0.5 || craft < 3.9 || stands == 0.0 || stands > 0.97) return 0.0;
+		size.z = max(size.z * stands - 1.0, 0.2); // a metre below where the masons are
+		return 1.0;
+	}
 	if (kind == 4 && craft < 3.9) {
 		size.z *= 0.6;
 		made.x = walls == 4 ? 4.0 : 1.0; // a palisade
@@ -247,6 +260,7 @@ float raised() {
 	vec2 at = uOrigin + aPlace.xy / uBounds;
 	vec4 once = texture(uOnce, at), past = texture(uPast, at);
 	float stands = raised(past), luck = fract(aGround.x * 41.9);
+	if (aSize.w > ${SCAFFOLD - 1}.5 && aSince.x < 255.5 && grown(aSince.x, once) > aSince.y) return 0.0; // a wall that stood before
 	if (aSince.x > 255.5 || aSize.w > 6.5 || size.w > 20.5 && size.w < 21.5 || size.w > 22.5) return stands;
 	if (stands > 0.0) {
 		// Raiders burn some villages and leave others; a city burns house by house.
@@ -283,7 +297,7 @@ vec2 roof(int kind) {
 	if (kind == 36) return vec2(0.75 * size.y, 1.0);
 	if (kind == 32 && size.x < 5.0) return vec2((uNight > 0.3 ? 1.8 : 1.15) * size.y, 0.0);
 	if (kind > 15 && kind < 19 || kind > 23) return vec2(0.0, 1.0);
-	if (kind > 11) return vec2(kind == 21 ? 3.0 : (kind == 12 ? 0.4 : kind == 13 ? 0.5 : 0.62) * size.y, 0.0);
+	if (kind > 11) return vec2(kind == 21 ? 3.0 : (kind == 13 ? 0.5 : 0.62) * size.y, 0.0);
 	if (covered == 5 || kind == 4 || kind > 5) return vec2(0.0, 1.0);
 	if (kind == 3 || kind == 5) return vec2((kind == 3 ? 2.4 : 0.8) * size.y, 0.0);
 	float pitch = covered == 0 ? (made.x > 5.5 ? 0.8 : 0.6) : covered == 1 ? mix(0.68, 0.32, smoothstep(10.0, 17.0, aLight.z)) : covered == 2 ? 0.6 : covered == 3 ? 0.78 : 0.36;
@@ -322,7 +336,7 @@ void main() {
 		if (vRoof > 0.5) at = vec3(aPosition.x * (top.y * half_.x + (top.y < 1.0 || top.x == 0.0 ? 0.0 : 0.35)), 0.0, size.z + top.x);
 		else at.z += top.y < 1.0 ? 0.0 : top.x; // the gable
 	}
-	else if (vRoof > 0.5 && kind != 12) at += vec3(0.35 * aPosition.xy, -0.35 * top.x / half_.y) * step(0.01, top.x); // the eaves stand out
+	else if (vRoof > 0.5) at += vec3(0.35 * aPosition.xy, -0.35 * top.x / half_.y) * step(0.01, top.x); // the eaves stand out
 	if (vRoof > 0.5 && !chimney) n = normalize(vec3(n.xy * max(top.x, 1e-3), n.x != 0.0 ? half_.x * (1.0 - top.y) + 1e-4 : half_.y));
 	if (kind == 14) {
 		// A sixteenth of a round hill.
@@ -334,7 +348,7 @@ void main() {
 	if (kind == 25 && aPosition.z < 0.5) at.xy *= 1.3;
 	if (kind == 26 && vRoof > 0.5) at.xy *= size.x > 3.0 ? 0.85 : 0.6;
 	else if (kind == 26 && aPosition.z > 0.5) at.xy *= size.x > 3.0 ? 0.85 : 0.6;
-	if (kind == 27 && vRoof < 0.5) at = vec3(0.0); // nothing but its poles
+	if (kind == 27 && vRoof < 0.5 || kind == ${SCAFFOLD} && aNormal.x != 0.0) at = vec3(0.0); // nothing but its poles
 	if (uCast.w > 0.0 && (kind == 16 || kind == 17 || kind == 24)) return; // they move, and shadows are drawn only now and then
 	bool post = kind == 15 && made.x < 1.5, turns = kind == 16 || kind == 17;
 	if (kind == 15 && !chimney) {
@@ -380,7 +394,6 @@ void main() {
 	if (turns) (vFace = blade, vSize.x = paddle ? 0.0 : half_.x);
 	if (chimney) vSize.z = post ? 13.0 : kind == 24 ? 18.0 : 20.0;
 	vMade = made;
-	if (kind == 12 && abs(aSince.x - 251.0) < 0.5) vMade.x = 9.0; // of coal
 	vNormal = vec3(n.x * along + n.y * across, n.z);
 	vRight = vec3(aNormal.x != 0.0 ? across : along, 0.0);
 	vLight = aLight.xy;
@@ -391,7 +404,7 @@ void main() {
 	vRuin = ruin;
 	if ((ruin > 0 || ruin == -3) && vRoof > 0.5) at = vec3(0.0); // open to the sky
 	vec2 off = at.x * along + at.y * across;
-	float ground = aGround.y + (kind == 8 || kind == 11 || kind == 12 || kind == 25 || kind == 28 || kind == 30 ? dot(aGround.zw, off) : 0.0); // fences, gardens and heaps lie along a slope
+	float ground = aGround.y + (kind == 8 || kind == 11 || kind == 25 || kind == 28 || kind == 30 ? dot(aGround.zw, off) : 0.0); // fences and gardens lie along a slope
 	gl_Position = place(uCorner + aPlace.xy + off, ground + uGrown * stands * at.z / uLift);
 	// Over the water, itself lifted off its bed (water.ts); nothing of it may reach into the ground, or that would show.
 	if (kind == 7) gl_Position = lifted(place(uCorner + aPlace.xy + off, ground + uGrown * stands * max(at.z, 0.0) / uLift), 8.0);
@@ -469,15 +482,6 @@ void main() {
 		vec3 dye = own < 0.35 ? uDyes[0] : own < 0.6 ? uDyes[1] : own < 0.8 ? vec3(0.66, 0.5, 0.2) : vec3(0.3, 0.42, 0.26);
 		c = vRoof > 0.5 ? mix(vec3(0.82, 0.77, 0.66), dye, lines(vFace.x, 0.8, 0.4, pixel)) : vec3(0.42, 0.32, 0.22);
 		if (vRoof < 0.5 && vFace.y > 0.9 && abs(vFace.x) < 0.5 * vSize.x - 0.12) discard;
-	} else if (kind == 12) {
-		// Broken rock, stained by what is in it.
-		vec3 stain = walls == 9 ? vec3(0.07) : walls == 10 ? vec3(0.93, 0.92, 0.89) : vMade.w > 0.5 ? vec3(0.62, 0.5, 0.38) : vec3(0.5, 0.45, 0.4);
-		vec2 at = mat2(0.8, 0.6, -0.6, 0.8) * vFace;
-		c = mix(0.85 * stone, stain, (walls == 9 ? 0.55 : walls == 10 ? 0.6 : 0.3) + 0.4 * hash(look + 0.3));
-		for (float wide = 1.1; wide > 0.2; wide *= 0.45) {
-			vec2 q = at / wide + 0.5 * hash(floor(at.y / wide)), i = floor(q), in_ = fract(q) - 0.5;
-			c *= 1.0 + smoothstep(0.8 * wide, 0.4 * wide, pixel) * (0.3 * (hash(i.x + 13.0 * i.y) - 0.5) - 0.5 * max(0.0, dot(in_, in_) - 0.15));
-		}
 	} else if (kind == 14) {
 		// Turf over earth.
 		float tuft = hash(floor(vFace.x / 0.4) + 7.0 * floor(vFace.y / 0.4));
@@ -518,6 +522,12 @@ void main() {
 		bool fish = hash(slot + 31.0 * floor(up / 0.62 + 0.5) + look) > 0.18 && up > 0.5 && drop > 0.12 + 0.2 * hash(slot) && (pixel > 0.12 || abs(fract(along / 0.17) - 0.5) < 0.36);
 		if (pixel < 0.35 && !fish && max(rail, leg) < 0.5) discard;
 		c = fish ? mix(vec3(0.72, 0.68, 0.58), vec3(0.55, 0.5, 0.42), hash(slot + 5.0)) : vec3(0.42, 0.36, 0.29);
+	} else if (kind == ${SCAFFOLD}) {
+		// Poles tied together, and boards for the masons to stand on.
+		bool board = vRoof > 0.5 || lines(vSize.y - vFace.y, 1.9, 0.16, pixel) > 0.5;
+		if (!board && lines(vFace.x, 2.3, 0.13, pixel) < 0.5) discard;
+		c = mix(vec3(0.5, 0.4, 0.28), vec3(0.62, 0.52, 0.38), hash(floor((vRoof > 0.5 ? vFace.y / 0.3 : vFace.x / 2.3) + 0.5) + look)) * (board ? 0.85 : 1.0);
+		if (vRoof > 0.5) skin = PLANKS;
 	} else if (kind == 28) {
 		// Cut ends in the sides, bark on top.
 		vec2 q = vec2(vFace.x / 0.21 + 0.5 * mod(floor(vFace.y / 0.18), 2.0), vFace.y / 0.18), in_ = fract(q) - 0.5;
@@ -712,7 +722,7 @@ void main() {
 		outColour = vec4(0.0);
 		return;
 	}
-	vec3 n = normalize(kind == 12 ? vNormal + vec3(0.0, 0.0, 0.7) : vNormal); // heaps are rounder than they are drawn
+	vec3 n = normalize(vNormal);
 	float open = 1.0;
 	if (skin >= 0) {
 		c *= scanned(at_, skin);
@@ -838,22 +848,24 @@ const shape = (() => {
 	return { position, normal, index, house };
 })();
 
-/** The shapes of masonry.ts and churches.ts. */
-const shapes = [...masonry, ...churches];
+/** The shapes of masonry.ts, churches.ts and heaps.ts. */
+const shapes = [...masonry, ...churches, heap];
 
-/** What draws a building of this kind and these walls: -1 as a house; walls, towers round or, of mud, square, and square keeps; churches and their towers. */
+/** What draws a building of this kind and these walls: -1 as a house; walls, towers round or, of mud, square, and square keeps; churches and their towers; heaps of spoil and of salt. */
 const shapeOf = (kind: number, walls: number) =>
-	kind === 2
-		? BAY
-		: kind === 3
-			? TOWER
-			: kind < 4 || kind > 6 || walls < 2
-				? -1
-				: kind === 4
-					? STRETCH
-					: kind === 6 || walls === 4
-						? SQUARE
-						: ROUND;
+	kind === 12 || kind === 35
+		? shapes.length - 1
+		: kind === 2
+			? BAY
+			: kind === 3
+				? TOWER
+				: kind < 4 || kind > 6 || walls < 2
+					? -1
+					: kind === 4
+						? STRETCH
+						: kind === 6 || walls === 4
+							? SQUARE
+							: ROUND;
 
 /** The buildings of raise's output by what draws them: houses, then each shape; long walls in stretches, churches in bays, and which bay each is. */
 export function sorted(buildings: Float32Array) {
@@ -951,11 +963,15 @@ export function houseMeshes(shared: Shared, built: Float32Array) {
 		geometry.setAttribute('aOut', new Float32BufferAttribute(out, 3));
 		if (bays.length)
 			geometry.setAttribute('aBay', new InstancedBufferAttribute(Float32Array.from(bays), 2));
-		const church = shape >= masonry.length;
+		const [vertex, fragment] =
+			shape === shapes.length - 1
+				? [heapVertex, heapFragment]
+				: shape < masonry.length
+					? [masonryVertex, masonryFragment]
+					: [churchVertex, churchFragment];
 		const look = material(
-			vertexHead.replace('in vec3 aPosition;', 'in vec4 aPosition;') +
-				(church ? churchVertex : masonryVertex),
-			church ? churchFragment : masonryFragment,
+			vertexHead.replace('in vec3 aPosition;', 'in vec4 aPosition;') + vertex,
+			fragment,
 			{ ...uniforms, uShape: { value: shape } },
 			{ side: 2 }
 		);

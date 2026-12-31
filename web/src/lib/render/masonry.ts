@@ -349,7 +349,7 @@ void main() {
 	}
 	vec2 along = aPlace.zw, across = vec2(-along.y, along.x);
 	bool level = n.z > 0.95;
-	vFace = vec3(level ? at.xy : vec2(run, at.z), uShape == ${ROUND} ? 9.0 : (abs(n.x) > abs(n.y) ? half_.y : half_.x) - abs(run));
+	vFace = vec3(level ? at.xy : vec2(run, at.z), uShape == ${ROUND} || uShape == ${STRETCH} && size.y < 4.0 ? 9.0 : (abs(n.x) > abs(n.y) ? half_.y : half_.x) - abs(run));
 	vNormal = vec3(n.x * along + n.y * across, n.z);
 	vec2 right = level ? vec2(1.0, 0.0) : normalize(vec2(-n.y, n.x) + 1e-5);
 	vRight = vec3(right.x * along + right.y * across, 0.0);

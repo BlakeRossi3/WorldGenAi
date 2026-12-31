@@ -5,7 +5,7 @@ import { loadSpot } from '#lib/data/world.ts';
 import { houseMeshes, type Houses } from './buildings.ts';
 import type { Camera } from './camera.ts';
 import { clamp, hash } from './cells.ts';
-import { lifeMeshes, type Life, WORKER } from './life.ts';
+import { lifeMeshes, type Life, MASON, WORKER } from './life.ts';
 import { snowline } from './prepare.ts';
 import {
 	CAMP,
@@ -293,6 +293,18 @@ export class Works {
 				this.rocks = rockMeshes(this.shared, stones);
 				this.group.add(this.houses.group, this.rocks.group);
 				const folk = seen.flatMap((work) => (work.what === LAIR ? this.gather(work, metres) : []));
+				// Masons before the walls that go up, on both sides.
+				for (const [k, [x, y, e, s, long, broad, tall, , , foot]] of built
+					.filter((part) => part[21] === -3)
+					.entries())
+					for (let n = Math.min(4, Math.ceil(long / 6)); n > 0; n--) {
+						const luck = (hash(k, n, 97) >>> 0) / 2 ** 32;
+						const [along, side] = [(long - 2) * (luck - 0.5), n % 2 ? 1 : -1];
+						const off = side * (broad / 2 + 0.9);
+						folk.push(x + along * e - off * s, y + along * s + off * e, side * s, -side * e);
+						const up = foot + (n > 2 && tall > 4 ? (tall - 0.9) / this.shared.uLift.value : 0); // on the planks
+						folk.push(up, up, MASON, (luck * 7) % 1, 0, -1, 1, 1);
+					}
 				if (folk.length) {
 					this.folk = lifeMeshes(this.shared, Float32Array.from(folk));
 					this.group.add(this.folk.group);

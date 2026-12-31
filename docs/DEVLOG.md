@@ -1920,3 +1920,18 @@ Blake: "the biggest issue is still rendering when zooming".
 **Next** people at work (D13): masons, miners, trees that fall.
 
 ![Charge, melee, press and rout](devlog/2026-12-31-battle.jpg)
+
+## 2026-12-31 (session 9) — People at work, and ground that holds up close by (TIME-066, RENDER-053)
+**Asked for.** Blake: "if I go to a specific year, I should be able to watch a war or mining or building or trees being cut down in real time … nothing should ever be still."
+**Looked first** at each kind of work from close by, and found bugs before anything was missing: miners were tied to the wrong kind of building, so no shaft had any; so were market sellers, who stood at towers of town walls; the woodcutter swung for ever at a tree that never fell.
+**Done** (D-114): walls rise course by course behind scaffolds with masons on the boards; men dig at a shaft and carry to the heap; a tree is felled, falls, is trimmed and carted off, and another comes up; sellers stand at their stalls. Heaps of spoil look like tipped rock.
+**Found on the way**
+- Every surface laid from photos showed square blocks up close: array textures take the nearest pixel unless told otherwise. One line; shipped by itself (04fe271).
+- Streets and squares were drawn as half gravel, half turf, and looked mossy. They show cobbles now.
+- Stretches of a town wall had dressed corner stones at every joint, so a brick wall looked grey beside its towers.
+**Speed** a walled town, measured in turns against the build before, first came out 7% slower: masons stood by every town wall and were hidden one by one. They come now only while the wall goes up. After that 972 ms a frame against 990 (two and three runs, drawn in software), and a wood 894 against 884: no cost.
+**Goldens** unchanged: nothing in the engine changed.
+**Limits** great woods hide their woodcutters from most sides; houses under construction show a builder or two and no scaffold; all of it was looked at in single pictures, drawn in software, and on no phone yet.
+**Next** rivers that move (D10), then light (D15): shadows that follow the sun, light thrown back by walls.
+
+![Masons on a rising wall, miners, a felled tree, a market](devlog/2026-12-31-work.jpg)

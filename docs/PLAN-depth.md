@@ -34,7 +34,7 @@ Status: `[ ]` open · `[~]` begun · `[x]` done · `[-]` tried and dropped, with
 - [ ] **D10 Rivers that move** (6). Bends that wander and are cut off over centuries, and leave oxbow lakes. Slowly.
 - [x] **D11 Castles** (6). From a mound with a palisade to a great castle with rings of walls, by how rich and how old a realm is.
 - [x] **D12 Great houses of faith** (6). Holy places that had centuries and the means get something huge, built over generations: you can see it half done.
-- [ ] **D13 Everything at work** (7). In any year: battles fought, stone and ore dug and carted off, houses and great works going up, trees felled one by one.
+- [x] **D13 Everything at work** (7). In any year: battles fought, stone and ore dug and carted off, houses and great works going up, trees felled one by one.
 - [ ] **D14 More kinds of world** (6, and the fourth of the six). More templates, and climate and plates that make each feel different.
 - [ ] **D15 Light** (the second of the six). Shadows that move with the sun, light thrown back by ground and walls, haze at dawn.
 - [ ] **D16 Close-ups** (the third of the six). Trees, houses and people that hold up from near by; no change you notice as you zoom.
@@ -58,4 +58,4 @@ great works (there from one year to the next, whole), trees (a woodcutter swings
 What is still weak: from the air a city is one smooth oval of the same roofs, with neither castle nor church to be seen (D11, D12).
 
 **D11 and D12, after (2026-12-30, engine 0.76.0).** Six worlds: a temple that grew once in 20 a world (6 to 41), three times in 4 (0 to 9); castles with a second ring in 8, great castles in 6 (0 to 10). They rise course by course between scaffolds, over 40 to 120 years at the least a stage. Of D8 this does great works and
-town walls, which are built stretch after stretch; dammed lakes and borders still jump. No one is seen at work on them yet (D13).
+town walls, which are built stretch after stretch; dammed lakes and borders still jump. Masons are seen at work on both since D13.

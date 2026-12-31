@@ -86,7 +86,7 @@ precision highp int;
 in vec2 vUV;
 layout(location = 0) out vec4 outColour;
 layout(location = 1) out vec4 outMatter;
-layout(location = 2) out vec4 outSward; // what grows on it: rg across its rows, b its height / 1.6 m, a whether it stands in rows: 1, or was sown at all: 0.3
+layout(location = 2) out vec4 outSward; // what grows on it: rg across its rows, or 1 both where it is cobbled, b its height / 1.6 m, a whether it stands in rows: 1, or was sown at all: 0.3
 uniform sampler2D uElev; // heights, metres, border included; over water, its surface
 uniform sampler2D uWet;  // r ocean, g lake (0 or 1), b sqrt(depth / 1250 m) (on land: blown sand), a rain / 16 mm
 uniform sampler2D uNear; // r metres above drainage, g decimetres from a river's water (255: far), b shadow of the hills, a sky seen
@@ -620,8 +620,8 @@ vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 	// Roads of trodden earth: a line at least a pixel wide, the fainter the wider that is.
 	float road = (1.0 - smoothstep(0.35, 1.0, g.road)) * mix(0.35, 1.0, smoothstep(0.2, 0.7, g.craft)) * mix(0.9, 0.4, smoothstep(6.0, 150.0, uPixel)) * (1.0 - 0.5 * built * step(8.0, uPixel)) * (1.0 - 0.6 * g.white);
 	vec3 way = vec3(0.67, 0.59, 0.46);
-	if (g.paved > 0.0) way = vec3(0.64, 0.62, 0.57); // with slabs of stone
-	else if (built > 0.0) way = mix(way, vec3(0.62, 0.56, 0.47), sm((g.use - 0.92) / 0.05) * (0.75 + 0.25 * sm(0.5 + mosaic(g.m, 25.0, 58)))); // cobbled in a town, worn and dirty in places
+	float cobbled = g.paved > 0.0 ? 1.0 : built > 0.0 ? sm((g.use - 0.92) / 0.05) * (0.75 + 0.25 * sm(0.5 + mosaic(g.m, 25.0, 58))) : 0.0; // in a town, worn and dirty in places
+	way = mix(way, g.paved > 0.0 ? vec3(0.64, 0.62, 0.57) : vec3(0.62, 0.56, 0.47), cobbled);
 	c = mix(c, way * (1.0 + 0.15 * mosaic(g.m, 20.0, 54)), road);
 	c = mix(c, SNOW * (1.0 + 0.05 * patchy), g.snow);
 	float iced = smoothstep(-4.0, 4.0, g.ice + 6.0 * mosaic(g.m, 60.0, 87));
@@ -635,6 +635,9 @@ vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 	}
 	float loose = max(max(beach ? 1.0 - washed : bare, 0.5 * max(road, built)), max(scree, gravel));
 	float under = max(max(g.snow, g.white), iced);
+	cobbled *= road * (1.0 - under);
+	loose *= 1.0 - cobbled;
+	sward.rg = mix(sward.rg, vec2(1.0), cobbled);
 	sward.ba *= (1.0 - road) * (1.0 - under);
 	sward.a *= 1.0 - pool;
 	sward.b *= (1.0 - 0.6 * wood) * (1.0 - sat(1.5 * loose)) * (1.0 - rock) / 1.6;

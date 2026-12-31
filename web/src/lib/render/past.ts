@@ -86,6 +86,8 @@ float grown(float rank, vec4 past) {
 	if (rank > 251.5) return past.r > 0.0 ? clamp(2.0 * (5.0 * past.g - (rank < 252.5 ? 1.8 : rank < 253.5 ? 2.8 : 2.3)), 0.0, 1.0) : 0.0; // a mine, once its metal is known
 	return clamp((past.r - ${LATEST} * rank / 251.0) / ${1 - LATEST}, 0.0, 1.0);
 }
+// How far a tree that falls in these years, one of 'look', is in its ten minutes: under the axe up to 0.1, then down, trimmed up to 0.2 and carted off; at the end a young one comes up.
+float felling(float look, float time) { return fract(time / 600.0 + 3019.7 * look); }
 // Whether wanderers camp at this village's site: they move on every few years.
 bool camped(float rank, vec4 past) { return past.r < 0.0 && rank > 1.5 && rank < 250.5 && fract(rank * 0.0791 + floor(uYear / 20.0) * 0.618) < -past.r; }
 // How much of the land is used where that is 'use' once its place has grown to the full: fields and houses spread from its

@@ -5,7 +5,10 @@ import {
 	abroad,
 	BOAT,
 	DANCER,
+	BUILDER,
+	DIGGER,
 	FELLER,
+	MASON,
 	GUARD,
 	HERD,
 	LIFE_STRIDE,
@@ -96,7 +99,7 @@ describe('abroad', () => {
 			uYear: { value: 9000 },
 			uSeason: { value: SEASONS.summer },
 			uHere: { value: [0, 0, 0, others] },
-			uWalled: { value: 1 }
+			uWalled: { value: 2 }
 		} as unknown as Shared;
 		return Array.from({ length: 1000 }, (_, k) => +abroad(kind, k / 1000, shared)).reduce(
 			(sum, one) => sum + one / 10,
@@ -116,5 +119,12 @@ describe('abroad', () => {
 	it('has a few trees felled at a time', () => {
 		expect(out(FELLER, 0)).toBeGreaterThan(1);
 		expect(out(FELLER, 0)).toBeLessThan(6);
+	});
+
+	it('has builders at a few houses, and masons and miners at work by day', () => {
+		expect(out(BUILDER, 0)).toBeGreaterThan(1);
+		expect(out(BUILDER, 0)).toBeLessThan(5);
+		expect(out(MASON, 0)).toBeCloseTo(100);
+		expect(out(DIGGER, 1)).toBe(0);
 	});
 });
