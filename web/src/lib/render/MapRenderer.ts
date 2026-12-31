@@ -36,7 +36,7 @@ import { Snowfall } from './snowfall.ts';
 import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
 import { Sun } from './sun.ts';
 import { TileLayer } from './TileLayer.ts';
-import { loadScans } from './scans.ts';
+import { scans } from './scans.ts';
 import { foliageTexture } from './trees.ts';
 import { Trade } from './trade.ts';
 import { Volcanoes } from './volcanoes.ts';
@@ -68,6 +68,8 @@ const SHARPEST = TOUCH ? 1.5 : 2;
  * to be seen walking, and behind a menu.
  */
 const [ARRIVING, RESTING, FAR_OFF, COVERED] = [30, TOUCH ? 45 : 30, TOUCH ? 90 : 30, 400];
+/** Metres a pixel below which photos of the ground, walls and leaves show: from there on they are loaded. */
+const PHOTOS = 40;
 /** Metres a pixel from which nobody is seen walking. */
 const WALKING = 20;
 /** How far across a cell is, map units. */
@@ -173,7 +175,7 @@ export class MapRenderer {
 		const scene = new Scene();
 		const easel = new Easel(renderer);
 		const rock = rockTexture(easel);
-		const dropScans = loadScans(easel, shared);
+		const photos = scans(easel, shared);
 		const foliage = foliageTexture(easel);
 		shared.uRock.value = rock.texture;
 		shared.uFoliage.value = foliage.texture;
@@ -255,7 +257,7 @@ export class MapRenderer {
 			sun.destroy();
 			finish.destroy();
 			rock.dispose();
-			dropScans();
+			photos.destroy();
 			foliage.dispose();
 			weather.dispose();
 			puffs.dispose();
@@ -338,6 +340,7 @@ export class MapRenderer {
 			shared.uDist.value = camera.distance;
 			shared.uLift.value = camera.lift;
 			this.local(world, camera);
+			if (Math.min(camera.mpp, controls.aim?.mpp ?? Infinity) < PHOTOS) photos.load();
 			settled = tiles.update(camera, controls.aim);
 			volcanoes.update(camera);
 			works.update(camera, settled);

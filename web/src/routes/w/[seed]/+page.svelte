@@ -29,6 +29,8 @@
 	let year = $state(0);
 	let cell = $state(-1); // the one asked about
 	let film = $state.raw<Story | null>(null);
+	// three.js is loaded lazily so the landing page stays light, but beside the world, not after it.
+	const engine = import('#lib/render/MapRenderer.ts');
 	const atlas = new Shown();
 	let fresh = $state(false); // no place was linked to
 	let waiting = $state(false); // for what there is to see here
@@ -100,8 +102,7 @@
 				if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8)
 					cell = current?.cellAt(e.offsetX, e.offsetY) ?? -1;
 			});
-			// three.js is loaded lazily so the landing page stays light.
-			void import('#lib/render/MapRenderer.ts').then(async ({ MapRenderer }) => {
+			void engine.then(async ({ MapRenderer }) => {
 				if (disposed) return;
 				renderer = current = new MapRenderer();
 				await current.mount(

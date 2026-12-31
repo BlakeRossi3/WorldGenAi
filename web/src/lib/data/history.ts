@@ -1,4 +1,12 @@
-import type { CellMesh, FaithInfo, HistoryDocument, RealmInfo, WarInfo } from './contract.ts';
+import {
+	ENGINE_VERSION,
+	type CellMesh,
+	type FaithInfo,
+	type HistoryDocument,
+	type RealmInfo,
+	type WarInfo
+} from './contract.ts';
+import { unpack } from './packed.ts';
 import { REALMS } from '#lib/render/palette.ts';
 
 /** The world in one year: arrays by cell. */
@@ -85,15 +93,12 @@ export class History {
 		file: ArrayBuffer,
 		readonly mesh: CellMesh
 	) {
-		const bytes = new Uint8Array(file);
-		const length = new DataView(file).getUint32(0, true);
-		this.doc = JSON.parse(
-			new TextDecoder().decode(bytes.subarray(4, 4 + length))
-		) as HistoryDocument;
+		const [doc, bytes] = unpack(file);
+		this.doc = doc as HistoryDocument;
 		this.writing = this.doc.discoveries.find((d) => d.what === 7)?.year ?? Infinity;
 		const cells = mesh.cellCount;
 		this.frames = this.doc.years / this.doc.frame + 1;
-		let at = 4 + length;
+		let at = 0;
 		const take = (n: number) => bytes.subarray(at, (at += n));
 		this.fields = [0, 1, 2, 3].map(() => {
 			const field = take(cells * this.frames).slice();
@@ -260,7 +265,7 @@ export class History {
 
 /** Fetches a world's history; null if the engine fails to answer. */
 export async function loadHistory(seed: number, mesh: CellMesh): Promise<History | null> {
-	const response = await fetch(`/api/worlds/${seed}/history`).catch(() => null);
+	const response = await fetch(`/api/worlds/${seed}/history?v=${ENGINE_VERSION}`).catch(() => null);
 	return response?.ok ? new History(await response.arrayBuffer(), mesh) : null;
 }
 

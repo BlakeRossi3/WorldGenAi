@@ -1861,3 +1861,10 @@ Blake: "the biggest issue is still rendering when zooming".
 **Next** a lighter first load; town walls; work seen live (D13).
 
 ![A brick cathedral with flying buttresses, and another among its houses](devlog/2026-12-31-churches.jpg)
+
+## 2026-12-31 (session 3) — A lighter first load (engine 0.79.0)
+**Asked for.** Blake: "Do all three, starting with the lighter first load."
+**Measured first.** World 7 on the live site, phone-sized browser, first 40 s: 2.7 MB in 36 requests and six tiles still to come. The history came last (its server had to wake), photo surfaces came though nothing was near enough to show them, and the drawing code waited for the world.
+**Done.** Worlds and histories in columns (`Packed`, `packed.ts`; D-109): 502 → 299 KB and 973 → 707 KB, the same to the last number. 5 tiles at the start, not 17; scans when the view comes near; the code beside the world. A real document of world 7 was compared before and after: only the numbering of Voronoi corners differs.
+**Goldens**: the files' form changed, so world and history hashes did; tiles are the same. Schema 28 stays: the documents are.
+

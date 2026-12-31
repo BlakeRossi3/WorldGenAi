@@ -28,9 +28,9 @@ const SHEETS = [
 	['uBoughs', boughs, 6, 1]
 ] as const;
 
-/** Loads them; until then every surface is even, and boughs are round. Returns what frees them. */
-export function loadScans(easel: Easel, shared: Shared): () => void {
-	const targets = SHEETS.map(([name, url, count, across]) => {
+/** Places for the scans: every surface is even, and boughs are round, until `load` is called, which may be often, and they have come. */
+export function scans(easel: Easel, shared: Shared) {
+	const sheets = SHEETS.map(([name, url, count, across]) => {
 		const wrap = name === 'uBoughs' ? ClampToEdgeWrapping : RepeatWrapping;
 		const target = new WebGLArrayRenderTarget(SIZE, SIZE, count, {
 			...{ wrapS: wrap, wrapT: wrap },
@@ -64,18 +64,25 @@ export function loadScans(easel: Easel, shared: Shared): () => void {
 			}
 		};
 		paint();
-		const loader = new TextureLoader();
-		void loader.loadAsync(url).then((sheet) => {
+		const load = async () => {
+			const sheet = await new TextureLoader().loadAsync(url);
 			[sheet.flipY, sheet.generateMipmaps] = [false, false];
 			sheet.minFilter = sheet.magFilter;
 			[copy.uniforms.uSheet.value, copy.uniforms.uLoaded.value] = [sheet, 1];
 			paint();
 			sheet.dispose();
 			copy.dispose();
-		});
-		return target;
+		};
+		return { target, load };
 	});
-	return () => targets.forEach((target) => target.dispose());
+	let asked = false;
+	return {
+		load() {
+			if (!asked) for (const { load } of sheets) void load();
+			asked = true;
+		},
+		destroy: () => sheets.forEach(({ target }) => target.dispose())
+	};
 }
 
 /** GLSL: a surface's colour as a share of its mean, and its relief: `at` in metres, x to the right and y up. */

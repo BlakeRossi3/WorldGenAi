@@ -153,8 +153,8 @@ const [NEARLY, PATIENCE] = [3, 10000];
 const SETTLE = 150;
 /** Requests in flight at once, so the tiles wanted most aren't queued behind ones that will scroll away; for more, Vercel starts a second server, cold (D-103). */
 const IN_FLIGHT = 4;
-/** Zooms 0 to BASE load first and stay: there is always real terrain under the view (ZOOM-017). */
-const BASE = 2;
+/** Zooms 0 to BASE load first and stay: there is always real terrain under the view (ZOOM-017). A phone needs no finer ones to see all of the map. */
+const BASE = 1;
 /** Other tiles kept for going back, more on desktops than phones (each holds about 2 MB of textures). */
 const CACHE = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 ? 64 : 160;
 /** The finest zoom whose pixels hide the corners of rivers drawn straight from point to point. */

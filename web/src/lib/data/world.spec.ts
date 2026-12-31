@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SCHEMA_VERSION } from './contract';
+import { ENGINE_VERSION, SCHEMA_VERSION } from './contract';
 import {
 	assertSupported,
 	loadWorld,
@@ -60,6 +60,11 @@ describe('assertSupported', () => {
 });
 
 describe('loadWorld', () => {
+	/** A document as the engine sends it, all of it in the outline. */
+	const packed = (doc: unknown) => {
+		const outline = new TextEncoder().encode(JSON.stringify({ j: [doc] }));
+		return new Blob([new Uint32Array([outline.length]), outline]);
+	};
 	const world = {
 		schemaVersion: SCHEMA_VERSION,
 		engineVersion: 'test',
@@ -105,12 +110,12 @@ describe('loadWorld', () => {
 		let requested = '';
 		const fake = ((url: string) => {
 			requested = url;
-			return Promise.resolve(new Response(JSON.stringify(world)));
+			return Promise.resolve(new Response(packed(world)));
 		}) as typeof fetch;
 		await expect(loadWorld('7', fake)).resolves.toEqual(world);
-		expect(requested).toBe('/api/worlds/7');
+		expect(requested).toBe(`/api/worlds/7?v=${ENGINE_VERSION}`);
 		await loadWorld('The Grey Marches', fake);
-		expect(requested).toBe('/api/worlds/The%20Grey%20Marches');
+		expect(requested).toBe(`/api/worlds/The%20Grey%20Marches?v=${ENGINE_VERSION}`);
 	});
 
 	it('words failures for the reader', async () => {

@@ -1,4 +1,5 @@
-import { SCHEMA_VERSION, type CellMesh, type WorldDocument } from './contract.ts';
+import { ENGINE_VERSION, SCHEMA_VERSION, type CellMesh, type WorldDocument } from './contract.ts';
+import { unpack } from './packed.ts';
 
 /** Largest valid world seed (seeds are unsigned 32-bit integers, see engine WorldSeed). */
 export const MAX_SEED = 4_294_967_295;
@@ -41,7 +42,9 @@ export async function loadWorld(
 	seed: string,
 	fetchFn: typeof fetch = fetch
 ): Promise<WorldDocument> {
-	const response = await fetchFn(`/api/worlds/${encodeURIComponent(seed)}`).catch(() => null);
+	const response = await fetchFn(
+		`/api/worlds/${encodeURIComponent(seed)}?v=${ENGINE_VERSION}`
+	).catch(() => null);
 	if (!response?.ok) {
 		throw new WorldLoadError(
 			response && response.status < 500
@@ -49,7 +52,7 @@ export async function loadWorld(
 				: 'The engine is not answering. Try again in a moment.'
 		);
 	}
-	const doc: unknown = await response.json();
+	const [doc] = unpack(await response.arrayBuffer());
 	assertSupported(doc);
 	return doc;
 }
@@ -62,7 +65,7 @@ const spots = new Map<string, Promise<number[]>>();
  */
 export function loadSpot(seed: number, spot: string): Promise<number[]> {
 	const key = `${seed}/${spot}`;
-	if (!spots.has(key)) spots.set(key, askSpot(`/api/worlds/${key}`));
+	if (!spots.has(key)) spots.set(key, askSpot(`/api/worlds/${key}?v=${ENGINE_VERSION}`));
 	return spots.get(key)!;
 }
 
@@ -77,7 +80,7 @@ async function askSpot(url: string): Promise<number[]> {
 }
 
 const loadPlaces = async <T>(seed: number, what: string): Promise<T[]> => {
-	const response = await fetch(`/api/worlds/${seed}/${what}`).catch(() => null);
+	const response = await fetch(`/api/worlds/${seed}/${what}?v=${ENGINE_VERSION}`).catch(() => null);
 	return response?.ok ? ((await response.json()) as T[]) : [];
 };
 

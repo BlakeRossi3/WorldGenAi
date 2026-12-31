@@ -63,7 +63,7 @@ const history = () => {
 		deltas: [[0.3], [0.7], [1]],
 		disasters: []
 	} as unknown as HistoryDocument;
-	const json = new TextEncoder().encode(JSON.stringify(doc));
+	const json = new TextEncoder().encode(JSON.stringify({ j: [doc] }));
 	const people = [0, 0, 0, 8, 8, 240]; // 0 0 0, 8 16 0
 	const craft = [0, 0, 0, 0, 25, 0];
 	const trees = [100, 0, 0, 100, 206, 0]; // the second: 100 50 50

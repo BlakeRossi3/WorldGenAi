@@ -65,7 +65,7 @@ app.MapGet("/api/worlds/{seed}", (string seed, HttpContext http) =>
         return BadSeed();
     }
     Cacheable(http, $"{worldSeed}");
-    return Results.Bytes(WorldExporter.ToJsonBytes(WorldExporter.ToDocument(Recall(worldSeed).World.Value)), "application/json");
+    return Results.Bytes(WorldExporter.ToPackedBytes(WorldExporter.ToDocument(Recall(worldSeed).World.Value)), "application/octet-stream");
 });
 
 // Answers once the server can draw the world close up. The page asks as soon as it opens: a server just started takes half a minute, and

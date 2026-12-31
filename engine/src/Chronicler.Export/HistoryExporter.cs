@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Text.Json;
 using Chronicler.Export.Contract;
 using Chronicler.Sim;
@@ -6,8 +5,7 @@ using Chronicler.Sim;
 namespace Chronicler.Export;
 
 /// <summary>
-/// Writes a history as one file: the length of its <see cref="HistoryDocument"/> (32 bits, little-endian) and that document
-/// as JSON; people, craft, trees and those not free (<see cref="History"/>), each cell by cell, a byte a frame, less the frame before; then
+/// Writes a history as one file: its <see cref="HistoryDocument"/>, <see cref="Packed"/>; people, craft, trees and those not free (<see cref="History"/>), each cell by cell, a byte a frame, less the frame before; then
 /// who ruled, who believed what and who spoke what, each as how often it changed in every cell, and the moments (in <see cref="History.Step"/>s)
 /// and new owners (plus one, 0 for none) of all changes. Of these the low bytes come first, then the high ones: that compresses best.
 /// </summary>
@@ -36,13 +34,8 @@ public static class HistoryExporter
             [.. history.Markets.Select(m => new MarketInfo(m.Cell, m.From, m.To, (int)m.Good, m.Port, m.Silted, (int)m.Bought))],
             [.. history.Routes.SelectMany(r => new[] { r.A, r.B, r.From, r.To, (int)r.Good })],
             [.. history.Deltas]);
-        byte[] json = JsonSerializer.SerializeToUtf8Bytes(document, ContractJsonContext.Default.HistoryDocument);
-
         using var file = new MemoryStream();
-        Span<byte> length = stackalloc byte[4];
-        BinaryPrimitives.WriteInt32LittleEndian(length, json.Length);
-        file.Write(length);
-        file.Write(json);
+        file.Write(Packed.ToBytes(JsonSerializer.SerializeToElement(document, ContractJsonContext.Default.HistoryDocument)));
         int cells = history.People[0].Length;
         foreach (IReadOnlyList<byte[]> field in new[] { history.People, history.Craft, history.Trees, history.Bound })
         {

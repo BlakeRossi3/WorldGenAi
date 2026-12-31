@@ -35,6 +35,10 @@ public static class WorldExporter
     public static byte[] ToJsonBytes(WorldDocument document) =>
         JsonSerializer.SerializeToUtf8Bytes(document, ContractJsonContext.Default.WorldDocument);
 
+    /// <summary>The same as the web app gets it (<see cref="Packed"/>).</summary>
+    public static byte[] ToPackedBytes(WorldDocument document) =>
+        Packed.ToBytes(JsonSerializer.SerializeToElement(document, ContractJsonContext.Default.WorldDocument));
+
     /// <summary>Parses a document produced by <see cref="ToJsonBytes"/>.</summary>
     public static WorldDocument? FromJson(ReadOnlySpan<byte> utf8Json) =>
         JsonSerializer.Deserialize(utf8Json, ContractJsonContext.Default.WorldDocument);
@@ -53,6 +57,8 @@ public static class WorldExporter
         int[] offsets = new int[cells + 1];
         var cellVertices = new List<int>(cells * 6);
         var around = new List<int>(8);
+        var numbers = new Dictionary<int, int>();
+        var vertices = new List<double>(cells * 4);
         for (int cell = 0; cell < cells; cell++)
         {
             int region = world.RegionOfCell(cell);
@@ -73,21 +79,22 @@ public static class WorldExporter
             around.Clear();
             mesh.TrianglesAroundRegion(region, around);
             // Interior cells only touch real triangles (boundary points form the hull), so triangle ids
-            // index directly into the solid-triangle vertex array.
-            cellVertices.AddRange(around);
+            // index directly into the solid-triangle vertex array. They are numbered anew in the order the cells use them, which packs well.
+            foreach (int triangle in around)
+            {
+                if (!numbers.TryGetValue(triangle, out int number))
+                {
+                    numbers[triangle] = number = numbers.Count;
+                    Vec2 at = mesh.TrianglePosition(triangle);
+                    vertices.Add(Round(at.X));
+                    vertices.Add(Round(at.Y));
+                }
+                cellVertices.Add(number);
+            }
         }
         offsets[cells] = cellVertices.Count;
 
-        int vertexCount = mesh.SolidTriangleCount;
-        double[] vertices = new double[vertexCount * 2];
-        for (int t = 0; t < vertexCount; t++)
-        {
-            Vec2 v = mesh.TrianglePosition(t);
-            vertices[2 * t] = Round(v.X);
-            vertices[(2 * t) + 1] = Round(v.Y);
-        }
-
-        return new CellMesh(cells, sites, vertexCount, vertices, offsets, [.. cellVertices], elevation, water, downstream, flux, landform, temperature, rainfall, biome);
+        return new CellMesh(cells, sites, numbers.Count, [.. vertices], offsets, [.. cellVertices], elevation, water, downstream, flux, landform, temperature, rainfall, biome);
     }
 
     // Rounding keeps files small; Math.Round is exact IEEE arithmetic, so it is deterministic.
