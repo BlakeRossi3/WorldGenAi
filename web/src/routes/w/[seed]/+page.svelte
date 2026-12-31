@@ -74,8 +74,8 @@
 			let current: MapRenderer | undefined;
 			let disposed = false;
 			const start = remembered();
-			// Nothing was linked to: begin with the stories of this world.
-			if (!start) {
+			// Nothing was linked to: begin with the stories of this world, where they leave room for it.
+			if (!start && !phone.current) {
 				shown.tab = 'Stories';
 				shown.open({ kind: 'atlas' });
 			}
@@ -101,7 +101,7 @@
 			host.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
 			host.addEventListener('click', (e) => {
 				if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
-				if (shown.bare) return void (shown.bare = false);
+				if (shown.bare) return;
 				const war = current?.warAt(e.offsetX, e.offsetY) ?? -1;
 				if (war >= 0 && explorer) return explorer.fight(war);
 				const cell = current?.cellAt(e.offsetX, e.offsetY) ?? -1;

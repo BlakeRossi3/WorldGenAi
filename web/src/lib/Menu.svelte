@@ -80,15 +80,6 @@
 	<div class="choices">
 		<button type="button" onclick={link}>Share this view</button>
 		<button type="button" onclick={picture}>Save a picture</button>
-		<button
-			type="button"
-			onclick={() => {
-				shown.close();
-				shown.bare = true;
-			}}
-		>
-			Only the map
-		</button>
 	</div>
 	{#if said}<p role="status">{said}</p>{/if}
 

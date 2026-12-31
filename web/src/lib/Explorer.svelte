@@ -69,6 +69,7 @@
 	$effect(() => renderer.tell(history, now));
 	/** How many pixels of the map lie under what is above it and below it, or left of it: a phone's sheet as high as a peek at least. */
 	const hidden = $derived.by(() => {
+		if (shown.bare) return { left: 0, top: 0, below: 0 };
 		const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
 		const sheet = !page ? 0 : shown.size === 'half' ? innerHeight * 0.44 : 8.75 * root;
 		return phone.current
@@ -211,24 +212,39 @@
 		page?.kind === kind ? shown.close() : shown.open({ kind });
 
 	const keys: Record<string, () => void> = {
-		Escape: () => (shown.bare ? (shown.bare = false) : shown.back()),
+		Escape: () => (shown.bare ? shown.strip(false) : shown.back()),
 		' ': () => (playing = !playing),
 		',': () => step(-1),
 		'.': () => step(1),
 		'0': () => renderer.fit(),
+		h: () => shown.strip(!shown.bare),
 		'/': () => search?.focus()
 	};
 	function pressed(e: KeyboardEvent) {
 		const at = e.target as HTMLElement;
 		if (film || e.ctrlKey || e.metaKey || e.altKey || !keys[e.key]) return;
 		if (e.key === 'Escape') at.blur();
-		else if (at.matches('input, select, button')) return;
+		else if (at.matches(e.key === ' ' ? 'input, select, button' : 'input, select')) return;
 		e.preventDefault();
 		keys[e.key]();
 	}
 </script>
 
 <svelte:window onkeydown={pressed} />
+
+{#snippet eye()}
+	<button
+		type="button"
+		class="paper"
+		onclick={() => shown.strip(!shown.bare)}
+		aria-label={shown.bare ? 'Show everything' : 'Only the map'}
+	>
+		<svg viewBox="0 0 24 24" aria-hidden="true">
+			<path d="M2.5 12q9.5-13 19 0-9.5 13-19 0Z" /><circle cx="12" cy="12" r="2.8" />
+			{#if !shown.bare}<path d="m4.5 20 15-16" />{/if}
+		</svg>
+	</button>
+{/snippet}
 
 {#if film}
 	<Film
@@ -241,7 +257,10 @@
 		close={() => (film = null)}
 	/>
 {:else if shown.bare}
-	<p class="pill bare" role="status">{phone.current ? 'Tap' : 'Click'} to bring everything back</p>
+	<div class="bare">
+		{#if playing}<p class="pill">{inYear(history, year)}</p>{/if}
+		<div class="view">{@render eye()}</div>
+	</div>
 {:else}
 	<header>
 		<div class="search paper">
@@ -326,6 +345,7 @@
 					<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
 				</svg>
 			</button>
+			{@render eye()}
 		</div>
 	{/if}
 
@@ -407,16 +427,21 @@
 			{here.name}
 		</button>
 	{/if}
-	<Time
-		{history}
-		{now}
-		{turn}
-		{step}
-		headline={typeof headline === 'string' ? headline : tell(headline, year)}
-		tell={() => (typeof headline === 'string' ? tab('Now') : happened(headline))}
-		bind:year
-		bind:playing
-	/>
+{/if}
+{#if !film}
+	<!-- Time goes on when it isn't shown. -->
+	<div hidden={shown.bare}>
+		<Time
+			{history}
+			{now}
+			{turn}
+			{step}
+			headline={typeof headline === 'string' ? headline : tell(headline, year)}
+			tell={() => (typeof headline === 'string' ? tab('Now') : happened(headline))}
+			bind:year
+			bind:playing
+		/>
+	</div>
 {/if}
 
 <style>
@@ -497,6 +522,11 @@
 	.view [aria-expanded='true'] {
 		color: var(--accent);
 		border-color: var(--accent);
+	}
+	.bare {
+		--bar: env(safe-area-inset-bottom, 0px);
+		--sheet: 0px;
+		opacity: 0.85;
 	}
 	.needle {
 		fill: currentColor;

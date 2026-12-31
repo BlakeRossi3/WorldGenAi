@@ -24,8 +24,8 @@ export class Shown {
 	pages = $state.raw<Page[]>([]);
 	size = $state<Size>('half');
 	readonly page = $derived(this.pages.at(-1));
-	/** Whether everything but the map is hidden. */
-	bare = $state(false);
+	/** Whether everything but the map is hidden; remembered. */
+	bare = $state(kept('bare', false));
 
 	tab = $state<(typeof TABS)[number]>('Now');
 	query = $state('');
@@ -65,6 +65,10 @@ export class Shown {
 	}
 	close(): void {
 		this.pages = [];
+	}
+	/** Hides all but the map, or brings it back. */
+	strip(on: boolean): void {
+		keep('bare', (this.bare = on));
 	}
 	save(on: boolean): void {
 		keep('saving', (this.saving = on));

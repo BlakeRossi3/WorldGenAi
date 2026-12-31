@@ -2006,3 +2006,12 @@ Blake: "the biggest issue is still rendering when zooming".
 **Next** Claude, if one has a key (D17).
 
 ![Before and after: people, a garden, a meadow with its road](devlog/2026-12-31-close.jpg)
+
+## 2026-12-31 (session 13) — Only the map (WEB-006)
+**Asked for.** Blake: "Need option to show and hide ui. It takes up too much".
+There was one, three taps deep in the menu, and any tap on the map brought everything back. Worse, a phone opened each world with a panel over half its screen, so with the bars above and below less than a third was left for the map.
+**Done** An eye among the round buttons (or the H key) hides everything but itself, and the map works as before. It is remembered from one visit to the next. History goes on playing meanwhile, with the year in a small line. A phone no longer opens the stories by itself; wider screens, which have room beside the map, still do. The menu's "Only the map" is gone, as the eye does the same.
+**Seen** on a phone's and a desktop's screen: hide, show, play while hidden, reload.
+**Next** Claude, if one has a key (D17).
+
+![A phone before, now, and with everything hidden](devlog/2026-12-31-hide.jpg)
