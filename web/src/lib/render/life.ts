@@ -13,6 +13,7 @@ import type { Arms } from '#lib/data/arms.ts';
 import { BORDER, type Building, type TerrainTile } from '#lib/data/tiles.ts';
 import { hash } from './cells.ts';
 import { material } from './easel.ts';
+import { faces, load, SHAPES } from './people.ts';
 import { builtFrom, pastLibrary } from './past.ts';
 import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
 import { cover, dryLimit, ground, readGround, TREE_STRIDE } from './vegetation.ts';
@@ -61,7 +62,7 @@ const SPECIES = [
 
 /** Metres a device pixel below which bodies are round. */
 const ROUND = 0.12;
-/** The same, below which they are finely made. */
+/** The same, below which they have faces and fingers. */
 const FINE = 0.03;
 
 /**
@@ -322,8 +323,10 @@ export function abroad(kind: number, look: number, shared: Shared, from = 0): bo
 const common = /* glsl */ `
 precision highp float;
 precision highp int;
-in vec3 aPosition; // on a person or a beast, metres ahead, to the left and up (a beast's in lengths and heights of its kind); on a plain thing the way from its middle, -1 to 1
-in vec4 aNormal;   // which way it faces, and the part it is of (see parts)
+in vec3 aMan; // on a man or a beast, metres ahead, to the left and up (a beast's in lengths and heights of its kind); on a plain thing the way from its middle, -1 to 1
+in vec3 aWoman;
+in vec4 aManFaces; // which way it faces, and the part it is of (see people.ts)
+in vec4 aWomanFaces;
 in vec4 aWay;      // from one spot to the other, metres from the tile's corner; in an army (army.ts), where they are and which way they go
 in vec4 aWho;      // height of the ground there and there; what they are, look
 in vec4 aSince;    // rank of their place and how far that must have grown (in an army, metres walked, and -1; -1.1 if they fight, -1.2 to -1.4 as they fall, -2 if not there); shares of the sun and the sky (in an army how far into a blow they are and how well covered, 0 to 1; how steeply an arrow climbs, and how high it is)
@@ -363,10 +366,18 @@ int weapon(float look, float craft, bool rides) {
 	float arm = fract(look * 47.3);
 	return rides || look > 0.9 || arm < 0.5 ? 0 : craft > 2.4 && arm < 0.85 ? 1 : 2;
 }
+// How far ahead and up a limb puts what hangs from its root at p, so much below it: bent there by 'up' and, 'upper' further down, by as much more as 'bend', radians. What faces n turns with it.
+vec2 limb(vec2 p, float upper, float up, float bend, inout vec3 n) {
+	float low = smoothstep(upper - 0.07, upper + 0.07, -p.y), a = smoothstep(-0.04, 0.1, -p.y) * up + low * bend;
+	float d = max(-p.y, 0.0), on = min(d, upper), past_ = d - on;
+	n.xz = turned(n.xz, -a);
+	return vec2(cos(a) * p.x + sin(up) * on + sin(up + bend) * past_, sin(a) * p.x + max(p.y, 0.0) - cos(up) * on - cos(up + bend) * past_);
+}
 // A beast of a species, 'big' times its usual size: a point on it, its normal, its stride and how far its head is down.
+bool woman(int kind, float look) { return (kind < 2 || kind == ${DANCER} || kind == ${BUYER}) && fract(look * 41.3) < 0.5; }
 vec3 beast(int species, float big, float swing, float down, float sway, int part, inout vec3 n) {
 	vec4 size = SIZES[species];
-	vec3 p = aPosition, horn = HORNS[species];
+	vec3 p = aMan, horn = HORNS[species];
 	if (part == HORN) {
 		if (horn.y > 0.2 && sway > 0.0) horn = vec3(0.05, 0.03, 0.0); // hinds have ears alone
 		p = vec3(0.45 - horn.z * p.y * p.y, horn.x * p.y, 1.19 + horn.y * p.y * p.y) + (horn.y > 0.2 ? 0.6 : 1.0) * vec3(p.x, 0.0, p.z);
@@ -393,7 +404,7 @@ vec3 beast(int species, float big, float swing, float down, float sway, int part
 }
 // Where a corner of theirs is: metres east and south of the point looked at and above the sea; and what they look like there.
 vec3 body(out vec3 n, out float above) {
-	int kind = int(aWho.z + 0.5), part = int(aNormal.w + 0.5);
+	int kind = int(aWho.z + 0.5), part = int(aManFaces.w + 0.5);
 	float look = aWho.w, own = fract(look * 31.7), far = distance(aWay.xy, aWay.zw);
 	bool animal = kind == ${PACK} || kind >= ${HERD}, busy = kind == ${WORKER} || kind >= ${HERD}, rides = kind == ${RIDER}, person = part < TRUNK, thing = part >= THING;
 	bool strikes = kind == ${FELLER} || kind >= ${MASON} && kind <= ${DIGGER} && (far < 3.0 || aSince.y < 0.0), hauls = kind >= ${MASON} && kind <= ${DIGGER} && !strikes;
@@ -431,8 +442,9 @@ vec3 body(out vec3 n, out float above) {
 	vec4 seen = place(at, ground);
 	if (vMpp > 0.9 || max(abs(seen.x), abs(seen.y)) > seen.w * 1.1 + 12.0) return vec3(0.0);
 	float swing = moving * sin(there * far * (animal ? 4.0 : 4.6)), left = part % 2 == 0 ? 1.0 : -1.0;
-	vec3 p = aPosition;
-	n = aNormal.xyz;
+	bool her = woman(kind, look);
+	vec3 p = her ? aWoman : aMan;
+	n = her ? aWomanFaces.xyz : aManFaces.xyz;
 	if (kind == ${ARROW}) {
 		if (part > THING) return vec3(0.0);
 		float thick = max(0.007, 0.09 * vMpp);
@@ -451,41 +463,44 @@ vec3 body(out vec3 n, out float above) {
 		float old = kind < 2 && own > 0.93 ? 1.0 : 0.0, child = kind < 2 && own < 0.3 ? 1.0 : 0.0, dress = fract(look * 41.3);
 		if (part == CLOAK && (kind == ${WORKER} || kind == ${BOAT} || strikes || hauls || child > 0.5 || kind != ${PILGRIM} && fract(look * 19.7) > (rides ? 0.8 : 0.35))) return vec3(0.0);
 		bool sits = rides || kind == ${BOAT};
-		bool long_ = !fights && !sits && !strikes && !hauls && (dress < 0.45 || kind == ${PILGRIM});
+		bool long_ = her || kind == ${PILGRIM} || kind < 2 && dress < 0.55 && !sits && !strikes && !hauls;
 		if (long_) swing *= 0.45;
 		if (part == SKIRT && long_) (p.z = 1.02 - 1.8 * (1.02 - p.z), p.xy *= 1.0 + 0.15 * (1.0 - p.z)); // a long gown
 		if (part == SKIRT) p.x *= 1.0 + (0.5 * abs(swing) + (sits ? 0.5 : 0.0)) * (1.0 - p.z);
 		if (part == CLOAK) p.x -= (0.25 * moving + 0.08 * sin(3.0 * uTime + 40.0 * look + 3.0 * p.z)) * (1.45 - p.z) * 0.4;
 		if (part == HAIR && kind == ${PILGRIM}) p = vec3(p.xy * (p.z < 1.68 ? 2.3 : 1.0), max(p.z, 1.69)); // a broad hat
-		float leg = swing * left, low = max(0.0, 0.48 - p.z);
+		float leg = swing * left;
 		if (part == 2 || part == 3) {
 			if (sits) {
-				float d = 0.95 - p.z;
-				p = vec3(p.x + min(0.75 * d, 0.32), p.y * (1.0 + 3.0 * min(d, 0.45)), p.z + 0.2 * min(d, 0.45));
+				p.y += 0.3 * left * min(0.95 - p.z, 0.45);
+				p.xz = vec2(0.0, 0.95) + limb(p.xz - vec2(0.0, 0.95), 0.45, 1.1, -1.2, n);
 			} else {
-				p.x += 0.42 * leg * (0.95 - p.z) - 0.7 * low * max(0.0, -leg) - 0.25 * low * moving;
-				p.z += 0.35 * low * max(0.0, -leg);
+				// A leg goes back straight, and comes forward with its knee bent.
+				float forward = (long_ ? 0.45 : 1.0) * moving * left * cos(there * far * 4.6);
+				p.xz = vec2(0.0, 0.95) + limb(p.xz - vec2(0.0, 0.95), 0.45, 0.38 * leg + 0.2 * max(0.0, forward), -0.1 * moving - 0.85 * max(0.0, forward), n);
 			}
 		}
 		if (part == 4 || part == 5) {
+			if (fights || strikes || kind == ${BOAT}) {
+				// Fingers close around what they hold.
+				float past_ = max(0.0, 0.77 - p.z);
+				p.y -= left * 0.75 * past_;
+				p.z = max(p.z, 0.77) - 0.25 * past_;
+			}
 			// From the shoulder, and on from the elbow; the head of a swinging axe is at the end of both arms.
-			p.y -= 0.055 * left * smoothstep(1.26, 1.44, p.z); // round the shoulder
-			float d = 1.42 - p.z, up = 0.45 * -leg, bend = 0.35;
+			float up = 0.45 * -leg, bend = 0.35;
 			if (kind == ${WORKER}) (up += (1.0 - moving) * (0.5 + 0.35 * sin(2.6 * uTime + 50.0 * look + left)), bend += 0.5 * (1.0 - moving));
 			else if (fights) (up = part == 4 ? holds.x : 0.45 + 0.55 * covers, bend = part == 4 ? holds.y : 1.15);
 			else if (kind == ${BOAT}) (up = 0.25, bend = 1.1);
-			else if (strikes) (up = 1.57 + axe(kind, look), bend = 0.0, p.y *= 1.0 - 1.2 * d);
-			float upper = min(d, 0.28), lower = max(0.0, d - 0.28);
-			p.x = p.x * cos(up) + sin(up) * upper + sin(up + bend) * lower;
-			p.z = 1.42 + aPosition.x * sin(up) - cos(up) * upper - cos(up + bend) * lower;
+			else if (strikes) (up = 1.57 + axe(kind, look), bend = 0.0, p.y *= 1.0 - 1.2 * max(1.42 - p.z, 0.0));
+			p.xz = vec2(0.0, 1.42) + limb(p.xz - vec2(0.0, 1.42), 0.27, up, bend, n);
 		}
 		float stoop = 0.3 * old + (kind == ${WORKER} ? 0.45 * (1.0 - moving) : kind == ${BOAT} ? 0.2 : kind == ${DIGGER} && strikes ? 0.3 : 0.0);
-		if (part != 2 && part != 3 && part != SKIRT) (p.x += stoop * max(0.0, p.z - 0.9), p.z -= 0.35 * stoop * max(0.0, p.z - 0.9));
-		if (part == 1 && n.x > 0.9 && abs(p.z - 1.62) < 0.01) p.x += 0.02; // the nose
+		if (part != 2 && part != 3) (p.x += stoop * max(0.0, p.z - 0.9), p.z -= 0.35 * stoop * max(0.0, p.z - 0.9));
 		if (part == 1 || part == HAIR) p = (p - vec3(0.0, 0.0, 1.5)) * (1.0 + 0.3 * child) + vec3(0.0, 0.0, 1.5); // children's heads are large
 		if (rides) p += vec3(-0.12, 0.0, 0.5);
 		else if (kind == ${BOAT}) p += vec3(-1.0, 0.0, -0.55);
-		else p.z += 0.03 * abs(swing);
+		else p.z -= 0.07 * swing * swing; // lowest with both feet on the ground
 	} else if (!thing) {
 		if (rides) p = beast(3, 1.08, swing, 0.0, 0.3 * sin(2.0 * uTime + 60.0 * look), part, n);
 		else if (kind == ${CART}) p = beast(own < 0.5 ? 2 : 3, 1.0, swing, 0.1, 0.0, part, n) + vec3(1.6, 0.0, 0.0);
@@ -510,7 +525,7 @@ vec3 body(out vec3 n, out float above) {
 			else if (which == 1) p = round_ * vec3(1.2, 0.72, own < 0.5 ? 0.85 : 0.55) + vec3(-0.75, 0.0, 1.1);
 			else {
 				float a = there * far / 0.6;
-				p = vec3(turned(aNormal.xy, a) * (abs(p.z) < 0.99 || dot(p.xy, p.xy) > 0.0 ? 0.6 : 0.0), 0.05 * p.z).xzy + vec3(-0.8, which == 2 ? 0.78 : -0.78, 0.6);
+				p = vec3(turned(aManFaces.xy, a) * (abs(p.z) < 0.99 || dot(p.xy, p.xy) > 0.0 ? 0.6 : 0.0), 0.05 * p.z).xzy + vec3(-0.8, which == 2 ? 0.78 : -0.78, 0.6);
 			}
 		} else if (kind == ${PACK}) {
 			if (which > 0) return vec3(0.0);
@@ -525,7 +540,7 @@ vec3 body(out vec3 n, out float above) {
 			if (which == 1 && bears > 0.0) p = p * vec3(0.75, 0.02, 0.5) + vec3(-0.45, 0.27 + 0.18 * (1.0 - p.x) * sin(4.0 * uTime + 1.3 * p.z), 2.8 + up);
 			else if (which == 1) {
 				// A round shield with a boss, at their side or before them.
-				vec2 disc = 0.42 * aNormal.xy * min(1.0, 9.0 * dot(p.xy, p.xy));
+				vec2 disc = 0.42 * aManFaces.xy * min(1.0, 9.0 * dot(p.xy, p.xy));
 				float out_ = 0.05 * step(p.z, 0.0) * step(dot(p.xy, p.xy), 0.5) - 0.02 * p.z;
 				p = duels ? vec3(0.4 + 0.16 * covers + out_, -0.2 + 0.1 * covers + disc.x, 1.12 + 0.24 * covers + up + disc.y) : vec3(disc.x, -0.42 - out_, 1.12 + up + disc.y);
 			} else if (arms == 0) {
@@ -585,7 +600,9 @@ out vec3 vColour;
 out vec3 vNormal;
 out vec3 vAt;    // where on the body, metres
 out vec3 vPlace; // and in the view
-flat out int vStuff; // 0 plain, 1 cloth, 2 wool, 3 a pied hide, 4 with corners, 5 a face
+flat out int vStuff; // 0 plain, 1 cloth, 2 wool, 3 a pied hide, 4 with corners, 5 the skin of a head, 6 one with a beard, 7 hair
+flat out int vFace; // which of the faces is theirs
+flat out vec3 vHair;
 flat out float vLook;
 flat out vec2 vLight;
 const vec3 DARK[${SPECIES.length}] = vec3[](${SPECIES.map((s) => s[7]).join(', ')}), PALE[${SPECIES.length}] = vec3[](${SPECIES.map((s) => s[8]).join(', ')});
@@ -593,8 +610,9 @@ void main() {
 	float above;
 	vec3 at = body(vNormal, above);
 	if (above == -1.0) { gl_Position = vec4(0.0); return; }
-	int kind = int(aWho.z + 0.5), part = int(aNormal.w + 0.5), which = part - THING;
-	vec3 p = aPosition;
+	int kind = int(aWho.z + 0.5), part = int(aManFaces.w + 0.5), which = part - THING;
+	bool her = woman(kind, aWho.w);
+	vec3 p = her ? aWoman : aMan;
 	float look = aWho.w, dye = fract(look * 13.3), own = fract(look * 57.1), age = fract(look * 31.7);
 	float craft = 5.0 * texture(uPast, uOrigin + aWay.xy / uBounds).g;
 	vec3 wood = vec3(0.33, 0.24, 0.16), banner = uBanner;
@@ -615,28 +633,30 @@ void main() {
 		if (part == NECK) vColour *= mix(1.0, 0.6, smoothstep(0.62, 0.7, p.x)); // the muzzle
 		if (part == TRUNK && species > 4) vColour = mix(1.35 * vColour, vColour, smoothstep(0.6, 0.72, p.z)); // a pale belly
 		if (kind == ${RIDER} && part == TRUNK && own < 0.4 && craft > 3.5) vColour = 0.8 * banner; // a cloth over the horse
-	} else if (kind == ${CART}) (vColour = which == 1 ? (age < 0.5 ? vec3(0.6, 0.5, 0.28) : vec3(0.72, 0.67, 0.55)) : wood, vStuff = which == 1 ? 1 : 4, vCloth = which > 1 ? 40.0 + aNormal.xy * step(0.01, dot(p.xy, p.xy)) : vCloth); // hay, or a cloth over it
+	} else if (kind == ${CART}) (vColour = which == 1 ? (age < 0.5 ? vec3(0.6, 0.5, 0.28) : vec3(0.72, 0.67, 0.55)) : wood, vStuff = which == 1 ? 1 : 4, vCloth = which > 1 ? 40.0 + aManFaces.xy * step(0.01, dot(p.xy, p.xy)) : vCloth); // hay, or a cloth over it
 	else if (kind == ${PACK}) (vColour = vec3(0.62, 0.54, 0.4), vStuff = 1);
 	else if (kind >= ${HERD}) (vColour = mix(DARK[4], PALE[4], own), vStuff = 0);
-	else if (fights && which >= 0) (vColour = which == 1 ? banner : which == 2 || weapon(look, craft, kind == ${RIDER}) == 1 ? vec3(0.6, 0.62, 0.65) : 1.25 * wood, vCloth = which != 1 ? vCloth : look > 0.9 ? p.xz : 80.0 + 10.0 * vec2(floor(4.0 * dye), 0.0) + aNormal.xy * step(0.01, dot(p.xy, p.xy)));
+	else if (fights && which >= 0) (vColour = which == 1 ? banner : which == 2 || weapon(look, craft, kind == ${RIDER}) == 1 ? vec3(0.6, 0.62, 0.65) : 1.25 * wood, vCloth = which != 1 ? vCloth : look > 0.9 ? p.xz : 80.0 + 10.0 * vec2(floor(4.0 * dye), 0.0) + aManFaces.xy * step(0.01, dot(p.xy, p.xy)));
 	else if (kind == ${BOAT} && which >= 0) vColour = which < 3 ? 1.1 * wood : mix(vec3(0.84, 0.8, 0.7), vec3(0.62, 0.3, 0.22), step(0.75, dye));
 	else if (which >= 0) vColour = kind >= ${FELLER} && kind <= ${DIGGER} && which == 1 ? vec3(0.45) : kind >= ${MASON} && kind <= ${DIGGER} || age > 0.72 && age < 0.8 && kind < 2 ? vec3(0.5, 0.4, 0.26) : 1.25 * wood;
 	else {
 		// Wool as it grows, and what their dyes make of it; wanderers wear hides. Men at arms wear leather or mail, under their realm's colours.
 		vec3 skin = mix(vec3(0.36, 0.22, 0.15), vec3(0.72, 0.5, 0.38), own), leather = vec3(0.2, 0.14, 0.1);
 		vec3 wool = mix(vec3(0.34, 0.27, 0.2), vec3(0.66, 0.6, 0.5), own), iron = craft < 2.4 ? vec3(0.42, 0.3, 0.2) : vec3(0.42, 0.43, 0.46);
-		vec3 cloth = craft < 0.9 ? 0.8 * wool * vec3(1.1, 0.95, 0.8) : dye < 0.45 ? wool : mix(wool, uDyes[dye < 0.85 ? 0 : 1], 0.6 + 0.4 * own);
+		vec3 cloth = craft < 0.9 ? 0.8 * wool * vec3(1.1, 0.95, 0.8) : dye < 0.25 ? wool : mix(wool, uDyes[dye < 0.7 ? 0 : 1], 0.6 + 0.4 * own);
 		vec3 hair = kind < 2 && age > 0.93 ? vec3(0.7) : mix(vec3(0.09, 0.06, 0.045), vec3(0.45, 0.31, 0.17), pow(fract(look * 23.0), 2.0));
 		if (kind == ${PILGRIM}) cloth = 0.85 * wool; // grey and brown
 		vStuff = 1;
 		vColour = cloth;
-		if (part == 1) (vColour = p.z < 1.6 && p.x > 0.04 && age > 0.4 && fract(look * 41.3) > 0.55 ? hair : skin, vStuff = 5); // a beard
-		else if (part == HAIR) (vColour = kind == ${PILGRIM} ? 0.6 * wool : fights ? iron : dye > 0.6 ? 0.8 * cloth : hair, vStuff = 0);
+		vHair = hair;
+		vFace = (kind < 2 && age > 0.93 ? 3 : own < 0.35 ? 2 : fract(look * 7.7) < 0.5 ? 0 : 1) + (her ? 4 : 0);
+		if (part == 1) (vColour = skin, vStuff = !her && age > 0.4 && fract(look * 29.3) > 0.4 ? 6 : 5);
+		else if (part == HAIR) (vColour = kind == ${PILGRIM} ? 0.6 * wool : fights ? iron : dye > 0.6 ? 0.8 * cloth : hair, vStuff = fights || kind == ${PILGRIM} ? 0 : dye > 0.6 ? 1 : 7);
 		else if (part == 2 || part == 3) vColour = p.z < 0.12 ? leather : craft < 0.9 ? skin : mix(vec3(0.3, 0.24, 0.18), wool, 0.3);
 		else if (part == CLOAK) vColour = fights ? 0.85 * banner : craft < 0.9 ? 0.6 * wool : mix(0.55 * wool, uDyes[1], 0.4 * own);
 		else if (fights) vColour = part > 3 && part < 6 || dye > 0.4 ? iron : 0.8 * banner;
 		if ((part == 4 || part == 5) && p.z < 0.9) (vColour = skin, vStuff = 0);
-		if (part == 0 && p.z < 1.0) vColour = leather; // a belt
+		if (part == SKIRT && p.z > 1.04) vColour = leather; // a belt
 		if (part == SKIRT && craft > 0.9 && !fights && kind != ${PILGRIM} && dye > 0.2) vCloth = vec2(20.0 + 2.0 * atan(p.y, p.x + 0.001), (p.z - 0.5) * 8.0 - 1.0);
 	}
 	vPlace = vec3(at.xy, at.z * uLift);
@@ -653,6 +673,9 @@ in vec2 vCloth;
 in vec3 vAt;
 in vec3 vPlace;
 flat in int vStuff;
+flat in int vFace;
+flat in vec3 vHair;
+uniform sampler2D uFaces; // (people.ts)
 flat in float vLook;
 flat in vec2 vLight;
 uniform float uMpp;
@@ -677,19 +700,19 @@ void main() {
 		float a = 7.0 * turn + 2.2 * sin(2.6 * vAt.z + 40.0 * vLook), b = 12.0 * turn + 1.7 * sin(4.0 * vAt.z + 90.0 * vLook);
 		n = normalize(n + deep * (cos(a) + 0.6 * cos(b)) * vec3(-n.y, n.x, 0.0));
 		c *= 1.0 + 0.3 * deep * (sin(a) + 0.6 * sin(b));
-	} else if (vStuff == 5 && vAt.x > 0.03 && uMpp < 0.02) {
-		// Eyes under their brows, the shade beside and below the nose, and lips.
-		vec2 q = vec2(abs(vAt.y), vAt.z);
-		float soft = max(uMpp, 0.002);
-		vec3 bare = c;
-		float eye = length((q - vec2(0.03, 1.652)) / vec2(0.0125, 0.0055)), brow = length((q - vec2(0.034, 1.674)) / vec2(0.016, 0.004));
-		c *= 1.0 - 0.3 * smoothstep(0.03, 0.0, length((q - vec2(0.026, 1.66)) * vec2(0.8, 1.0)));
-		c *= 1.0 - 0.3 * smoothstep(0.016, 0.0, length(q - vec2(0.006, 1.603)));
-		c = mix(c, vec3(0.6, 0.56, 0.52), smoothstep(1.0 + soft / 0.0055, 1.0, eye));
-		c = mix(c, vec3(0.08, 0.05, 0.04), smoothstep(0.006 + soft, 0.006, length((q - vec2(0.03, 1.653)) * vec2(1.0, 0.95))));
-		c = mix(c, 0.4 * c, 0.6 * smoothstep(1.0 + soft / 0.004, 1.0, brow));
-		c = mix(c, c * vec3(0.85, 0.5, 0.48), smoothstep(1.0 + soft / 0.005, 1.0, length((q - vec2(0.0, 1.579)) / vec2(0.02, 0.005))));
-		c = mix(bare, c, smoothstep(0.02, 0.006, uMpp));
+	} else if (vStuff == 5 || vStuff == 6) {
+		// The face, which fades towards the ears; then a beard, fuller the further down, with the mouth in it.
+		float front = smoothstep(-0.01, 0.03, vAt.x) * smoothstep(1.53, 1.56, vAt.z), side = abs(vAt.y);
+		vec2 uv = clamp(vec2(0.5 + vAt.y / 0.18, (1.765 - vAt.z) / 0.24), 0.02, 0.98);
+		c *= mix(vec3(1.0), 2.0 * texture(uFaces, (vec2(vFace % 4, vFace / 4) + uv) / vec2(4.0, 2.0)).rgb, front);
+		float grows = smoothstep(0.0, 0.012, 1.606 + 0.5 * max(side - 0.02, 0.0) - vAt.z) * smoothstep(1.53, 1.545, vAt.z) * smoothstep(0.7, 1.1, length(vec2(vAt.y / 0.022, (vAt.z - 1.584) / 0.009)));
+		if (vStuff == 6) c = mix(c, vHair * (0.9 + 0.2 * sin(900.0 * vAt.y + 5.0 * sin(300.0 * vAt.z)) * smoothstep(0.008, 0.003, uMpp)), 0.85 * grows * front);
+	} else if (vStuff == 7) {
+		// Locks, from the crown down.
+		float turn = atan(vAt.y, vAt.x + 0.02) + 0.3 * sin(20.0 * vAt.z + 30.0 * vLook);
+		float lock = sin(23.0 * turn) + 0.7 * sin(57.0 * turn + 3.0) * smoothstep(0.025, 0.01, uMpp) + 0.5 * sin(131.0 * turn) * smoothstep(0.01, 0.004, uMpp);
+		c *= 1.0 + 0.16 * near * lock;
+		n = normalize(n + 0.16 * near * lock * vec3(-n.y, n.x, 0.0));
 	} else if (vStuff == 2) c *= 1.0 + 0.3 * near * (sin(70.0 * vAt.x + 4.0 * sin(31.0 * vAt.z)) * sin(60.0 * vAt.y + 3.0 * sin(47.0 * vAt.x)) - 0.2);
 	else if (vStuff == 3 && sin(9.0 * vAt.x + 2.0 * sin(5.0 * vAt.z)) + sin(7.0 * vAt.z + 3.0 * sin(6.0 * vAt.x + vAt.y * 8.0)) > 0.4) c = vec3(0.78, 0.74, 0.66);
 	if (vCloth.x < 2.0) {
@@ -728,7 +751,7 @@ void main() {
 	vec3 at = body(n, above);
 	if (above == -1.0 || int(aWho.z + 0.5) == ${BOAT}) { gl_Position = vec4(0.0); return; }
 	gl_Position = lifted(place(at.xy + 1.01 * above, at.z - (above - 0.05) / uLift), 1.0);
-	gl_Position.z += (1.0 + aNormal.w) * 2e-6 * gl_Position.w; // the first part drawn shades the ground, not the next as well
+	gl_Position.z += (1.0 + aManFaces.w) * 2e-6 * gl_Position.w; // the first part drawn shades the ground, not the next as well
 }
 `;
 
@@ -737,221 +760,6 @@ precision highp float;
 out vec4 outColour;
 void main() { outColour = vec4(0.02, 0.03, 0.06, 1.0) * 0.3; }
 `;
-
-/** A ring of a limb: how far ahead and up its middle is, and half its thickness from front to back and from side to side. */
-type Ring = [ahead: number, up: number, deep: number, wide: number];
-
-/** A person of 1.77 m and a beast, in lengths and heights of its kind: each part as rings from one end to the other, and how far to the left it is. */
-const parts: [rings: Ring[], left?: number][] = (() => {
-	const leg: Ring[] = [
-		[0, 0.96, 0.085, 0.08],
-		[0.015, 0.68, 0.075, 0.07],
-		[0.005, 0.47, 0.052, 0.05],
-		[-0.02, 0.31, 0.055, 0.05],
-		[0.01, 0.08, 0.042, 0.038],
-		[0.16, 0.03, 0.03, 0.04]
-	];
-	const arm: Ring[] = [
-		[0, 1.44, 0.035, 0.04],
-		[0, 1.36, 0.066, 0.064],
-		[-0.01, 1.14, 0.056, 0.052],
-		[0.01, 0.94, 0.054, 0.05],
-		[0.02, 0.87, 0.028, 0.022],
-		[0.03, 0.78, 0.022, 0.014]
-	];
-	const fore: Ring[] = [
-		[0.24, 0.7, 0.05, 0.035],
-		[0.25, 0.5, 0.034, 0.028],
-		[0.25, 0.36, 0.022, 0.022],
-		[0.25, 0.2, 0.016, 0.016],
-		[0.255, 0.07, 0.018, 0.018],
-		[0.27, 0, 0.026, 0.024]
-	];
-	const hind: Ring[] = [
-		[-0.25, 0.8, 0.09, 0.05],
-		[-0.23, 0.55, 0.066, 0.042],
-		[-0.285, 0.38, 0.03, 0.026],
-		[-0.31, 0.24, 0.018, 0.018],
-		[-0.29, 0.08, 0.018, 0.018],
-		[-0.275, 0, 0.026, 0.024]
-	];
-	return [
-		[
-			[
-				[0, 0.92, 0.12, 0.162],
-				[0, 1.03, 0.108, 0.15],
-				[0.005, 1.2, 0.125, 0.18],
-				[0, 1.35, 0.12, 0.205],
-				[-0.01, 1.435, 0.085, 0.165],
-				[0, 1.52, 0.05, 0.05]
-			]
-		],
-		[
-			[
-				[0.01, 1.47, 0.045, 0.045],
-				[0.02, 1.55, 0.065, 0.055],
-				[0.015, 1.62, 0.09, 0.07],
-				[0.005, 1.69, 0.095, 0.075],
-				[0, 1.74, 0.075, 0.062],
-				[0, 1.77, 0.03, 0.03]
-			]
-		],
-		[leg, 0.09],
-		[leg, -0.09],
-		[arm, 0.21],
-		[arm, -0.21],
-		[
-			[
-				[0, 1.03, 0.105, 0.145],
-				[0, 0.95, 0.135, 0.175],
-				[0, 0.85, 0.15, 0.19],
-				[0, 0.72, 0.165, 0.2],
-				[0, 0.6, 0.185, 0.215],
-				[0, 0.5, 0.2, 0.23]
-			]
-		],
-		[
-			[
-				[-0.045, 1.5, 0.05, 0.065],
-				[-0.035, 1.58, 0.075, 0.08],
-				[-0.022, 1.66, 0.094, 0.086],
-				[-0.01, 1.73, 0.1, 0.082],
-				[-0.005, 1.78, 0.07, 0.06],
-				[0, 1.795, 0.02, 0.02]
-			]
-		],
-		[
-			[
-				[-0.02, 1.47, 0.08, 0.13],
-				[-0.05, 1.38, 0.1, 0.21],
-				[-0.09, 1.15, 0.08, 0.22],
-				[-0.12, 0.9, 0.08, 0.24],
-				[-0.15, 0.65, 0.08, 0.26],
-				[-0.18, 0.42, 0.08, 0.28]
-			]
-		],
-		[
-			[
-				[-0.38, 0.8, 0.05, 0.03],
-				[-0.32, 0.81, 0.16, 0.1],
-				[-0.15, 0.78, 0.19, 0.122],
-				[0.05, 0.75, 0.205, 0.125],
-				[0.23, 0.78, 0.2, 0.105],
-				[0.35, 0.82, 0.08, 0.05]
-			]
-		],
-		[
-			[
-				[0.2, 0.84, 0.11, 0.07],
-				[0.34, 1.01, 0.075, 0.042],
-				[0.45, 1.17, 0.055, 0.036],
-				[0.55, 1.13, 0.07, 0.042],
-				[0.65, 1, 0.045, 0.03],
-				[0.7, 0.92, 0.028, 0.024]
-			]
-		],
-		[fore, 0.07],
-		[fore, -0.07],
-		[hind, 0.075],
-		[hind, -0.075],
-		[
-			[
-				[-0.36, 0.88, 0.02, 0.014],
-				[-0.4, 0.84, 0.02, 0.015],
-				[-0.42, 0.72, 0.02, 0.016],
-				[-0.42, 0.6, 0.022, 0.018],
-				[-0.42, 0.48, 0.02, 0.016],
-				[-0.42, 0.4, 0.008, 0.008]
-			]
-		]
-	];
-})();
-
-/** The ring at `r` of a part, on the smooth line through those around it. */
-function ringAt(all: Ring[], r: number): Ring {
-	const k = Math.min(4, Math.max(0, Math.floor(r)));
-	const t = Math.min(5, Math.max(0, r)) - k;
-	const [a, b, c, d] = [k - 1, k, k + 1, k + 2].map((i) => all[Math.min(5, Math.max(0, i))]);
-	return b.map(
-		(v, i) =>
-			v +
-			(t / 2) *
-				(c[i] -
-					a[i] +
-					t * (2 * a[i] - 5 * v + 4 * c[i] - d[i] + t * (3 * (v - c[i]) + d[i] - a[i])))
-	) as Ring;
-}
-
-/** Bodies of so many sides, with these of each part's rings; if `fine`, all but the limbs of people with twice as many rings. */
-function bodies(sides: number, rings: number[], fine = false) {
-	const position: number[] = [];
-	const normal: number[] = [];
-	const index: number[] = [];
-	const last = rings.length - 1;
-	/** The turns of the corners of a part's ring k, tied to those of the ring before. */
-	const ring = (k: number, round = sides) => {
-		for (let s = 0; s < round && k; s++) {
-			const [here, next] = [position.length / 3 + s, position.length / 3 + ((s + 1) % round)];
-			index.push(here - round, next - round, here, next - round, next, here);
-		}
-		return Array.from(
-			{ length: round },
-			(_, s) => ((s + (round < 5 ? 0.5 : 0)) / round) * 2 * Math.PI
-		);
-	};
-	parts.forEach(([all, left = 0], part) => {
-		const finer = fine && (part < 2 || (part > 5 && part < 9));
-		(finer ? Array.from({ length: 11 }, (_, k) => k / 2) : rings).forEach((r, k) => {
-			const turns = ring(k, finer ? 12 : all[2][2] < 0.08 ? (sides >> 1) + 1 : sides); // legs, arms and tails are slim
-			const [ahead, up, deep, wide] = ringAt(all, r);
-			const [from, to] = [ringAt(all, r - 1), ringAt(all, r + 1)];
-			// Along the limb, and away from it to the front.
-			const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
-			const [x, z] = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
-			const widens = (to[2] + to[3] - from[2] - from[3]) / 2 / long;
-			for (const a of turns) {
-				const [c, s] = [Math.cos(a), Math.sin(a)];
-				position.push(ahead + z * deep * c, left + wide * s, up - x * deep * c);
-				const size = Math.hypot(c / deep, s / wide);
-				const [out, side] = [c / deep / size, s / wide / size];
-				const n = [z * out - widens * x, side, -x * out - widens * z];
-				normal.push(...n.map((v) => v / Math.hypot(...n)), part);
-			}
-		});
-	});
-	// Horns or ears, from the tip of one to that of the other; then four things with corners, whose normals say where they are on a wheel.
-	rings.forEach((_, k) => {
-		const turns = ring(k, 4);
-		const t = (2 * k) / last - 1;
-		for (const a of turns) {
-			const thick = 0.022 * (1.15 - Math.abs(t));
-			position.push(thick * Math.cos(a), t, 1.4 * thick * Math.sin(a));
-			normal.push(Math.cos(a), 0, Math.sin(a), parts.length);
-		}
-	});
-	const long = Math.max(4, rings.length);
-	for (let thing = 1; thing < 5; thing++)
-		for (let k = 0; k < long; k++)
-			for (const a of ring(k, Math.max(4, sides))) {
-				const [c, s] = [Math.cos(a), Math.sin(a)];
-				const square = k % (long - 1) ? 1 / Math.max(Math.abs(c), Math.abs(s)) : 0;
-				position.push(
-					c * square,
-					s * square,
-					Math.min(1, Math.max(-1, (2 * (k - 1)) / (long - 3) - 1))
-				);
-				normal.push(c, s, 0, parts.length + thing);
-			}
-	return { position, normal, index };
-}
-
-/** Bodies right before the eye, near by, further off, and far off and for shadows. */
-const SHAPES = [
-	bodies(8, [0, 1, 2, 3, 4, 5], true),
-	bodies(8, [0, 1, 2, 3, 4, 5]),
-	bodies(4, [0, 1, 4, 5]),
-	bodies(3, [0, 2, 5])
-];
 
 /** The people and animals of a tile. */
 export type Life = ReturnType<typeof lifeMeshes>;
@@ -962,19 +770,42 @@ export const colour = (hex: number): number[] => new Color().setHex(hex, '').toA
 /** A tile's people and animals and their shadows, from populate's output. */
 export function lifeMeshes(shared: Shared, life: Float32Array) {
 	const buffer = new InstancedInterleavedBuffer(life, LIFE_STRIDE);
-	const [finest, fine, plain, flat] = SHAPES.map(({ position, normal, index }) => {
+	const geometries = SHAPES.map((shape) => geometryOf(shape));
+	function geometryOf(shape: (typeof SHAPES)[number]) {
 		const geometry = new InstancedBufferGeometry();
-		geometry.setAttribute('aPosition', new Float32BufferAttribute(position, 3));
-		geometry.setAttribute('aNormal', new Float32BufferAttribute(normal, 4));
+		const { man, woman, manFaces, womanFaces, index } = shape;
+		const [places, ways] = [
+			new Float32BufferAttribute(man, 3),
+			new Float32BufferAttribute(manFaces, 4)
+		];
+		geometry.setAttribute('aMan', places);
+		geometry.setAttribute('aManFaces', ways);
+		geometry.setAttribute('aWoman', woman === man ? places : new Float32BufferAttribute(woman, 3));
+		geometry.setAttribute(
+			'aWomanFaces',
+			woman === man ? ways : new Float32BufferAttribute(womanFaces, 4)
+		);
 		['aWay', 'aWho', 'aSince'].forEach((name, k) =>
 			geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, 4, 4 * k))
 		);
 		geometry.setIndex(index);
 		geometry.instanceCount = life.length / LIFE_STRIDE;
-		return geometry;
-	});
+		return Object.assign(geometry, { shape });
+	}
+	/** The bodies for a pixel of so many metres, 0 the finest. */
+	const sized = (mpp: number) => {
+		const k = mpp < FINE ? 0 : mpp < ROUND ? 1 : mpp < 2.5 * ROUND ? 2 : 3;
+		if (k < 2) void load();
+		if (geometries[k].shape !== SHAPES[k]) {
+			const { instanceCount } = geometries[k];
+			geometries[k].dispose();
+			geometries[k] = Object.assign(geometryOf(SHAPES[k]), { instanceCount });
+		}
+		return geometries[k];
+	};
 	const uniforms = {
 		...shared,
+		uFaces: faces,
 		uCorner: { value: [0, 0] },
 		uOrigin: { value: [0, 0] },
 		uBanner: { value: [0, 0, 0] },
@@ -983,20 +814,19 @@ export function lifeMeshes(shared: Shared, life: Float32Array) {
 		uParted: { value: 0 }
 	};
 	const meshes = [
-		new Mesh(fine, material(vertex, fragment, uniforms, { side: 2 })),
+		new Mesh(geometries[1], material(vertex, fragment, uniforms, { side: 2 })),
 		new Mesh(
-			flat,
+			geometries[3],
 			material(shadowVertex, shadowFragment, uniforms, {
 				transparent: true,
 				premultipliedAlpha: true // and only one side of a body
 			})
 		)
 	];
-	meshes[0].onBeforeRender = () => {
-		const mpp = shared.uMpp.value;
-		meshes[0].geometry =
-			mpp < FINE ? finest : mpp < ROUND ? fine : mpp < 2.5 * ROUND ? plain : flat; // from the next frame on
-	};
+	// From the next frame on.
+	meshes[0].onBeforeRender = () => (meshes[0].geometry = sized(shared.uMpp.value));
+	meshes[1].onBeforeRender = () =>
+		(meshes[1].geometry = shared.uMpp.value < FINE ? sized(ROUND / 2) : geometries[3]);
 	const all = life.slice();
 	let told = '';
 	const group = new Group();
@@ -1026,7 +856,7 @@ export function lifeMeshes(shared: Shared, life: Float32Array) {
 				if (abroad(all[k + 6], all[k + 7], shared, all[k + 9]))
 					life.set(all.subarray(k, k + LIFE_STRIDE), LIFE_STRIDE * out++);
 			buffer.needsUpdate = true;
-			for (const shape of [finest, fine, plain, flat]) shape.instanceCount = out;
+			for (const shape of geometries) shape.instanceCount = out;
 		},
 		/** Puts an army under a realm's colours. */
 		dress({ field, other, metal, parted }: Arms) {
@@ -1036,7 +866,7 @@ export function lifeMeshes(shared: Shared, life: Float32Array) {
 			uniforms.uParted.value = parted;
 		},
 		destroy: () => {
-			for (const shape of [finest, fine, plain, flat]) shape.dispose();
+			for (const shape of geometries) shape.dispose();
 			for (const mesh of meshes) mesh.material.dispose();
 		}
 	};

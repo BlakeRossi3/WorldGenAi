@@ -211,6 +211,7 @@ vec3 lamps = vec3(0.0); // what gives off light of its own, as it shows at night
 vec3 air(vec3 c, float mppAhead) {
 	float veil = 0.12 * smoothstep(30.0, 800.0, mppAhead);
 	float thick = 0.08 + 0.12 * exp(-max(vHigh, 0.0) / 900.0) + 0.3 * uDawn * exp(-max(vHigh, 0.0) / 400.0);
+	thick *= clamp(uDist / 1200.0, 0.15, 1.0); // a street is clear to its end
 	vec3 through = (1.0 - veil) * exp(-thick * max(0.0, vAway - 1.1) * vec3(0.8, 1.0, 1.3));
 	c = mix(haze(-vView.xy), c, through);
 	if (uNight <= 0.0) return c;

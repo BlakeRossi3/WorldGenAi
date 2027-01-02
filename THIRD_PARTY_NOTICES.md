@@ -32,3 +32,6 @@
 ## Photo scans
 `web/src/lib/render/scans/colour.webp` and `relief.webp` are made from texture scans by [Poly Haven](https://polyhaven.com) ([CC0](https://polyhaven.com/license)); `tools/scans/pack.py` names each.
 `boughs.webp` shows boughs of its scanned trees (also CC0); `tools/scans/boughs.cjs` names each.
+
+## People
+`web/src/lib/render/people/bodies.bin` and `faces.webp` are made from the base body, body shapes and skin photos of [MakeHuman](http://www.makehumancommunity.org) (released CC0 by Data Collection AB, Joel Palmius and Jonas Hauquier), as packed in the npm package `ara3d-data` 1.4.0 (CC0); `tools/people/pack.py` says how.

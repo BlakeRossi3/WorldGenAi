@@ -251,6 +251,7 @@ export class MapRenderer {
 			nearest: 0.08,
 			farthest: 8000
 		}));
+		controls.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		this.stop = () => {
 			cancelAnimationFrame(frameRequest);
 			observer.disconnect();
@@ -462,7 +463,10 @@ export class MapRenderer {
 			.reduce((a, b) => (b[0] < a[0] ? b : a), [1.6 * CELL, Infinity, 0]);
 		const grown = this.realms.town(mesh.sites[2 * seat], mesh.sites[2 * seat + 1]);
 		this.uniforms.uWalled.value = since > year ? 0 : grown > 0.55 && grown < 0.7 ? 2 : 1; // (buildings.ts)
-		const who = folk[cell];
+		// A town by the water may stand where no one is counted: its people are those of the nearest cell that has any.
+		const nearer = (best: number, folk: number, c: number) =>
+			folk >= 0 && (best < 0 || far({ cell: c }) < far({ cell: best })) ? c : best;
+		const who = folk[folk[cell] < 0 ? folk.reduce(nearer, -1) : cell];
 		const customs = doc.folks[who] && customsOf(doc, mesh, who);
 		this.uniforms.uDyes.value = customs ? customs.dyes.flatMap(colour) : [...WOOL, ...WOOL];
 		this.uniforms.uMotif.value = customs?.motif ?? 0;
@@ -516,8 +520,7 @@ export class MapRenderer {
 
 	/** Turns the view slowly from now on, `speed` radians a second, until something else moves it. */
 	drift(speed: number): void {
-		if (this.controls && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-			this.controls.drift = speed;
+		if (this.controls && !this.controls.still) this.controls.drift = speed;
 	}
 
 	/** A picture of the view, as it is on the screen, as a JPEG. */

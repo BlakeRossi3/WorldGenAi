@@ -125,11 +125,12 @@ vec3 cover(vec3 c, vec3 k, float worn, float rough, vec2 w, inout vec3 tilt) {
 	strew(w, PASTURE, far, k.y * (1.0 - rough), tone, lean);
 	strew(w, CRAG, far, k.y * rough, tone, lean);
 	strew(w, MEADOW, near, k.y * close, tone, lean);
+	tone = mix(vec3(dot(tone, vec3(0.3, 0.6, 0.1))), tone, smoothstep(-0.04, 0.04, c.g - c.r)); // what shows between the blades would be violet on brown earth
 	float sandy = smoothstep(0.08, 0.16, c.r - c.b);
 	strew(w, BOULDERS, far, k.x * (1.0 - sandy), tone, lean);
 	strew(w, GRIT, near, k.x * close * (1.0 - 0.6 * sandy), tone, lean);
 	strew(w, SHORE, near, k.x * close * sandy, tone, lean);
-	strew(w, EARTH, near, worn * close, tone, lean);
+	strew(w, EARTH, near, max(worn, 0.7 * sown) * close, tone, lean);
 	strew(w, COBBLES, near, cobbled * close, tone, lean);
 	strew(w, DRIFT, far, 0.35 * k.z, tone, lean);
 	if (k.y > 0.02 && mpp < 0.2) {
@@ -143,9 +144,9 @@ vec3 cover(vec3 c, vec3 k, float worn, float rough, vec2 w, inout vec3 tilt) {
 	if (sown > 0.02) {
 		// The plough's furrows, and what stands on their ridges.
 		vec2 across = normalize(2.0 * sward.rg - 1.0 + 1e-4);
-		float x = dot(w, across) + 0.12 * noiseAt(w, 4.0), row = 6.2832 * x / ${ROW};
-		lean += sown * across * (0.32 * resolved(${ROW}) * cos(row) + 0.06 * resolved(7.0) * cos(0.8976 * x));
-		tone *= 1.0 + sown * 0.18 * resolved(${ROW}) * sin(row);
+		float x = dot(w, across) + 0.14 * noiseAt(w, 4.0) + 0.06 * close * noiseAt(w, 1.0), row = 6.2832 * x / ${ROW};
+		lean += sown * across * (0.22 * resolved(${ROW}) * cos(row) + 0.06 * resolved(7.0) * cos(0.8976 * x));
+		tone *= 1.0 + sown * 0.12 * resolved(${ROW}) * sin(row);
 	}
 	tilt.xy += lean;
 	return c * max(tone, 0.2);

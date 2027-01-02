@@ -110,6 +110,17 @@ describe('voyage', () => {
 		expect(voyage([10, 40], 0).at(voyage([10, 40], 0).length)[0]).toBeCloseTo(40);
 	});
 
+	it('is left out for those who want less motion', () => {
+		const { camera, c, run } = controls();
+		c.still = true;
+		c.travel({ x: 300, y: 300, mpp: 3, pitch: 1 });
+		run(0.01);
+		expect([camera.x, camera.y, camera.mpp]).toEqual([300, 300, 3].map((v) => expect.closeTo(v)));
+		c.flyTo({ pitch: 0 });
+		run(0.01);
+		expect(camera.pitch).toBe(0);
+	});
+
 	it('is what travelling follows, until a finger stops it', () => {
 		const { camera, c, finger, run } = controls();
 		c.travel({ x: 300, y: 300, mpp: 3, pitch: 1 });

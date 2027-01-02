@@ -221,7 +221,7 @@ void main() {
 		float water = smoothstep(0.9, 1.0, from.a);
 		if (uMirror > 0.0 && water > 0.0) l = mix(l, mirrored(l, p), water);
 		// Seen through less and less air the nearer it is.
-		float clear = exp(-0.22 * max(0.0, -p.z / uDist - 1.1));
+		float clear = exp(-0.22 * clamp(uDist / 1200.0, 0.15, 1.0) * max(0.0, -p.z / uDist - 1.1));
 		vec3 kept = mix(vec3(mix(pow(from.a, 0.8), 1.0, water)) * vec3(0.94, 1.0, 1.1), vec3(1.0), sunlit(p, 6));
 		float sky = mix(1.0, texture(uShade, vUV).r, uShare);
 		kept *= mix(vec3(sky), pow(vec3(sky), vec3(0.85, 1.0, 1.05)), 0.7);

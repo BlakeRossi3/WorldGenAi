@@ -71,6 +71,8 @@ export class Controls {
 		null;
 	/** How fast the view turns by itself, radians a second. */
 	drift = 0;
+	/** Whether flights are over at once, for those who don't want things to move. */
+	still = false;
 	private readonly keys = new Set<string>();
 	private readonly abort = new AbortController();
 
@@ -132,7 +134,7 @@ export class Controls {
 	/** Eases the camera to new values of any of its fields. */
 	flyTo(to: NonNullable<Controls['flight']>['to']): void {
 		this.halt();
-		this.flight = { to, t: 0 };
+		this.flight = { to, t: this.still ? Infinity : 0 };
 	}
 
 	/** Travels to a view as a bird would, in 2 to 7 seconds. */
@@ -146,7 +148,7 @@ export class Controls {
 		const { width, height } = c;
 		this.journey = {
 			to: Object.assign(new Camera(c.metresPerUnit), { width, height, bearing, ...to }),
-			t: 0,
+			t: this.still ? Infinity : 0,
 			seconds: clamp(way.length * 0.9, 2, 7),
 			at: (part) => {
 				const [w, u] = way.at(part * way.length);

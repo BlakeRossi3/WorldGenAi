@@ -2057,3 +2057,29 @@ There was one, three taps deep in the menu, and any tap on the map brought every
 **Limits** what the closer look for water costs was not measured. Roads still seldom cross a bay or strait by bridge or ferry.
 
 ![Country by Kapran before and now, and a market](devlog/2027-01-02-market.jpg)
+
+## 2027-01-02 (session 14) — Real people (RENDER-059)
+**Asked for.** Blake: "I just want like realistic looking people".
+**Done**
+- *Bodies*: people were tubes with stumps for hands and a drawn mask for a face. Near by they are now a man's and a woman's body after MakeHuman's (CC0), dressed and with hair, hands that close around a spear, and eight faces of several skins and ages (D-121).
+- *They walk*: a leg goes back straight and comes forward with its knee bent. Gowns hide most of it. Riders and boatmen sit with bent knees.
+- *Dyes*: a town by the water could stand where nobody is counted, so its people had no dyes and all wore beige. They now take those of the nearest people.
+- *Clear streets*: haze grew with how far off something lay compared to the middle of the view, so close up it hid houses 40 m away. Below 1.2 km it now thins with the real distance.
+- *Trodden earth* had violet stains from the photo of grass laid over it, and ploughland looked like corduroy.
+**Limits** old people have young bodies, and everyone one of two builds. Helmets are a cap of iron. What the new bodies cost a frame was not measured: other work was running.
+
+![Before and now](devlog/2027-01-02-people.jpg)
+
+## 2027-01-02 (session 14) — The phone's screen (WEB-007)
+**Asked for.** Blake: things are hard to find, and the UI "takes up too much". Done by a sub agent, reviewed and merged.
+**Done** Every screen was photographed on an upright phone (390 and 360 px), on its side and on a desktop.
+- *Back* closes the card, list or film that is open, and only from the plain map leaves the world.
+- *The map* fills an upright phone from the start instead of lying as a strip across it.
+- *All six lists* show at once; before, History and Sights were off the screen. Nations are one line each. The round buttons step aside for a sheet.
+- *The time bar* is lower and its headline has two lines. Before the realms it ran off a phone's screen, with the button for the next event; typing a year while history played was overwritten.
+- *On its side* a phone has one row above and one below.
+- Main buttons take a finger (44 px); nothing should lie under the notch or home bar. Those who ask their device for less motion get it, flights over the map included.
+- One lost request no longer leaves a world without stories and cities.
+**Limits** not seen on a real phone.
+
+![Three screens of a phone, before and now by turns](devlog/2027-01-02-phone.jpg)

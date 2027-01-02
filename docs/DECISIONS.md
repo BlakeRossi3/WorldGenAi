@@ -784,3 +784,8 @@ The land's shader is at sixteen pictures, the most many phones allow. So the col
 
 ## D-120 Five stories a world, each of another kind (2027-01-02)
 Stories are still found in the history, never made up. Of those found, the best of each kind stands for it, and five are shown, from other realms where possible, so that no world is all sieges. Which wording is used is drawn from the facts themselves, so a story reads the same on every visit.
+
+## D-121 People after MakeHuman's (2027-01-02)
+Tubes can't have hands or faces, and drawing them well is a sculptor's work. MakeHuman's base body, its shapes for man and woman and its photos of skin are CC0, so they ship: `tools/people` takes them from the package `ara3d-data`, poses, dresses and simplifies them (meshoptimizer, a tool only, doesn't ship) into 85 KB, fetched once when one first comes near enough.
+One mesh stands for man and woman, with two places for each corner, so a crowd is still one draw a tile. It has 3,600 triangles up to 3 cm a pixel, 1,100 up to 12, and beyond that the tubes of before. Faces are shares of the skin's colour, so eight of them fit all skins.
+Clothes are the body again, smoothed and a little larger; skirts, cloaks, hats, tools and beasts are still tubes. All ages have the young body, scaled.
