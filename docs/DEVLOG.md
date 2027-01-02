@@ -2117,3 +2117,10 @@ There was one, three taps deep in the menu, and any tap on the map brought every
 **Limits** the trees of cells in view that were felled long ago still cost their share. Hedges have gaps where the lattice trees grow on misses their line.
 
 ![Before and now](devlog/2027-01-02-hedges.jpg)
+
+## 2027-01-02 (session 14) — Beaches without steps, rice where it rains
+**Done**
+- *Beaches* ended in stair steps where wet ground lies behind them: sand switched to mud at 4 m above the water, which is known in whole metres. It fades now.
+- *Rice* was grown from 650 mm of rain a year, so glaring green fields lay in dry grassland. It takes 900 mm and more; the history tells of millet, sorghum and beans below 1,000.
+- *Grass* of which only some stands around the eye isn't worked out when the eye is high above it: 46 → 27 ms a frame for it over the town of world 99, in software.
+- *Going back* out of a world while the map was still flying did nothing on a slow device: the page wrote its address after the browser had left it, which called the way out off. `back.spec.ts` found it.

@@ -63,7 +63,7 @@ Storyteller? teller = string.IsNullOrEmpty(key) || Environment.GetEnvironmentVar
 app.MapPost("/api/retell", [RequestSizeLimit(16_000)] async (Story story) =>
     teller is not null && await teller.Retell(story) is Retelling told ? Results.Ok(told) : Results.NoContent());
 
-app.MapGet("/api/health", () => Results.Ok(new { status = "ok", engineVersion = EngineInfo.EngineVersion }));
+app.MapGet("/api/health", () => Results.Ok(new { status = "ok", engineVersion = EngineInfo.EngineVersion, cores = Environment.ProcessorCount }));
 
 // Worlds and tiles are pure functions of (seed, engineVersion), so responses can be cached aggressively.
 app.MapGet("/api/worlds/{seed}", (string seed, HttpContext http) => Answer(seed, http, "", known =>

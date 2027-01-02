@@ -13,7 +13,7 @@ import { heightLibrary, lightLibrary, placeLibrary, throughAir, yardLibrary } fr
 /** Metres between the furrows of a field; a whole number of them in PERIOD (water.ts). */
 export const ROW = '1.0';
 
-/** Tufts on a patch near by: two in five stand all over it, the others around the eye, the closer the denser. */
+/** Tufts on a patch near by: the first two fifths stand all over it, each other fifth around the eye, the closer the denser. */
 export const TUFTS = 48000;
 /** Metres a device pixel covers from which grass is too small to see. */
 export const GRASS = 0.4;
@@ -48,7 +48,7 @@ void main() {
 	gl_Position = vec4(0.0);
 	vec2 spot = aSpot.xy + 0.004 * sin(aSpot.z * vec2(911.0, 1733.0));
 	// Most are only where the eye is: each stands at the same place in every small square of the land, and is drawn in the one nearest by.
-	float level = float(max(gl_InstanceID % 5 - 1, 0)), period = uPatch.z / exp2(level);
+	float level = float(max(gl_InstanceID / ${TUFTS / 5} - 1, 0)), period = uPatch.z / exp2(level);
 	vec2 eye = (vec2(cameraPosition.x, -cameraPosition.y) - uPatch.xy) / period - 0.3 * vec2(viewMatrix[0][2], -viewMatrix[1][2]);
 	if (level > 0.0) spot += floor(eye - spot + 0.5);
 	float off = distance(spot, eye);
@@ -116,7 +116,7 @@ void main() {
 }
 `;
 
-/** The tufts of a patch, each kind spread evenly over its square however few of the first ones are drawn. */
+/** The tufts of a patch, spread evenly however few of the first ones are drawn. */
 export function tufts(): InstancedBufferGeometry {
 	const geometry = new InstancedBufferGeometry();
 	geometry.setAttribute('aCorner', new Float32BufferAttribute([-1, 0, 1, 0, 1, 1, -1, 1], 2));
@@ -124,8 +124,8 @@ export function tufts(): InstancedBufferGeometry {
 	const spots = new Float32Array(3 * TUFTS);
 	for (let k = 0; k < TUFTS; k++) {
 		// Steps of the plastic number's powers, which never fall into rows (Roberts' R2).
-		const [five, kind] = [Math.floor(k / 5), k % 5];
-		const nth = kind < 2 ? 2 * five + kind : five + 0.3 * kind;
+		const fifth = Math.floor((5 * k) / TUFTS);
+		const nth = fifth < 2 ? k : (k % (TUFTS / 5)) + 0.3 * fifth;
 		spots.set([(0.7548776662 * nth) % 1, (0.569840291 * nth) % 1, (0.6180339887 * k) % 1], 3 * k);
 	}
 	geometry.setAttribute('aSpot', new InstancedBufferAttribute(spots, 3));

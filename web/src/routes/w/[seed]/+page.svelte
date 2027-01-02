@@ -64,6 +64,7 @@
 		clearTimeout(remember);
 		remember = window.setTimeout(
 			() =>
+				location.pathname === page.url.pathname && // not once on the way out, or it would call that off
 				void goto(resolve(`w/${data.seed}${hash}`), {
 					shallow: true,
 					replace: true,

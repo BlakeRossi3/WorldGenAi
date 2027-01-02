@@ -96,7 +96,7 @@ from about the time of strongholds, stone in the high age. Market towns that war
 - **Charcoal burners** in the woods: at one village in three, at towns and at mines, where there is timber. Two heaps smoulder under turf, 6 to 9 m wide; a village's heap in a modern handbook is about 4 m. Black rings show where older ones stood.
 - **Salt**: on warm, dry shores some 40 shallow pans, 14 by 9 m, that the sun dries up to a white crust; at brine springs three long boiling houses with a furnace and stacks of logs each. Sizes are *ours*.
 - **Grain**: a great field grows one kind of winter corn and one of spring corn. Wheat; more rye the colder it is below 12 °C; barley, oats where it is cool and wet, millet from 14 °C up, all of it at 19 (*ours*). Rye stands tallest, barley and oats lowest.
-- **Rice** where it is hotter than 20 °C and wetter than 650 mm, near those limits on some great fields only: small plots in steps that keep to the slope, some under water. Ditches in place of hedges where canals were dug.
+- **Rice** where it is hotter than 20 °C and wetter than 900 mm, near those limits on some great fields only: small plots in steps that keep to the slope, some under water. Ditches in place of hedges where canals were dug.
 - **Furnaces** at every mine, 2.1 m high: a bloomery was 1 m or more.
 - **Brick kilns and clay pits** full of water, where people build with brick.
 - **Fruit trees** 7.5 m apart, as the Romans set olives on poor soil: apples and pears where it is mild, olives where it is warm and dry, dates in the desert, palms in the wet heat. **Vines** on slopes that face the sun, from 9.5 to 20 °C.

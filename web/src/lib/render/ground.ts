@@ -462,7 +462,7 @@ vec3 fields(Ground g, out float hedge, out float ditch, out float pool, out floa
 	vec3 afar = mix(vec3(0.66, 0.59, 0.37), turn_ < 0.35 ? wheat : turn_ < 0.7 ? green : plough, 0.75 * smoothstep(1.5, 5.0, GREAT / mpp));
 	crop = mix(afar, crop, smoothstep(3.0, 12.0, DEEP / mpp));
 	// Where it is hot and wet, rice (crops() in history.ts), at the edge of its climate on some great fields only: small plots behind banks of earth that keep to the slope, some under water.
-	float rice = step(plot.own + 0.001, 0.8 * sm((g.t - 20.0) / 2.0) * sm((g.rain - 650.0) / 150.0));
+	float rice = step(plot.own + 0.001, 0.8 * sm((g.t - 20.0) / 2.0) * sm((g.rain - 900.0) / 200.0));
 	pool = 0.0;
 	if (rice > 0.0) {
 		const float STEP = 1.4; // metres from one terrace to the next
@@ -596,11 +596,12 @@ vec3 glacier(Ground g, inout float shade, out float snow) {
 vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 	float mangal = mangrove(g), washed = rocky(g);
 	float over = g.metres - 2.5 - 4.0 * vnoise(g.m / 90.0, 18);
-	bool beach = g.metres > -1.0 && over < 0.0 && g.hand > 4.0 && mangal < 0.5 && uPixel < 200.0;
+	float dry = sm((g.hand - 3.0) / 3.0); // wet ground behind the shore is no sand: gradually, for its height comes in whole metres
+	bool beach = g.metres > -1.0 && over < 0.0 && dry > 0.0 && mangal < 0.5 && uPixel < 200.0;
 	float t = sat((g.t + 5.0) / 30.0);
 	float bare;
 	vec3 c = grazed(grassland(g, bare), g);
-	if (beach) c = mix(c, t < 0.6 ? mix(SAND0, SAND1, t / 0.6) : mix(SAND1, SAND2, (t - 0.6) / 0.4), sm(-2.0 * over) * (1.0 - washed));
+	if (beach) c = mix(c, t < 0.6 ? mix(SAND0, SAND1, t / 0.6) : mix(SAND1, SAND2, (t - 0.6) / 0.4), sm(-2.0 * over) * dry * (1.0 - washed));
 	if (mangal > 0.0) c = mix(c, mix(SEDGE, MUD, sm(1.2 * mosaic(g.m, 260.0, 48) + 0.35)) * (1.0 + 0.3 * mosaic(g.m, 1200.0, 49)), mangal); // mud shows between the sedge
 	// Light and dark, warm and cool patches down to a few metres.
 	float patchy = mosaic(g.m, 700.0, 130) * (1.0 - 0.4 * g.arid) * (1.0 - 0.7 * g.sand);

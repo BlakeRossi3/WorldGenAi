@@ -402,7 +402,9 @@ export const crops = (celsius: number, rain: number): string =>
 						: 'wheat, millet and fruit'
 					: rain < 700
 						? 'millet and dates'
-						: 'rice and yams';
+						: rain < 1000
+							? 'millet, sorghum and beans'
+							: 'rice and yams';
 
 /** Hands out of a hundred not in the fields, once a people has villages: more as each farmer feeds more. */
 const SPARED = [0, 2, 8, 14, 20, 25];

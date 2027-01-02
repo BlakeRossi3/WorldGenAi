@@ -519,7 +519,7 @@ const enclosed = (g: Ground) =>
 
 /** Whether a great field grows rice. */
 const paddy = (g: Ground, field: number) =>
-	field < smooth((g.t - 20) / 2) * smooth((g.rain - 650) / 150);
+	field < smooth((g.t - 20) / 2) * smooth((g.rain - 900) / 200);
 
 /** Whether the spot lies in a copse among the fields. */
 const copsed = (g: Ground) => {

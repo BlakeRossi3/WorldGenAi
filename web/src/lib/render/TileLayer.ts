@@ -489,8 +489,11 @@ export class TileLayer {
 		const pixels = sees([east(x * size), south(y * size)], size * this.metres);
 		patch.grass.visible = tile.land && u.uClose.value > 0 && pixels < GRASS;
 		const thin = Math.min(1, 0.1 / pixels) ** 2;
+		// How many of the squares around the eye reach the ground (grass.ts): none when it looks on from far above.
+		const reach = (0.5 * size * this.metres * camera.mpp) / (camera.distance * this.dpr * pixels);
+		const rings = thin < 1 ? 0 : Math.min(3, Math.max(0, Math.ceil(Math.log2(reach))));
 		patch.grass.onBeforeRender = () => {
-			this.tufts.instanceCount = Math.ceil(TUFTS * thin);
+			this.tufts.instanceCount = Math.ceil(TUFTS * (0.4 * thin + 0.2 * rings));
 		};
 		u.uThin.value = thin;
 		patch.sea.visible = tile.water;
