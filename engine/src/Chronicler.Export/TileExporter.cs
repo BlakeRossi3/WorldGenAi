@@ -27,7 +27,7 @@ public static class TileExporter
 
     private const int BuildingBytes = 14;
 
-    private static readonly byte[] Steps = [1, 1, 1, 1, 1, 4, 4, 2, 2, 1, 1, 1]; // of each plane's values: noise hides them in the light and in the fields' edges
+    private static ReadOnlySpan<byte> Steps => [1, 1, 1, 1, 1, 4, 4, 2, 2, 1, 1, 1]; // of each plane's values: noise hides them in the light and in the fields' edges
 
     /// <summary>Encodes a tile whose pixels are <paramref name="metres"/> wide.</summary>
     public static byte[] ToBytes(TerrainTile tile, LandUse people, double metres)
@@ -74,12 +74,16 @@ public static class TileExporter
         for (int k = 0; k < 12; k++)
         {
             Span<byte> values = bytes.AsSpan(offset + (k * plane), plane);
+            for (int i = 0; i < plane && Steps[k] > 1; i++)
+            {
+                values[i] = (byte)((values[i] + (Steps[k] / 2)) / Steps[k]);
+            }
             for (int i = plane - 1; i >= 0; i--) // the last first, as each is told from those before it
             {
-                int At(Span<byte> of, int n) => (of[n] + (Steps[k] / 2)) / Steps[k];
-                int left = i % size > 0 ? At(values, i - 1) : 0, up = i >= size ? At(values, i - size) : 0;
-                int predicted = i % size > 0 && i >= size ? Math.Clamp(left + up - At(values, i - size - 1), Math.Min(left, up), Math.Max(left, up)) : left + up;
-                values[i] = (byte)Folded((sbyte)(At(values, i) - predicted));
+                bool inside = i % size > 0;
+                int left = inside ? values[i - 1] : 0, up = i >= size ? values[i - size] : 0;
+                int predicted = inside && i >= size ? Math.Clamp(left + up - values[i - size - 1], Math.Min(left, up), Math.Max(left, up)) : left + up;
+                values[i] = (byte)Folded((sbyte)(values[i] - predicted));
             }
         }
         Span<byte> rest = bytes.AsSpan(offset + (12 * plane));
