@@ -90,7 +90,7 @@ public sealed partial class TerrainDetail
             {
                 for (int d = 0; d < 8; d++)
                 {
-                    int n = path[k] + Neighbours[2 * d] + (Neighbours[(2 * d) + 1] * columns);
+                    int n = path[k] + Toward(d, columns);
                     if (!water.Still[n] && n != main[path[k]] && flow[n] >= LeastBrook && water.Below(n, columns) == path[k])
                     {
                         ends.Push((n, _streams.Count, k));
@@ -227,7 +227,7 @@ public sealed partial class TerrainDetail
             int n = was.Node;
             for (int k = 0; k < 8 && was.Cost == cost[n]; k++)
             {
-                int m = n + Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * columns);
+                int m = n + Toward(k, columns);
                 if (!Inside(m, columns, rows) || (height[m] == 0 && nodes.Append(to).All(at => at.DistanceSquaredTo(Spot(m)) > BrookValley * BrookValley)))
                 {
                     continue;

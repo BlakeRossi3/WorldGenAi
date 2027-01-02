@@ -32,7 +32,7 @@ public sealed partial class TerrainDetail
             // Only the sea beside a valley matters.
             if (_relief[n - 1] < 0 || _relief[n + 1] < 0 || _relief[n - _reliefColumns] < 0 || _relief[n + _reliefColumns] < 0)
             {
-                double x = ((n % _reliefColumns) - 2) * _reliefStep, y = ((n / _reliefColumns) - 2) * _reliefStep;
+                (double x, double y) = ReliefNode(n);
                 if (Cold(y) > 0 && sea[Node(x, y)] > 0 && Height(_coarse, x, y) < Heightmap.SeaLevel)
                 {
                     steps[n] = 1;
@@ -108,7 +108,7 @@ public sealed partial class TerrainDetail
         int[] nodes = new int[h.Length];
         for (int n = 0; n < fine.Length; n++)
         {
-            double x = ((n % _reliefColumns) - 2) * _reliefStep, y = ((n / _reliefColumns) - 2) * _reliefStep;
+            (double x, double y) = ReliefNode(n);
             if (n % _reliefColumns == 0)
             {
                 ReadRow(h, columns, rows, step, 0, y, smooth);
@@ -125,8 +125,9 @@ public sealed partial class TerrainDetail
         var courses = new Dictionary<int, Vec2>();
         foreach ((int n, Vec2 at) in Courses(_reliefColumns, _reliefRows, _reliefStep))
         {
+            (double x, double y) = ReliefNode(n);
             courses.TryAdd(n, at);
-            fine[n] = Math.Min(fine[n], (float)Height(_coarse, ((n % _reliefColumns) - 2) * _reliefStep, ((n / _reliefColumns) - 2) * _reliefStep));
+            fine[n] = Math.Min(fine[n], (float)Height(_coarse, x, y));
         }
         float[] brook = Wear(fine, steep, _reliefColumns, _reliefRows, _reliefStep, 2, GatherArea, courses.Keys, out Flow water);
         Gather(water, _reliefColumns, _reliefStep, courses);
@@ -158,7 +159,7 @@ public sealed partial class TerrainDetail
             double begun = Begun(steep[n]), departs = fine[n] + (0.25 * crest) - smooth[n % _reliefColumns]; // it eases in from the shore
             if (departs < 0)
             {
-                double x = ((n % _reliefColumns) - 2) * _reliefStep, y = ((n / _reliefColumns) - 2) * _reliefStep;
+                (double x, double y) = ReliefNode(n);
                 double least = -0.6 * (Height(_coarse, x, y) - Heightmap.SeaLevel) / (1 + (FjordDepth * Cold(y)));
                 departs = departs >= least ? departs : least + ((departs - least) * Math.Min(1, 3 * Iced(x, y))); // where no ice was
             }
@@ -167,7 +168,7 @@ public sealed partial class TerrainDetail
         foreach (int n in courses.Keys)
         {
             // A river carves its own valley, but the lowest reaches of one that ice dug drown with it.
-            double x = ((n % _reliefColumns) - 2) * _reliefStep, y = ((n / _reliefColumns) - 2) * _reliefStep;
+            (double x, double y) = ReliefNode(n);
             bool drowns = Cold(y) is > 0 and double cold && Height(_coarse, x, y) + (relief[n] * (1 + (FjordDepth * cold))) < Heightmap.SeaLevel;
             relief[n] = drowns ? relief[n] : Math.Max(relief[n], 0);
         }
@@ -301,7 +302,7 @@ public sealed partial class TerrainDetail
         Span<int> beside = stackalloc int[8]; // from a node to each of its neighbours
         for (int k = 0; k < 8; k++)
         {
-            beside[k] = Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * columns);
+            beside[k] = Toward(k, columns);
         }
         var feet = new List<int>(); // the still nodes beside others
         int[] moving = new int[h.Length];
@@ -442,7 +443,7 @@ public sealed partial class TerrainDetail
     private sealed record Flow(bool[] Still, byte[] Down, float[] East, float[] South)
     {
         // The node that node n drains to.
-        public int Below(int n, int columns) => n - Neighbours[2 * Down[n]] - (Neighbours[(2 * Down[n]) + 1] * columns);
+        public int Below(int n, int columns) => n - Toward(Down[n], columns);
     }
 
     // A queue of grid nodes, lowest first to within 1 m or so: far quicker than a sorted one.
@@ -489,6 +490,12 @@ public sealed partial class TerrainDetail
 
     // Neighbour offsets (column, row): the four sides, then the four corners.
     private static ReadOnlySpan<int> Neighbours => [1, 0, -1, 0, 0, 1, 0, -1, 1, 1, -1, 1, 1, -1, -1, -1];
+
+    // From a node of a grid to its k-th neighbour.
+    private static int Toward(int k, int columns) => Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * columns);
+
+    // Where a node of the finer relief grid lies.
+    private Vec2 ReliefNode(int n) => new(((n % _reliefColumns) - 2) * _reliefStep, ((n / _reliefColumns) - 2) * _reliefStep);
 
     // Box blur of `radius` nodes, rows then columns (edges clamped): each goes in as a row and comes out as a column.
     private static float[] Blur(float[] grid, int columns, int rows, int radius, bool half = false)

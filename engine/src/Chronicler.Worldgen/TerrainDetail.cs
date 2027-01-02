@@ -69,8 +69,7 @@ public sealed partial class TerrainDetail
         // The grid reaches two nodes past the map so bicubic reads never fall off it.
         _step = world.Settings.Spacing / 2;
         _origin = -2 * _step;
-        _columns = (int)Math.Ceiling(world.Settings.Width / _step) + 5;
-        _rows = (int)Math.Ceiling(world.Settings.Height / _step) + 5;
+        (_columns, _rows) = GridSize(_step);
         _coarse = new float[_columns * _rows];
         _rain = new float[_columns * _rows];
         _ragged = new float[_columns * _rows];

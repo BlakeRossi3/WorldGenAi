@@ -42,8 +42,8 @@ public sealed partial class Settlements
         return line[from..(to + 1)];
     }
 
-    // Each town is joined to those around it with no third between, the nearest first, so that later roads fall in with older ones.
-    // The roads between these towns, and the ground the towns come to cover along them.
+    // The roads between these towns, and the ground the towns come to cover along them. Each is joined to those around it with no third
+    // between, the nearest first, so that later roads fall in with older ones.
     private Land Settle(Settlement[] founded)
     {
         var pairs = new List<(double Apart, Settlement A, Settlement B)>();

@@ -240,7 +240,7 @@ public sealed partial class TerrainDetail
         double hidden = 0;
         for (int k = 0; k < 8; k++)
         {
-            int way = Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * columns);
+            int way = Toward(k, columns);
             double top = 0;
             foreach (int step in steps)
             {

@@ -15,7 +15,7 @@ public static class Tectonics
 
     /// <summary>
     /// Shapes <paramref name="elevation"/> by <paramref name="count"/> plates; plates closing head-on raise the land by
-    /// <paramref name="height"/>. Returns the regions above melting plate, where volcanoes grow.
+    /// <paramref name="uplift"/>. Returns the regions above melting plate, where volcanoes grow.
     /// </summary>
     public static List<int> Plates(DualMesh mesh, float[] elevation, Pcg32 rng, double width, double height, int count, float uplift)
     {

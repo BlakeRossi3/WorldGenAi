@@ -7,7 +7,7 @@ public sealed partial class TerrainDetail
 {
     private const double CraterRadius = 420, CraterDepth = 240, ConeReach = 6500, ConeCurve = 2800; // metres; the flank flattens over ConeCurve
 
-    private readonly (double X, double Y, double Metres, double Steep)[] _cones = [];
+    private readonly (double X, double Y, double Metres, double Steep)[] _cones = []; // none yet while the ground they stand on is measured
 
     /// <summary>Where the volcanoes of the world stand, in its order: the middle of the crater, and its rim's height in metres above the sea.</summary>
     public IEnumerable<(double X, double Y, double Metres)> Volcanoes => _cones.Select(c => (c.X, c.Y, c.Metres));

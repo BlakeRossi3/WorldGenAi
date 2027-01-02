@@ -30,9 +30,8 @@ public sealed record Climate(double North, double South, Vec2 Wind, float[] Temp
     private const double MillimetresPerUnit = 30000; // rain in mm per unit of moisture
     private const double DryBelt = 26, DryReach = 15; // latitude where air sinks and dries, and how far it does (degrees)
 
-    /// <summary>Draws the map's latitude (from <paramref name="latitude"/>) and how much rain its seas give (both from
-    /// <paramref name="latitude"/>) and wind (from <paramref name="wind"/>), then
-    /// computes each region's temperature and rainfall.</summary>
+    /// <summary>Draws the map's latitude and how much rain its seas give (both from <paramref name="latitude"/>) and its wind (from
+    /// <paramref name="wind"/>), then computes each region's temperature and rainfall.</summary>
     public static Climate Compute(DualMesh mesh, Hydrology water, double height, Pcg32 latitude, Pcg32 wind)
     {
         double span = height * TerrainDetail.KilometresPerUnit / KilometresPerDegree;
