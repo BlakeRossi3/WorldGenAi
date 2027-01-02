@@ -1,10 +1,8 @@
 <script lang="ts">
 	import type { WorldDocument } from '#lib/data/contract.ts';
 	import type { Attachment } from 'svelte/attachments';
-	import { armsOf, SHIELDS } from '#lib/data/arms.ts';
 	import {
 		CELL,
-		cities,
 		nations,
 		SIGHTS,
 		sights,
@@ -14,19 +12,12 @@
 		type Way
 	} from '#lib/data/atlas.ts';
 	import { around, tell, told, type About, type Happening } from '#lib/data/chronicle.ts';
-	import {
-		AGES,
-		count,
-		dated,
-		GOODS,
-		inYear,
-		type History,
-		type Moment
-	} from '#lib/data/history.ts';
+	import { AGES, count, dated, GOODS, type History, type Moment } from '#lib/data/history.ts';
 	import type { Story } from '#lib/data/stories.ts';
 	import { cellOf, type Town } from '#lib/data/world.ts';
 	import type { Page, Shown } from './shown.svelte.ts';
 	import Arms from './Arms.svelte';
+	import Choices from './Choices.svelte';
 	import Lands from './Lands.svelte';
 	import Tales from './Tales.svelte';
 
@@ -37,10 +28,12 @@
 		history,
 		now,
 		towns,
+		places,
 		summits,
 		all,
 		great,
 		go,
+		visit,
 		turn,
 		play
 	}: {
@@ -50,18 +43,23 @@
 		now: Moment;
 		/** By cell. */
 		towns: Map<number, Town>;
+		/** Those of the year told. */
+		places: City[];
 		/** As loadSummits gives them. */
 		summits: number[][];
 		all: Happening[];
 		great: Story[];
 		/** Goes to a place, and to a year if one is given; `about` tells what is there. */
 		go: (way: Way, year?: number, about?: Page) => void;
+		/** Goes to where and when something happened. */
+		visit: (happening: Happening) => void;
 		/** Goes to a year. */
 		turn: (year: number) => void;
 		play: (story: Story) => void;
 	} = $props();
 
-	const ABOUT: [About, string][] = [
+	const ABOUT: [About | '', string][] = [
+		['', 'All'],
 		['war', 'Wars'],
 		['realm', 'Nations'],
 		['ruler', 'Rulers'],
@@ -71,6 +69,7 @@
 		['discovery', 'Discoveries'],
 		['trade', 'Trade']
 	];
+	const KINDS = [['', 'All'], ...SIGHTS.map((kind) => [kind, kind] as const)] as const;
 	/** Lines a list shows at first, and adds each time more are asked for; and of each kind among all that a search finds. */
 	const [MANY, FEW] = [60, 6];
 
@@ -104,7 +103,6 @@
 		)
 	);
 	const nameOf = (realm: number) => (realm < 0 ? '' : doc.realms[realm].name);
-	const places = $derived(cities(history, now, towns));
 	const listedCities = $derived(
 		by(
 			places.filter((c) => has(c.name, nameOf(c.realm))),
@@ -146,10 +144,10 @@
 
 	const ageOf = (h: Happening) => history.ages.findLastIndex((from) => from <= h.year);
 
-	let more = $state(1);
-	$effect(() => {
+	/** How often more were asked for, since what is listed was last chosen. */
+	let more = $derived.by(() => {
 		void [shown.tab, shown.query, shown.about, shown.realm, shown.main, shown.latest, shown.sight];
-		more = 1;
+		return 1;
 	});
 
 	const PHONE = 700;
@@ -169,15 +167,6 @@
 			nation.stands ? undefined : Math.max(nation.founded, nation.ended - doc.step)
 		];
 	};
-	const happened = (h: Happening) =>
-		go({ x: sites[2 * h.cell], y: sites[2 * h.cell + 1], mpp: 60, spot: h.spot }, h.year, {
-			...{
-				kind: 'here',
-				title: inYear(history, h.year),
-				text: tell(h, h.to ?? h.year)
-			},
-			cell: h.cell
-		});
 	const see = (s: Sight) =>
 		go(s, year, { kind: 'here', title: s.name, text: s.about, cell: cellOf(world.mesh, s) });
 	const settle = (c: City) => go(town(c), year, { kind: 'place', cell: c.cell });
@@ -205,10 +194,7 @@
 			class="line"
 			onclick={() => go(...land(n), { kind: 'place', cell: n.seat })}
 		>
-			<Arms
-				arms={armsOf(doc, history.hues, n.id, Math.min(year, n.ended))}
-				shield={now.craft[n.seat] >= SHIELDS}
-			/>
+			<Arms {history} {now} realm={n.id} />
 			<span class="what">
 				<strong>{n.name}</strong>
 				<small>
@@ -290,7 +276,7 @@
 
 {#snippet event(h: Happening)}
 	<li class:gone={h.year > year}>
-		<button type="button" class="line" onclick={() => happened(h)}>
+		<button type="button" class="line" onclick={() => visit(h)}>
 			<span class="what"><b>{dated(history, h.year)}</b> {tell(h, Math.max(year, h.to ?? 0))}</span>
 		</button>
 	</li>
@@ -302,14 +288,6 @@
 			Show more ({(n - more * MANY).toLocaleString('en-US')})
 		</button>
 	{/if}
-{/snippet}
-
-{#snippet sorts(now: string, set: (how: string) => void, ways: [string, string][])}
-	<div class="choices" role="group" aria-label="Sort by">
-		{#each ways as [how, name] (how)}
-			<button type="button" aria-pressed={now === how} onclick={() => set(how)}>{name}</button>
-		{/each}
-	</div>
 {/snippet}
 
 {#key [shown.tab, !query].join()}
@@ -352,23 +330,31 @@
 			{#if !towns.size}<p role="status">They are still being gathered…</p>{/if}
 			<Tales stories={great} {play} />
 		{:else if shown.tab === 'Nations'}
-			{@render sorts(shown.nations, (how) => (shown.nations = how), [
-				['people', 'People'],
-				['land', 'Land'],
-				['age', 'Oldest'],
-				['name', 'A–Z']
-			])}
+			<Choices
+				label="Sort by"
+				of={[
+					['people', 'People'],
+					['land', 'Land'],
+					['age', 'Oldest'],
+					['name', 'A–Z']
+				]}
+				bind:value={shown.nations}
+			/>
 			<label><input type="checkbox" bind:checked={shown.past} /> Fallen ones too</label>
 			{#if !listedRealms.length}<p>There are no nations in this year yet.</p>{/if}
 			<ul>
 				{#each listedRealms as n (n.id)}{@render nation(n)}{/each}
 			</ul>
 		{:else if shown.tab === 'Cities'}
-			{@render sorts(shown.cities, (how) => (shown.cities = how), [
-				['people', 'People'],
-				['nation', 'Nation'],
-				['name', 'A–Z']
-			])}
+			<Choices
+				label="Sort by"
+				of={[
+					['people', 'People'],
+					['nation', 'Nation'],
+					['name', 'A–Z']
+				]}
+				bind:value={shown.cities}
+			/>
 			<p>
 				{places.length || 'No'} towns in this year, with the people in and around each.
 			</p>
@@ -379,20 +365,7 @@
 			{#if doc.realms.length}
 				<Lands {history} {year} {turn} tell={(realm: number) => (shown.realm = realm)} />
 			{/if}
-			<div class="choices" role="group" aria-label="About">
-				<button type="button" aria-pressed={!shown.about} onclick={() => (shown.about = '')}>
-					All
-				</button>
-				{#each ABOUT as [about, name] (about)}
-					<button
-						type="button"
-						aria-pressed={shown.about === about}
-						onclick={() => (shown.about = about)}
-					>
-						{name}
-					</button>
-				{/each}
-			</div>
+			<Choices label="About" of={ABOUT} bind:value={shown.about} />
 			<select bind:value={shown.realm} aria-label="Nation">
 				<option value={-1}>All nations</option>
 				{#each doc.realms
@@ -415,20 +388,7 @@
 			</ul>
 			{@render rest(events.length)}
 		{:else}
-			<div class="choices" role="group" aria-label="Kind">
-				<button type="button" aria-pressed={!shown.sight} onclick={() => (shown.sight = '')}>
-					All
-				</button>
-				{#each SIGHTS as kind (kind)}
-					<button
-						type="button"
-						aria-pressed={shown.sight === kind}
-						onclick={() => (shown.sight = kind)}
-					>
-						{kind}
-					</button>
-				{/each}
-			</div>
+			<Choices label="Kind" of={KINDS} bind:value={shown.sight} />
 			{#each SIGHTS.filter((kind) => !shown.sight || shown.sight === kind) as kind (kind)}
 				{@const some = listedViews.filter((s) => s.kind === kind)}
 				{#if some.length}
@@ -450,13 +410,6 @@
 {/key}
 
 <style>
-	:is(.line, .more, .also button) {
-		font: inherit;
-		color: inherit;
-		background: none;
-		border: 0;
-		cursor: pointer;
-	}
 	ul {
 		margin: 0;
 		padding: 0;
@@ -496,7 +449,6 @@
 	.what small,
 	.much small {
 		display: block;
-		color: var(--ink-faded);
 	}
 	.foes::before {
 		content: ' · ';

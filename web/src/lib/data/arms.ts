@@ -117,6 +117,9 @@ export function armsOf(
 	};
 }
 
+/** A colour as CSS writes it. */
+export const css = (colour: number) => `#${colour.toString(16).padStart(6, '0')}`;
+
 /** What to fill to draw them within the shield: a path, its colour, and where its box stands and how large it is. */
 export type Layer = [path: string, colour: number, x: number, y: number, size: number];
 

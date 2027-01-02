@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { armsOf, SHIELDS } from '#lib/data/arms.ts';
-	import { dated, seatOf, type History, type Moment } from '#lib/data/history.ts';
+	import { dated, type History, type Moment } from '#lib/data/history.ts';
 	import { houses, type Member } from '#lib/data/house.ts';
 	import Arms from './Arms.svelte';
 
@@ -37,7 +36,7 @@
 
 {#snippet branch(members: Member[])}
 	<ul>
-		{#each members as member (member.born)}
+		{#each members as member (member)}
 			<li>
 				{#if member.ruler >= 0}
 					<strong>{rulers[member.ruler].name}</strong>
@@ -58,10 +57,7 @@
 
 <div class="page">
 	<h2>
-		<Arms
-			arms={armsOf(doc, history.hues, realm, year)}
-			shield={now.craft[seatOf(doc.realms[realm], year)] >= SHIELDS}
-		/>
+		<Arms {history} {now} {realm} />
 		Houses of {name}
 	</h2>
 	{#each all as { first, members } (first)}
@@ -74,9 +70,7 @@
 
 <style>
 	h3 {
-		margin: 0.6rem 0 0.2rem;
-		font-family: var(--font-display);
-		font-size: 1rem;
+		margin-top: 0.6rem;
 	}
 	ul {
 		margin: 0;

@@ -68,6 +68,7 @@
 		['Arrows, + and −', 'move and zoom'],
 		['Q, E, R, F', 'turn and tilt'],
 		['0', 'the whole map'],
+		['H', 'only the map'],
 		['Escape', 'back']
 	];
 </script>
@@ -96,7 +97,13 @@
 
 	<h3>Another world</h3>
 	<form class="choices" onsubmit={forge}>
-		<input bind:value={asked} placeholder="Number or word" aria-label="Seed" autocomplete="off" />
+		<input
+			bind:value={asked}
+			placeholder="Number or word"
+			aria-label="Seed"
+			aria-invalid={wrong}
+			autocomplete="off"
+		/>
 		<button type="submit">{asked.trim() ? 'Go there' : 'A new one'}</button>
 	</form>
 	{#if wrong}<p>{SEED_RULE}</p>{/if}
@@ -136,12 +143,7 @@
 	.saved button {
 		min-height: 2.75rem;
 		padding: 0.3rem 0;
-		font: inherit;
 		text-align: left;
-		color: inherit;
-		background: none;
-		border: 0;
-		cursor: pointer;
 	}
 	.saved button:first-child {
 		flex: 1;
@@ -153,7 +155,6 @@
 	}
 	.saved small {
 		display: block;
-		color: var(--ink-faded);
 	}
 	form input {
 		flex: 1;

@@ -5,7 +5,7 @@
 	import type { WorldDocument } from '#lib/data/contract.ts';
 	import { loadHistory, type History } from '#lib/data/history.ts';
 	import { visited } from '#lib/data/kept.ts';
-	import { loadWorld } from '#lib/data/world.ts';
+	import { cellOf, loadTowns, loadWorld, type Town } from '#lib/data/world.ts';
 	import type { MapRenderer, View } from '#lib/render/MapRenderer.ts';
 	import { phone, Shown } from '#lib/shown.svelte.ts';
 	import Explorer from '#lib/Explorer.svelte';
@@ -18,6 +18,7 @@
 	let renderer = $state<MapRenderer>();
 	let charted = $state(false);
 	let history = $state.raw<History | null>(null);
+	let towns = $state.raw(new Map<number, Town>()); // by cell
 	let lost = $state(false);
 	let year = $state(0);
 	let kind = $state(''); // of world, such as great continent
@@ -96,6 +97,9 @@
 				year = Math.min(all.doc.years, Math.max(0, start?.[5] ?? all.doc.years));
 				history = all;
 			});
+			void loadTowns(world.seed).then((all) => {
+				if (!disposed) towns = new Map(all.map((t) => [cellOf(world.mesh, t), t]));
+			});
 			// A tap, not a drag, asks about a place.
 			let down = [0, 0];
 			host.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
@@ -129,6 +133,7 @@
 				charted = false;
 				view = undefined;
 				history = null;
+				towns = new Map();
 				shown.close();
 			};
 		};
@@ -166,6 +171,7 @@
 				seed={data.seed}
 				world={doc}
 				{history}
+				{towns}
 				{renderer}
 				{shown}
 				{view}
@@ -259,11 +265,8 @@
 	}
 	.status button {
 		padding: 0.4rem 1.2rem;
-		font: inherit;
 		color: var(--parchment);
 		background: var(--accent);
-		border: 0;
 		border-radius: 1.2rem;
-		cursor: pointer;
 	}
 </style>

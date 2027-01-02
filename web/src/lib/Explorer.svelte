@@ -1,15 +1,16 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { cities, type Way } from '#lib/data/atlas.ts';
+	import { cities, type City, type Way } from '#lib/data/atlas.ts';
 	import { happenings, news, tell, told, type Happening } from '#lib/data/chronicle.ts';
 	import type { WorldDocument } from '#lib/data/contract.ts';
 	import { inTown, inYear, type History } from '#lib/data/history.ts';
 	import { keep, kept, type Saved } from '#lib/data/kept.ts';
 	import { stories, type Story } from '#lib/data/stories.ts';
-	import { cellOf, loadSpot, loadSummits, loadTowns, type Town } from '#lib/data/world.ts';
+	import { cellOf, loadSpot, loadSummits, type Town } from '#lib/data/world.ts';
 	import type { MapRenderer, View } from '#lib/render/MapRenderer.ts';
 	import { phone, TABS, type Page, type Shown } from './shown.svelte.ts';
 	import Atlas from './Atlas.svelte';
+	import Buttons from './Buttons.svelte';
 	import Chronicle from './Chronicle.svelte';
 	import Family from './Family.svelte';
 	import Film from './Film.svelte';
@@ -24,6 +25,7 @@
 		seed,
 		world,
 		history,
+		towns,
 		renderer,
 		shown,
 		view,
@@ -34,6 +36,8 @@
 		seed: string;
 		world: WorldDocument;
 		history: History;
+		/** By cell; none until the engine has told them. */
+		towns: Map<number, Town>;
 		renderer: MapRenderer;
 		shown: Shown;
 		view: View | undefined;
@@ -51,14 +55,9 @@
 	const now = $derived(history.at(year));
 	const { page } = $derived(shown);
 
-	let towns = $state.raw(new Map<number, Town>());
 	let summits = $state.raw<number[][]>([]);
-	$effect(() => {
-		void loadTowns(world.seed).then(
-			(all) => (towns = new Map(all.map((t) => [cellOf(world.mesh, t), t])))
-		);
-		void loadSummits(world.seed).then((all) => (summits = all));
-	});
+	$effect(() => void loadSummits(world.seed).then((all) => (summits = all)));
+	const places = $derived(cities(history, now, towns));
 	const names = $derived(new Map([...towns].map(([c, t]) => [c, t.name])));
 	const all = $derived(happenings(history, history.first, names));
 	const headline = $derived(news(all, ages, year));
@@ -157,14 +156,13 @@
 		const [x, y] = view;
 		const cell = cellOf(world.mesh, { x, y });
 		if (Math.hypot(sites[2 * cell] - x, sites[2 * cell + 1] - y) > 10) return null; // out at sea
-		const [near] = cities(history, now, towns)
-			.map((town) => ({ ...town, far: Math.hypot(town.x - x, town.y - y) }))
-			.sort((a, b) => a.far - b.far);
-		const close = near?.far < 8;
+		const far = (town: City) => Math.hypot(town.x - x, town.y - y);
+		const [near] = places.toSorted((a, b) => far(a) - far(b));
+		const close = near && far(near) < 8;
 		const land = now.realm[cell] < 0 ? '' : doc.realms[now.realm[cell]].name;
 		return {
 			cell: close ? near.cell : cell,
-			name: [close ? `${near.far < 1.5 ? '' : 'Near '}${near.name}` : '', land || 'Free land']
+			name: [close ? `${far(near) < 1.5 ? '' : 'Near '}${near.name}` : '', land || 'Free land']
 				.filter(Boolean)
 				.join(' · ')
 		};
@@ -208,8 +206,6 @@
 		[shown.tab, shown.query, shown.top] = [name, '', 0];
 		shown.open({ kind: 'atlas' });
 	};
-	const toggle = (kind: 'look' | 'menu') =>
-		page?.kind === kind ? shown.close() : shown.open({ kind });
 
 	const keys: Record<string, () => void> = {
 		Escape: () => (shown.bare ? shown.strip(false) : shown.back()),
@@ -232,20 +228,6 @@
 
 <svelte:window onkeydown={pressed} />
 
-{#snippet eye()}
-	<button
-		type="button"
-		class="paper"
-		onclick={() => shown.strip(!shown.bare)}
-		aria-label={shown.bare ? 'Show everything' : 'Only the map'}
-	>
-		<svg viewBox="0 0 24 24" aria-hidden="true">
-			<path d="M2.5 12q9.5-13 19 0-9.5 13-19 0Z" /><circle cx="12" cy="12" r="2.8" />
-			{#if !shown.bare}<path d="m4.5 20 15-16" />{/if}
-		</svg>
-	</button>
-{/snippet}
-
 {#if film}
 	<Film
 		story={film}
@@ -259,14 +241,14 @@
 {:else if shown.bare}
 	<div class="bare">
 		{#if playing}<p class="pill">{inYear(history, year)}</p>{/if}
-		<div class="view">{@render eye()}</div>
+		<Buttons {shown} {view} {renderer} />
 	</div>
 {:else}
 	<header>
 		<div class="search paper">
 			<button
 				type="button"
-				onclick={() => toggle('menu')}
+				onclick={() => shown.toggle('menu')}
 				aria-label="Menu"
 				aria-expanded={page?.kind === 'menu'}
 			>
@@ -298,54 +280,8 @@
 	</header>
 
 	{#if !(phone.current && page && shown.size === 'full')}
-		<div class="view" style:--sheet="{tall}px">
-			{#if trips.length}
-				<button type="button" class="paper" onclick={back} aria-label="Back to where you were">
-					<svg viewBox="0 0 24 24" aria-hidden="true">
-						<path d="M9 6 4 11l5 5M4 11h10a5 5 0 0 1 0 10h-3" />
-					</svg>
-				</button>
-			{/if}
-			{#if view && Math.round(view[4]) % 360}
-				<button
-					type="button"
-					class="paper"
-					onclick={() => renderer.north()}
-					aria-label="Turn north up"
-				>
-					<svg class="needle" viewBox="0 0 24 24" style:rotate="{-view[4]}deg" aria-hidden="true">
-						<path d="M12 2 16 12H8Z" /><path class="south" d="M12 22 16 12H8Z" />
-					</svg>
-				</button>
-			{/if}
-			<button
-				type="button"
-				class="paper"
-				onclick={() => toggle('look')}
-				aria-label="How it looks: light, season, names"
-				aria-expanded={page?.kind === 'look'}
-			>
-				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<circle cx="12" cy="12" r="4.2" />
-					<path
-						d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2 2M16.7 16.7l2 2M18.7 5.3l-2 2M7.3 16.7l-2 2"
-					/>
-				</svg>
-			</button>
-			<button
-				type="button"
-				class="paper"
-				onclick={() => renderer.tilt()}
-				aria-label={view && view[3] > 5 ? 'Look straight down' : 'Look across the land'}
-			>
-				{view && view[3] > 5 ? '2D' : '3D'}
-			</button>
-			<button type="button" class="paper" onclick={() => renderer.fit()} aria-label="The whole map">
-				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-				</svg>
-			</button>
-			{@render eye()}
+		<div style:--sheet="{tall}px">
+			<Buttons {shown} {view} {renderer} back={trips.length ? back : undefined} />
 		</div>
 	{/if}
 
@@ -371,7 +307,21 @@
 		{/snippet}
 		<Sheet {shown} label={LABELS[page.kind]} {also} bind:tall>
 			{#if page.kind === 'atlas'}
-				<Atlas {shown} {world} {history} {now} {towns} {summits} {all} {great} {go} {turn} {play} />
+				<Atlas
+					{shown}
+					{world}
+					{history}
+					{now}
+					{towns}
+					{summits}
+					{places}
+					{all}
+					{great}
+					{go}
+					visit={happened}
+					{turn}
+					{play}
+				/>
 			{:else if page.kind === 'look'}
 				<Look {shown} />
 			{:else if page.kind === 'menu'}
@@ -452,11 +402,6 @@
 		width: 25rem;
 		max-width: calc(100% - 1.5rem);
 	}
-	:is(.search, .view) button {
-		padding: 0;
-		color: var(--ink);
-		cursor: pointer;
-	}
 	svg {
 		width: 1.5rem;
 		vertical-align: middle;
@@ -474,8 +419,7 @@
 	}
 	.search button {
 		width: 3.1rem;
-		background: none;
-		border: 0;
+		padding: 0;
 	}
 	.search input {
 		flex: 1;
@@ -504,34 +448,9 @@
 		overflow-x: auto;
 		scrollbar-width: none;
 	}
-	.view {
-		position: absolute;
-		z-index: 1;
-		right: 0.75rem;
-		bottom: calc(var(--bar) + 0.75rem);
-		display: grid;
-		gap: 0.5rem;
-	}
-	.view button {
-		width: 2.9rem;
-		height: 2.9rem;
-		font-family: var(--font-display);
-		border-radius: 50%;
-	}
-	.view [aria-expanded='true'] {
-		color: var(--accent);
-		border-color: var(--accent);
-	}
 	.bare {
 		--bar: env(safe-area-inset-bottom, 0px);
-		--sheet: 0px;
 		opacity: 0.85;
-	}
-	.needle {
-		fill: currentColor;
-	}
-	.south {
-		fill: none;
 	}
 	.kept {
 		fill: var(--accent);
@@ -544,10 +463,6 @@
 		}
 		nav {
 			width: auto;
-		}
-		.view {
-			right: 0.6rem;
-			bottom: calc(var(--bar) + var(--sheet) + 0.6rem);
 		}
 	}
 </style>

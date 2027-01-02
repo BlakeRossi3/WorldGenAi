@@ -196,7 +196,7 @@ export function sights(
 			...high(r.peak, peaks[k], 12),
 			kind: 'Mountains',
 			name: r.peakName,
-			about: `${[metres(peaks[k]), `highest of the ${r.name}`].filter(Boolean).join(', ')}`,
+			about: [metres(peaks[k]), `highest of the ${r.name}`].filter(Boolean).join(', '),
 			worth: peaks[k]?.[2] ?? 0
 		})),
 		...waters.map((w): Sight => ({

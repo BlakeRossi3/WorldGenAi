@@ -6,7 +6,7 @@
 </script>
 
 {#each stories as story (story.title)}
-	<button type="button" onclick={() => play(story)}>
+	<button type="button" class="row" onclick={() => play(story)}>
 		<strong>{story.title}</strong>
 		<span>{story.hook}</span>
 	</button>
@@ -14,16 +14,7 @@
 
 <style>
 	button {
-		display: block;
-		width: 100%;
-		padding: 0.5rem 0;
-		font: inherit;
-		text-align: left;
-		color: inherit;
-		background: none;
-		border: 0;
-		border-bottom: 1px solid rgb(59 47 36 / 0.15);
-		cursor: pointer;
+		padding-block: 0.5rem;
 	}
 	strong {
 		display: block;

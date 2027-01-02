@@ -1,8 +1,9 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import {
 		AGES,
 		count,
-		dated,
+		inYear,
 		placeOf,
 		yearAt,
 		type History,
@@ -69,7 +70,9 @@
 
 	$effect(() => {
 		if (!playing) return;
-		let place = year === doc.years ? 0 : placeOf(history, year);
+		// Only where it starts from: to start anew each year would lose what lies between its steps, and with it the pace.
+		const from = untrack(() => year);
+		let place = from === doc.years ? 0 : placeOf(history, from);
 		let last = performance.now();
 		const timer = setInterval(() => {
 			const time = performance.now();
@@ -150,13 +153,10 @@
 			max="1"
 			step="0.0005"
 			value={placeOf(history, year)}
-			oninput={(e) => {
-				playing = false;
-				year = yearAt(history, e.currentTarget.valueAsNumber);
-			}}
+			oninput={(e) => turn(yearAt(history, e.currentTarget.valueAsNumber))}
 			style:--ages={marks}
 			aria-label="Year"
-			aria-valuetext="Year {dated(history, year)}, {AGES[age].age}"
+			aria-valuetext="{inYear(history, year)}, {AGES[age].age}"
 		/>
 	</div>
 	<div class="news">
@@ -203,11 +203,6 @@
 	}
 	button {
 		padding: 0;
-		font: inherit;
-		color: inherit;
-		background: none;
-		border: 0;
-		cursor: pointer;
 	}
 	.play {
 		grid-row: 1 / 4;

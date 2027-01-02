@@ -59,6 +59,11 @@ export class Shown {
 		this.pages = after ? [...this.pages, page] : [page];
 		this.size = size;
 	}
+	/** Opens one of the pages that have a button of their own, or closes it. */
+	toggle(kind: 'look' | 'menu'): void {
+		if (this.page?.kind === kind) this.close();
+		else this.open({ kind });
+	}
 	back(): void {
 		this.pages = this.pages.slice(0, -1);
 		if (this.size === 'peek') this.size = 'half';

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { tell as words, told, type Happening } from '#lib/data/chronicle.ts';
-	import { armsOf, SHIELDS } from '#lib/data/arms.ts';
-	import { dated, seatOf, type History, type Moment } from '#lib/data/history.ts';
+	import { dated, type History, type Moment } from '#lib/data/history.ts';
 	import Arms from './Arms.svelte';
 
 	/** What happened to one realm, as it tells it; each line takes you there. */
@@ -26,15 +25,11 @@
 		return history.dawn + (off || 50);
 	};
 	const lines = $derived(told(all, 0, history.doc.years, 60, realm));
-	const seat = $derived(seatOf(history.doc.realms[realm], year));
 </script>
 
 <div class="page">
 	<h2>
-		<Arms
-			arms={armsOf(history.doc, history.hues, realm, year)}
-			shield={now.craft[seat] >= SHIELDS}
-		/>
+		<Arms {history} {now} {realm} />
 		Chronicle of {history.doc.realms[realm].name}
 	</h2>
 	{#if lines.some((line) => !line.song)}
@@ -46,7 +41,7 @@
 	<ol>
 		{#each lines as line (line)}
 			<li class:past={line.year <= year}>
-				<button type="button" class:song={line.song} onclick={() => visit(line)}>
+				<button type="button" class="row" class:song={line.song} onclick={() => visit(line)}>
 					<b>
 						{line.song ? `about ${dated(history, roughly(line.year))}` : dated(history, line.year)}
 					</b>
@@ -75,18 +70,6 @@
 	}
 	.past {
 		opacity: 1;
-	}
-	button {
-		display: block;
-		width: 100%;
-		padding: 0.3rem 0;
-		font: inherit;
-		text-align: left;
-		color: inherit;
-		background: none;
-		border: 0;
-		border-bottom: 1px solid rgb(59 47 36 / 0.15);
-		cursor: pointer;
 	}
 	b {
 		font-variant-numeric: tabular-nums;

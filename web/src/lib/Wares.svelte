@@ -1,10 +1,10 @@
 <script lang="ts">
+	import { css } from '#lib/data/arms.ts';
 	import { MOTIFS, POTS, type Customs } from '#lib/data/customs.ts';
 
 	/** A pot and a strip of cloth as a people makes them. */
 	let { clay, dyes, motif, pot }: Customs = $props();
 	const id = $props.id();
-	const css = (colour: number) => `#${colour.toString(16).padStart(6, '0')}`;
 </script>
 
 <svg viewBox="0 0 84 40" aria-hidden="true">
