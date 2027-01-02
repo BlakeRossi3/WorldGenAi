@@ -167,7 +167,7 @@
 		outline: 2px solid var(--accent);
 	}
 	text {
-		font-size: 9.5px;
+		font-size: 11px;
 		fill: var(--ink);
 	}
 	.year {
@@ -221,6 +221,7 @@
 		margin-right: 0.35rem;
 	}
 	summary {
+		padding: 0.7rem 0;
 		cursor: pointer;
 	}
 </style>

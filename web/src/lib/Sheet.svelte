@@ -90,8 +90,8 @@
 		position: absolute;
 		z-index: 2;
 		top: calc(var(--top) + 0.25rem);
-		left: 0.75rem;
-		bottom: calc(var(--bar) + 0.75rem);
+		left: max(0.75rem, env(safe-area-inset-left));
+		bottom: calc(var(--bar) + 0.5rem);
 		width: 25rem;
 		display: flex;
 		flex-direction: column;
@@ -100,15 +100,16 @@
 		background: var(--paper);
 	}
 	.head {
+		position: relative;
+		z-index: 1;
 		flex: none;
 		display: flex;
-		align-items: center;
-		height: 2.5rem;
+		height: 2.25rem;
 		padding: 0 0.25rem;
 	}
 	.head :global(button) {
 		width: 2.75rem;
-		height: 2.5rem;
+		height: 2.75rem;
 		padding: 0;
 	}
 	.head :global(svg) {
@@ -159,8 +160,6 @@
 			mask-image: linear-gradient(black 70%, transparent);
 		}
 		.head {
-			position: relative;
-			height: 2.25rem;
 			touch-action: none;
 			cursor: grab;
 		}
@@ -181,12 +180,6 @@
 	@keyframes rise {
 		from {
 			translate: 0 100%;
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		section {
-			transition: none;
-			animation: none;
 		}
 	}
 </style>

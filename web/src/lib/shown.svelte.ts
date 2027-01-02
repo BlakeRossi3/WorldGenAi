@@ -18,6 +18,13 @@ export type Size = 'peek' | 'half' | 'full';
 /** A phone held upright: the sheet comes from below, not at the side. */
 export const phone = new MediaQuery('(max-width: 900px) and (orientation: portrait)', false);
 
+/** How many pixels of the map the search above and the time below take, and a rem: --top and --bar of app.css. */
+export function bars() {
+	const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+	const [top, below] = phone.current ? [6.6, 6] : [3.9, 4.1];
+	return { top: top * rem, below: below * rem, rem };
+}
+
 /** All that is shown over the map, and how; the page keeps it, so that everything opens where it was left. */
 export class Shown {
 	/** The page in the sheet, after those that led to it; empty when it is closed. */
@@ -64,8 +71,9 @@ export class Shown {
 		if (this.page?.kind === kind) this.close();
 		else this.open({ kind });
 	}
-	back(): void {
-		this.pages = this.pages.slice(0, -1);
+	/** Goes back to the page before, or to the one that many deep. */
+	back(to = this.pages.length - 1): void {
+		this.pages = this.pages.slice(0, to);
 		if (this.size === 'peek') this.size = 'half';
 	}
 	close(): void {

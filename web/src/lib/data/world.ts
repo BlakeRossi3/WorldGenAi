@@ -65,24 +65,24 @@ const spots = new Map<string, Promise<number[]>>();
  */
 export function loadSpot(seed: number, spot: string): Promise<number[]> {
 	const key = `${seed}/${spot}`;
-	if (!spots.has(key)) spots.set(key, askSpot(`/api/worlds/${key}?v=${ENGINE_VERSION}`));
+	if (!spots.has(key)) spots.set(key, ask(`/api/worlds/${key}?v=${ENGINE_VERSION}`));
 	return spots.get(key)!;
 }
 
 /** Asks again when the engine can't be reached: a castle must not be missing for good because a phone lost its signal. */
-async function askSpot(url: string): Promise<number[]> {
-	for (;;) {
+async function ask<T>(url: string, tries = Infinity): Promise<T[]> {
+	while (tries--) {
 		const response = await fetch(url).catch(() => null);
 		if (response && response.status < 500)
-			return response.ok ? ((await response.json()) as number[]) : [];
+			return response.ok ? ((await response.json()) as T[]) : [];
 		await new Promise((again) => setTimeout(again, 3000));
 	}
+	return [];
 }
 
-const loadPlaces = async <T>(seed: number, what: string): Promise<T[]> => {
-	const response = await fetch(`/api/worlds/${seed}/${what}?v=${ENGINE_VERSION}`).catch(() => null);
-	return response?.ok ? ((await response.json()) as T[]) : [];
-};
+/** Not for ever: the map waits for these. */
+const loadPlaces = <T>(seed: number, what: string) =>
+	ask<T>(`/api/worlds/${seed}/${what}?v=${ENGINE_VERSION}`, 4);
 
 /** Fetches where the summits stand (x, y, metres): the ranges', then the volcanoes'; none if the engine fails to answer. */
 export const loadSummits = (seed: number) => loadPlaces<number[]>(seed, 'summits');

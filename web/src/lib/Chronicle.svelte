@@ -59,7 +59,7 @@
 		list-style: none;
 	}
 	li {
-		opacity: 0.6;
+		color: var(--ink-faded);
 	}
 	p {
 		margin: 0 0 0.4rem;
@@ -69,7 +69,7 @@
 		font-style: italic;
 	}
 	.past {
-		opacity: 1;
+		color: inherit;
 	}
 	b {
 		font-variant-numeric: tabular-nums;

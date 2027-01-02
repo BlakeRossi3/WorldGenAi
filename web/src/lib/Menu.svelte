@@ -59,7 +59,8 @@
 	function forge(e: SubmitEvent) {
 		e.preventDefault();
 		const to = asked.trim() ? parseSeed(asked.trim()) : String(randomSeed());
-		if (to !== null) void goto(resolve('/w/[seed]', { seed: encodeURIComponent(to) }));
+		if (to !== null)
+			void goto(resolve('/w/[seed]', { seed: encodeURIComponent(to) }), { replace: true });
 	}
 	const KEYS = [
 		['Space', 'play or stop'],
@@ -159,7 +160,7 @@
 	form input {
 		flex: 1;
 		min-width: 0;
-		height: 2.5rem;
+		height: 2.75rem;
 		padding: 0 0.7rem;
 		font: inherit;
 		font-size: 1rem;

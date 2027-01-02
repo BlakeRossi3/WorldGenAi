@@ -13,8 +13,8 @@
 	--accent: #7a2e1f;
 
 	/* How much of the screen the search above and the time bar below take. */
-	--top: calc(6.4rem + env(safe-area-inset-top));
-	--bar: calc(6.6rem + env(safe-area-inset-bottom));
+	--top: calc(3.9rem + env(safe-area-inset-top));
+	--bar: calc(4.1rem + env(safe-area-inset-bottom));
 
 	--font-display: 'Cinzel', 'Times New Roman', serif;
 	--font-book: 'EB Garamond', Georgia, serif;
@@ -26,10 +26,25 @@
 	-webkit-font-smoothing: antialiased;
 }
 
+@media (max-width: 900px) and (orientation: portrait) {
+	:root {
+		--top: calc(6.6rem + env(safe-area-inset-top));
+		--bar: calc(6rem + env(safe-area-inset-bottom));
+	}
+}
+
 *,
 *::before,
 *::after {
 	box-sizing: border-box;
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation: none !important;
+		transition: none !important;
+	}
 }
 
 html,
@@ -55,9 +70,9 @@ button {
 	box-shadow: 0 2px 12px rgb(59 47 36 / 0.22);
 }
 
-/* Something to choose: a list, a sort, a time of day. */
-.chip,
+/* Something to choose: a sort, a time of day. */
 .choices > button {
+	position: relative;
 	flex: none;
 	min-height: 2.25rem;
 	padding: 0 0.9rem;
@@ -67,13 +82,13 @@ button {
 	border: 1px solid rgb(138 117 88 / 0.6);
 	border-radius: 1.2rem;
 }
-.chip {
-	font-family: var(--font-display);
-	font-weight: 500;
-	font-size: 0.88rem;
-	box-shadow: 0 1px 6px rgb(59 47 36 / 0.2);
+/* A finger finds it a little beside it too. */
+.choices > button::after {
+	content: '';
+	position: absolute;
+	inset: -0.25rem;
 }
-:is(.chip, .choices > button)[aria-pressed='true'] {
+.choices > button[aria-pressed='true'] {
 	color: var(--parchment);
 	background: var(--accent);
 	border-color: var(--accent);
@@ -81,14 +96,15 @@ button {
 .choices {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.4rem;
-	margin: 0.5rem 0;
+	gap: 0.5rem;
+	margin: 0.6rem 0;
 }
 
 /* A line of a list, to tap. */
 .row {
 	display: block;
 	width: 100%;
+	min-height: 2.75rem;
 	padding: 0.3rem 0;
 	text-align: left;
 	border-bottom: 1px solid rgb(59 47 36 / 0.15);
@@ -101,9 +117,10 @@ button {
 	left: 50%;
 	bottom: calc(var(--bar) + 0.75rem);
 	translate: -50%;
-	max-width: calc(100% - 9rem);
+	max-width: calc(100% - 8rem);
+	min-height: 2.75rem;
 	margin: 0;
-	padding: 0.4rem 1.1rem;
+	padding: 0.6rem 1.1rem;
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
@@ -149,7 +166,7 @@ button {
 	display: flex;
 	align-items: center;
 	gap: 0.6rem;
-	min-height: 2.5rem;
+	min-height: 2.75rem;
 	cursor: pointer;
 }
 .page small {

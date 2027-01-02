@@ -88,6 +88,8 @@ jobs:
           (cd engine && dotnet run -c Release --project src/Chronicler.Api --urls http://localhost:5080 &)
           (cd web && npm run preview -- --port 4173 &)
           for i in $(seq 1 120); do curl -sf http://localhost:5080/api/health >/dev/null && curl -sf http://localhost:4173 >/dev/null && break; sleep 2; done
+      - run: npx playwright test back.spec.ts
+        working-directory: web
       - run: node tools/gallery/gallery.cjs http://localhost:4173
       - uses: actions/upload-artifact@v7
         if: always()
