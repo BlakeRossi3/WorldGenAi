@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Chronicler.Geometry;
 
 namespace Chronicler.Worldgen;
@@ -30,7 +29,7 @@ public sealed partial class TerrainDetail
             {
                 for (int column = (int)Math.Floor(u - SpurFade); column <= u + SpurFade; column++)
                 {
-                    if (Recall(_spurs, SpursKept, (Column: column, Row: row), at => Spurs(at.Column, at.Row)) is (float[] h, float[] above))
+                    if (_spurs[(column, row)] is (float[] h, float[] above))
                     {
                         double weight = Within(u - column) * Within(v - row), start = (SpurMargin * SpurFiner) - 2;
                         Relief spur = Bicubic(h, SpurSide, SpurSide, step, (((u - column) * SpurBlock * SpurFiner) + start) * step, (((v - row) * SpurBlock * SpurFiner) + start) * step, above);
@@ -42,21 +41,6 @@ public sealed partial class TerrainDetail
             drainage = drainage with { Brook = brook + ((1 - shares) * drainage.Brook) };
         }
         return Volcanic(x, y, new Relief(coarse.H + drainage.H, coarse.X + drainage.X, coarse.Y + drainage.Y, Level(coarse), drainage.Brook));
-    }
-
-    // What `make` gives for a key, kept until there are `most` of them.
-    private static T Recall<TKey, T>(ConcurrentDictionary<TKey, Lazy<T>> kept, int most, TKey key, Func<TKey, T> make)
-        where TKey : notnull
-    {
-        if (!kept.TryGetValue(key, out Lazy<T>? value))
-        {
-            if (kept.Count >= most) // counting takes long, so only now
-            {
-                kept.Clear();
-            }
-            value = kept.GetOrAdd(key, at => new Lazy<T>(() => make(at)));
-        }
-        return value.Value;
     }
 
     /// <summary>The highest ground within ~10 km of (<paramref name="x"/>, <paramref name="y"/>): where it lies, and metres above the sea.</summary>

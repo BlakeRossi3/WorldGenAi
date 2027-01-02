@@ -1,14 +1,13 @@
-using System.Collections.Concurrent;
-
 namespace Chronicler.Worldgen;
 
 public sealed partial class TerrainDetail
 {
     private const double PoolStep = 0.3; // map units (~375 m) between the nodes on which the sea is traced
     private const int PoolBlock = 64, PoolMargin = 80, PoolSide = PoolBlock + (2 * PoolMargin); // nodes to a block, and around it: pools up to ~30 km wide are seen whole
+    private const int PoolsKept = 1000; // blocks (50 kB each)
     private const double NeverLand = 0.04; // elevation the sea's bed lies below the sea where only a delta could raise it
 
-    private readonly ConcurrentDictionary<(int Column, int Row), Lazy<byte[]>> _pools = new(); // per node of a block and its margin: 0 land, 1 open sea, 2 a pool
+    private readonly Kept<(int Column, int Row), byte[]> _pools; // per node of a block and its margin: 0 land, 1 open sea, 2 a pool
 
     // Whether water at (x, y), as Sample has it, is a pool that land shuts off from the open sea, and so a lake (WG-036): what the
     // nearest node in the sea is, or a pool too small to have one. A delta's lagoons, which drain, are calm already; wide views,
@@ -21,7 +20,7 @@ public sealed partial class TerrainDetail
         }
         (int i, int j) = ((int)Math.Round(x / PoolStep), (int)Math.Round(y / PoolStep));
         (int column, int row) = ((int)Math.Floor((double)i / PoolBlock), (int)Math.Floor((double)j / PoolBlock));
-        byte[] nodes = _pools.GetOrAdd((column, row), key => new Lazy<byte[]>(() => Pools(key.Column, key.Row))).Value;
+        byte[] nodes = _pools[(column, row)];
         int at = ((j - (row * PoolBlock) + PoolMargin) * PoolSide) + i - (column * PoolBlock) + PoolMargin;
         (double nearest, int kind) = (double.MaxValue, nodes[at]);
         for (int k = 0; k < 25 && nodes[at] == 0; k++)

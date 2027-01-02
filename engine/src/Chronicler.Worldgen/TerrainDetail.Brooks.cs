@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Chronicler.Geometry;
 
 namespace Chronicler.Worldgen;
@@ -27,8 +26,8 @@ public sealed partial class TerrainDetail
 
     private readonly List<Stream> _streams = [];
     private readonly Dictionary<(int Column, int Row), List<int>> _reaches = []; // the streams that may run through each map unit
-    private readonly ConcurrentDictionary<int, Lazy<BrookPoint[]>> _brooks = new(); // their courses
-    private readonly ConcurrentDictionary<(int Column, int Row), Lazy<(BrookPoint A, BrookPoint B)[]>> _blocks = new();
+    private readonly Kept<int, BrookPoint[]> _brooks; // their courses
+    private readonly Kept<(int Column, int Row), (BrookPoint A, BrookPoint B)[]> _blocks; // the pieces of brook that shape the ground of each BrookBlock square
 
     /// <summary>Spots some 50 m apart along the brooks at least <paramref name="width"/> metres wide within <paramref name="reach"/> map units east or west and north or south of (<paramref name="x"/>, <paramref name="y"/>).</summary>
     public IEnumerable<Vec2> BrooksNear(double x, double y, double reach, double width) =>
@@ -149,14 +148,12 @@ public sealed partial class TerrainDetail
         return node;
     }
 
-    private BrookPoint[] Course(int stream) => Recall(_brooks, BrooksKept, stream, key => Follow(_streams[key]));
-
     // The course of a stream down the fine ground: the way with the least to climb, then by the lowest spots across it, curved,
     // with small bends of its own.
     private BrookPoint[] Follow(Stream stream)
     {
         // It ends in the river or stream it joins, wherever it first meets it, or where the next piece of it begins.
-        BrookPoint[] into = stream.At > 0 ? Course(stream.Into) : [];
+        BrookPoint[] into = stream.At > 0 ? _brooks[stream.Into] : [];
         Vec2 last = stream.Nodes[^1];
         last = stream.Ends ? last : into.Length > 0 ? into.Select(at => new Vec2(at.X, at.Y)).MinBy(last.DistanceSquaredTo) : Lowest(stream, stream.Nodes.Length - 1);
         List<Vec2> way = Way(Lowest(stream, 0), last, stream.Nodes);
@@ -258,14 +255,6 @@ public sealed partial class TerrainDetail
         return way;
     }
 
-    // The pieces of brook that shape the ground of the block holding (x, y).
-    private (BrookPoint A, BrookPoint B)[] BrooksAt(double x, double y)
-    {
-        var block = (Column: (int)Math.Floor(x / BrookBlock), Row: (int)Math.Floor(y / BrookBlock));
-        return Recall(_blocks, BlocksKept, block, at =>
-            [.. BrooksWithin(at.Column * BrookBlock, at.Row * BrookBlock, BrookBlock, BrookReach, 0).SelectMany(run => run.Zip(run.Skip(1)))]);
-    }
-
     // The stretches of brook at least `half` wide within `margin` of the square at (x, y).
     private IEnumerable<List<BrookPoint>> BrooksWithin(double x, double y, double size, double margin, double half)
     {
@@ -281,7 +270,7 @@ public sealed partial class TerrainDetail
         foreach (int stream in streams)
         {
             var run = new List<BrookPoint>();
-            foreach ((BrookPoint a, BrookPoint b) in Course(stream).Zip(Course(stream).Skip(1)))
+            foreach ((BrookPoint a, BrookPoint b) in _brooks[stream].Zip(_brooks[stream].Skip(1)))
             {
                 bool here = Math.Max(a.X, b.X) >= left && Math.Min(a.X, b.X) <= right && Math.Max(a.Y, b.Y) >= top && Math.Min(a.Y, b.Y) <= bottom && Math.Min(a.Half, b.Half) >= 0 && a.Half + b.Half > 0;
                 if (here)
@@ -307,7 +296,7 @@ public sealed partial class TerrainDetail
     private (double Elevation, double Level, double Bank) Beside(double x, double y, double e)
     {
         (double nearest, double level) = (BrookReach, -1);
-        foreach ((BrookPoint a, BrookPoint b) in BrooksAt(x, y))
+        foreach ((BrookPoint a, BrookPoint b) in _blocks[((int)Math.Floor(x / BrookBlock), (int)Math.Floor(y / BrookBlock))])
         {
             (double dx, double dy) = (b.X - a.X, b.Y - a.Y);
             double t = Math.Clamp((((x - a.X) * dx) + ((y - a.Y) * dy)) / Math.Max((dx * dx) + (dy * dy), 1e-12), 0, 1);

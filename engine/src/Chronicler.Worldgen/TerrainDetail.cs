@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Chronicler.Core.Random;
 using Chronicler.Geometry;
 
@@ -38,7 +37,7 @@ public sealed partial class TerrainDetail
     private readonly float[] _relief; // hills and valleys (see DrainageRelief), on their own finer grid with the same two-node border
     private readonly float[] _brook; // per node of that grid: metres above the brook it drains to, at most NoBrook
     private readonly float[] _steep; // per node of that grid: how steep its faces are, elevation per map unit
-    private readonly ConcurrentDictionary<(int Column, int Row), Lazy<(float[] H, float[] Brook)?>> _spurs = new(); // blocks of finer relief, made when first seen
+    private readonly Kept<(int Column, int Row), (float[] H, float[] Brook)?> _spurs; // blocks of finer relief
     private readonly double[] _segments; // valley and channel segments: ax, ay, bx, by, floor half-width, reach, surface at a, b, box x0, y0, x1, y1
     private readonly int _hollows; // the first segment of a loop that has silted up
     private readonly List<int>[] _buckets; // valley segments whose reach overlaps each BucketSize square
@@ -62,6 +61,10 @@ public sealed partial class TerrainDetail
         Pcg32 rng = WorldRng.Derive(world.Seed.Key, "detail");
         _noise = new SimplexNoise(rng);
         _scatter = rng.NextUInt();
+        _spurs = new(SpursKept, at => Spurs(at.Column, at.Row));
+        _brooks = new(BrooksKept, stream => Follow(_streams[stream]));
+        _blocks = new(BlocksKept, at => [.. BrooksWithin(at.Column * BrookBlock, at.Row * BrookBlock, BrookBlock, BrookReach, 0).SelectMany(run => run.Zip(run.Skip(1)))]);
+        _pools = new(PoolsKept, at => Pools(at.Column, at.Row));
 
         // The grid reaches two nodes past the map so bicubic reads never fall off it.
         _step = world.Settings.Spacing / 2;
