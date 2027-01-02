@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { css } from '#lib/data/arms.ts';
 	import { count, dated, type History } from '#lib/data/history.ts';
 	import { lands, type Band } from '#lib/data/lands.ts';
 	import { REALMS } from '#lib/render/palette.ts';
@@ -24,7 +25,7 @@
 	const { years, bands } = $derived(lands(history, 200));
 	const top = $derived(Math.max(0.05, ...bands.at(-1)!.high));
 	const great = $derived(bands.filter((b) => b.most >= GREAT));
-	const greatest = $derived([...great].sort((a, b) => b.most - a.most).slice(0, 6));
+	const greatest = $derived(great.toSorted((a, b) => b.most - a.most).slice(0, 6));
 
 	const x = (i: number) => (W * i) / (years.length - 1);
 	const across = (y: number) => (W * (y - years[0])) / (doc.years - years[0]);
@@ -41,7 +42,7 @@
 			.map((p) => p.map((v) => v.toFixed(1)).join(' '))
 			.join('L')
 	);
-	const ink = (realm: number) => `#${REALMS[history.hues[realm]].toString(16).padStart(6, '0')}`;
+	const ink = (realm: number) => css(REALMS[history.hues[realm]]);
 
 	/** Where a band is wide enough for the realm's name. */
 	const names = $derived(
@@ -131,7 +132,7 @@
 	<summary>The greatest realms</summary>
 	{#each greatest as { realm, most, peak } (realm)}
 		{@const { name, founded, ended, fate, by } = doc.realms[realm]}
-		<button type="button" onclick={() => tell(realm)}>
+		<button type="button" class="row" onclick={() => tell(realm)}>
 			<i style:background={ink(realm)}></i><b>{name}</b>, {dated(history, founded)} to {fate
 				? dated(history, ended)
 				: 'today'}: {share(most)} of the land in {dated(history, years[peak])}{fate
@@ -220,18 +221,6 @@
 		margin-right: 0.35rem;
 	}
 	summary {
-		cursor: pointer;
-	}
-	button {
-		display: block;
-		width: 100%;
-		padding: 0.3rem 0;
-		font: inherit;
-		text-align: left;
-		color: inherit;
-		background: none;
-		border: 0;
-		border-bottom: 1px solid rgb(59 47 36 / 0.15);
 		cursor: pointer;
 	}
 </style>

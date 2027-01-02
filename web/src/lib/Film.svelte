@@ -226,12 +226,7 @@
 		min-width: 2.75rem;
 		height: 2.75rem;
 		padding: 0 0.5rem;
-		font: inherit;
-		color: inherit;
 		text-shadow: inherit;
-		background: none;
-		border: 0;
-		cursor: pointer;
 	}
 	button:disabled {
 		opacity: 0.3;

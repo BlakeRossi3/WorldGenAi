@@ -98,7 +98,6 @@
 		border: 1px solid rgb(239 227 200 / 0.5);
 		border-radius: 2rem;
 		box-shadow: 0 4px 18px rgb(0 0 0 / 0.45);
-		cursor: pointer;
 	}
 	.forge:hover {
 		background: #92392a;

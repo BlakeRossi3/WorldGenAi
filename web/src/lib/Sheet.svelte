@@ -110,10 +110,6 @@
 		width: 2.75rem;
 		height: 2.5rem;
 		padding: 0;
-		color: var(--ink);
-		background: none;
-		border: 0;
-		cursor: pointer;
 	}
 	.head :global(svg) {
 		width: 1.4rem;

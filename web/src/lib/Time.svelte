@@ -150,10 +150,7 @@
 			max="1"
 			step="0.0005"
 			value={placeOf(history, year)}
-			oninput={(e) => {
-				playing = false;
-				year = yearAt(history, e.currentTarget.valueAsNumber);
-			}}
+			oninput={(e) => turn(yearAt(history, e.currentTarget.valueAsNumber))}
 			style:--ages={marks}
 			aria-label="Year"
 			aria-valuetext="Year {dated(history, year)}, {AGES[age].age}"
@@ -203,11 +200,6 @@
 	}
 	button {
 		padding: 0;
-		font: inherit;
-		color: inherit;
-		background: none;
-		border: 0;
-		cursor: pointer;
 	}
 	.play {
 		grid-row: 1 / 4;

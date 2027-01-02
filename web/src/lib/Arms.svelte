@@ -1,14 +1,18 @@
 <script lang="ts">
-	import { layers, SHIELD, SIGNS, type Arms } from '#lib/data/arms.ts';
+	import { armsOf, css, layers, SHIELD, SHIELDS, SIGNS } from '#lib/data/arms.ts';
+	import { seatOf, type History, type Moment } from '#lib/data/history.ts';
 
-	/** A coat of arms, or, before there are shields, only the sign on it. */
-	let { arms, shield }: { arms: Arms; shield: boolean } = $props();
+	/** The coat of arms of a realm, or, before there are shields, only the sign on it. */
+	let { history, now, realm }: { history: History; now: Moment; realm: number } = $props();
 	const clip = $props.id();
-	const css = (colour: number) => `#${colour.toString(16).padStart(6, '0')}`;
+	const { doc, hues } = $derived(history);
+	/** The last year it stood, if it has fallen. */
+	const year = $derived(Math.min(now.year, doc.realms[realm].ended));
+	const arms = $derived(armsOf(doc, hues, realm, year));
 </script>
 
 <svg viewBox="0 0 24 28" role="img" aria-label="Its sign: {arms.sign}">
-	{#if shield}
+	{#if now.craft[seatOf(doc.realms[realm], year)] >= SHIELDS}
 		<clipPath id={clip}><path d={SHIELD} /></clipPath>
 		<g clip-path="url(#{clip})">
 			{#each layers(arms) as [d, colour, x, y, size], k (k)}
