@@ -224,14 +224,19 @@ public sealed partial class TerrainDetail
         (double a, double b, double c, double d, double da, double db, double dc, double dd) = Weights(tx, brook is not null);
         var down = Weights(ty, brook is not null);
         ReadOnlySpan<double> weights = [down.A, down.B, down.C, down.D], slopes = [down.Da, down.Db, down.Dc, down.Dd];
-        for (int row = -1; row <= 2; row++)
+        for (int row = 0; row < 4; row++)
         {
-            int n = ((j + row) * columns) + i;
-            double line = (a * grid[n - 1]) + (b * grid[n]) + (c * grid[n + 1]) + (d * grid[n + 2]), weight = weights[row + 1];
+            int n = ((j + row - 1) * columns) + i - 1;
+            ReadOnlySpan<float> at = grid.AsSpan(n, 4);
+            double line = (a * at[0]) + (b * at[1]) + (c * at[2]) + (d * at[3]), weight = weights[row];
             h += weight * line;
-            dx += weight * ((da * grid[n - 1]) + (db * grid[n]) + (dc * grid[n + 1]) + (dd * grid[n + 2]));
-            dy += slopes[row + 1] * line;
-            above += brook is null ? 0 : weight * ((a * brook[n - 1]) + (b * brook[n]) + (c * brook[n + 1]) + (d * brook[n + 2]));
+            dx += weight * ((da * at[0]) + (db * at[1]) + (dc * at[2]) + (dd * at[3]));
+            dy += slopes[row] * line;
+            if (brook is not null)
+            {
+                at = brook.AsSpan(n, 4);
+                above += weight * ((a * at[0]) + (b * at[1]) + (c * at[2]) + (d * at[3]));
+            }
         }
         return new Relief(h, dx / step, dy / step, 0, above);
     }

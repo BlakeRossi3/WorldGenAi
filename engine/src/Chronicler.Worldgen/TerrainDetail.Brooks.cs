@@ -35,48 +35,48 @@ public sealed partial class TerrainDetail
         BrooksWithin(x - reach, y - reach, 2 * reach, 0, width / 2 / MetresPerUnit).SelectMany(run => run.Where((_, k) => k % 6 == 0)).Select(at => new Vec2(at.X, at.Y));
 
     // Gathers the relief's drainage into streams, each with the most water running on where two meet. `mouths` are the nodes on rivers.
-    private void Gather(Spot[] spots, int columns, double step, Dictionary<int, Vec2> mouths)
+    private void Gather(Flow water, int columns, double step, Dictionary<int, Vec2> mouths)
     {
-        float[] flow = new float[spots.Length];
-        int[] joining = new int[spots.Length], main = new int[spots.Length];
+        float[] flow = new float[water.Still.Length];
+        int[] joining = new int[water.Still.Length], main = new int[water.Still.Length];
         Array.Fill(main, -1);
         double share = step * step * World.Mesh.SolidRegionCount / (World.Settings.Width * World.Settings.Height * Hydrology.ReferenceRain);
         float[] rain = new float[columns];
-        for (int n = 0; n < spots.Length; n++)
+        for (int n = 0; n < water.Still.Length; n++)
         {
             if (n % columns == 0)
             {
                 ReadRow(_rain, _columns, _rows, _step, 0, ((n / columns) - 2) * step, rain);
             }
-            if (!spots[n].Still)
+            if (!water.Still[n])
             {
-                joining[Below(spots, n, columns)]++;
+                joining[water.Below(n, columns)]++;
                 flow[n] = (float)(share * Math.Max(0, rain[n % columns]));
             }
         }
-        for (int top = 0; top < spots.Length; top++)
+        for (int top = 0; top < water.Still.Length; top++)
         {
-            for (int n = top; !spots[n].Still && joining[n] == 0;)
+            for (int n = top; !water.Still[n] && joining[n] == 0;)
             {
-                int below = Below(spots, n, columns);
+                int below = water.Below(n, columns);
                 main[below] = flow[n] >= LeastBrook && (main[below] < 0 || flow[n] > flow[main[below]]) ? n : main[below];
-                flow[below] += spots[below].Still ? 0 : flow[n];
+                flow[below] += water.Still[below] ? 0 : flow[n];
                 joining[n] = -1; // done
                 joining[below]--;
                 n = below;
             }
         }
         var ends = new Stack<(int Node, int Into, int At)>();
-        for (int n = 0; n < spots.Length; n++)
+        for (int n = 0; n < water.Still.Length; n++)
         {
-            if (!spots[n].Still && flow[n] >= LeastBrook && spots[Below(spots, n, columns)].Still)
+            if (!water.Still[n] && flow[n] >= LeastBrook && water.Still[water.Below(n, columns)])
             {
                 ends.Push((n, -1, 0));
             }
         }
         while (ends.TryPop(out (int Node, int Into, int At) end))
         {
-            var path = new List<int> { Below(spots, end.Node, columns) };
+            var path = new List<int> { water.Below(end.Node, columns) };
             for (int n = end.Node; n >= 0; n = main[n])
             {
                 path.Add(n);
@@ -92,14 +92,14 @@ public sealed partial class TerrainDetail
                 for (int d = 0; d < 8; d++)
                 {
                     int n = path[k] + Neighbours[2 * d] + (Neighbours[(2 * d) + 1] * columns);
-                    if (!spots[n].Still && n != main[path[k]] && flow[n] >= LeastBrook && Below(spots, n, columns) == path[k])
+                    if (!water.Still[n] && n != main[path[k]] && flow[n] >= LeastBrook && water.Below(n, columns) == path[k])
                     {
                         ends.Push((n, _streams.Count, k));
                     }
                 }
             }
             bool river = mouths.TryGetValue(path[^1], out Vec2 mouth);
-            Vec2[] nodes = [.. path.Select(n => new Vec2(((n % columns) - 2 + (spots[n].X / 256.0)) * step, ((n / columns) - 2 + (spots[n].Y / 256.0)) * step))];
+            Vec2[] nodes = [.. path.Select(n => new Vec2(((n % columns) - 2 + water.East[n + columns + 1]) * step, ((n / columns) - 2 + water.South[n + columns + 1]) * step))];
             nodes[^1] = river ? mouth : nodes[^1];
             var squares = new HashSet<(int, int)>();
             foreach (Vec2 at in nodes)

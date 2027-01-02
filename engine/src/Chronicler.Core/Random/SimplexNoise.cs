@@ -6,9 +6,7 @@ namespace Chronicler.Core.Random;
 /// </summary>
 public sealed class SimplexNoise
 {
-    private static readonly double F2 = 0.5 * (Math.Sqrt(3.0) - 1.0);
-    private static readonly double G2 = (3.0 - Math.Sqrt(3.0)) / 6.0;
-    private static readonly (double X, double Y)[] Gradients = [(1, 1), (-1, 1), (1, -1), (-1, -1), (1, 0), (-1, 0), (0, 1), (0, -1)];
+    private const double F2 = 0.3660254037844386, G2 = 0.21132486540518713; // (√3 − 1) / 2 and (3 − √3) / 6
     private readonly byte[] _perm = new byte[512];
 
     /// <summary>Creates noise whose permutation table is shuffled by <paramref name="rng"/>.</summary>
@@ -25,6 +23,9 @@ public sealed class SimplexNoise
 
     /// <summary>Noise at a point, in [-1, 1]; features are about one unit across.</summary>
     public double Sample(double x, double y) => SampleWithGradient(x, y).N;
+
+    private static ReadOnlySpan<double> GradientX => [1, -1, 1, -1, 1, -1, 0, 0];
+    private static ReadOnlySpan<double> GradientY => [1, 1, -1, -1, 0, 0, 1, -1];
 
     /// <summary>Noise at a point, as <see cref="Sample"/>, and its gradient (per unit of x and y, before clamping).</summary>
     public (double N, double Dx, double Dy) SampleWithGradient(double x, double y)
@@ -64,7 +65,7 @@ public sealed class SimplexNoise
         {
             return (0, 0, 0);
         }
-        (double gx, double gy) = Gradients[hash & 7];
+        (double gx, double gy) = (GradientX[hash & 7], GradientY[hash & 7]);
         double dot = (gx * x) + (gy * y), t2 = t * t, t4 = t2 * t2, slope = 8 * t2 * t * dot;
         return (t4 * dot, (t4 * gx) - (slope * x), (t4 * gy) - (slope * y));
     }
