@@ -36,7 +36,7 @@
 
 {#snippet branch(members: Member[])}
 	<ul>
-		{#each members as member (member.born)}
+		{#each members as member (member)}
 			<li>
 				{#if member.ruler >= 0}
 					<strong>{rulers[member.ruler].name}</strong>
