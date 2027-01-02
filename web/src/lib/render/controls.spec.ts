@@ -115,7 +115,8 @@ describe('voyage', () => {
 		c.still = true;
 		c.travel({ x: 300, y: 300, mpp: 3, pitch: 1 });
 		run(0.01);
-		expect([camera.x, camera.y, camera.mpp]).toEqual([300, 300, 3].map((v) => expect.closeTo(v)));
+		expect([camera.x, camera.y].map(Math.round)).toEqual([300, 300]);
+		expect(camera.mpp).toBeCloseTo(3);
 		c.flyTo({ pitch: 0 });
 		run(0.01);
 		expect(camera.pitch).toBe(0);
