@@ -1,4 +1,10 @@
-import { DataTexture, ImageBitmapLoader, Texture } from 'three';
+import {
+	BufferGeometry,
+	DataTexture,
+	Float32BufferAttribute,
+	ImageBitmapLoader,
+	Texture
+} from 'three';
 import bodiesUrl from './people/bodies.bin?url';
 import facesUrl from './people/faces.webp';
 
@@ -218,13 +224,18 @@ function bodies(sides: number, rings: number[], dressed = false): Shape {
 	return { man: position, woman: position, manFaces: normal, womanFaces: normal, index };
 }
 
+/** A shape as the graphics card takes it. */
+const solid = ({ man, woman, manFaces, womanFaces, index }: Shape) =>
+	new BufferGeometry()
+		.setAttribute('aMan', new Float32BufferAttribute(man, 3))
+		.setAttribute('aWoman', new Float32BufferAttribute(woman, 3))
+		.setAttribute('aManFaces', new Float32BufferAttribute(manFaces, 4))
+		.setAttribute('aWomanFaces', new Float32BufferAttribute(womanFaces, 4))
+		.setIndex(index);
+
+const plain = solid(bodies(8, [0, 1, 2, 3, 4, 5]));
 /** Bodies right before the eye, near by, further off, and far off. The first two are plain until `load` has brought what people look like. */
-export const SHAPES = [
-	bodies(8, [0, 1, 2, 3, 4, 5]),
-	bodies(8, [0, 1, 2, 3, 4, 5]),
-	bodies(4, [0, 1, 4, 5]),
-	bodies(3, [0, 2, 5])
-];
+export const SHAPES = [plain, plain, solid(bodies(4, [0, 1, 4, 5])), solid(bodies(3, [0, 2, 5]))];
 
 /** Eight faces as seen from the front, each half its colour as a share of the skin's: four men's over four women's, the last of each old. */
 const grey = new DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
@@ -268,7 +279,7 @@ export async function load() {
 			shape.manFaces.push(...[0, 1, 2].map((i) => faces[8 * c + i] / 127), part);
 			shape.womanFaces.push(...[3, 4, 5].map((i) => faces[8 * c + i] / 127), part);
 		}
-		SHAPES[k] = shape;
+		SHAPES[k] = solid(shape);
 	}
 	faces.value = new Texture(sheet);
 	faces.value.generateMipmaps = true;

@@ -1,6 +1,6 @@
 import {
+	type BufferGeometry,
 	Color,
-	Float32BufferAttribute,
 	Group,
 	InstancedBufferGeometry,
 	InstancedInterleavedBuffer,
@@ -770,35 +770,30 @@ export const colour = (hex: number): number[] => new Color().setHex(hex, '').toA
 /** A tile's people and animals and their shadows, from populate's output. */
 export function lifeMeshes(shared: Shared, life: Float32Array) {
 	const buffer = new InstancedInterleavedBuffer(life, LIFE_STRIDE);
-	const geometries = SHAPES.map((shape) => geometryOf(shape));
-	function geometryOf(shape: (typeof SHAPES)[number]) {
-		const geometry = new InstancedBufferGeometry();
-		const { man, woman, manFaces, womanFaces, index } = shape;
-		const [places, ways] = [
-			new Float32BufferAttribute(man, 3),
-			new Float32BufferAttribute(manFaces, 4)
-		];
-		geometry.setAttribute('aMan', places);
-		geometry.setAttribute('aManFaces', ways);
-		geometry.setAttribute('aWoman', woman === man ? places : new Float32BufferAttribute(woman, 3));
-		geometry.setAttribute(
-			'aWomanFaces',
-			woman === man ? ways : new Float32BufferAttribute(womanFaces, 4)
-		);
+	/** A body shared by all tiles, with who has it here. */
+	function geometryOf(shape: BufferGeometry) {
+		const geometry = new InstancedBufferGeometry().setIndex(shape.index);
+		for (const name in shape.attributes) geometry.setAttribute(name, shape.attributes[name]);
 		['aWay', 'aWho', 'aSince'].forEach((name, k) =>
 			geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, 4, 4 * k))
 		);
-		geometry.setIndex(index);
 		geometry.instanceCount = life.length / LIFE_STRIDE;
 		return Object.assign(geometry, { shape });
 	}
+	/** Frees what is a tile's own: what all share would be lost to the others. */
+	function free(geometry: ReturnType<typeof geometryOf>) {
+		geometry.setIndex(null);
+		for (const name in geometry.shape.attributes) geometry.deleteAttribute(name);
+		geometry.dispose();
+	}
+	const geometries = SHAPES.map(geometryOf);
 	/** The bodies for a pixel of so many metres, 0 the finest. */
 	const sized = (mpp: number) => {
 		const k = mpp < FINE ? 0 : mpp < ROUND ? 1 : mpp < 2.5 * ROUND ? 2 : 3;
 		if (k < 2) void load();
 		if (geometries[k].shape !== SHAPES[k]) {
 			const { instanceCount } = geometries[k];
-			geometries[k].dispose();
+			free(geometries[k]);
 			geometries[k] = Object.assign(geometryOf(SHAPES[k]), { instanceCount });
 		}
 		return geometries[k];
@@ -866,7 +861,7 @@ export function lifeMeshes(shared: Shared, life: Float32Array) {
 			uniforms.uParted.value = parted;
 		},
 		destroy: () => {
-			for (const shape of geometries) shape.dispose();
+			geometries.forEach(free);
 			for (const mesh of meshes) mesh.material.dispose();
 		}
 	};
