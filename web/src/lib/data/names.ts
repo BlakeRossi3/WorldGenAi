@@ -1,5 +1,5 @@
 import type { HistoryDocument, RealmInfo, WarInfo } from './contract.ts';
-import { count, dated, type History } from './history.ts';
+import { count, dated, GOODS, type History } from './history.ts';
 
 /** Which ruler of `realm`, by number in its line, ruled in `year`. */
 export const reigning = ({ realms }: HistoryDocument, realm: number, year: number): number =>
@@ -56,9 +56,13 @@ export const BECAUSE: Record<number, string> = {
 	16: 'because farmers have lost their freedom'
 };
 
-/** Why a war was begun: what follows "attacks X", where "its" is X's and "their" the attacker's. */
-export function cause(history: History, war: WarInfo): string {
-	const { attacker, defender, from, reason, wrong, since } = war;
+/** Why a war was begun: what follows "attacks X", where "its" is X's and "their" the attacker's. `near`: says where a cell is, if that is known. */
+export function cause(
+	history: History,
+	war: WarInfo,
+	near: (cell: number) => string = () => ''
+): string {
+	const { attacker, defender, from, reason, wrong, since, over } = war;
 	const { faiths, realms } = history.doc;
 	const { rulers } = realms[attacker];
 	if (reason === 4) {
@@ -84,6 +88,8 @@ export function cause(history: History, war: WarInfo): string {
 			`to avenge the murder of ${dead} ${then}`
 		][dead || ![5, 8].includes(wrong) ? wrong : 0];
 	}
+	if (reason === 14)
+		return `to take the market town${near(over[0])} that takes toll on the ${GOODS[over[1]]} they buy`;
 	const why: Record<number, string> = {
 		1: 'to take its land',
 		2: 'to take its woods',
@@ -92,15 +98,18 @@ export function cause(history: History, war: WarInfo): string {
 		7: 'to take its grain, as their own harvests have failed',
 		11: 'to claim its throne',
 		13: 'to stop paying it tribute',
-		14: 'to control its markets',
 		18: 'to unite all who speak their language'
 	};
 	return why[reason];
 }
 
+/** Who holds the town a war over trade was about, once it is over. */
+export const tolled = (history: History, { over, to }: WarInfo) => history.owners(over[0], to)[1];
+
 /** How a war ended, in a sentence. */
-export function outcome({ doc }: History, war: WarInfo): string {
-	const { attacker, defender, to, from, won, dead, against } = war;
+export function outcome(history: History, war: WarInfo): string {
+	const { doc } = history;
+	const { attacker, defender, to, from, won, dead, against, reason } = war;
 	const [a, d] = [doc.realms[attacker], doc.realms[defender]];
 	const gone = (r: RealmInfo) => r.fate === 1 && r.ended >= from && r.ended <= to + 10;
 	const long =
@@ -127,7 +136,8 @@ export function outcome({ doc }: History, war: WarInfo): string {
 									: won < 0
 										? `${a.name} has lost a little land of its own`
 										: 'neither side has won anything';
-	return `${long} ${end}${dead > 100 ? `, and ${count(dead)} people are dead` : ''}.`;
+	const tolls = reason === 14 && won > 0 && to < doc.years && tolled(history, war) === attacker;
+	return `${long} ${end}${tolls ? ', and the tolls with it' : ''}${dead > 100 ? `, and ${count(dead)} people are dead` : ''}.`;
 }
 
 /** Small numbers in words. */

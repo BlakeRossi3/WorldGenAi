@@ -3,7 +3,7 @@ using System.ComponentModel;
 namespace Chronicler.Export.Contract;
 
 /// <summary>What happened in a world, but for the fields per cell that follow it in the file (<see cref="HistoryExporter"/>).</summary>
-[Description("What happened in a world (GET /api/worlds/{seed}/history). Reasons: 0 none, 1 land, 2 timber, 3 metal, 4 faith, 5 glory, 6 revenge, 7 hunger, 8 distance, 9 conquest, 10 misrule, 11 a disputed throne, 12 another tongue, 13 freedom from tribute, 14 the other's markets, 15 taxes, 16 too many who were not free, 17 safety from armies and raiders, 18 to unite those of one tongue.")]
+[Description("What happened in a world (GET /api/worlds/{seed}/history). Reasons: 0 none, 1 land, 2 timber, 3 metal, 4 faith, 5 glory, 6 revenge, 7 hunger, 8 distance, 9 conquest, 10 misrule, 11 a disputed throne, 12 another tongue, 13 freedom from tribute, 14 trade, 15 taxes, 16 too many who were not free, 17 safety from armies and raiders, 18 to unite those of one tongue.")]
 public sealed record HistoryDocument(
     [property: Description("The last year.")] int Years,
     [property: Description("Years between two frames of the fields per cell.")] int Frame,
@@ -97,7 +97,8 @@ public sealed record WarInfo(
     [property: Description("Realms beside the defender.")] int[] Against,
     [property: Description("The worst the attacker held against the defender: 0 nothing, 1 it had ruled them, 2 took land, 3 broke away, 4 did not come to their help, 5 killed their ruler in battle, 6 took their seat, 7 betrayed them, 8 had their ruler murdered.")] int Wrong,
     [property: Description("The year that was done, or 0.")] int Since,
-    [property: Description("Whether the attacker had been the defender's friend.")] bool Broken);
+    [property: Description("Whether the attacker had been the defender's friend.")] bool Broken,
+    [property: Description("If it was over trade: the defender's town that took toll of what the attacker's people bought, and the good most of that was; else empty.")] int[] Over);
 
 /// <summary>Tribute.</summary>
 [Description("Tribute one realm paid another.")]

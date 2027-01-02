@@ -229,7 +229,7 @@ export function happenings(
 					[w.defender]: `${name(w.attacker)} falls upon us, ${CLAIMS[w.reason][1]}`
 				},
 				text:
-					`${rulerOf(realms[w.attacker], w.from).name} of ${name(w.attacker)} ${w.broken ? 'breaks an old friendship and ' : ''}attacks ${name(w.defender)} ${cause(history, w)}` +
+					`${rulerOf(realms[w.attacker], w.from).name} of ${name(w.attacker)} ${w.broken ? 'breaks an old friendship and ' : ''}attacks ${name(w.defender)} ${cause(history, w, near)}` +
 					(w.hired > 500 ? `, with ${count(w.hired)} hired soldiers in the field` : '') +
 					(w.against.length
 						? `. ${listed(w.against.map(name))} help${w.against.length > 1 ? '' : 's'} ${name(w.defender)}`

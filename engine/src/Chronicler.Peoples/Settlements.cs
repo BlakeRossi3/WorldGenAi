@@ -289,8 +289,8 @@ public sealed partial class Settlements
         }
         return best;
 
-        // Close looks are dear, so only where water may run in between the hills.
-        Site Look(Vec2 at, bool inlet = false) => _detail.SiteAt(at.X, at.Y) is var site && site is { Dry: true, Metres: >= 2.5 } && (inlet || Drowns(site)) ? _detail.SiteAt(at.X, at.Y, true) : site;
+        // Close looks are dear, those at brooks above all, so only where water may run in between the hills, and at none.
+        Site Look(Vec2 at, bool inlet = false) => _detail.SiteAt(at.X, at.Y) is var site && site is { Dry: true, Metres: >= 2.5 } && (inlet || Drowns(site)) ? _detail.SiteAt(at.X, at.Y, true, brooks: false) : site;
         double Away(Vec2 at) => 0.15 * at.DistanceTo(spot);
         double Fits(Vec2 at)
         {

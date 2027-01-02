@@ -30,6 +30,7 @@ public sealed partial class HistoryMaker
     private readonly Dictionary<int, Market> _open = []; // by cell; only looked up
     private readonly Dictionary<(int, int), Route> _busy = []; // by the two cells, the lower first; only looked up
     private readonly List<Market> _markets = [];
+    private List<(int Realm, int Town, Good Good, double Share)> _tolled = []; // towns a realm's goods come through before they reach it: what most of them are, and their share of all it buys
     private readonly List<Route> _routes = [];
 
     // What Spread works with, the same each time: it runs thousands of times. `Place`: where a cell stands in the heap, from 1; 0 not in it yet.
@@ -81,6 +82,9 @@ public sealed partial class HistoryMaker
         double[] passes = new double[n], lives = new double[n], most = new double[n], dealt = new double[n];
         double[] load = new double[n], sent = new double[n]; // of one good
         var main = new Good[n];
+        int[] town = new int[n], gate = new int[n]; // on the way of one good: the last town where 200 live off trade; the last one before this realm
+        double[] buys = new double[_realms.Count];
+        var tolled = new Dictionary<(int Realm, int Town), double[]>(); // what comes through, by good
         var (bought, spent) = (new Good[n], new double[n]);
         var edges = new Dictionary<(int, int), (double All, double Most, Good Good)>();
         Array.Clear(_shipped);
@@ -153,6 +157,25 @@ public sealed partial class HistoryMaker
                     }
                 }
             }
+            // What a realm buys pays toll in the last town before its border.
+            foreach (int c in reached)
+            {
+                (int to, int realm) = (from[c], _ruler[c]);
+                gate[c] = to < 0 ? -1 : realm == _ruler[to] ? gate[to] : town[to];
+                town[c] = _market[c] >= 200 ? c : to < 0 ? -1 : town[to];
+                if (realm >= 0 && load[c] > 0)
+                {
+                    buys[realm] += load[c];
+                    if (gate[c] >= 0)
+                    {
+                        if (!tolled.TryGetValue((realm, gate[c]), out double[]? goods))
+                        {
+                            tolled.Add((realm, gate[c]), goods = new double[Worth.Length]);
+                        }
+                        goods[(int)good] += load[c];
+                    }
+                }
+            }
             // From the far ends back to where it came from, the loads add up.
             for (int k = reached.Count - 1; k >= 0; k--)
             {
@@ -191,6 +214,7 @@ public sealed partial class HistoryMaker
                 }
             }
         }
+        _tolled = [.. tolled.OrderBy(t => t.Key).Select(t => (t.Key.Realm, t.Key.Town, (Good)Array.IndexOf(t.Value, t.Value.Max()), t.Value.Sum() / buys[t.Key.Realm]))];
         // Towns grow a day or two apart: the smaller places live off half of what passes them, the greatest near by off the rest.
         var towns = new List<int>();
         double[] income = new double[n];

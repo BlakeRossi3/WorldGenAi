@@ -63,15 +63,15 @@ public sealed partial class TerrainDetail
     }
 
     /// <summary>What the ground is like at (<paramref name="x"/>, <paramref name="y"/>); <paramref name="close"/> up, with every
-    /// spur and hollow of its hills and its brooks, which takes far longer over a wide country.</summary>
-    public Site SiteAt(double x, double y, bool close = false)
+    /// spur and hollow of its hills and its <paramref name="brooks"/>, which takes far longer over a wide country.</summary>
+    public Site SiteAt(double x, double y, bool close = false, bool brooks = true)
     {
         Country country = CountryAt(x, y);
         Relief ground = Base(x, y, close), detail = Detail(x, y, ground, country, default, 0, Octaves(close ? 0.02 : 0.2));
         (float e, float depth, Water cover, double drain, double bank, _) = Sample(x, y, ground.H + detail.H);
         const double Fall = MetresPerElevation / MetresPerUnit, Metre = 1 / MetresPerElevation;
         bool dry = cover == Water.Land && bank > 0 && IceLevel(x, y) < Math.Max(e, ground.H);
-        if (close && cover == Water.Land && Beside(x, y, e) is ( >= 0 and double bed, >= 0 and double level, double beyond))
+        if (close && brooks && cover == Water.Land && Beside(x, y, e) is ( >= 0 and double bed, >= 0 and double level, double beyond))
         {
             (e, drain, bank) = ((float)bed, drain < 0 ? level : Math.Min(drain, level), Math.Min(bank, beyond));
         }

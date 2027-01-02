@@ -584,7 +584,7 @@ export const GROVES = [
 /**
  * Tree cover at the spot: `canopy` scattered into denser and thinner patches at every scale (groves on grassland and
  * savanna, thickets and thinner stands in forest), thinner high above the brooks, where the ground is dry, and opening
- * into meadows where it is thinnest. The shader's cover() is the same. `least`: how wooded people keep it.
+ * into meadows where it is thinnest. The shader's cover() is the same, with the trees that stand alone drawn by its lone(). `least`: how wooded people keep it.
  */
 export function cover(g: Ground, least = 0): number {
 	const wild = canopy(g);
@@ -594,7 +594,7 @@ export function cover(g: Ground, least = 0): number {
 	for (const [size, strength, salt] of GROVES)
 		n += strength * (noise(g.x / size, g.y / size, salt) - 0.5);
 	const wood = clamp(c + (0.5 + 2.4 * c * (1 - c)) * n) * (1 - 0.9 * smooth((-n - 0.45) / 0.2));
-	return wood * (1 - 0.75 * town(g)); // no groves in the streets
+	return Math.max(wood, 0.1 * wild) * (1 - 0.75 * town(g)); // no groves in the streets; a few trees stand alone
 }
 
 /** Share of the ground's lattice points where a boulder lies: many on scree and among crags, a few on cold open ground. */
@@ -753,33 +753,40 @@ export function plantTrees(
 			if (i < 0 || j < 0 || i >= size || j >= size) continue;
 			const line = snowline[0] + ((snowline[1] - snowline[0]) * (j + 0.5)) / size;
 			readGround(tile, map, x0, y0, pixel, line, i, j, g);
-			const planted = spare(g, luck);
+			const rank = tile.rank[j * size + i];
+			const house = built[j * size + i];
+			// Behind the houses of a town a tree grows up here and there, as high as the roofs.
+			const yard =
+				g.use > 0.72 &&
+				rank < 251 &&
+				!house &&
+				g.road >= 3.5 &&
+				luck < 0.05 * smooth(g.rain / dryLimit(g.t) - 0.6);
+			const planted = yard || spare(g, luck);
 			if (kept && !planted) continue;
 			const shaw = copsed(g);
 			// As it was before anyone came; then whoever ploughs or builds here clears it.
 			const { use, road } = g;
 			[g.use, g.road] = [0, Infinity];
 			const c = cover(g, shaw ? 0.75 : 0);
-			const rank = tile.rank[j * size + i];
-			const house = built[j * size + i];
-			const yard =
-				use > 0.72 && rank < 251 && !house && road >= 1.5 && u(hash(h1, 10, seed), 0) < 0.06;
-			const clears = yard
-				? 2
-				: Math.min(
-						ploughed(tile, size, pixel, i, j, g),
-						use > 0.7 ? builtFrom(use, rank) + 0.02 : 2,
-						road < 1.5 ? 0.05 : 2,
-						house ? 0.9 : 2
-					);
+			const clears = Math.min(
+				ploughed(tile, size, pixel, i, j, g),
+				use > 0.7 ? builtFrom(use, rank) + 0.02 : 2,
+				road < 1.5 ? 0.05 : 2,
+				house ? 0.9 : 2
+			);
 			const felled = clamp(
 				0.35 * u(hash(h1, 11, seed), 0) + 0.65 * spared(x, y) + 0.3 * Math.min(1, use / 0.7)
 			);
-			// People leave trees by the water, in copses, and in the hedges between their fields, where they come with the hedge.
+			// People leave trees by the water, in copses, and in the hedges between their fields, where they come with the hedge; last they fell those that stand alone.
 			const since =
 				shaw || (!house && road > 5 && g.bank < 9 && luck < 0.4)
 					? [rank, 2, 0.02]
-					: [rank, clears, planted ? -2 : 0.02 + 0.97 * felled];
+					: [
+							rank,
+							clears,
+							planted ? -2 : (0.02 + 0.97 * felled) * (u(h2, 0) < 0.1 * canopy(g) ? 0.25 : 1)
+						];
 			const shaded = shade(j * size + i);
 			const foot = footing(x - x0, y - y0);
 			if (!planted && !shaw && enclosed({ ...g, use, road }) && road > 4 && inHedge(g)) {

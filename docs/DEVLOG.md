@@ -2124,3 +2124,12 @@ There was one, three taps deep in the menu, and any tap on the map brought every
 - *Rice* was grown from 650 mm of rain a year, so glaring green fields lay in dry grassland. It takes 900 mm and more; the history tells of millet, sorghum and beans below 1,000.
 - *Grass* of which only some stands around the eye isn't worked out when the eye is high above it: 46 → 27 ms a frame for it over the town of world 99, in software.
 - *Going back* out of a world while the map was still flying did nothing on a slow device: the page wrote its address after the browser had left it, which called the way out off. `back.spec.ts` found it.
+
+## 2027-01-02 (session 14) — Plains with trees, green towns, wars for a toll town (engine 0.87.0, schema 30; RENDER-062, TIME-070, PERF-012)
+**Done**
+- *Plains* were a blur: a grain a few pixels wide, meant for crowns, lay over grass too, and nothing told wet ground from dry. Grass is greener near its brooks and paler high above them, the grain is a third as strong, and single trees stand about, as real ones up close and as dots with shadows from afar. People fell those last.
+- *Towns* had bushes behind the houses and no tree, for those left from the wood were felled with it. A tree grows up in one yard in a few, and comes as the town does.
+- *Wars over trade* were two in a thousand, for the reason measured how rich the neighbour was. Each realm now knows which foreign town takes toll of what it buys: that town is what the war is for, where the army marches and what changes hands. 2.8% of the wars of worlds 1 to 32.
+- *Looking for a town's place* worked out all brooks around each spot, just to see that it is dry. It leaves them out: 13.0 → 6.3 s for the towns and roads of world 42, 6.4 → 4.9 for world 1337, on one core.
+**Tried and dropped** clouds marched in long strides and short ones: more broken, 14% slower.
+**Goldens** changed on purpose, engine **0.86.0 → 0.87.0**: histories and towns differ.

@@ -34,6 +34,9 @@ public sealed record War(int Attacker, int Defender, int From, Reason Reason)
     /// <summary>Whether the attacker was the defender's friend until then.</summary>
     public bool Broken { get; internal init; }
 
+    /// <summary>If it was begun over trade: the defender's market town that the attacker's goods came through, and what most of them were.</summary>
+    public (int Town, Good Good)? Over { get; internal init; }
+
     /// <summary>The most soldiers for hire that one side paid.</summary>
     public int Hired { get; internal set; }
 

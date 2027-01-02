@@ -84,28 +84,36 @@ public sealed partial class HistoryMaker
                 Battle(war, _realms[realm], _realms[foe], c, to);
             }
         }
-        // Whoever begins a war marches first.
-        foreach (War war in _raging.Where(w => w.Campaign == 0).ToArray())
+        // Whoever begins a war marches first; and if it is over a town, on that town until it falls.
+        foreach (War war in _raging.Where(w => w.Campaign == 0 || (w.Over is var (town, _) && _ruler[town] == w.Defender)).ToArray())
         {
             (int From, int To)[] border = [.. _land.Where(c => _ruler[c] == war.Attacker).SelectMany(c => _beside[c].Where(n => _ruler[n] == war.Defender).Select(n => (c, n)))];
             if (war.To == History.Years && border.Length > 0)
             {
-                (int c, int to) = _rng.Pick(border);
+                (int c, int to) = war.Over is var (town, _) ? border.MinBy(b => Away(b.To, town)) : _rng.Pick(border);
                 Battle(war, _realms[war.Attacker], _realms[war.Defender], c, to);
             }
         }
         foreach (War war in _raging.Where(w => _year > w.From))
         {
-            // It ends when those who began it can no longer win it, when no one has fought for ten years, or when everyone is tired of it, as they are sooner each decade.
+            // It ends when the town it is about has fallen, when those who began it can no longer win it, when no one has fought for ten years, or when everyone is tired of it, as they are sooner each decade.
             (State a, State d) = (_realms[war.Attacker], _realms[war.Defender]);
             (double attack, double defence) = (Force(a, war.With), Force(d, war.Against));
             bool sworn = a.Realm.Line[^1] is { Done: 0 } ruler && ruler.Target == d.Number;
-            if (attack < 0.9 * defence || war.Campaign < _year || _rng.Chance((sworn ? 0.15 : 0.3) * (((_year - war.From) / Step) + 1)))
+            int town = war.Over?.Town ?? -1;
+            if ((town >= 0 && _ruler[town] != d.Number) || attack < 0.9 * defence || war.Campaign < _year || _rng.Chance((sworn ? 0.15 : 0.3) * (((_year - war.From) / Step) + 1)))
             {
                 war.To = Date(SomeYear(), a, d);
                 if (Math.Abs(war.Won) > 2)
                 {
                     Avenge(war.Won > 0 ? a : d, war.Won > 0 ? d.Number : a.Number);
+                }
+                // An attacker who comes out ahead and the stronger has the town handed over, if it lies next to their land and isn't what the other rules from.
+                if (town >= 0 && _ruler[town] == d.Number && war.Won > 0 && attack > defence && town != d.Seat && _near[town].Any(c => _ruler[c] == a.Number))
+                {
+                    Give(town, a.Number, 0.2);
+                    (a.Size, d.Size, a.Conquests, war.Won) = (a.Size + 1, d.Size - 1, a.Conquests + 1, war.Won + 1);
+                    Feel(d, a.Number, -0.12, Wrong.Land);
                 }
                 _peace[(Math.Min(a.Number, d.Number), Math.Max(a.Number, d.Number))] = _year;
                 // Beaten by one far stronger, it buys what is left of its land with tribute.
@@ -147,12 +155,13 @@ public sealed partial class HistoryMaker
         double love = Love(s, foe.Number);
         double Driven(Aim aim, double by) => Wants(s, aim, foe.Number) ? by : 0;
         Metal needed = _craft[s.Seat] < 3 ? Metal.Copper : Metal.Iron;
+        (int Realm, int Town, Good Good, double Share)[] tolled = [.. _tolled.Where(t => t.Realm == s.Number && _ruler[t.Town] == foe.Number).OrderByDescending(t => t.Share)];
         (Reason Reason, double Weight)[] motives = lord ? [(Reason.Freedom, 0.9 + s.Valour)] :
         [
             (Reason.Land, 2 * Math.Max(0, (_people[s.Seat] / (Fed(s.Seat, _craft[s.Seat]) + _supply[s.Seat])) - 0.8)),
             (Reason.Timber, _bare[s.Seat]),
             (Reason.Hunger, _year - s.Hungry <= Step && _year - foe.Hungry > Step ? 0.7 : 0), // there is grain over the border
-            (Reason.Trade, 0.6 * foe.Tolls / (foe.Tolls + s.Tolls + 3000)),
+            (Reason.Trade, (s.Realm.Line[^1] is { Done: 0, Aim: Aim.Riches } ? 3 : 2) * tolled.Sum(t => t.Share)), // what its people buy is taxed on the way, in towns of the other's
             (Reason.Metal, (((foe.Mined & ~s.Mined) >> (int)needed) & 1) == 1 ? 0.4 : 0), // what it buys could be its own
             (Reason.Faith, s.Creed >= 0 && foe.Creed >= 0 && s.Creed != foe.Creed ? (0.5 * s.Piety) + (_ruler[_faiths[s.Creed].Cell] == foe.Number ? 0.3 : 0) + Driven(Aim.HolyPlace, 0.7) : 0), // above all for where their faith began
             (Reason.Glory, (0.6 * Math.Max(0, s.Valour - 0.5)) + (s.Realm.Line[^1] is { Done: 0, Aim: Aim.Conquest } ? 0.3 : 0)),
@@ -167,7 +176,7 @@ public sealed partial class HistoryMaker
             return;
         }
         Tie? tie = love < 0 ? s.Ties[foe.Number] : null;
-        var war = new War(s.Number, foe.Number, Date(SomeYear(), s, foe), reason) { Wrong = tie?.Wrong ?? Wrong.None, Since = tie?.Year ?? 0, Broken = love > Dear };
+        var war = new War(s.Number, foe.Number, Date(SomeYear(), s, foe), reason) { Wrong = tie?.Wrong ?? Wrong.None, Since = tie?.Year ?? 0, Broken = love > Dear, Over = reason == Reason.Trade ? (tolled[0].Town, tolled[0].Good) : null };
         if (lord)
         {
             Free(s, war.From);

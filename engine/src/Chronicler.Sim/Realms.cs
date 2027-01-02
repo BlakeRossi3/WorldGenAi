@@ -98,7 +98,7 @@ public enum Reason : byte
     Tongue,
     /// <summary>They paid tribute, and would no longer.</summary>
     Freedom,
-    /// <summary>The other's markets and the tolls they bring.</summary>
+    /// <summary>For a war, a town of the other's that takes toll of what they buy; for a seat, more trade.</summary>
     Trade,
     /// <summary>Taxes, or coins that were not worth what they said.</summary>
     Taxes,

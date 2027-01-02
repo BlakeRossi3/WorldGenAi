@@ -245,6 +245,8 @@ see WORLD_BIBLE "Terrain shapes history" and D-015.
 - [x] RENDER-060 Grass and corn you can stand in — AC: at eye height a meadow and a cornfield cover the ground, from photographs, at no more than 20% of a frame more. *Done 2027-01-02.*
 - [x] RENDER-061 Countryside that looks grown — AC: crowns have the shape of real trees, fields have hedges one can see, meadows look like grass at 2 to 10 cm a pixel, and no view costs more than before. *Done 2027-01-02.*
 - [x] PERF-011 Nothing drawn that can't be seen — AC: trees and houses out of view cost nothing; forest and farmland close up take a fifth less time a frame. *Done 2027-01-02: 517 ms to 383 and 300 to 233, in software.*
-- [ ] TIME-070 Trade worth a war — AC: rich tolls start a few wars in a hundred, as SIMULATION.md says they can (0.3% now).
+- [x] TIME-070 Trade worth a war — AC: rich tolls start a few wars in a hundred, as SIMULATION.md says they can (0.3% now). *Done 2027-01-02: 2.8%, for the towns that take toll of what a realm buys.*
+- [x] RENDER-062 Plains and towns with trees in them — AC: open grassland from 1 to 10 m a pixel shows its wet and dry ground and lone trees, not a blur; towns have grown trees in their yards. *Done 2027-01-02.*
+- [~] PERF-012 A new world sooner — AC: the first visitor to a world waits half as long for its towns (12 s on the hosted server, which has one core).
 - [ ] WEB-002 Share button + Open Graph image per world.
 - [x] CORE-004 Text seeds ("dragonfall") hashed to `WorldSeed` — D-030.

@@ -180,7 +180,8 @@ function chance(seed: number): [doc: object, held: Parameters<typeof past>[1]] {
 					wars.push({
 						...{ attacker: id, defender: foe, from: year, to, reason: fight(), broken, hired },
 						...{ won: dice(40) - 10, dead, battle: dice(2) ? [year, at, dead >> 2] : [], since: 0 },
-						...{ with: [], against: dice(2) ? [dice(realms.length)] : [], wrong: dice(9) }
+						...{ with: [], against: dice(2) ? [dice(realms.length)] : [], wrong: dice(9) },
+						over: [realms[foe].seat, dice(13)]
 					});
 					take(realms[foe].seat, id, year);
 					if (dice(2)) disasters.push({ year, cell: realms[foe].seat, blow: 5, dead: dead >> 3 });

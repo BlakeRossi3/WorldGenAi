@@ -13,6 +13,7 @@ import {
 	yearAt,
 	walls
 } from './history.ts';
+import { cause, outcome } from './names.ts';
 
 /** A world of two cells over 200 years: the second is settled, comes to farm, and is ruled from year 150. */
 const history = () => {
@@ -112,6 +113,18 @@ describe('History', () => {
 		expect(h.owners(1, 155)).toEqual([-1, 0]);
 		expect(h.victor(war(0, 7, 155))).toEqual([0, 7]); // taken
 		expect(h.victor(war(7, 0, 165))).toEqual([0, 7]); // held
+	});
+
+	it('says which town and which good a war over trade was about, and who has the tolls after it', () => {
+		const h = history();
+		const war = { ...h.doc.wars[0], reason: 14, over: [1, 4], won: 1 };
+		expect(cause(h, war, () => ' at Ora')).toBe(
+			'to take the market town at Ora that takes toll on the copper they buy'
+		);
+		expect(outcome(h, war)).toBe(
+			'After ten years of war Ora has won a little land, and the tolls with it, and 900 people are dead.'
+		);
+		expect(outcome(h, { ...war, won: 0 })).not.toContain('tolls');
 	});
 
 	it('counts the land of each realm and all the people', () => {

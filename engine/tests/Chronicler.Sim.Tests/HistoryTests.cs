@@ -357,13 +357,36 @@ public class HistoryTests
     {
         foreach (History history in Histories)
         {
-            Assert.All(history.Wars, war => Assert.InRange(war.To - war.From, 0, 70));
+            Assert.All(history.Wars, war => Assert.InRange(war.To - war.From, 0, 79)); // after 60 years everyone is tired of it, whoever swore it; it is over within the decade after
             // The few that outlast a generation were begun by those who had sworn it.
             Assert.InRange(history.Wars.Count(w => w.To - w.From > 30) / (double)history.Wars.Count, 0, 0.1);
             Assert.InRange(history.Wars.Count(w => w.Greatest is null) / (double)history.Wars.Count, 0, 0.06);
             bool Wed(int realm, int to, int year) => history.Realms[realm].Rulers.Any(r => r.Children.Any(child => child.To == to && child.Wed >= year && child.Wed < year + History.Step));
             Assert.InRange(history.Wars.Count(w => Wed(w.Attacker, w.Defender, w.To) || Wed(w.Defender, w.Attacker, w.To)) / (double)history.Wars.Count, 0.02, 0.2); // a marriage seals the peace
         }
+    }
+
+    [Fact]
+    public void A_few_wars_are_over_a_town_that_takes_toll_and_those_who_win_them_get_it()
+    {
+        (int wars, int won, int taken) = (0, 0, 0);
+        foreach (History history in Histories)
+        {
+            ILookup<int, Change> rules = history.Rules.ToLookup(r => r.Cell);
+            int Owner(int cell, int year) => rules[cell].Where(r => r.Year <= year).Select(r => r.To).LastOrDefault(-1);
+            Assert.All(history.Wars, war => Assert.Equal(war.Reason == Reason.Trade, war.Over is not null));
+            foreach (War war in history.Wars.Where(w => w.Over is not null))
+            {
+                int town = war.Over!.Value.Town;
+                // It may fall in the very decade the war begins.
+                Assert.Contains(war.Defender, new[] { Owner(town, war.From - History.Step), Owner(town, war.From) });
+                wars++;
+                won += war.Won > 0 ? 1 : 0;
+                taken += war.Won > 0 && Owner(town, war.To) == war.Attacker ? 1 : 0;
+            }
+        }
+        Assert.InRange(wars / (double)Histories.Sum(h => h.Wars.Count), 0.01, 0.08);
+        Assert.InRange(taken / (double)won, 0.4, 1);
     }
 
     private static int[] Rulers(History history)

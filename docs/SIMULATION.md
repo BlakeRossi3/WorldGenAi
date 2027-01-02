@@ -153,7 +153,11 @@ So grain goes 4,000 units by sea, but only 80 (100 km) over land. How far each g
 - **Living off it**: a tenth of a load feeds the harbour that ships it and the place it comes from, a fiftieth each place it passes. Towns lie at least 40 units (50 km) apart; the smaller ones near by lose half their trade
   to the greatest. One where more than 1,000 people live off trade is a market. It closes below 500.
 - **What it changes**: grain from elsewhere makes up to half of a bad harvest good. Timber comes to bare land, and is felled where it came from. Harbours that deal with each other learn from each other, and pass on faiths and plagues.
-  Merchants may throw out their lord and rule themselves. Rich tolls are a reason for war, and rich harbours draw raiders.
+  Merchants may throw out their lord and rule themselves. Rich harbours draw raiders.
+- **Worth a war**: a town where at least 200 live off trade takes toll of what comes through (*ours*). Each realm knows through which foreign town its goods come last before its border, and what share of all it buys. The larger that share in a
+  neighbour's hands, the stronger the reason to attack, and stronger still for a ruler who wants rich markets; how rich the neighbour is doesn't count. Its army marches on the town that matters most, and the war is over when that falls. An attacker who
+  wins land and is the stronger has it handed over at the peace, if it lies next to their land and isn't the other's seat. Of 42,613 wars in 32 worlds 1,193 were over trade (2.8%; 1.2 to 6.9% in a world): 46% for copper, 35% for salt, 15% for iron. 61% of the
+  attackers won land, and half of those had the town and its tolls after it.
 
 ### Strength
 What a realm brings to a battle: its loyal people, thinned out the more land it holds, times craft, iron and its ruler's gift for war, less with distance from its seat.
@@ -313,56 +317,56 @@ A tenth of the fields' silt reaches the sea (*ours*), if no lake lies on the way
   hear under the water are a tale told of lakes all over Europe; at Curon they are still heard, though they were taken away before the flood.
 
 ## 2. What comes out
-Worlds 1 to 32, engine 0.86.0, nothing re-rolled. `dotnet run -c Release --project src/Chronicler.Cli -- histories --count 32` plays them out and prints this. Figures further up that name 24 worlds are from the engine of their day:
+Worlds 1 to 32, engine 0.87.0, nothing re-rolled. `dotnet run -c Release --project src/Chronicler.Cli -- histories --count 32` plays them out and prints this. Figures further up that name 24 worlds are from the engine of their day:
 
 | | Middle | Lowest | Highest |
 |---|---|---|---|
-| First strongholds, year | 7,600 | 6,600 | 8,900 |
-| First kingdoms, year | 8,650 | 7,600 | never |
-| High age, year | 9,550 | 8,300 | never (10 worlds) |
-| Realms that ever were | 736 | 268 | 1,519 |
-| Realms in the end | 27 | 6 | 86 |
-| **Of them in the high age** | 2 | 0 | 15 |
-| Realms conquered | 528 | 185 | 1,226 |
-| Realms inherited or merged | 54 | 21 | 105 |
-| Realms that fell apart | 120 | 27 | 193 |
-| City republics | 3 | 0 | 25 |
-| The largest realm ever, share of the land | 42% | 14% | 84% |
-| Life of a realm, years | 151 | 128 | 184 |
-| Seats moved because the old one fell | 66 | 20 | 151 |
-| Seats moved by choice | 80 | 15 | 197 |
-| Reign, years | 14.6 | 14.1 | 15.2 |
-| Rulers murdered | 15% | 14% | 17% |
-| Wars | 1,306 | 404 | 2,947 |
-| Wars with allies | 50% | 30% | 61% |
-| Wars with soldiers for hire | 14% | 0% | 31% |
-| Risings put down | 254 | 38 | 837 |
-| Peoples with a tongue of their own, ever | 40 | 14 | 96 |
-| Famines | 45 | 8 | 122 |
-| Cities sacked | 120 | 31 | 408 |
-| Plagues | 12 | 1 | 38 |
-| Raids that killed over 150 | 52 | 0 | 534 |
-| Eruptions | 28 | 0 | 152 |
-| Forts | 341 | 64 | 1,554 |
-| Castles of stone | 16 | 0 | 80 |
-| Castles with a second ring of walls | 6 | 0 | 35 |
-| Great castles | 3 | 0 | 15 |
-| Temples | 108 | 41 | 257 |
-| Temples made greater once | 14 | 6 | 61 |
-| Temples made greater twice | 6 | 1 | 34 |
-| Temples made greater three times | 2 | 0 | 19 |
-| Valleys dammed, by lava | 2 | 0 | 9 |
-| Valleys dammed, by landslides | 116 | 98 | 135 |
-| Markets ever | 32 | 3 | 190 |
-| Markets in the last year | 16 | 2 | 103 |
-| Of them ports | 10 | 1 | 40 |
-| The largest capital and its country, people | 41,773 | 8,327 | 91,506 |
-| People in the last year, millions | 5.4 | 1.8 | 26.9 |
-| Trees left | 62% | 36% | 82% |
+| First strongholds, year | 7,400 | 6,700 | 9,200 |
+| First kingdoms, year | 8,450 | 7,700 | never |
+| High age, year | 9,300 | 8,500 | never (8 worlds) |
+| Realms that ever were | 710 | 268 | 1,585 |
+| Realms in the end | 34 | 9 | 87 |
+| **Of them in the high age** | 2 | 0 | 18 |
+| Realms conquered | 502 | 190 | 1,220 |
+| Realms inherited or merged | 58 | 24 | 116 |
+| Realms that fell apart | 113 | 37 | 235 |
+| City republics | 4 | 0 | 22 |
+| The largest realm ever, share of the land | 47% | 16% | 84% |
+| Life of a realm, years | 148 | 121 | 191 |
+| Seats moved because the old one fell | 68 | 17 | 175 |
+| Seats moved by choice | 71 | 20 | 188 |
+| Reign, years | 14.6 | 14.3 | 15.3 |
+| Rulers murdered | 15% | 14% | 16% |
+| Wars | 1,186 | 448 | 2,788 |
+| Wars with allies | 51% | 30% | 60% |
+| Wars with soldiers for hire | 12% | 0% | 32% |
+| Risings put down | 232 | 46 | 926 |
+| Peoples with a tongue of their own, ever | 41 | 18 | 98 |
+| Famines | 46 | 12 | 129 |
+| Cities sacked | 130 | 27 | 440 |
+| Plagues | 13 | 2 | 37 |
+| Raids that killed over 150 | 40 | 0 | 733 |
+| Eruptions | 28 | 0 | 166 |
+| Forts | 300 | 32 | 1,720 |
+| Castles of stone | 22 | 0 | 71 |
+| Castles with a second ring of walls | 8 | 0 | 29 |
+| Great castles | 4 | 0 | 14 |
+| Temples | 108 | 45 | 259 |
+| Temples made greater once | 17 | 6 | 55 |
+| Temples made greater twice | 8 | 1 | 34 |
+| Temples made greater three times | 4 | 0 | 18 |
+| Valleys dammed, by lava | 2 | 0 | 10 |
+| Valleys dammed, by landslides | 116 | 98 | 136 |
+| Markets ever | 35 | 5 | 182 |
+| Markets in the last year | 18 | 3 | 106 |
+| Of them ports | 14 | 1 | 38 |
+| The largest capital and its country, people | 47,306 | 15,314 | 83,377 |
+| People in the last year, millions | 6.9 | 1.7 | 25.0 |
+| Trees left | 65% | 36% | 82% |
 
-- Why regions left: Throne 24%, Distance 23%, Misrule 21%, Hunger 20%, Faith 10%
-- Why wars began: Land 38%, Unity 16%, Glory 10%, Throne 10%, Revenge 8%, Timber 7%, Faith 6%, Metal 1%, Hunger 1%, Freedom 1%
-- What the last year's markets live on: Iron 29%, Copper 17%, Salt 13%, Silver 11%, Wine 7%, Grain 7%, Amber 5%, Gems 5%, Furs 4%, Spices 3%
+- Why regions left: Throne 24%, Distance 23%, Misrule 22%, Hunger 20%, Faith 10%
+- Why wars began: Land 36%, Unity 16%, Glory 10%, Throne 9%, Revenge 9%, Timber 8%, Faith 6%, Trade 3%, Hunger 1%, Metal 1%, Freedom 1%
+- What the last year's markets live on: Iron 28%, Copper 15%, Salt 14%, Silver 11%, Grain 8%, Wine 7%, Amber 4%, Gems 4%, Furs 4%, Spices 4%
 
 ## 3. The list
 Blake's list had about 14 things. **In** means simulated and shown today, on the whole map. The rest name the phase of PLAN-time they belong to.

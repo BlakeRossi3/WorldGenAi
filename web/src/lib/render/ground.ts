@@ -374,13 +374,25 @@ float cover(vec2 m, float hand, float c) {
 	return sat(c + (0.5 + 2.4 * c * (1.0 - c)) * n) * (1.0 - 0.9 * sm((-n - 0.45) / 0.2));
 }
 
+// How far m lies under one of the lone trees of open country, one in some of its cells: 'there' of them have one. They keep
+// their share of a pixel when they are smaller than that.
+float lone(vec2 m, float there) {
+	const float CELL = 60.0;
+	vec2 i = floor(m / CELL);
+	float luck = hash(int(i.x), int(i.y), 96), r = 3.2 + 3.5 * fract(luck * 91.7);
+	if (luck > there) return 0.0;
+	vec2 at = (i + 0.2 + 0.6 * vec2(fract(luck * 373.1), fract(luck * 1747.3))) * CELL;
+	r += 7.0 * resolved(3.0) * (vnoise(m / 3.0, 97) - 0.5);
+	return sat((r - length(m - at)) / mpp + 0.5) * min(1.0, 4.0 * r * r / (mpp * mpp));
+}
+
 // Bare ground for the climate: desert, straw to lush grass, fen, tundra, scree. Hollows hold water and ridges dry out,
 // and no two stretches of country get quite the same rain, so greens and golds run through each other at every scale.
 vec3 grassland(Ground g, out float bare) {
 	float dry = dryLimit(g.t);
 	float grass = grassLimit(g.t);
 	float warm = sat((g.t - 8.0) / 12.0);
-	float rain = g.rain * (1.0 + 0.35 * mosaic(g.m, 60000.0, 40) + 0.4 * g.hollow);
+	float rain = g.rain * (1.0 + 0.2 * mosaic(g.m, 60000.0, 40) + 0.4 * g.hollow + 0.6 * exp(-g.hand / 5.0) - 0.25 * sm((g.hand - 6.0) / 40.0));
 	vec3 straw = mix(STRAW0, STRAW1, warm);
 	vec3 c = rain < dry
 		? mix(mix(DESERT0, DESERT1, sat(0.5 + 0.5 * mosaic(g.m, 30000.0, 3))), straw, sat((rain - 0.6 * dry) / (0.4 * dry)))
@@ -605,7 +617,7 @@ vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 	if (mangal > 0.0) c = mix(c, mix(SEDGE, MUD, sm(1.2 * mosaic(g.m, 260.0, 48) + 0.35)) * (1.0 + 0.3 * mosaic(g.m, 1200.0, 49)), mangal); // mud shows between the sedge
 	// Light and dark, warm and cool patches down to a few metres.
 	float patchy = mosaic(g.m, 700.0, 130) * (1.0 - 0.4 * g.arid) * (1.0 - 0.7 * g.sand);
-	c *= 1.0 + (beach ? 0.06 : 0.15) * patchy;
+	c *= 1.0 + (beach ? 0.06 : 0.1) * patchy;
 	if (!beach) c = mix(c, c * vec3(1.04, 1.0, 0.93), sat(mosaic(g.m + 50.0, 300.0, 150)) * (1.0 - g.sand));
 	// Beaches: wet sand below a wavering waterline, and a faint line of wrack where the high tide left it.
 	float lapped = 1.0 - sm((g.metres - 0.5 - 0.4 * vnoise(g.m / 30.0, 16)) / 0.3);
@@ -700,10 +712,16 @@ vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 		// From afar, crowns fill more of the ground than their share of it (they are wider than their spacing).
 		c = trees ? mix(c, mix(turning(FLOOR, g.now, 0.6), SNOW, 0.8 * g.white), 0.85 * wood) : mix(c, leaves, crowned);
 	}
-	// Crowns, tufts and clods too small to draw one by one: a grain that is always a few pixels across.
+	if (!trees && open > 0.0 && mpp < 30.0) {
+		float there = 9.0 * open * sat(4.0 * g.woods) * (1.0 - sat(3.0 * wood));
+		float crown = lone(g.m, there);
+		shade *= 1.0 - 0.5 * (1.0 - crown) * lone(g.m + 9.0 * normalize(SUN.xy), there);
+		c = mix(c, canopyColour(g) * (1.0 + 1.2 * resolved(3.0) * (vnoise(g.m / 2.5, 98) - 0.5)), crown);
+	}
+	// Crowns, tufts and clods too small to draw one by one: a grain that is always a few pixels across, faint on open grass.
 	float grain = 0.0;
 	for (float w = 64.0; w >= 2.0; w *= 0.5) grain += (1.0 - smoothstep(14.0, 40.0, w / mpp)) * seenNoise(g.w + w, w);
-	shade *= 1.0 + (trees ? 0.08 : 0.22) * (1.0 - 0.7 * g.snow) * (1.0 - 0.8 * g.sand) * (1.0 - 0.6 * farmed) * grain;
+	shade *= 1.0 + (trees ? 0.08 : mix(0.08, 0.22, sat(2.0 * wood + 2.0 * bare))) * (1.0 - 0.7 * g.snow) * (1.0 - 0.8 * g.sand) * (1.0 - 0.6 * farmed) * grain;
 	// Roads of trodden earth: a line at least a pixel wide, the fainter the wider that is; close up, with uneven verges.
 	float verge = resolved(3.0) * (1.8 * vnoise(g.m / 3.0, 93) + 0.8 * vnoise(g.m / 0.9, 94)) / uPixel;
 	float road = (1.0 - smoothstep(0.35, 1.0, g.road - verge)) * mix(0.35, 1.0, smoothstep(0.2, 0.7, g.craft)) * mix(0.9, 0.4, smoothstep(6.0, 150.0, uPixel)) * (1.0 - 0.5 * built * step(8.0, uPixel)) * (1.0 - 0.6 * g.white);

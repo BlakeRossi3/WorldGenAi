@@ -11,7 +11,7 @@ import {
 	type Moment
 } from './history.ts';
 import { NEAR } from './chronicle.ts';
-import { BECAUSE, cause, number, reigning } from './names.ts';
+import { BECAUSE, cause, number, reigning, tolled } from './names.ts';
 
 /** A moment of a story, and where to look. */
 export interface Chapter {
@@ -265,9 +265,16 @@ export function teller(
 			if (mine) return `to take its ${DUG[mine.metal]} mines near ${by(mine.cell)}`;
 		}
 		if (w.reason === 14) {
-			const market = doc.markets.find((m) => m.from <= w.from && m.to >= w.from && held(m.cell));
-			if (market)
-				return `to get hold of ${town(market.cell)}, which grows rich on ${GOODS[market.good]}`;
+			const [place, good] = [town(w.over[0]), GOODS[w.over[1]]];
+			return say(
+				`${key}toll`,
+				[
+					`to take ${place}, which takes toll on the ${good} they buy`,
+					`over ${place}, because their ${good} comes through it and pays toll there`,
+					`for the tolls of ${place}, where ${good} comes through on its way to them`
+				],
+				turn
+			);
 		}
 		if (w.reason === 7) {
 			const famine = doc.disasters.findLast(
@@ -305,6 +312,8 @@ export function teller(
 		if (gone(d) && d.by === w.attacker) return `${a.name} has swallowed ${d.name} whole`;
 		if (gone(a) && [w.defender, ...w.against].includes(a.by))
 			return `it is ${a.name} that is conquered, by ${name(a.by)}`;
+		if (w.reason === 14 && w.won > 0 && tolled(history, w) === w.attacker)
+			return `${a.name} has ${town(w.over[0])} and its tolls`;
 		if (!w.won)
 			return say(`${a.name}${w.from}`, [
 				'the border is where it was before',
