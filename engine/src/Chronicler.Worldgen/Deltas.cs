@@ -25,14 +25,12 @@ public static class Deltas
         ArgumentNullException.ThrowIfNull(rivers);
         var noise = new SimplexNoise(rng);
         var deltas = new List<Delta>();
-        var around = new List<int>();
         int Nearest(int r, Vec2 p)
         {
             while (true)
             {
-                mesh.RegionsAroundRegion(r, around);
-                int closer = around.Where(n => n < mesh.SolidRegionCount).MinBy(n => Distance(mesh.RegionPosition(n), p));
-                if (Distance(mesh.RegionPosition(closer), p) >= Distance(mesh.RegionPosition(r), p))
+                int closer = mesh.RegionsAround(r).Where(n => n < mesh.SolidRegionCount).MinBy(n => mesh.RegionPosition(n).DistanceTo(p));
+                if (mesh.RegionPosition(closer).DistanceTo(p) >= mesh.RegionPosition(r).DistanceTo(p))
                 {
                     return r;
                 }
@@ -49,22 +47,22 @@ public static class Deltas
             Vec2 end = mesh.RegionPosition(sea);
             double strength = Math.Sqrt(water.Flux[r] / Hydrology.RiverFlux);
             // The course that ends in that region with this one's strength: others may end there too.
-            River? main = rivers.FirstOrDefault(river => new Vec2(river.Points[^4], river.Points[^3]) is var p && Distance(p, end) < 0.01 && Math.Abs(river.Points[^2] - strength) < 0.01);
+            River? main = rivers.FirstOrDefault(river => new Vec2(river.Points[^4], river.Points[^3]) is var p && p.DistanceTo(end) < 0.01 && Math.Abs(river.Points[^2] - strength) < 0.01);
             double radius = Math.Min(Longest, 8 * strength);
-            if (main is null || deltas.Any(d => Distance(d.Apex, end) < d.Radius + radius))
+            if (main is null || deltas.Any(d => d.Apex.DistanceTo(end) < d.Radius + radius))
             {
                 continue;
             }
             // The apex: the last point of the course about half a region inland of the shore.
             Vec2 PointOf(double[] course, int k) => new(course[k * Rivers.Stride], course[(k * Rivers.Stride) + 1]);
             int split = (main.Points.Length / Rivers.Stride) - 1;
-            double inland = Distance(mesh.RegionPosition(r), end);
-            while (split > 0 && Distance(PointOf(main.Points, split), end) < inland)
+            double inland = mesh.RegionPosition(r).DistanceTo(end);
+            while (split > 0 && PointOf(main.Points, split).DistanceTo(end) < inland)
             {
                 split--;
             }
             Vec2 apex = PointOf(main.Points, split);
-            (double X, double Y) ahead = ((end.X - apex.X) / Distance(end, apex), (end.Y - apex.Y) / Distance(end, apex));
+            (double X, double Y) ahead = ((end.X - apex.X) / end.DistanceTo(apex), (end.Y - apex.Y) / end.DistanceTo(apex));
             var arms = new List<(Vec2 From, Vec2 To)> { (apex, end) };
 
             // An arm from a point of its parent to the rim, `turn` off the river's own way (the tangent of half the angle, so
@@ -75,7 +73,7 @@ public static class Deltas
                 foreach (double length in new[] { reach, 0.75 * reach })
                 {
                     var tip = new Vec2(apex.X + (length * ((ahead.X * cos) - (ahead.Y * sin))), apex.Y + (length * ((ahead.Y * cos) + (ahead.X * sin))));
-                    double run = Distance(from, tip), sway = 0.09 * ((2 * rng.NextDouble()) - 1);
+                    double run = from.DistanceTo(tip), sway = 0.09 * ((2 * rng.NextDouble()) - 1);
                     if (run < 3 || !InSea(sea, tip))
                     {
                         continue;
@@ -114,6 +112,4 @@ public static class Deltas
         }
         return deltas;
     }
-
-    private static double Distance(Vec2 a, Vec2 b) => Math.Sqrt(a.DistanceSquaredTo(b));
 }

@@ -110,46 +110,6 @@ public sealed class Pcg32
         return items[NextInt(items.Count)];
     }
 
-    /// <summary>
-    /// Picks an index with probability proportional to its weight. Zero-weight entries are never chosen.
-    /// </summary>
-    /// <exception cref="ArgumentException">A weight is negative or not finite, or all weights are zero.</exception>
-    public int WeightedIndex(ReadOnlySpan<double> weights)
-    {
-        double total = 0;
-        foreach (double w in weights)
-        {
-            if (!double.IsFinite(w) || w < 0)
-            {
-                throw new ArgumentException("Weights must be finite and non-negative.", nameof(weights));
-            }
-            total += w;
-        }
-        if (total <= 0)
-        {
-            throw new ArgumentException("At least one weight must be positive.", nameof(weights));
-        }
-
-        double target = NextDouble() * total;
-        int lastPositive = -1;
-        for (int i = 0; i < weights.Length; i++)
-        {
-            if (weights[i] <= 0)
-            {
-                continue;
-            }
-            lastPositive = i;
-            target -= weights[i];
-            if (target < 0)
-            {
-                return i;
-            }
-        }
-        // Floating-point rounding can leave a tiny remainder; fall back to the last eligible index.
-        return lastPositive;
-    }
-
-
     /// <summary>Shuffles in place with an unbiased Fisher–Yates shuffle.</summary>
     public void Shuffle<T>(Span<T> items)
     {
@@ -159,5 +119,4 @@ public sealed class Pcg32
             (items[i], items[j]) = (items[j], items[i]);
         }
     }
-
 }

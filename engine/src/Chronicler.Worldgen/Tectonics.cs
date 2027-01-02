@@ -15,7 +15,7 @@ public static class Tectonics
 
     /// <summary>
     /// Shapes <paramref name="elevation"/> by <paramref name="count"/> plates; plates closing head-on raise the land by
-    /// <paramref name="height"/>. Returns the regions above melting plate, where volcanoes grow.
+    /// <paramref name="uplift"/>. Returns the regions above melting plate, where volcanoes grow.
     /// </summary>
     public static List<int> Plates(DualMesh mesh, float[] elevation, Pcg32 rng, double width, double height, int count, float uplift)
     {
@@ -57,12 +57,9 @@ public static class Tectonics
                 queue.Enqueue(a);
             }
         }
-        var neighbors = new List<int>(8);
         while (queue.TryDequeue(out int r))
         {
-            neighbors.Clear();
-            mesh.RegionsAroundRegion(r, neighbors);
-            foreach (int n in neighbors)
+            foreach (int n in mesh.RegionsAround(r))
             {
                 if (n < solid && plate[n] == plate[r] && distance[n] == int.MaxValue && distance[r] < Reach)
                 {

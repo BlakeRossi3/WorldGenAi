@@ -44,7 +44,7 @@ public sealed partial class Settlements
             }
             foreach (Vec2 bend in bends.Where(bend => Length(bend) < place.Radius + reach && Length(bend) > 1).OrderBy(Length).Take(20))
             {
-                var way = new Vec2(-bend.X / Length(bend), -bend.Y / Length(bend));
+                Vec2 way = Direction(new Vec2(-bend.X, -bend.Y));
                 double far = Enumerable.Range(0, 75).Select(k => 2.0 * k).FirstOrDefault(far => Bank(At(way, far, 0, bend)) is > 4 and < 9, -1);
                 Vec2 at = At(way, far, 0, bend);
                 (double east, double south) = (Bank(new Vec2(at.X - 3, at.Y)) - Bank(new Vec2(at.X + 3, at.Y)), Bank(new Vec2(at.X, at.Y - 3)) - Bank(new Vec2(at.X, at.Y + 3)));

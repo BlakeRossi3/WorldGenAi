@@ -23,7 +23,7 @@ public static class BoundaryPoints
 
         void Side(Vec2 from, Vec2 to, double outwardX, double outwardY)
         {
-            double length = Math.Sqrt(from.DistanceSquaredTo(to));
+            double length = from.DistanceTo(to);
             int segments = Math.Max(2, (int)Math.Ceiling(length / spacing));
             points.Add(from); // corner
             for (int i = 1; i < segments; i++)

@@ -30,9 +30,8 @@ public sealed record Climate(double North, double South, Vec2 Wind, float[] Temp
     private const double MillimetresPerUnit = 30000; // rain in mm per unit of moisture
     private const double DryBelt = 26, DryReach = 15; // latitude where air sinks and dries, and how far it does (degrees)
 
-    /// <summary>Draws the map's latitude (from <paramref name="latitude"/>) and how much rain its seas give (both from
-    /// <paramref name="latitude"/>) and wind (from <paramref name="wind"/>), then
-    /// computes each region's temperature and rainfall.</summary>
+    /// <summary>Draws the map's latitude and how much rain its seas give (both from <paramref name="latitude"/>) and its wind (from
+    /// <paramref name="wind"/>), then computes each region's temperature and rainfall.</summary>
     public static Climate Compute(DualMesh mesh, Hydrology water, double height, Pcg32 latitude, Pcg32 wind)
     {
         double span = height * TerrainDetail.KilometresPerUnit / KilometresPerDegree;
@@ -65,14 +64,11 @@ public sealed record Climate(double North, double South, Vec2 Wind, float[] Temp
         int count = Temperature.Length;
         double[] along = [.. Enumerable.Range(0, count).Select(r => (mesh.RegionPosition(r).X * Wind.X) + (mesh.RegionPosition(r).Y * Wind.Y))];
         double[] humidity = new double[count];
-        var neighbors = new List<int>(8);
         foreach (int r in Enumerable.Range(0, count).OrderBy(r => along[r]).ThenBy(r => r))
         {
-            neighbors.Clear();
-            mesh.RegionsAroundRegion(r, neighbors);
             double capacity = Capacity(Temperature[r]), sum = 0;
             int upwind = 0;
-            foreach (int n in neighbors)
+            foreach (int n in mesh.RegionsAround(r))
             {
                 if (n < count && along[n] < along[r])
                 {

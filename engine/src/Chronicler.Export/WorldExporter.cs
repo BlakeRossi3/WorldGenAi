@@ -60,7 +60,6 @@ public static class WorldExporter
         Hydrology hydrology = world.Water;
         int[] offsets = new int[cells + 1];
         var cellVertices = new List<int>(cells * 6);
-        var around = new List<int>(8);
         var numbers = new Dictionary<int, int>();
         var vertices = new List<double>(cells * 4);
         for (int cell = 0; cell < cells; cell++)
@@ -80,11 +79,9 @@ public static class WorldExporter
             downstream[cell] = down < mesh.BoundaryRegionCount ? -1 : down - mesh.BoundaryRegionCount;
 
             offsets[cell] = cellVertices.Count;
-            around.Clear();
-            mesh.TrianglesAroundRegion(region, around);
             // Interior cells only touch real triangles (boundary points form the hull), so triangle ids
             // index directly into the solid-triangle vertex array. They are numbered anew in the order the cells use them, which packs well.
-            foreach (int triangle in around)
+            foreach (int triangle in mesh.TrianglesAround(region))
             {
                 if (!numbers.TryGetValue(triangle, out int number))
                 {

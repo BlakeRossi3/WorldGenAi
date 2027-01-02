@@ -21,6 +21,7 @@ public sealed class DualMesh
     private readonly int[] _sideBeginRegion;
     private readonly int[] _sideOpposite;
     private readonly int[] _regionIncomingSide;
+    private readonly int[]?[] _around;
     private readonly double[] _triangleX;
     private readonly double[] _triangleY;
 
@@ -44,6 +45,7 @@ public sealed class DualMesh
             }
         }
 
+        _around = new int[RegionCount][];
         _triangleX = new double[TriangleCount];
         _triangleY = new double[TriangleCount];
         ComputeTrianglePositions();
@@ -69,9 +71,6 @@ public sealed class DualMesh
 
     /// <summary>Number of triangles, including ghost triangles.</summary>
     public int TriangleCount => SideCount / 3;
-
-    /// <summary>Number of real Delaunay triangles; they occupy indices <c>[0, SolidTriangleCount)</c>.</summary>
-    public int SolidTriangleCount => SolidSideCount / 3;
 
     /// <summary>Site position of a region. The ghost region has no position (NaN).</summary>
     public Vec2 RegionPosition(int r) => new(_regionX[r], _regionY[r]);
@@ -100,32 +99,21 @@ public sealed class DualMesh
     /// <summary>The region a side ends at.</summary>
     public int EndRegion(int s) => _sideBeginRegion[NextSide(s)];
 
-    /// <summary>Appends the neighbors of region <paramref name="r"/> in circulation order. May include the ghost.</summary>
-    public void RegionsAroundRegion(int r, List<int> output)
-    {
-        ArgumentNullException.ThrowIfNull(output);
-        int start = _regionIncomingSide[r];
-        int incoming = start;
-        do
-        {
-            output.Add(BeginRegion(incoming));
-            incoming = _sideOpposite[NextSide(incoming)];
-        }
-        while (incoming != start);
-    }
+    /// <summary>The neighbors of region <paramref name="r"/> in circulation order, perhaps with the ghost. Kept, so not to be changed.</summary>
+    public int[] RegionsAround(int r) => _around[r] ??= [.. SidesInto(r).Select(BeginRegion)];
 
-    /// <summary>Appends the triangles around region <paramref name="r"/> in circulation order (its Voronoi polygon).</summary>
-    public void TrianglesAroundRegion(int r, List<int> output)
+    /// <summary>The triangles around region <paramref name="r"/> in circulation order (its Voronoi polygon).</summary>
+    public int[] TrianglesAround(int r) => [.. SidesInto(r).Select(InnerTriangle)];
+
+    private IEnumerable<int> SidesInto(int r)
     {
-        ArgumentNullException.ThrowIfNull(output);
-        int start = _regionIncomingSide[r];
-        int incoming = start;
+        int side = _regionIncomingSide[r];
         do
         {
-            output.Add(InnerTriangle(incoming));
-            incoming = _sideOpposite[NextSide(incoming)];
+            yield return side;
+            side = _sideOpposite[NextSide(side)];
         }
-        while (incoming != start);
+        while (side != _regionIncomingSide[r]);
     }
 
     private void ComputeTrianglePositions()

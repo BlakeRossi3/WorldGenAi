@@ -31,7 +31,6 @@ public static class Erosion
         float[] area = new float[solid];
         bool[] reached = new bool[solid];
         var flood = new PriorityQueue<int, (float, int)>();
-        var neighbors = new List<int>(8);
         for (int pass = 0; pass < passes; pass++)
         {
             // A priority flood from the sea: each region drains to the one the water reaches it from, over the lowest
@@ -50,9 +49,7 @@ public static class Erosion
             {
                 order[count++] = r;
                 area[r] = 1;
-                neighbors.Clear();
-                mesh.RegionsAroundRegion(r, neighbors);
-                foreach (int n in neighbors)
+                foreach (int n in mesh.RegionsAround(r))
                 {
                     if (n < solid && !reached[n])
                     {
@@ -79,9 +76,7 @@ public static class Erosion
             {
                 if (!sea[r])
                 {
-                    neighbors.Clear();
-                    mesh.RegionsAroundRegion(r, neighbors);
-                    float mean = neighbors.Where(n => n < solid).Average(n => h[n]);
+                    float mean = mesh.RegionsAround(r).Where(n => n < solid).Average(n => h[n]);
                     h[r] += Creep * (mean - h[r]);
                 }
             }

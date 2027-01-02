@@ -35,12 +35,9 @@ public sealed partial class HistoryMaker
         _dry = [.. Enumerable.Range(0, n).Select(c => world.Water.Cover[world.RegionOfCell(c)] == Water.Land)];
         _at = [.. Enumerable.Range(0, n).Select(c => world.Mesh.RegionPosition(world.RegionOfCell(c)))];
         (_near, _beside) = (new int[n][], new int[n][]);
-        var around = new List<int>(8);
         for (int c = 0; c < n; c++)
         {
-            around.Clear();
-            world.Mesh.RegionsAroundRegion(world.RegionOfCell(c), around);
-            _near[c] = [.. around.Select(r => r - world.Mesh.BoundaryRegionCount).Where(near => near >= 0 && near < n)];
+            _near[c] = [.. world.Mesh.RegionsAround(world.RegionOfCell(c)).Select(r => r - world.Mesh.BoundaryRegionCount).Where(near => near >= 0 && near < n)];
             _beside[c] = [.. _near[c].Where(Dry)];
         }
         _land = [.. Enumerable.Range(0, n).Where(Dry)];
@@ -56,6 +53,7 @@ public sealed partial class HistoryMaker
         (_market, _lack, _shipped, _fetched, _granary, _sold, _partner, _road) = (new double[n], new double[n], new double[n], new double[n], new double[n], new int[n], new int[n], new bool[n]);
         _apart = [.. _near.Select((near, c) => near.Select(to => Away(c, to)).ToArray())];
         _step = [.. _near.Select(near => new double[near.Length])];
+        _spread = (new List<int>(n), new double[n], new int[n], new int[n], new int[n], new int[n]);
         _brine = Ore.Springs(world);
         var amber = new SimplexNoise(WorldRng.Derive(world.Seed.Key, "amber"));
         _amber = [.. Enumerable.Range(0, n).Select(c => _dry[c] && _beside[c].Length < _near[c].Length && _world.Climate.Temperature[_world.RegionOfCell(c)] is > 0 and < 11 && amber.Sample(_at[c].X * 0.006, _at[c].Y * 0.006) > 0.45)];
@@ -165,7 +163,7 @@ public sealed partial class HistoryMaker
 
     private byte[] Frame(Func<int, double> value) => [.. Enumerable.Range(0, _people.Length).Select(c => (byte)Math.Round(Math.Min(255, value(c)), MidpointRounding.ToEven))];
 
-    private double Away(int a, int b) => Math.Sqrt(_at[a].DistanceSquaredTo(_at[b]));
+    private double Away(int a, int b) => _at[a].DistanceTo(_at[b]);
 
     // Any year of this decade.
     private int SomeYear() => _year + _rng.NextInt(Step);

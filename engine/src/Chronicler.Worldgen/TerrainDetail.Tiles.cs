@@ -53,7 +53,7 @@ public sealed partial class TerrainDetail
             double nx = (((first + (n % Nodes)) * Lattice) + 0.5) * pixel, ny = (((firstRow + (n / Nodes)) * Lattice) + 0.5) * pixel;
             Country country = CountryAt(nx, ny);
             Relief ground = Base(nx, ny, spurs), sum = Detail(nx, ny, ground, country, default, 0, smooth);
-            new ReadOnlySpan<double>([sum.H, sum.X, sum.Y, Smooth(_rain, nx, ny).H, country.Rolling, country.Ragged,
+            new ReadOnlySpan<double>([sum.H, sum.X, sum.Y, Height(_rain, nx, ny), country.Rolling, country.Ragged,
                 ground.H, ground.X, ground.Y, ground.Level, ground.Brook, IceLevel(nx, ny)])
                 .CopyTo(low.AsSpan(n * Values));
             iced |= low[(n * Values) + 11] > ground.H - (150 / MetresPerElevation);
@@ -240,7 +240,7 @@ public sealed partial class TerrainDetail
         double hidden = 0;
         for (int k = 0; k < 8; k++)
         {
-            int way = Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * columns);
+            int way = Toward(k, columns);
             double top = 0;
             foreach (int step in steps)
             {
@@ -311,7 +311,7 @@ public sealed partial class TerrainDetail
     // How far (x, y) lies inside a body of water's basin, 0.5 on its edge, the edge ragged.
     private double Basin(float[] inside, double x, double y)
     {
-        double share = Smooth(inside, x, y).H;
+        double share = Height(inside, x, y);
         return share is < 0.01 or > 0.99 ? share : share + (0.12 * _noise.Fractal((x / 5) + 71.9, (y / 5) - 23.4, 4));
     }
 
@@ -328,7 +328,7 @@ public sealed partial class TerrainDetail
     // marsh, with lagoons where the sea still is.
     private (double Height, bool Marsh, float Born) Fan(double x, double y, bool inSea)
     {
-        foreach (Delta delta in World.Deltas)
+        foreach (Delta delta in _deltas)
         {
             if (Square(x - delta.Apex.X) + Square(y - delta.Apex.Y) > Square(1.7 * delta.Radius))
             {
@@ -340,9 +340,9 @@ public sealed partial class TerrainDetail
                 double dx = to.X - from.X, dy = to.Y - from.Y;
                 double t = Math.Clamp((((x - from.X) * dx) + ((y - from.Y) * dy)) / (Square(dx) + Square(dy)), 0, 1);
                 var on = new Vec2(from.X + (t * dx), from.Y + (t * dy));
-                double along = Math.Sqrt(on.DistanceSquaredTo(delta.Apex)) / delta.Radius;
+                double along = on.DistanceTo(delta.Apex) / delta.Radius;
                 double width = delta.Radius * Math.Min(0.05 + (0.3 * along), 0.33 - (0.2 * along));
-                double here = 1 - (Math.Sqrt(on.DistanceSquaredTo(new Vec2(x, y))) / width);
+                double here = 1 - (on.DistanceTo(new Vec2(x, y)) / width);
                 (within, born) = (Math.Max(within, here), Math.Min(born, (along + (0.3 * Square(1 - here))) / 1.2));
             }
             if (within > -2)

@@ -99,13 +99,10 @@ public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes,
     private static Landform[] Classify(DualMesh mesh, float[] elevation, Water[] cover)
     {
         var form = new Landform[cover.Length];
-        var neighbors = new List<int>(8);
         for (int r = 0; r < form.Length; r++)
         {
             float e = elevation[r];
-            neighbors.Clear();
-            mesh.RegionsAroundRegion(r, neighbors);
-            float relief = neighbors.Where(n => n < form.Length).Max(n => Math.Abs(elevation[n] - e));
+            float relief = mesh.RegionsAround(r).Where(n => n < form.Length).Max(n => Math.Abs(elevation[n] - e));
             form[r] = cover[r] != Water.Land ? Landform.Water
                 : e >= MountainLevel ? Landform.Mountains
                 : e < HillLevel ? Landform.Plains
@@ -132,7 +129,6 @@ public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes,
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(elevation);
         const float Nudge = 0.01f;
-        var neighbors = new List<int>(8);
         // Repeated: sinking a spike or filling a notch can leave a new one beside it (QA-001 found a few).
         bool changed = true;
         for (int pass = 0; pass < 8 && changed; pass++) // simultaneous flips could in theory oscillate: bounded
@@ -141,9 +137,7 @@ public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes,
             changed = false;
             for (int r = mesh.BoundaryRegionCount; r < mesh.SolidRegionCount; r++)
             {
-                neighbors.Clear();
-                mesh.RegionsAroundRegion(r, neighbors);
-                if (neighbors.Count(n => n < mesh.SolidRegionCount && land[n] == land[r]) <= 1)
+                if (mesh.RegionsAround(r).Count(n => n < mesh.SolidRegionCount && land[n] == land[r]) <= 1)
                 {
                     elevation[r] = Heightmap.SeaLevel + (land[r] ? -Nudge : Nudge);
                     changed = true;
@@ -167,7 +161,6 @@ public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes,
         Array.Fill(id, -1);
         sizes = [];
         var area = new List<int>();
-        var neighbors = new List<int>(8);
         for (int start = 0; start < id.Length; start++)
         {
             if (id[start] >= 0 || !member(start))
@@ -179,9 +172,7 @@ public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes,
             area.Add(start);
             for (int i = 0; i < area.Count; i++)
             {
-                neighbors.Clear();
-                mesh.RegionsAroundRegion(area[i], neighbors);
-                foreach (int n in neighbors.Where(n => n < id.Length && id[n] < 0 && member(n)))
+                foreach (int n in mesh.RegionsAround(area[i]).Where(n => n < id.Length && id[n] < 0 && member(n)))
                 {
                     id[n] = sizes.Count;
                     area.Add(n);
@@ -205,12 +196,9 @@ public sealed record Geography(int[] Landmass, IReadOnlyList<int> LandmassSizes,
                 queue.Enqueue(r);
             }
         }
-        var neighbors = new List<int>(8);
         while (queue.TryDequeue(out int r))
         {
-            neighbors.Clear();
-            mesh.RegionsAroundRegion(r, neighbors);
-            foreach (int n in neighbors.Where(n => n < distance.Length && distance[n] == int.MaxValue))
+            foreach (int n in mesh.RegionsAround(r).Where(n => n < distance.Length && distance[n] == int.MaxValue))
             {
                 distance[n] = distance[r] + 1;
                 queue.Enqueue(n);

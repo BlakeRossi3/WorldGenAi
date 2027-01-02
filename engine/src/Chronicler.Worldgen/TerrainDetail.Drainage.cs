@@ -1,4 +1,6 @@
+using System.Runtime.Intrinsics;
 using Chronicler.Geometry;
+
 namespace Chronicler.Worldgen;
 
 // Hills, valleys and fjords as running water leaves them (WG-031 to WG-033): worked out once for the whole world.
@@ -16,7 +18,7 @@ public sealed partial class TerrainDetail
     private const double SpurFade = 3.0 / SpurBlock; // how far a block fades into the next, in blocks
     private const int SpursKept = 300; // blocks kept in memory (~0.8 MB each)
     private const double LevelGround = 0.004; // slope of the mesh's surface below which relief fades, elevation per map unit (~1°)
-    private const float Nearest = 0.2f; // steps between two nodes, at the least, as they lie scattered
+    private const float Settled = float.NegativeInfinity; // no way up to a node is lower
     private const int FjordSteps = 48; // relief grid nodes a fjord reaches inland (~30 km)
 
     // Glaciers dug the valleys of cold coasts deeper, below the sea, which has since run up them: deepens the relief
@@ -30,8 +32,8 @@ public sealed partial class TerrainDetail
             // Only the sea beside a valley matters.
             if (_relief[n - 1] < 0 || _relief[n + 1] < 0 || _relief[n - _reliefColumns] < 0 || _relief[n + _reliefColumns] < 0)
             {
-                double x = ((n % _reliefColumns) - 2) * _reliefStep, y = ((n / _reliefColumns) - 2) * _reliefStep;
-                if (Cold(y) > 0 && sea[Node(x, y)] > 0 && Smooth(_coarse, x, y).H < Heightmap.SeaLevel)
+                (double x, double y) = ReliefNode(n);
+                if (Cold(y) > 0 && sea[Node(x, y)] > 0 && Height(_coarse, x, y) < Heightmap.SeaLevel)
                 {
                     steps[n] = 1;
                     queue.Enqueue(n);
@@ -48,7 +50,7 @@ public sealed partial class TerrainDetail
                     continue;
                 }
                 double x = (i - 2) * _reliefStep, y = (j - 2) * _reliefStep, deeper = _relief[m] * (1 + (FjordDepth * Cold(y)));
-                if (_relief[m] < 0 && Smooth(_coarse, x, y).H + deeper < Heightmap.SeaLevel)
+                if (_relief[m] < 0 && Height(_coarse, x, y) + deeper < Heightmap.SeaLevel)
                 {
                     (_relief[m], steps[m]) = ((float)deeper, steps[n] + 1);
                     queue.Enqueue(m);
@@ -94,7 +96,7 @@ public sealed partial class TerrainDetail
             double above = coarse.H - Heightmap.SeaLevel;
             // Old mountains are worn gentle; ice and height keep others steep.
             double steepness = 0.15 + (1.6 * _noise.Sample((x / 75) - 33.4, (y / 75) + 19.7)) + (0.2 * Cold(y)) + (0.7 * above);
-            double filled = Math.Clamp(Smooth(_rain, x, y).H / 500, 0.2, 1); // sand and dust fill a desert's valleys
+            double filled = Math.Clamp(Height(_rain, x, y) / 500, 0.2, 1); // sand and dust fill a desert's valleys
             double hills = filled * LowlandSlope * (0.1 + Ease(0.12 + (0.9 * _noise.Sample((x / 60) + 3.3, (y / 60) + 9.1)))) * Math.Min(1, above / 0.02);
             rise[n] = (float)(ReliefSlope * rough * (0.8 + (0.3 * Math.Clamp(steepness, 0, 1))) * (above < 0 || !Inside(n, columns, rows) ? 0 : Math.Max(
                 (Math.Clamp((above - 0.1) / 0.5, 0, 1) * Level(coarse)) - 0.03, Math.Max(hills, 0.3 * Iced(x, y)))));
@@ -106,7 +108,7 @@ public sealed partial class TerrainDetail
         int[] nodes = new int[h.Length];
         for (int n = 0; n < fine.Length; n++)
         {
-            double x = ((n % _reliefColumns) - 2) * _reliefStep, y = ((n / _reliefColumns) - 2) * _reliefStep;
+            (double x, double y) = ReliefNode(n);
             if (n % _reliefColumns == 0)
             {
                 ReadRow(h, columns, rows, step, 0, y, smooth);
@@ -123,11 +125,12 @@ public sealed partial class TerrainDetail
         var courses = new Dictionary<int, Vec2>();
         foreach ((int n, Vec2 at) in Courses(_reliefColumns, _reliefRows, _reliefStep))
         {
+            (double x, double y) = ReliefNode(n);
             courses.TryAdd(n, at);
-            fine[n] = Math.Min(fine[n], (float)Smooth(_coarse, ((n % _reliefColumns) - 2) * _reliefStep, ((n / _reliefColumns) - 2) * _reliefStep).H);
+            fine[n] = Math.Min(fine[n], (float)Height(_coarse, x, y));
         }
-        float[] brook = Wear(fine, steep, _reliefColumns, _reliefRows, _reliefStep, 2, GatherArea, courses.Keys, out Spot[] spots);
-        Gather(spots, _reliefColumns, _reliefStep, courses);
+        float[] brook = Wear(fine, steep, _reliefColumns, _reliefRows, _reliefStep, 2, GatherArea, courses.Keys, out Flow water);
+        Gather(water, _reliefColumns, _reliefStep, courses);
         Troughs(fine, brook, _reliefColumns, _reliefStep, -2);
         for (int n = 0; n < fine.Length; n++)
         {
@@ -156,8 +159,8 @@ public sealed partial class TerrainDetail
             double begun = Begun(steep[n]), departs = fine[n] + (0.25 * crest) - smooth[n % _reliefColumns]; // it eases in from the shore
             if (departs < 0)
             {
-                double x = ((n % _reliefColumns) - 2) * _reliefStep, y = ((n / _reliefColumns) - 2) * _reliefStep;
-                double least = -0.6 * (Smooth(_coarse, x, y).H - Heightmap.SeaLevel) / (1 + (FjordDepth * Cold(y)));
+                (double x, double y) = ReliefNode(n);
+                double least = -0.6 * (Height(_coarse, x, y) - Heightmap.SeaLevel) / (1 + (FjordDepth * Cold(y)));
                 departs = departs >= least ? departs : least + ((departs - least) * Math.Min(1, 3 * Iced(x, y))); // where no ice was
             }
             relief[n] = (float)(departs * begun);
@@ -165,14 +168,14 @@ public sealed partial class TerrainDetail
         foreach (int n in courses.Keys)
         {
             // A river carves its own valley, but the lowest reaches of one that ice dug drown with it.
-            double x = ((n % _reliefColumns) - 2) * _reliefStep, y = ((n / _reliefColumns) - 2) * _reliefStep;
-            bool drowns = Cold(y) is > 0 and double cold && Smooth(_coarse, x, y).H + (relief[n] * (1 + (FjordDepth * cold))) < Heightmap.SeaLevel;
+            (double x, double y) = ReliefNode(n);
+            bool drowns = Cold(y) is > 0 and double cold && Height(_coarse, x, y) + (relief[n] * (1 + (FjordDepth * cold))) < Heightmap.SeaLevel;
             relief[n] = drowns ? relief[n] : Math.Max(relief[n], 0);
         }
         return (relief, brook, steep);
 
         // How far glaciers dug the valleys at (x, y) down below the sea, 0 to 1.
-        double Iced(double x, double y) => Cold(y) is > 0 and double cold ? cold * Math.Clamp(5 * Smooth(coastal, x, y).H, 0, 1) : 0;
+        double Iced(double x, double y) => Cold(y) is > 0 and double cold ? cold * Math.Clamp(5 * Height(coastal, x, y), 0, 1) : 0;
 
         // The coarse node whose square, reaching on from it, holds fine node n.
         int Holder(int n) =>
@@ -208,7 +211,7 @@ public sealed partial class TerrainDetail
             (int i, int j) = (left + (n % SpurSide), top + (n / SpurSide));
             double x = i * step, y = j * step;
             Relief valleys = Bicubic(_relief, _reliefColumns, _reliefRows, _reliefStep, x, y, _brook);
-            (before[n], valley[n]) = ((float)(Smooth(_coarse, x, y).H + valleys.H), (float)valleys.Brook);
+            (before[n], valley[n]) = ((float)(Height(_coarse, x, y) + valleys.H), (float)valleys.Brook);
             h[n] = before[n] + (float)(0.0003 * _noise.Sample((x / 0.4) - 47.3, (y / 0.4) + 12.9));
             int at = (Math.Clamp(((j + 2) / SpurFiner) + 2, 0, _reliefRows - 1) * _reliefColumns) + Math.Clamp(((i + 2) / SpurFiner) + 2, 0, _reliefColumns - 1);
             double face = Inside(n, SpurSide, SpurSide) ? _steep[at] : 0, high = Math.Min(1, (4 * face / ReliefSlope) - 1.4); // mountains have cliffs, not low country
@@ -269,39 +272,52 @@ public sealed partial class TerrainDetail
     // pass routes the water over it, then builds it anew from the rivers and the ranges' foot, whose heights stay. Returns how
     // high each node stands above the brook or river it drains to, metres, at most NoBrook. The nodes lie scattered, each off
     // its place in the grid, so no valley or ridge follows the grid's lines; the heights returned are read at the places.
-    private float[] Wear(float[] h, float[] rise, int columns, int rows, double step, int passes, double gather, IEnumerable<int> brooks, out Spot[] nodes, int first = 0, int stride = 0)
+    private float[] Wear(float[] h, float[] rise, int columns, int rows, double step, int passes, double gather, IEnumerable<int> brooks, out Flow flow, int first = 0, int stride = 0)
     {
-        Spot[] spots = nodes = new Spot[h.Length]; // what a visit needs, side by side in memory
+        // Of each node: its height; how many it drains or, in the end, the level of its brook; whether its height stays; whether
+        // a brook runs there; the direction water came from to it; how many that drain to it have still to be counted.
+        float[] height = new float[h.Length], water = new float[h.Length];
+        bool[] stands = new bool[h.Length], runs = new bool[h.Length];
+        byte[] down = new byte[h.Length], joining = new byte[h.Length];
+        // And what a visit to one beside it needs, which reads them a row at a time: here node n stands at n + around, so that no
+        // row is missing beside the first and the last. The height it had; how far a face there climbs a step; how far it lies
+        // off its place, steps; the lowest way up to it found in this pass, or Settled.
+        int around = columns + 1, length = h.Length + (2 * around) + 1;
+        float[] land = new float[length], up = new float[length], east = new float[length], south = new float[length], lowest = new float[length];
+        h.CopyTo(land, around);
+        Array.Fill(lowest, Settled);
         for (int n = 0; n < h.Length; n++)
         {
             uint hash = unchecked(((uint)(first + n + (n / columns * stride)) * 0x9e3779b1u) ^ _scatter);
             hash = unchecked((hash ^ (hash >> 15)) * 0x85ebca6bu);
             bool still = rise[n] == 0;
-            spots[n] = new Spot { H = h[n], Up = (float)(rise[n] * step), Still = still, X = still ? (sbyte)0 : Scatter(hash >> 8), Y = still ? (sbyte)0 : Scatter(hash >> 20) };
+            (height[n], stands[n]) = (h[n], still);
+            (up[n + around], east[n + around], south[n + around]) = ((float)(rise[n] * step), still ? 0 : Scatter(hash >> 8), still ? 0 : Scatter(hash >> 20));
         }
         foreach (int n in brooks)
         {
-            (spots[n].Still, spots[n].Brook, spots[n].X, spots[n].Y) = (true, true, 0, 0);
+            (stands[n], runs[n], east[n + around], south[n + around]) = (true, true, 0, 0);
         }
+        flow = new Flow(stands, down, east, south);
         Span<int> beside = stackalloc int[8]; // from a node to each of its neighbours
         for (int k = 0; k < 8; k++)
         {
-            beside[k] = Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * columns);
+            beside[k] = Toward(k, columns);
         }
         var feet = new List<int>(); // the still nodes beside others
         int[] moving = new int[h.Length];
         int many = 0;
         for (int n = 0; n < h.Length; n++)
         {
-            if (!spots[n].Still)
+            if (!stands[n])
             {
                 moving[many++] = n;
                 foreach (int by in beside)
                 {
                     int m = n + by;
-                    if (spots[m].Still && !spots[m].Settled)
+                    if (stands[m] && lowest[m + around] == Settled)
                     {
-                        spots[m].Settled = true;
+                        lowest[m + around] = 0;
                         feet.Add(m);
                     }
                 }
@@ -309,54 +325,54 @@ public sealed partial class TerrainDetail
         }
         ReadOnlySpan<int> movers = moving.AsSpan(0, many);
         var queue = new HeightQueue(many + feet.Count);
+        Span<float> ways = stackalloc float[12]; // up to the nodes around one, in rows of three and one to spare
+        ReadOnlySpan<int> places = [6, 4, 9, 1, 10, 8, 2, 0]; // where each neighbour is in them
         for (int pass = 0; pass <= passes; pass++)
         {
             // Nodes are settled lowest first, starting from the still ones, so water always finds a way out of the range. The
             // first time the land is taken as it is, its hollows filled to the brim; after that it is rebuilt.
-            for (int n = 0; n < spots.Length && pass == 0; n++)
-            {
-                spots[n].Settled = true;
-            }
             foreach (int n in movers)
             {
-                (spots[n].Settled, spots[n].H) = (false, float.MaxValue);
+                lowest[n + around] = float.MaxValue;
             }
             foreach (int n in feet)
             {
-                spots[n].Settled = false;
-                queue.Add(n, spots[n].H);
+                lowest[n + around] = height[n];
+                queue.Add(n, height[n]);
             }
             while (queue.TryTake(out int n))
             {
-                ref Spot spot = ref spots[n];
-                if (spot.Settled)
+                float from = lowest[n + around];
+                if (from == Settled)
                 {
                     continue;
                 }
-                spot.Settled = true;
-                for (int k = 0; k < beside.Length; k++)
+                (height[n], lowest[n + around]) = (from, Settled);
+                uint lower = 0;
+                for (int row = 0; row < 3; row++)
                 {
-                    int m = n + beside[k];
-                    if ((uint)m >= (uint)spots.Length)
+                    int m = n + (row * columns); // where the row starts
+                    Vector128<float> dx = Vector128.Create(-1f, 0, 1, 0) + (Vector128.LoadUnsafe(ref east[m]) - Vector128.Create(east[n + around]));
+                    Vector128<float> dy = Vector128.Create(row - 1f) + (Vector128.LoadUnsafe(ref south[m]) - Vector128.Create(south[n + around]));
+                    Vector128<float> way = pass == 0
+                        ? Vector128.Max(Vector128.LoadUnsafe(ref land[m]), Vector128.Create(from + 1e-6f))
+                        : Vector128.Create(from) + (Vector128.LoadUnsafe(ref up[m]) * Vector128.Sqrt((dx * dx) + (dy * dy)));
+                    way.CopyTo(ways[(4 * row)..]);
+                    lower |= Vector128.LessThan(way, Vector128.LoadUnsafe(ref lowest[m])).ExtractMostSignificantBits() << (4 * row);
+                }
+                for (int k = 0; k < 8 && lower != 0; k++)
+                {
+                    if ((lower >> places[k] & 1) != 0)
                     {
-                        continue;
-                    }
-                    ref Spot next = ref spots[m];
-                    if (next.Settled || (pass > 0 && spot.H + (next.Up * Nearest) >= next.H))
-                    {
-                        continue; // it is lower already
-                    }
-                    float up = pass == 0 ? Math.Max(h[m], spot.H + 1e-6f) : spot.H + (next.Up * Apart(spot, next, k));
-                    if (up < next.H)
-                    {
-                        (next.H, next.Down) = (up, (byte)k);
-                        queue.Add(m, up);
+                        int m = n + beside[k];
+                        (lowest[m + around], down[m]) = (ways[places[k]], (byte)k);
+                        queue.Add(m, ways[places[k]]);
                     }
                 }
                 // Once the land is built, each node learns the level of the brook it drains to.
-                if (pass == passes && !spot.Still)
+                if (pass == passes && !stands[n])
                 {
-                    spot.Water = spot.Brook ? spot.H : spots[n - beside[spot.Down]].Water;
+                    water[n] = runs[n] ? height[n] : water[n - beside[down[n]]];
                 }
             }
             if (pass == passes)
@@ -366,82 +382,68 @@ public sealed partial class TerrainDetail
             // The area each node drains is summed along the water's way, from every top down to where streams still to come join it.
             foreach (int n in movers)
             {
-                ref Spot spot = ref spots[n];
                 float steepest = 0;
                 for (int d = 0; d < 8 && pass == 0; d++)
                 {
-                    ref Spot next = ref spots[n - beside[d]];
-                    float fall = (spot.H - next.H) / Apart(next, spot, d);
-                    (steepest, spot.Down) = fall > steepest ? (fall, (byte)d) : (steepest, spot.Down);
+                    int m = n - beside[d];
+                    float dx = Neighbours[2 * d] + (east[n + around] - east[m + around]), dy = Neighbours[(2 * d) + 1] + (south[n + around] - south[m + around]);
+                    float fall = (height[n] - height[m]) / MathF.Sqrt((dx * dx) + (dy * dy));
+                    (steepest, down[n]) = fall > steepest ? (fall, (byte)d) : (steepest, down[n]);
                 }
-                spots[n - beside[spot.Down]].Joining++;
+                joining[n - beside[down[n]]]++;
             }
             foreach (int top in movers)
             {
-                for (int n = top; !spots[n].Still && spots[n].Joining == 0;)
+                for (int n = top; !stands[n] && joining[n] == 0;)
                 {
-                    int below = n - beside[spots[n].Down];
-                    spots[below].Water += spots[n].Water + 1;
-                    spots[below].Joining--;
-                    spots[n].Joining = 255; // done
+                    int below = n - beside[down[n]];
+                    water[below] += water[n] + 1;
+                    joining[below]--;
+                    joining[n] = 255; // done
                     n = below;
                 }
             }
             foreach (int n in movers)
             {
-                ref Spot spot = ref spots[n];
-                double area = (spot.Water + 1) * step * step;
-                (spot.Joining, spot.Water) = (0, 0);
-                (spot.Up, spot.Brook) = ((float)(rise[n] * step / Math.Sqrt(Math.Max(1, area / gather))), area > BrookArea);
+                double area = (water[n] + 1) * step * step, full = rise[n] * step;
+                (joining[n], water[n], runs[n]) = (0, 0, area > BrookArea);
+                up[n + around] = (float)(area <= gather ? full : full / Math.Sqrt(area / gather));
             }
-            for (int n = 0; n < spots.Length && pass == passes - 1; n++)
+            for (int n = 0; n < h.Length && pass == passes - 1; n++)
             {
-                spots[n].Water = spots[n].Brook ? spots[n].H : -1;
+                water[n] = runs[n] ? height[n] : -1;
             }
         }
         float[] brook = new float[h.Length];
         for (int n = 0; n < h.Length; n++)
         {
-            ref Spot spot = ref spots[n];
-            brook[n] = spot.Water < 0 ? NoBrook : (float)Math.Min(NoBrook, (spot.H - spot.Water) * MetresPerElevation);
-            if (spot.Still)
+            brook[n] = water[n] < 0 ? NoBrook : (float)Math.Min(NoBrook, (height[n] - water[n]) * MetresPerElevation);
+            if (stands[n])
             {
-                h[n] = spot.H;
+                h[n] = height[n];
                 continue;
             }
             double sum = 0, weights = 0;
             for (int k = 0; k < 9; k++)
             {
                 (int i, int j) = ((k % 3) - 1, (k / 3) - 1);
-                ref Spot near = ref spots[n + i + (j * columns)];
-                double weight = Square(Math.Max(0, 1 - (0.45 * (Square(i + (near.X / 256.0)) + Square(j + (near.Y / 256.0))))));
-                (sum, weights) = (sum + (weight * near.H), weights + weight);
+                int m = n + i + (j * columns);
+                double weight = Square(Math.Max(0, 1 - (0.45 * (Square(i + east[m + around]) + Square(j + south[m + around])))));
+                (sum, weights) = (sum + (weight * height[m]), weights + weight);
             }
             h[n] = (float)(sum / weights);
         }
         return brook;
 
-        static sbyte Scatter(uint hash) => (sbyte)(((hash & 0xff) * 200 / 255) - 100); // up to 0.39 of a step either way
-
-        // Steps from one node to another in direction k.
-        static float Apart(in Spot from, in Spot to, int k)
-        {
-            float dx = Neighbours[2 * k] + ((to.X - from.X) / 256f), dy = Neighbours[(2 * k) + 1] + ((to.Y - from.Y) / 256f);
-            return MathF.Sqrt((dx * dx) + (dy * dy));
-        }
+        static float Scatter(uint hash) => (sbyte)(((hash & 0xff) * 200 / 255) - 100) / 256f; // up to 0.39 of a step either way
     }
 
-    // The node that node n drains to.
-    private static int Below(Spot[] spots, int n, int columns) => n - Neighbours[2 * spots[n].Down] - (Neighbours[(2 * spots[n].Down) + 1] * columns);
-
-    // A node of the grid that Wear works on: its height, how far a face there climbs a step, the nodes it
-    // drains or, in the end, the level of its brook; how far it lies off its place, 1/256 steps; the direction water came from it.
-    private struct Spot
+    // Where the water runs over a grid that Wear worked on: which nodes it did not move, the direction water came from to each,
+    // and how far each lies off its place, steps (node n at n + columns + 1).
+    private sealed record Flow(bool[] Still, byte[] Down, float[] East, float[] South)
     {
-        public float H, Up, Water;
-        public sbyte X, Y;
-        public byte Down, Joining;
-        public bool Still, Settled, Brook;
+        // The node that node n drains to.
+        public int Below(int n, int columns) => n - Toward(Down[n], columns);
     }
 
     // A queue of grid nodes, lowest first to within 1 m or so: far quicker than a sorted one.
@@ -487,7 +489,13 @@ public sealed partial class TerrainDetail
     private static double Level(Relief ground) => Math.Clamp(Math.Sqrt(Square(ground.X) + Square(ground.Y)) / LevelGround, 0.15, 1);
 
     // Neighbour offsets (column, row): the four sides, then the four corners.
-    private static readonly int[] Neighbours = [1, 0, -1, 0, 0, 1, 0, -1, 1, 1, -1, 1, 1, -1, -1, -1];
+    private static ReadOnlySpan<int> Neighbours => [1, 0, -1, 0, 0, 1, 0, -1, 1, 1, -1, 1, 1, -1, -1, -1];
+
+    // From a node of a grid to its k-th neighbour.
+    private static int Toward(int k, int columns) => Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * columns);
+
+    // Where a node of the finer relief grid lies.
+    private Vec2 ReliefNode(int n) => new(((n % _reliefColumns) - 2) * _reliefStep, ((n / _reliefColumns) - 2) * _reliefStep);
 
     // Box blur of `radius` nodes, rows then columns (edges clamped): each goes in as a row and comes out as a column.
     private static float[] Blur(float[] grid, int columns, int rows, int radius, bool half = false)

@@ -201,12 +201,7 @@ public class HistoryTests
         for (int k = 0; k < Histories.Length; k++)
         {
             (GeneratedWorld world, History history) = (Worlds[k], Histories[k]);
-            List<int> Near(int cell)
-            {
-                var around = new List<int>();
-                world.Mesh.RegionsAroundRegion(world.RegionOfCell(cell), around);
-                return [.. around.Select(r => r - world.Mesh.BoundaryRegionCount)];
-            }
+            IEnumerable<int> Near(int cell) => world.Mesh.RegionsAround(world.RegionOfCell(cell)).Select(r => r - world.Mesh.BoundaryRegionCount);
             Assert.NotEmpty(history.Markets);
             Assert.All(history.Markets, m => Assert.InRange(m.To, m.From, History.Years));
             Assert.All(history.Markets.Where(m => m.Port), m => Assert.Contains(Near(m.Cell), c => c >= 0 && world.Water.Cover[world.RegionOfCell(c)] != Water.Land));

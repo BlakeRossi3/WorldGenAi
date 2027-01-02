@@ -53,14 +53,7 @@ public static class Waters
             return r;
         }
         Array.Fill(part, -1);
-        var around = new List<int>(8);
-        List<int> Around(int r)
-        {
-            around.Clear();
-            mesh.RegionsAroundRegion(r, around);
-            around.RemoveAll(n => n >= cover.Length);
-            return around;
-        }
+        IEnumerable<int> Around(int r) => mesh.RegionsAround(r).Where(n => n < cover.Length);
         foreach (int r in Enumerable.Range(0, cover.Length).Where(Sea).OrderByDescending(r => width[r]))
         {
             part[r] = r;

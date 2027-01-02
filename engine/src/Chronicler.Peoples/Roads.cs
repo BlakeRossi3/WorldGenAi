@@ -37,13 +37,13 @@ public sealed partial class Settlements
         for (double far = 0; far < length && (from > 0 || to < line.Length - 1);)
         {
             bool back = from > 0 && (to == line.Length - 1 || k - from <= to - k);
-            far += Math.Sqrt(back ? line[from].DistanceSquaredTo(line[--from]) : line[to].DistanceSquaredTo(line[++to]));
+            far += back ? line[from].DistanceTo(line[--from]) : line[to].DistanceTo(line[++to]);
         }
         return line[from..(to + 1)];
     }
 
-    // Each town is joined to those around it with no third between, the nearest first, so that later roads fall in with older ones.
-    // The roads between these towns, and the ground the towns come to cover along them.
+    // The roads between these towns, and the ground the towns come to cover along them. Each is joined to those around it with no third
+    // between, the nearest first, so that later roads fall in with older ones.
     private Land Settle(Settlement[] founded)
     {
         var pairs = new List<(double Apart, Settlement A, Settlement B)>();
@@ -132,7 +132,7 @@ public sealed partial class Settlements
         {
             for (int k = 1; k < way.Length && way[k].DistanceSquaredTo(town.At) < 9 * across * across * square * square; k++)
             {
-                int steps = 1 + (int)(2 * Math.Sqrt(way[k].DistanceSquaredTo(way[k - 1])) / square);
+                int steps = 1 + (int)(2 * way[k].DistanceTo(way[k - 1]) / square);
                 for (int n = 0; n <= steps; n++)
                 {
                     double t = (double)n / steps;
@@ -143,12 +143,7 @@ public sealed partial class Settlements
         double[] covered = new double[Corners];
         bool level = (town.Key >> 52) % 3 == 0 && ways.Length > 0;
         // The way each road leaves it.
-        Vec2[] leaving = [.. ways.Select(way =>
-        {
-            Vec2 on = way.FirstOrDefault(at => at.DistanceSquaredTo(town.At) > across * across * square * square, way[^1]);
-            double off = Math.Sqrt(on.DistanceSquaredTo(town.At));
-            return new Vec2((on.X - town.At.X) / off, (on.Y - town.At.Y) / off);
-        })];
+        Vec2[] leaving = [.. ways.Select(way => Towards(town.At, way.FirstOrDefault(at => at.DistanceSquaredTo(town.At) > across * across * square * square, way[^1])))];
         Vec2 main = leaving.FirstOrDefault(new Vec2(1, 0));
         // Some keep to one long street, on a ridge or beside a river.
         Vec2? street = (town.Key >> 56) % 4 == 0 && ways.Length > 0 ? main : null;
@@ -245,18 +240,21 @@ public sealed partial class Settlements
         public int[] Seen { get; } = new int[columns * rows];
         public int[] Done { get; } = new int[columns * rows]; // the last search that has gone on from it
         public int Search { get; set; }
-        public Dictionary<(int, int), bool> Steps { get; } = []; // whether the way between two places next to each other is dry
+        private readonly bool?[] _firm = new bool?[4 * columns * rows]; // whether the way to each of the four places next to one that come after it is dry, as far as anyone has looked
 
+        // Whether the way from a place to the one next to it in direction k is known to lead through water, k counting a square of nine from 0.
+        public bool Drowned(int at, int k) => _firm[Step(at, k)] == false;
+
+        // The same on dry land, after a look.
         public bool Firm((int X, int Y) from, (int X, int Y) to, TerrainDetail detail)
         {
-            (int a, int b) = (Math.Min(At(from), At(to)), Math.Max(At(from), At(to)));
-            if (!Steps.TryGetValue((a, b), out bool firm))
-            {
-                (Vec2 p, Vec2 q) = (Place(from), Place(to));
-                Steps[(a, b)] = firm = Enumerable.Range(1, 3).All(k => !AtSea(detail.SiteAt(p.X + (k * (q.X - p.X) / 4), p.Y + (k * (q.Y - p.Y) / 4))));
-            }
-            return firm;
+            (Vec2 p, Vec2 q) = (Place(from), Place(to));
+            return _firm[Step(At(from), (3 * (to.Y - from.Y + 1)) + to.X - from.X + 1)]
+                ??= Enumerable.Range(1, 3).All(k => !AtSea(detail.SiteAt(p.X + (k * (q.X - p.X) / 4), p.Y + (k * (q.Y - p.Y) / 4))));
         }
+
+        // Where a step stands in _firm: with whichever of its ends comes first.
+        private int Step(int at, int k) => k > 4 ? (4 * at) + k - 5 : (4 * (at + (k % 3) - 1 + (((k / 3) - 1) * Columns))) + 3 - k;
 
         public int At((int X, int Y) node) => ((node.Y + Margin) * Columns) + node.X + Margin;
 
@@ -302,7 +300,7 @@ public sealed partial class Settlements
             {
                 int next = here + (k % 3) - 1 + (((k / 3) - 1) * ground.Columns);
                 Look(next);
-                if (ground.Done[next] == search || (ground.Sea[next] && next != goal) || !ground.Steps.GetValueOrDefault((Math.Min(here, next), Math.Max(here, next)), true))
+                if (ground.Done[next] == search || (ground.Sea[next] && next != goal) || ground.Drowned(here, k))
                 {
                     continue;
                 }
@@ -310,7 +308,7 @@ public sealed partial class Settlements
                 if (ground.Seen[next] != search || so < ground.Cost[next])
                 {
                     (ground.Cost[next], ground.Before[next], ground.Seen[next]) = (so, here, search);
-                    open.Enqueue(next, so + (0.5 * Math.Sqrt(Place(ground.Node(next)).DistanceSquaredTo(Place(end)))));
+                    open.Enqueue(next, so + (0.5 * Place(ground.Node(next)).DistanceTo(Place(end))));
                 }
             }
         }
@@ -335,7 +333,7 @@ public sealed partial class Settlements
         var line = new List<Vec2> { route[0] };
         double Straight(Vec2 a, Vec2 b)
         {
-            double length = Math.Sqrt(a.DistanceSquaredTo(b)), sum = 0;
+            double length = a.DistanceTo(b), sum = 0;
             int steps = (int)Math.Ceiling(length / Step);
             Site before = _detail.SiteAt(a.X, a.Y);
             for (int k = 1; k <= steps; k++)
@@ -366,17 +364,17 @@ public sealed partial class Settlements
 
     // Adds the way from a to b to `line`, halved again and again, each middle moved aside to where the ground is easiest, or
     // where it happened to be trodden. False if it runs into the sea or a lake.
-    private bool Bend(Vec2 a, Vec2 b, List<Vec2> line)
+    private bool Bend(Vec2 a, Vec2 b, List<Vec2> line) => Bend(a, _detail.SiteAt(a.X, a.Y).Metres, b, _detail.SiteAt(b.X, b.Y).Metres, line);
+
+    private bool Bend(Vec2 a, double ha, Vec2 b, double hb, List<Vec2> line)
     {
-        double run = Math.Sqrt(a.DistanceSquaredTo(b));
+        double run = a.DistanceTo(b);
         if (run < 0.3)
         {
             line.Add(b);
             return true;
         }
-        double ha = _detail.SiteAt(a.X, a.Y).Metres, hb = _detail.SiteAt(b.X, b.Y).Metres, least = double.MaxValue;
-        Vec2 middle = default;
-        bool dry = true;
+        (Vec2 middle, double metres, double least, bool dry) = (default, 0, double.MaxValue, true);
         for (int k = -3; k <= 3; k++)
         {
             double aside = 0.08 * k;
@@ -384,9 +382,9 @@ public sealed partial class Settlements
             Site site = _detail.SiteAt(at.X, at.Y);
             double cost = ((Math.Abs(site.Metres - ha) + Math.Abs(site.Metres - hb)) / (run * Unit)) + (0.5 * site.Slope) + (0.012 * Math.Abs(k)) + (0.08 * _wander.Sample(1.7 * at.X, 1.7 * at.Y))
                 + (AtSea(site) ? 1 : site.Dry ? site.Brook < 1.5 ? 0.05 : 0 : 0.3);
-            (middle, least, dry) = cost < least ? (at, cost, !AtSea(site)) : (middle, least, dry);
+            (middle, metres, least, dry) = cost < least ? (at, site.Metres, cost, !AtSea(site)) : (middle, metres, least, dry);
         }
-        return Bend(a, middle, line) & Bend(middle, b, line) & dry;
+        return Bend(a, ha, middle, metres, line) & Bend(middle, metres, b, hb, line) & dry;
     }
 
     // Corners cut once, rounded to 1 cm: servers send each other roads (D-103).
@@ -408,11 +406,7 @@ public sealed partial class Settlements
     {
         List<Vec2> way = [.. last ? line.AsEnumerable().Reverse() : line];
         // The share of the way out to a point at which the houses end.
-        double Edge(Vec2 at)
-        {
-            double off = Math.Max(Math.Sqrt(at.DistanceSquaredTo(town.At)), 1e-9);
-            return town.Reach(new Vec2((at.X - town.At.X) / off, (at.Y - town.At.Y) / off)) / Unit / off;
-        }
+        double Edge(Vec2 at) => town.Reach(Towards(town.At, at)) / Unit / Math.Max(at.DistanceTo(town.At), 1e-9);
         int first = Math.Min(Math.Max(1, way.FindLastIndex(at => Edge(at) > 1) + 1), way.Count - 1);
         Vec2 out_ = way[first];
         double share = Math.Min(1, Edge(out_));
@@ -477,7 +471,7 @@ public sealed partial class Settlements
         for (int k = 1; k < road.Points.Length; k++)
         {
             (Vec2 a, Vec2 b) = (road.Points[k - 1], road.Points[k]);
-            double length = Math.Sqrt(a.DistanceSquaredTo(b));
+            double length = a.DistanceTo(b);
             for (double t = 0; t < length; t += Step / Unit)
             {
                 var at = new Vec2(a.X + (t / length * (b.X - a.X)), a.Y + (t / length * (b.Y - a.Y)));
@@ -485,7 +479,7 @@ public sealed partial class Settlements
                 shore = wet ? shore ?? last : shore;
                 if (!wet && shore is { } from)
                 {
-                    double span = Math.Sqrt(from.DistanceSquaredTo(at));
+                    double span = from.DistanceTo(at);
                     var middle = new Vec2((from.X + at.X) / 2, (from.Y + at.Y) / 2);
                     double deck = Math.Max(_detail.SiteAt(from.X, from.Y).Metres, _detail.SiteAt(at.X, at.Y).Metres) - _detail.SiteAt(middle.X, middle.Y).Metres;
                     if (span * Unit < Widest)

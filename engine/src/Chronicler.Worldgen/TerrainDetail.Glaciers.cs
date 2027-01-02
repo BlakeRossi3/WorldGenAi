@@ -15,7 +15,7 @@ public sealed partial class TerrainDetail
 
     private readonly Dictionary<(int Column, int Row), List<(Vec2 From, Vec2 To, double Wide)>> _moraines = []; // stripes of rubble on the ice, by square of the map
 
-    private double IceLevel(double x, double y) => Bicubic(_ice, _reliefColumns, _reliefRows, _reliefStep, x, y, _ice).H;
+    private double IceLevel(double x, double y) => Height(_ice, _reliefColumns, _reliefRows, _reliefStep, x, y, rounded: true);
 
     // Each node of the relief grid passes the ice that forms on it, less what melts there, down the way water would run. The
     // more comes through a valley and the gentler it is, the deeper the ice in it, which fills the valley to that level.
@@ -25,9 +25,9 @@ public sealed partial class TerrainDetail
         Array.Fill(ground, float.NaN); // out of the ice's reach
         for (int n = 0; n < ground.Length; n++)
         {
-            double y = ((n / _reliefColumns) - 2) * _reliefStep;
+            (double x, double y) = ReliefNode(n);
             double line = Heightmap.SeaLevel + (World.Climate.Snowline(Math.Clamp(y / World.Settings.Height, 0, 1)) / MetresPerElevation);
-            double h = Smooth(_coarse, ((n % _reliefColumns) - 2) * _reliefStep, y).H + _relief[n];
+            double h = Height(_coarse, x, y) + _relief[n];
             level[n] = (float)h - (1000 / (float)MetresPerElevation);
             if (_steep[n] > 0 && Inside(n, _reliefColumns, _reliefRows) && h > Math.Max(Heightmap.SeaLevel, line - (IceReach / MetresPerElevation)))
             {
@@ -45,7 +45,7 @@ public sealed partial class TerrainDetail
             below[n] = -1;
             for (int k = 0; k < 8 && !float.IsNaN(ground[n]) && below[n] < 0; k++)
             {
-                int m = n + Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * _reliefColumns);
+                int m = n + Toward(k, _reliefColumns);
                 below[n] = float.IsNaN(ground[m]) ? m : -1;
             }
             if (below[n] >= 0)
@@ -58,7 +58,7 @@ public sealed partial class TerrainDetail
             upwards.Add(n);
             for (int k = 0; k < 8; k++)
             {
-                int m = n + Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * _reliefColumns);
+                int m = n + Toward(k, _reliefColumns);
                 if (!float.IsNaN(ground[m]) && below[m] < 0)
                 {
                     below[m] = n;
@@ -81,7 +81,7 @@ public sealed partial class TerrainDetail
         {
             for (int k = 0; k < 8; k++)
             {
-                int m = n + Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * _reliefColumns);
+                int m = n + Toward(k, _reliefColumns);
                 level[m] += beside.Add(m) ? 700 / (float)MetresPerElevation : 0;
             }
         }
@@ -103,7 +103,7 @@ public sealed partial class TerrainDetail
         {
             for (int k = 0; k < 8 && flow[start] > LeastJoining; k++)
             {
-                int side = start + Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * _reliefColumns);
+                int side = start + Toward(k, _reliefColumns);
                 if (below[side] != start || flow[side] < LeastJoining || flow[side] > flow[start] / 2)
                 {
                     continue; // only where a lesser glacier joins a greater one
@@ -119,7 +119,7 @@ public sealed partial class TerrainDetail
                 {
                     for (int d = 0; d < 8 && p > 0; d++)
                     {
-                        int joining = path[p] + Neighbours[2 * d] + (Neighbours[(2 * d) + 1] * _reliefColumns);
+                        int joining = path[p] + Toward(d, _reliefColumns);
                         if (below[joining] == path[p] && joining != path[p - 1])
                         {
                             share = ((share * (flow[path[p]] - flow[joining])) + (OnLeft(joining, path[p]) ? flow[joining] : 0)) / flow[path[p]];
@@ -148,7 +148,7 @@ public sealed partial class TerrainDetail
                     }
                 }
 
-                Vec2 Node(int p) => new(((path[p] % _reliefColumns) - 2) * _reliefStep, ((path[p] / _reliefColumns) - 2) * _reliefStep);
+                Vec2 Node(int p) => ReliefNode(path[p]);
 
                 // The mean of the points up to Smoother before and after p, for the path runs from node to node.
                 Vec2 Even(int p, Func<int, Vec2> points)

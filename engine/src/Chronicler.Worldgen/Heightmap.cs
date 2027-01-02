@@ -87,19 +87,17 @@ public static class Heightmap
     public static void Smooth(DualMesh mesh, float[] elevation, int passes)
     {
         float[] next = new float[elevation.Length];
-        var neighbors = new List<int>(8);
         for (int pass = 0; pass < passes; pass++)
         {
             for (int r = mesh.BoundaryRegionCount; r < mesh.SolidRegionCount; r++)
             {
-                neighbors.Clear();
-                mesh.RegionsAroundRegion(r, neighbors);
+                int[] neighbors = mesh.RegionsAround(r);
                 float sum = elevation[r];
                 foreach (int n in neighbors)
                 {
                     sum += n == mesh.GhostRegion ? 0 : elevation[n];
                 }
-                next[r] = sum / (neighbors.Count + 1);
+                next[r] = sum / (neighbors.Length + 1);
             }
             Array.Copy(next, mesh.BoundaryRegionCount, elevation, mesh.BoundaryRegionCount, mesh.SolidRegionCount - mesh.BoundaryRegionCount);
         }
@@ -121,16 +119,13 @@ public static class Heightmap
             change[s] = delta;
             queue.Enqueue(s);
         }
-        var neighbors = new List<int>(8);
         while (queue.Count > 0)
         {
             int r = queue.Dequeue();
             elevation[r] = Math.Clamp(elevation[r] + change[r], 0f, 1f);
-            neighbors.Clear();
-            mesh.RegionsAroundRegion(r, neighbors);
             Vec2 at = mesh.RegionPosition(r);
             float fade = Math.Max(0, 1 - ((1 - decay) * (1 + (0.8f * (float)noise.Fractal(at.X / LobeScale, at.Y / LobeScale, 2)))));
-            foreach (int n in neighbors)
+            foreach (int n in mesh.RegionsAround(r))
             {
                 if (change[n] != 0 || mesh.IsBoundaryRegion(n) || n == mesh.GhostRegion)
                 {
@@ -150,12 +145,9 @@ public static class Heightmap
     {
         Vec2 target = mesh.RegionPosition(to);
         var path = new List<int> { from };
-        var neighbors = new List<int>(8);
         for (int r = from; r != to && path.Count < 2000;)
         {
-            neighbors.Clear();
-            mesh.RegionsAroundRegion(r, neighbors);
-            neighbors.RemoveAll(n => mesh.IsBoundaryRegion(n) || n == mesh.GhostRegion);
+            int[] neighbors = [.. mesh.RegionsAround(r).Where(n => !mesh.IsBoundaryRegion(n) && n != mesh.GhostRegion)];
             r = rng.Chance(0.2) ? rng.Pick(neighbors) : neighbors.MinBy(n => mesh.RegionPosition(n).DistanceSquaredTo(target));
             if (!path.Contains(r))
             {

@@ -17,16 +17,13 @@ public static class LloydRelaxation
         ArgumentOutOfRangeException.ThrowIfNegative(iterations);
 
         IReadOnlyList<Vec2> current = interior;
-        var triangles = new List<int>();
         for (int iteration = 0; iteration < iterations; iteration++)
         {
             DualMesh mesh = DualMeshBuilder.Build(boundary, current);
             var next = new Vec2[current.Count];
             for (int i = 0; i < current.Count; i++)
             {
-                triangles.Clear();
-                mesh.TrianglesAroundRegion(boundary.Count + i, triangles);
-                Vec2 centroid = PolygonCentroid(mesh, triangles, fallback: current[i]);
+                Vec2 centroid = PolygonCentroid(mesh, mesh.TrianglesAround(boundary.Count + i), fallback: current[i]);
                 next[i] = new Vec2(Clamp(centroid.X, width), Clamp(centroid.Y, height));
             }
             current = next;
@@ -35,13 +32,13 @@ public static class LloydRelaxation
     }
 
     /// <summary>Area-weighted centroid of the polygon formed by triangle circumcenters (shoelace formula).</summary>
-    internal static Vec2 PolygonCentroid(DualMesh mesh, List<int> polygon, Vec2 fallback)
+    internal static Vec2 PolygonCentroid(DualMesh mesh, int[] polygon, Vec2 fallback)
     {
         double area2 = 0, cx = 0, cy = 0;
-        for (int i = 0; i < polygon.Count; i++)
+        for (int i = 0; i < polygon.Length; i++)
         {
             Vec2 a = mesh.TrianglePosition(polygon[i]);
-            Vec2 b = mesh.TrianglePosition(polygon[(i + 1) % polygon.Count]);
+            Vec2 b = mesh.TrianglePosition(polygon[(i + 1) % polygon.Length]);
             double cross = (a.X * b.Y) - (b.X * a.Y);
             area2 += cross;
             cx += (a.X + b.X) * cross;

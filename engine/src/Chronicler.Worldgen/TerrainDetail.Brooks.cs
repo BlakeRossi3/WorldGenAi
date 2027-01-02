@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Chronicler.Geometry;
 
 namespace Chronicler.Worldgen;
@@ -27,56 +26,56 @@ public sealed partial class TerrainDetail
 
     private readonly List<Stream> _streams = [];
     private readonly Dictionary<(int Column, int Row), List<int>> _reaches = []; // the streams that may run through each map unit
-    private readonly ConcurrentDictionary<int, Lazy<BrookPoint[]>> _brooks = new(); // their courses
-    private readonly ConcurrentDictionary<(int Column, int Row), Lazy<(BrookPoint A, BrookPoint B)[]>> _blocks = new();
+    private readonly Kept<int, BrookPoint[]> _brooks; // their courses
+    private readonly Kept<(int Column, int Row), (BrookPoint A, BrookPoint B)[]> _blocks; // the pieces of brook that shape the ground of each BrookBlock square
 
     /// <summary>Spots some 50 m apart along the brooks at least <paramref name="width"/> metres wide within <paramref name="reach"/> map units east or west and north or south of (<paramref name="x"/>, <paramref name="y"/>).</summary>
     public IEnumerable<Vec2> BrooksNear(double x, double y, double reach, double width) =>
         BrooksWithin(x - reach, y - reach, 2 * reach, 0, width / 2 / MetresPerUnit).SelectMany(run => run.Where((_, k) => k % 6 == 0)).Select(at => new Vec2(at.X, at.Y));
 
     // Gathers the relief's drainage into streams, each with the most water running on where two meet. `mouths` are the nodes on rivers.
-    private void Gather(Spot[] spots, int columns, double step, Dictionary<int, Vec2> mouths)
+    private void Gather(Flow water, int columns, double step, Dictionary<int, Vec2> mouths)
     {
-        float[] flow = new float[spots.Length];
-        int[] joining = new int[spots.Length], main = new int[spots.Length];
+        float[] flow = new float[water.Still.Length];
+        int[] joining = new int[water.Still.Length], main = new int[water.Still.Length];
         Array.Fill(main, -1);
         double share = step * step * World.Mesh.SolidRegionCount / (World.Settings.Width * World.Settings.Height * Hydrology.ReferenceRain);
         float[] rain = new float[columns];
-        for (int n = 0; n < spots.Length; n++)
+        for (int n = 0; n < water.Still.Length; n++)
         {
             if (n % columns == 0)
             {
                 ReadRow(_rain, _columns, _rows, _step, 0, ((n / columns) - 2) * step, rain);
             }
-            if (!spots[n].Still)
+            if (!water.Still[n])
             {
-                joining[Below(spots, n, columns)]++;
+                joining[water.Below(n, columns)]++;
                 flow[n] = (float)(share * Math.Max(0, rain[n % columns]));
             }
         }
-        for (int top = 0; top < spots.Length; top++)
+        for (int top = 0; top < water.Still.Length; top++)
         {
-            for (int n = top; !spots[n].Still && joining[n] == 0;)
+            for (int n = top; !water.Still[n] && joining[n] == 0;)
             {
-                int below = Below(spots, n, columns);
+                int below = water.Below(n, columns);
                 main[below] = flow[n] >= LeastBrook && (main[below] < 0 || flow[n] > flow[main[below]]) ? n : main[below];
-                flow[below] += spots[below].Still ? 0 : flow[n];
+                flow[below] += water.Still[below] ? 0 : flow[n];
                 joining[n] = -1; // done
                 joining[below]--;
                 n = below;
             }
         }
         var ends = new Stack<(int Node, int Into, int At)>();
-        for (int n = 0; n < spots.Length; n++)
+        for (int n = 0; n < water.Still.Length; n++)
         {
-            if (!spots[n].Still && flow[n] >= LeastBrook && spots[Below(spots, n, columns)].Still)
+            if (!water.Still[n] && flow[n] >= LeastBrook && water.Still[water.Below(n, columns)])
             {
                 ends.Push((n, -1, 0));
             }
         }
         while (ends.TryPop(out (int Node, int Into, int At) end))
         {
-            var path = new List<int> { Below(spots, end.Node, columns) };
+            var path = new List<int> { water.Below(end.Node, columns) };
             for (int n = end.Node; n >= 0; n = main[n])
             {
                 path.Add(n);
@@ -91,30 +90,29 @@ public sealed partial class TerrainDetail
             {
                 for (int d = 0; d < 8; d++)
                 {
-                    int n = path[k] + Neighbours[2 * d] + (Neighbours[(2 * d) + 1] * columns);
-                    if (!spots[n].Still && n != main[path[k]] && flow[n] >= LeastBrook && Below(spots, n, columns) == path[k])
+                    int n = path[k] + Toward(d, columns);
+                    if (!water.Still[n] && n != main[path[k]] && flow[n] >= LeastBrook && water.Below(n, columns) == path[k])
                     {
                         ends.Push((n, _streams.Count, k));
                     }
                 }
             }
             bool river = mouths.TryGetValue(path[^1], out Vec2 mouth);
-            Vec2[] nodes = [.. path.Select(n => new Vec2(((n % columns) - 2 + (spots[n].X / 256.0)) * step, ((n / columns) - 2 + (spots[n].Y / 256.0)) * step))];
+            Vec2[] nodes = [.. path.Select(n => new Vec2(((n % columns) - 2 + water.East[n + columns + 1]) * step, ((n / columns) - 2 + water.South[n + columns + 1]) * step))];
             nodes[^1] = river ? mouth : nodes[^1];
-            var squares = new HashSet<(int, int)>();
             foreach (Vec2 at in nodes)
             {
                 for (int j = (int)Math.Floor(at.Y - BrookValley); j <= at.Y + BrookValley; j++)
                 {
                     for (int i = (int)Math.Floor(at.X - BrookValley); i <= at.X + BrookValley; i++)
                     {
-                        squares.Add((i, j));
+                        List<int> here = _reaches.TryGetValue((i, j), out List<int>? found) ? found : _reaches[(i, j)] = [];
+                        if (here.Count == 0 || here[^1] != _streams.Count)
+                        {
+                            here.Add(_streams.Count);
+                        }
                     }
                 }
-            }
-            foreach ((int, int) square in squares)
-            {
-                (_reaches.TryGetValue(square, out List<int>? found) ? found : _reaches[square] = []).Add(_streams.Count);
             }
             _streams.Add(new Stream(nodes, [.. path.Select(n => BrookHalf(flow[n])).SkipLast(1), BrookHalf(flow[path[^2]])], end.Into, end.At, river));
         }
@@ -132,7 +130,7 @@ public sealed partial class TerrainDetail
     {
         Relief ground = Base(x, y, true);
         double detail = Detail(x, y, ground, CountryAt(x, y), default, 0, Octaves(0.05)).H;
-        return Sample(x, y, ground.H + detail + Desert(x, y, ground, Smooth(_rain, x, y).H, 0.05).Rise);
+        return Sample(x, y, ground.H + detail + Desert(x, y, ground, Height(_rain, x, y), 0.05).Rise);
     }
 
     private double BrookLevel(Vec2 at) => BrookGround(at.X, at.Y) is (float ground, float depth, _, _, _, _) ? ground + depth : 0;
@@ -149,14 +147,12 @@ public sealed partial class TerrainDetail
         return node;
     }
 
-    private BrookPoint[] Course(int stream) => Recall(_brooks, BrooksKept, stream, key => Follow(_streams[key]));
-
     // The course of a stream down the fine ground: the way with the least to climb, then by the lowest spots across it, curved,
     // with small bends of its own.
     private BrookPoint[] Follow(Stream stream)
     {
         // It ends in the river or stream it joins, wherever it first meets it, or where the next piece of it begins.
-        BrookPoint[] into = stream.At > 0 ? Course(stream.Into) : [];
+        BrookPoint[] into = stream.At > 0 ? _brooks[stream.Into] : [];
         Vec2 last = stream.Nodes[^1];
         last = stream.Ends ? last : into.Length > 0 ? into.Select(at => new Vec2(at.X, at.Y)).MinBy(last.DistanceSquaredTo) : Lowest(stream, stream.Nodes.Length - 1);
         List<Vec2> way = Way(Lowest(stream, 0), last, stream.Nodes);
@@ -230,7 +226,7 @@ public sealed partial class TerrainDetail
             int n = was.Node;
             for (int k = 0; k < 8 && was.Cost == cost[n]; k++)
             {
-                int m = n + Neighbours[2 * k] + (Neighbours[(2 * k) + 1] * columns);
+                int m = n + Toward(k, columns);
                 if (!Inside(m, columns, rows) || (height[m] == 0 && nodes.Append(to).All(at => at.DistanceSquaredTo(Spot(m)) > BrookValley * BrookValley)))
                 {
                     continue;
@@ -241,7 +237,7 @@ public sealed partial class TerrainDetail
                 if (sum < cost[m])
                 {
                     (cost[m], before[m]) = (sum, n);
-                    queue.Enqueue((m, sum), (sum + (Math.Sqrt(Spot(m).DistanceSquaredTo(Spot(end))) * MetresPerUnit), m));
+                    queue.Enqueue((m, sum), (sum + (Spot(m).DistanceTo(Spot(end)) * MetresPerUnit), m));
                 }
             }
         }
@@ -256,14 +252,6 @@ public sealed partial class TerrainDetail
         way.Add(from);
         way.Reverse();
         return way;
-    }
-
-    // The pieces of brook that shape the ground of the block holding (x, y).
-    private (BrookPoint A, BrookPoint B)[] BrooksAt(double x, double y)
-    {
-        var block = (Column: (int)Math.Floor(x / BrookBlock), Row: (int)Math.Floor(y / BrookBlock));
-        return Recall(_blocks, BlocksKept, block, at =>
-            [.. BrooksWithin(at.Column * BrookBlock, at.Row * BrookBlock, BrookBlock, BrookReach, 0).SelectMany(run => run.Zip(run.Skip(1)))]);
     }
 
     // The stretches of brook at least `half` wide within `margin` of the square at (x, y).
@@ -281,7 +269,7 @@ public sealed partial class TerrainDetail
         foreach (int stream in streams)
         {
             var run = new List<BrookPoint>();
-            foreach ((BrookPoint a, BrookPoint b) in Course(stream).Zip(Course(stream).Skip(1)))
+            foreach ((BrookPoint a, BrookPoint b) in _brooks[stream].Zip(_brooks[stream].Skip(1)))
             {
                 bool here = Math.Max(a.X, b.X) >= left && Math.Min(a.X, b.X) <= right && Math.Max(a.Y, b.Y) >= top && Math.Min(a.Y, b.Y) <= bottom && Math.Min(a.Half, b.Half) >= 0 && a.Half + b.Half > 0;
                 if (here)
@@ -307,7 +295,7 @@ public sealed partial class TerrainDetail
     private (double Elevation, double Level, double Bank) Beside(double x, double y, double e)
     {
         (double nearest, double level) = (BrookReach, -1);
-        foreach ((BrookPoint a, BrookPoint b) in BrooksAt(x, y))
+        foreach ((BrookPoint a, BrookPoint b) in _blocks[((int)Math.Floor(x / BrookBlock), (int)Math.Floor(y / BrookBlock))])
         {
             (double dx, double dy) = (b.X - a.X, b.Y - a.Y);
             double t = Math.Clamp((((x - a.X) * dx) + ((y - a.Y) * dy)) / Math.Max((dx * dx) + (dy * dy), 1e-12), 0, 1);

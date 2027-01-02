@@ -17,7 +17,7 @@ public class SettlementTests
 
     private static Vec2 Towards(Vec2 from, Vec2 to)
     {
-        double far = Math.Sqrt(from.DistanceSquaredTo(to));
+        double far = from.DistanceTo(to);
         return new Vec2((to.X - from.X) / far, (to.Y - from.Y) / far);
     }
 
@@ -65,7 +65,6 @@ public class SettlementTests
     [Fact]
     public void Port_cities_come_down_to_the_water_but_stand_on_land()
     {
-        const double Unit = TerrainDetail.KilometresPerUnit * 1000;
         int border = Detail.World.Mesh.BoundaryRegionCount;
         Centre[] centres = [.. Enumerable.Range(border, Detail.World.Biomes.Length - border).Where(r => Detail.World.Land.CoastDistance[r] == 1).Where((_, k) => k % 20 == 0).Take(12).Select(r => new Centre(r - border, 20000, true))];
         Settlement[] ports = [.. new Settlements(Detail, centres).Towns.Where(town => town.Kind != SettlementKind.Town)];
@@ -112,7 +111,7 @@ public class SettlementTests
         Assert.All(People.Towns, town => Assert.InRange(town.Outline.Average(far => far * far) / (town.Radius * town.Radius), 0.8, 1.35));
         double[] byRoads = [.. grown.SelectMany(town => People.Roads.SelectMany(road => new[] { road.Points[0], road.Points[^1] })
             .Where(end => end.DistanceSquaredTo(town.At) * Unit * Unit < 4 * town.Radius * town.Radius)
-            .Select(gate => Math.Sqrt(gate.DistanceSquaredTo(town.At)) * Unit / town.Radius))];
+            .Select(gate => gate.DistanceTo(town.At) * Unit / town.Radius))];
         Assert.True(byRoads.Average() > 1.1, $"gates are {byRoads.Average():F2} of a town's radius out");
         double[] shapes = [.. grown.Select(town => town.Outline.Max() / town.Outline.Min())];
         Assert.True(shapes.Order().ElementAt(shapes.Length / 2) > 1.4, "towns are round");
@@ -153,7 +152,7 @@ public class SettlementTests
     {
         (double x, double y, double length) = (b.X - a.X, b.Y - a.Y, Math.Max(a.DistanceSquaredTo(b), 1e-12));
         double t = Math.Clamp((((at.X - a.X) * x) + ((at.Y - a.Y) * y)) / length, 0, 1);
-        return Math.Sqrt(at.DistanceSquaredTo(new Vec2(a.X + (t * x), a.Y + (t * y))));
+        return at.DistanceTo(new Vec2(a.X + (t * x), a.Y + (t * y)));
     }
 
     [Fact]
@@ -209,7 +208,7 @@ public class SettlementTests
         foreach (Settlement city in cities)
         {
             Plan plan = people.PlanOf(city);
-            double Out(Vec2 at) => Math.Sqrt(at.DistanceSquaredTo(city.At)) * Unit;
+            double Out(Vec2 at) => at.DistanceTo(city.At) * Unit;
             bool Without(Building b) => Out(b.At) > city.Reach(Towards(city.At, b.At)) + 15;
             Building[] outside = [.. plan.Buildings.Where(Without)];
             Assert.InRange(plan.Buildings.Count(b => b.Kind == BuildingKind.Steeple), 5, 80);
@@ -219,7 +218,7 @@ public class SettlementTests
             var markets = new List<Vec2>();
             foreach (Building stall in plan.Buildings.Where(b => b.Kind == BuildingKind.Stall && !Without(b)))
             {
-                if (markets.TrueForAll(at => Math.Sqrt(at.DistanceSquaredTo(stall.At)) * Unit > 150))
+                if (markets.TrueForAll(at => at.DistanceTo(stall.At) * Unit > 150))
                 {
                     markets.Add(stall.At);
                 }
@@ -234,7 +233,7 @@ public class SettlementTests
     {
         Vec2 city = People.Towns[0].At;
         int Hamlets(int near, int far) => (from row in Enumerable.Range(0, 390) from column in Enumerable.Range(0, 620)
-            let away = Math.Sqrt(city.DistanceSquaredTo(new Vec2((column + 0.5) * 2.6, (row + 0.5) * 2.6)))
+            let away = city.DistanceTo(new Vec2((column + 0.5) * 2.6, (row + 0.5) * 2.6))
             where away >= near && away < far select People.Hamlets(column, row).Count).Sum();
         Assert.InRange(Hamlets(0, 12), 8, 60);
         Assert.InRange(Hamlets(20, 24), 0, 3); // but for another town's
@@ -275,7 +274,7 @@ public class SettlementTests
             foreach (WorkSite work in new[] { fort, temple })
             {
                 Assert.True(Detail.SiteAt(work.At.X, work.At.Y, close: true) is { Dry: true, Slope: < 0.25 });
-                Assert.All(People.Towns, town => Assert.True(Math.Sqrt(town.At.DistanceSquaredTo(work.At)) * Unit > town.Reach(Towards(town.At, work.At)) + 100));
+                Assert.All(People.Towns, town => Assert.True(town.At.DistanceTo(work.At) * Unit > town.Reach(Towards(town.At, work.At)) + 100));
             }
             found++;
             heights += Detail.SiteAt(fort.At.X, fort.At.Y).Metres;
@@ -312,7 +311,7 @@ public class SettlementTests
                 found++;
                 Assert.Equal(town.At, city);
                 Assert.True(Detail.SiteAt(camp.At.X, camp.At.Y, close: true) is { Dry: true, Slope: < 0.2 });
-                Assert.InRange((Math.Sqrt(camp.At.DistanceSquaredTo(city)) * Unit) - town.Reach(Towards(city, camp.At)), 205, 215);
+                Assert.InRange((camp.At.DistanceTo(city) * Unit) - town.Reach(Towards(city, camp.At)), 205, 215);
             }
         }
         Assert.True(found > 4, $"{found} camps");
@@ -350,7 +349,7 @@ public class SettlementTests
             }
             found++;
             Assert.InRange(lake.Level - lake.Foot, 30, 100);
-            Assert.InRange(Math.Sqrt(lake.From.DistanceSquaredTo(lake.To)) * Unit, 60, 800);
+            Assert.InRange(lake.From.DistanceTo(lake.To) * Unit, 60, 800);
             Assert.InRange(lake.Water.Sum(row => row.Last - row.First + 1) * lake.Pixel * lake.Pixel * Unit * Unit / 1e6, 0.02, 8);
             Assert.All(People.Towns, town => Assert.DoesNotContain(lake.Water, row => row.Row == (int)(town.At.Y / lake.Pixel) && row.First <= town.At.X / lake.Pixel && row.Last >= town.At.X / lake.Pixel));
         }
@@ -373,7 +372,7 @@ public class SettlementTests
                     Assert.True(site.Bank < 15, $"{town}: a wheel {site.Bank} m from the river");
                     continue;
                 }
-                double houses = all.Where(b => b.Kind == BuildingKind.House).Min(b => Math.Sqrt(b.At.DistanceSquaredTo(works.At))) * Unit;
+                double houses = all.Where(b => b.Kind == BuildingKind.House).Min(b => b.At.DistanceTo(works.At)) * Unit;
                 Assert.True(houses > 20, $"{town}: {works.Kind} {houses} m from a house");
                 (turning, dug) = works.Kind == BuildingKind.Pit ? (turning, dug + 1) : (turning + 1, dug);
                 Assert.True(works.Kind == BuildingKind.Windmill || works.Walls == Walls.Stone, $"{town} has a quarry but builds of {works.Walls}");
@@ -389,7 +388,7 @@ public class SettlementTests
         Vec2 on = People.Roads[3].Points[People.Roads[3].Points.Length / 2];
         IReadOnlyList<Vec2> way = People.RoadNear(on, 3);
         Assert.Contains(on, way);
-        double long_ = way.Zip(way.Skip(1), (a, b) => Math.Sqrt(a.DistanceSquaredTo(b))).Sum();
+        double long_ = way.Zip(way.Skip(1), (a, b) => a.DistanceTo(b)).Sum();
         Assert.InRange(long_, 1, 4.5);
         Assert.Empty(People.RoadNear(new Vec2(-500, -500), 3));
     }

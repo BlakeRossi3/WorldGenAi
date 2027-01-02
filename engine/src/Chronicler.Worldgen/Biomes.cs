@@ -71,14 +71,11 @@ public static class Biomes
     {
         int count = water.Cover.Length;
         var biome = new Biome[count];
-        var neighbors = new List<int>(8);
         for (int r = 0; r < count; r++)
         {
             double t = climate.Temperature[r], rain = climate.Rainfall[r], warm = Math.Max(0, t);
             double metres = (elevation[r] - Heightmap.SeaLevel) * TerrainDetail.MetresPerElevation;
-            neighbors.Clear();
-            mesh.RegionsAroundRegion(r, neighbors);
-            bool wet = water.Flux[r] >= Hydrology.RiverFlux || neighbors.Exists(n => n < count && water.Cover[n] == Water.Lake);
+            bool wet = water.Flux[r] >= Hydrology.RiverFlux || mesh.RegionsAround(r).Any(n => n < count && water.Cover[n] == Water.Lake);
             biome[r] = water.Cover[r] != Water.Land ? Biome.Water
                 : t <= Climate.SnowTemperature ? Biome.Ice
                 : land.Landforms[r] == Landform.Mountains && t < 3 ? Biome.Alpine
