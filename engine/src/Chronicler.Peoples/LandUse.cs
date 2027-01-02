@@ -54,13 +54,13 @@ public sealed partial class Settlements
         foreach (Settlement place in villages.Concat(towns))
         {
             // Whoever lives in a pixel larger than their village still farms their share of it.
-            double fields = Math.Max(place.Fields / Unit, pixel);
+            double fields = Math.Max(place.Fields / Unit, pixel), furthest = 1.2 * (place.Outline.Count > 0 ? place.Outline.Max() : 1.35 * place.Radius) / Unit; // no house stands so far off
             Each(place.At, 1.6 * fields, (n, at) =>
             {
                 double away = Math.Sqrt(at.DistanceSquaredTo(place.At));
-                double built = place.Reach(new Vec2((at.X - place.At.X) / Math.Max(away, 1e-9), (at.Y - place.At.Y) / Math.Max(away, 1e-9))) / Unit;
+                double within = away > furthest ? double.PositiveInfinity : away / (place.Reach(new Vec2((at.X - place.At.X) / Math.Max(away, 1e-9), (at.Y - place.At.Y) / Math.Max(away, 1e-9))) / Unit); // 1 where its houses end
                 double stray = 1 + (0.5 * _wander.Sample(at.X / 1.6, at.Y / 1.6)) + (0.25 * _wander.Sample(at.X / 0.5, (at.Y / 0.5) + 9)); // good soil runs on here and ends there
-                double share = place.Kind == SettlementKind.Mine ? 0 : LandUse.Tilled * Ease(2.2 * (1 - (away * stray / fields))), size = place.Kind is SettlementKind.Village or SettlementKind.Mine ? 0.65 : 1, middle = size * Math.Clamp(1 - (away / built / 1.15), 0, 1), town = size * Ease((1.15 - (away / built)) / 0.25);
+                double share = place.Kind == SettlementKind.Mine ? 0 : LandUse.Tilled * Ease(2.2 * (1 - (away * stray / fields))), size = place.Kind is SettlementKind.Village or SettlementKind.Mine ? 0.65 : 1, middle = size * Math.Clamp(1 - (within / 1.15), 0, 1), town = size * Ease((1.15 - within) / 0.25);
                 float used = (float)(town > 0 ? Math.Max(share, (LandUse.Tilled * Ease(3 * town)) + ((1 - LandUse.Tilled) * middle)) : share);
                 bool woods = place.Kind == SettlementKind.Village && rank[n] == LandUse.Nobody && away * stray < 1.4 * fields; // where its people cut their firewood
                 (use[n], rank[n]) = used > use[n] || woods ? (used, place.Rank) : (use[n], rank[n]);
