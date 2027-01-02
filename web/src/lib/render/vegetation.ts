@@ -420,8 +420,8 @@ const tilled = (g: Ground) => smooth((1.2 / 0.05) * (Math.min(1, g.use / 0.7) - 
 const ploughed = ({ x, y }: Ground) =>
 	(0.1 + 0.65 * noise(x / 500, y / 500, 50) + 0.35 * noise(x / 170, y / 170, 51)) / 1.2;
 
-/** The strip of ploughland a spot lies on, as fields() in ground.ts lays it out: metres to its nearest edge, whether a hedge grows there, and the number of its great field, 0 to 1. */
-export function furlong(x: number, y: number): [edge: number, hedged: boolean, field: number] {
+/** The strip of ploughland a spot lies on, as fields() in ground.ts lays it out: metres to its nearest edge, whether a hedge grows there, the number of its great field, 0 to 1, and whether it is no field but a wood, kept for poles and fuel. */
+export function furlong(x: number, y: number): [edge: number, hedged: boolean, field: number, copse: boolean] {
 	const [GREAT, DEEP] = [850, 190];
 	const at = [x, y].map((v, k) => v / GREAT + 0.05 * noise(x / 256, y / 256, 58 + k));
 	const [i, j] = at.map(Math.floor);
@@ -447,15 +447,36 @@ export function furlong(x: number, y: number): [edge: number, hedged: boolean, f
 	return [
 		Math.min(u, wide - u, v, DEEP - v, 0.35 * GREAT * (Math.sqrt(d2) - Math.sqrt(d1))),
 		hash(id + Math.floor(along), row, 56) >= 0.45 * 4294967296,
-		field
+		field,
+		hash(id + Math.floor(along), row, 55) > 0.93 * 4294967296
 	];
 }
 
-/** Whether a tree is left to grow in the hedge at a spot that is ploughed: not where canals or rice banks part the fields. */
-const inHedge = (g: Ground) => {
-	if (g.t < 3 || g.rain < 1.4 * dryLimit(g.t)) return false;
+/**
+ * Whether people leave a tree to grow at a spot that is ploughed, by its `luck`: many in the hedges, but not where canals or rice
+ * banks part the fields, and far apart single ones, for shade.
+ */
+const spare = (g: Ground, luck: number) => {
+	if (!enclosed(g) || g.road < 5) return false;
+	if (luck > 0.9997) return true;
+	if (luck > 0.15) return false;
 	const [edge, hedged, field] = furlong(g.x, g.y);
-	return hedged && edge < 1.8 && field >= smooth((g.t - 20) / 2) * smooth((g.rain - 650) / 150);
+	return hedged && edge < 1.8 && !paddy(g, field);
+};
+
+/** Whether the spot is ploughland where there is wood enough for hedges and copses. */
+const enclosed = (g: Ground) =>
+	g.use > 0 && g.use <= 0.7 && g.t >= 3 && g.rain >= 1.4 * dryLimit(g.t);
+
+/** Whether a great field grows rice. */
+const paddy = (g: Ground, field: number) =>
+	field < smooth((g.t - 20) / 2) * smooth((g.rain - 650) / 150);
+
+/** Whether the spot lies in a copse among the fields. */
+const copsed = (g: Ground) => {
+	if (!enclosed(g)) return false;
+	const [edge, , field, copse] = furlong(g.x, g.y);
+	return copse && edge > 3 && !paddy(g, field);
 };
 
 /** How far the spot is built up. */
@@ -514,11 +535,12 @@ export const GROVES = [
 /**
  * Tree cover at the spot: `canopy` scattered into denser and thinner patches at every scale (groves on grassland and
  * savanna, thickets and thinner stands in forest), thinner high above the brooks, where the ground is dry, and opening
- * into meadows where it is thinnest. The shader's cover() is the same.
+ * into meadows where it is thinnest. The shader's cover() is the same. `least`: how wooded people keep it.
  */
-export function cover(g: Ground): number {
-	const c = canopy(g);
-	if (c === 0) return 0;
+export function cover(g: Ground, least = 0): number {
+	const wild = canopy(g);
+	if (wild === 0) return 0;
+	const c = Math.max(wild, least);
 	let n = -0.3 * smooth((g.hand - 25) / 130);
 	for (const [size, strength, salt] of GROVES)
 		n += strength * (noise(g.x / size, g.y / size, salt) - 0.5);
@@ -580,9 +602,8 @@ function footprints({ buildings }: TerrainTile, size: number, pixel: number): Ui
  * The trees on a tile: a candidate on every point of one global hex lattice (SPACING metres, jittered), kept with the
  * tile's cover there (thinned for big crowns, so they don't pile up), choosing a species by niche × a grove pattern
  * per species, and its size, lean, colour and form from a hash of the point and the world `seed`. `x0`, `y0` is the
- * tile's corner and `pixel` its pixel size in metres; `snowline` the snowline (m) at its top and bottom edge. Coarser
- * tiles plant only one lattice point in `step`² (by its hash, ZOOM-019), so a tree seen from afar is the same tree
- * close up.
+ * tile's corner and `pixel` its pixel size in metres; `snowline` the snowline (m) at its top and bottom edge. `kept`: only
+ * the trees people keep, in hedges, orchards and gardens, which show from further off.
  *
  * Returns TREE_STRIDE floats a tree, shortest first (so taller crowns draw over lower ones): x, y (metres from the
  * tile's corner), crown radius, height, shape, form seed (0–1), lean x, y (metres the crown stands off its trunk's
@@ -597,7 +618,7 @@ export function plantTrees(
 	pixel: number,
 	snowline: [number, number],
 	seed: number,
-	step = 1
+	kept = false
 ): Float32Array {
 	const size = map.tileSize;
 	const width = size * pixel;
@@ -627,38 +648,53 @@ export function plantTrees(
 		[16, 8, 0].map((shift, k) =>
 			clamp((((colour >> shift) & 255) / 255) * light * (1 + hue * [0.18, 0.1, -0.22][k]))
 		);
-	// Orchards: olives where it is warm and dry, dates in the desert, palms in the wet heat, else apples and pears.
-	tile.buildings.forEach(({ x, y, kind }, n) => {
-		const [h1, h2] = [hash(n, tile.buildings.length, seed), hash(n, Math.floor(x0 + y0), seed)];
-		if (kind !== 29 || (step > 1 && h1 % (step * step))) return;
-		const [i, j] = [Math.floor(x * size), Math.floor(y * size)];
-		const line = snowline[0] + ((snowline[1] - snowline[0]) * (j + 0.5)) / size;
-		readGround(tile, map, x0, y0, pixel, line, i, j, g);
-		const [warm, dry] = [g.t > 13.5, g.rain < 1.3 * dryLimit(g.t)];
-		// Crown radius, height, shape, colour, bloom and whether it sheds its leaves.
-		const [radius, height, shape, colour, bloom, sheds] =
-			g.t > 19 && dry
-				? [3, 11, Shape.datePalm, 0x6f7651, 0, 0]
-				: g.t > 20
-					? [2.4, 7, Shape.palm, 0x5d8a30, 0, 0]
-					: warm && g.rain < 950
-						? [2.3, 5, Shape.lacy, 0x7c8466, 0, 0]
-						: [2.3, 5, Shape.lobed, 0x5b7a34, 5, 1];
-		const grow = 0.75 + 0.5 * u(h1, 0);
-		const p = j * size + i;
-		if (g.road < 3) return;
-		trees.push([
-			...[x * width, y * width, radius * grow, height * grow, shape, u(h1, 1), 0.3 * u(h2, 0), 0],
-			...tint(colour, shade(p) * (0.85 + 0.3 * u(h2, 1)), 0),
-			...[bloom, footing(x * width, y * width)],
-			...[g.t, swing(line, g.rain)],
-			...[sheds, tile.rank[p], 0.4, -2]
-		]);
-	});
+	// Orchards, and a tree or two at the ends of a garden: olives where it is warm and dry, dates in the desert, palms in the wet
+	// heat, else apples and pears; and by a church, limes, oaks or cypresses.
+	for (const { x, y, way, width: long, depth, kind } of tile.buildings) {
+		if (kind !== 29 && kind !== 11 && !(kind === 2 && long > 9)) continue;
+		const [aside, back] = kind === 2 ? [long / 2 + 6, depth / 2 + 6] : [0.42 * long, 0.42 * depth];
+		const spots = kind === 29 ? 1 : 4;
+		for (let k = 0; k < spots; k++) {
+			const [e, s] = spots > 1 ? [k & 1 ? aside : -aside, k & 2 ? back : -back] : [0, 0];
+			const at = [x * width + way[0] * e - way[1] * s, y * width + way[1] * e + way[0] * s];
+			const [h1, h2] = [1, 2].map((n) => hash(Math.floor(x0 + at[0]), Math.floor(y0 + at[1]), n));
+			const [i, j] = at.map((v) => Math.floor(v / pixel));
+			if (i < 0 || j < 0 || i >= size || j >= size) continue;
+			if (spots > 1 && u(hash(h1, h2, seed), 0) > (kind === 2 ? 0.6 : 0.3)) continue;
+			const p = j * size + i;
+			const line = snowline[0] + ((snowline[1] - snowline[0]) * (j + 0.5)) / size;
+			readGround(tile, map, x0, y0, pixel, line, i, j, g);
+			if (g.road < 3 || g.t < 2 || g.water || (kind === 2 && built[p])) continue;
+			const [warm, dry] = [g.t > 13.5, g.rain < 1.3 * dryLimit(g.t)];
+			// Crown radius, height, shape, colour, bloom and whether it sheds its leaves.
+			const [radius, height, shape, colour, bloom, sheds] =
+				g.t > 19 && dry
+					? [3, 11, Shape.datePalm, 0x6f7651, 0, 0]
+					: g.t > 20
+						? [2.4, 7, Shape.palm, 0x5d8a30, 0, 0]
+						: kind === 2
+							? warm
+								? [1.5, 15, Shape.column, 0x2a3b2b, 0, 0]
+								: [4, 14, Shape.lobed, 0x43592d, 0, 1]
+							: warm && g.rain < 950
+								? [2.3, 5, Shape.lacy, 0x7c8466, 0, 0]
+								: [2.1, 4.8, Shape.lobed, 0x4a6431, 5, 1];
+			const grow = 0.75 + 0.5 * u(h1, 0);
+			const since = kind === 11 ? builtFrom(g.use, tile.rank[p]) : 0.4;
+			trees.push([
+				...[at[0], at[1], radius * grow, height * grow, shape, u(h1, 1), 0.3 * u(h2, 0), 0],
+				...tint(colour, shade(p) * (0.85 + 0.3 * u(h2, 1)), 0),
+				...[bloom, footing(at[0], at[1])],
+				...[g.t, swing(line, g.rain)],
+				...[sheds, tile.rank[p], since, -2]
+			]);
+		}
+	}
 	for (let r = Math.floor(y0 / row) - 1; r * row < y0 + width + row; r++) {
 		for (let q = Math.floor(x0 / SPACING) - 1; q * SPACING < x0 + width + SPACING; q++) {
 			const h1 = hash(q, r, seed);
-			if (step > 1 && hash(h1, 9, seed) % (step * step)) continue;
+			const luck = u(hash(h1, 12, seed), 0);
+			if (kept && luck > 0.15 && luck <= 0.9997) continue;
 			const h2 = hash(h1, 1, seed);
 			const h3 = hash(h1, 2, seed);
 			const x = (q + (r & 1) * 0.5 + (u(h1, 0) - 0.5) * 0.7) * SPACING;
@@ -667,10 +703,13 @@ export function plantTrees(
 			if (i < 0 || j < 0 || i >= size || j >= size) continue;
 			const line = snowline[0] + ((snowline[1] - snowline[0]) * (j + 0.5)) / size;
 			readGround(tile, map, x0, y0, pixel, line, i, j, g);
+			const planted = spare(g, luck);
+			if (kept && !planted) continue;
+			const shaw = copsed(g);
 			// As it was before anyone came; then whoever ploughs or builds here clears it.
 			const { use, road } = g;
 			[g.use, g.road] = [0, Infinity];
-			const c = cover(g);
+			const c = cover(g, shaw ? 0.75 : 0);
 			const rank = tile.rank[j * size + i];
 			const house = built[j * size + i];
 			const yard =
@@ -686,16 +725,14 @@ export function plantTrees(
 			const felled = clamp(
 				0.35 * u(hash(h1, 11, seed), 0) + 0.65 * spared(x, y) + 0.3 * Math.min(1, use / 0.7)
 			);
-			// People leave trees by the water, and in the hedges between their fields, where they come with the hedge.
-			const luck = u(hash(h1, 12, seed), 0);
-			const hedge = use > 0 && use <= 0.7 && road > 5 && luck < 0.15 && inHedge(g);
+			// People leave trees by the water, in copses, and in the hedges between their fields, where they come with the hedge.
 			const since =
-				!house && road > 5 && g.bank < 9 && luck < 0.4
+				shaw || (!house && road > 5 && g.bank < 9 && luck < 0.4)
 					? [rank, 2, 0.02]
-					: [rank, clears, hedge ? -2 : 0.02 + 0.97 * felled];
+					: [rank, clears, planted ? -2 : 0.02 + 0.97 * felled];
 			const shaded = shade(j * size + i);
 			const foot = footing(x - x0, y - y0);
-			if (!hedge && (c <= 0 || u(h2, 0) >= c)) {
+			if (!planted && (c <= 0 || u(h2, 0) >= c)) {
 				const size = 0.3 + 2.2 * u(h3, 1) ** 4;
 				if (u(h3, 0) < boulders(g) && g.water === 0) {
 					const grey = shaded * (0.55 + 0.17 * u(h2, 1));

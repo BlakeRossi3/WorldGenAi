@@ -190,7 +190,7 @@ float standing() {
 
 // How tall it stands now: nothing grows from afar, on lava or by a crater.
 float grownHere() {
-	float grown = uGrown * treesHere(vMpp);
+	float grown = uGrown * (aSince.z < -1.5 ? 1.0 - smoothstep(3.0, 4.1, vMpp * uSharp) : treesHere(vMpp)); // those people keep stand alone, and show from further off
 	for (int k = 0; k < 4; k++) if (length(uCorner + aTree.xy - uWorks[k].xy) < uWorks[k].z * (0.85 + 0.3 * fract(aGround * 7.7))) return 0.0; // ragged at its edge
 	for (int k = 0; k < 2; k++) {
 		vec2 at = uCorner + aTree.xy;

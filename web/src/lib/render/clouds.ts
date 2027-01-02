@@ -56,9 +56,9 @@ const smooth = (a: number, b: number, t: number) => {
 	return u * u * (3 - 2 * u);
 };
 
-/** How much cloud stands in a view, 0 to 1: none over a map seen from above, nor from so far that it would hide a country, nor from below. */
+/** How much cloud stands in a view, 0 to 1: none over a map seen from above, nor from so far that heaps of cloud would look like crumbs, nor from below. */
 export const cloudiness = ({ pitch, mpp }: Camera) =>
-	smooth(0.45, 1, pitch) * smooth(3, 8, mpp) * (1 - smooth(250, 600, mpp));
+	smooth(0.45, 1, pitch) * smooth(3, 8, mpp) * (1 - smooth(25, 90, mpp));
 
 /**
  * Clouds that stand in the air (RENDER-040), over the shadows clouds() in water.ts lays on the ground: heaps with flat feet,

@@ -9,6 +9,8 @@ export type Square = readonly [z: number, x: number, y: number];
 
 /** Trees are drawn on tiles with pixels finer than this (metres): zoom 13. Coarser tiles paint forest as canopy. */
 export const TREE_PIXEL = 1.5;
+/** The same for the trees people keep, in hedges, orchards and gardens. */
+const KEPT_PIXEL = 4;
 /** The most parts across a tile whose range of heights is kept, a power of two. */
 export const CELLS = 64;
 
@@ -29,7 +31,7 @@ export interface Prepared {
 	water: boolean;
 	/** Any ground above water. */
 	land: boolean;
-	/** plantTrees' output, on the finest tiles. */
+	/** plantTrees' output, on the finer tiles. */
 	trees: Float32Array | null;
 	/** raise's output: the buildings on it. */
 	buildings: Float32Array;
@@ -73,7 +75,8 @@ export function prepare(
 		used[p * 4 + 2] = tile.ice[p];
 		used[p * 4 + 3] = tile.rank[p];
 	}
-	const trees = pixel < TREE_PIXEL ? plantTrees(...fine) : null;
+	const close = pixel < TREE_PIXEL;
+	const trees = pixel < KEPT_PIXEL ? plantTrees(...fine, !close) : null;
 	return {
 		elevation: tile.elevation,
 		ranges: ranges(tile.elevation, map.tileSize),
@@ -84,7 +87,7 @@ export function prepare(
 		water: tile.cover.some((c) => c !== 0),
 		land: tile.cover.includes(0),
 		trees,
-		life: trees && populate(...fine, trees),
+		life: close ? populate(...fine, trees!) : null,
 		towns: tile.buildings
 			.filter((b) => b.kind === 37)
 			.map((b) => [b.x * span, b.y * span, b.roof + 0.1 * b.tint[0], b.walls + 0.1 * b.tint[1]]),

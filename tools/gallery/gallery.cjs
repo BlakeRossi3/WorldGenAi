@@ -18,10 +18,12 @@ const random = Array.from({ length: 24 }, () => String(Math.floor(Math.random() 
 (async () => {
   // The real GPU on Windows; software WebGL elsewhere (CI has no GPU).
   const gl = process.platform === 'win32' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader'];
-  const browser = await chromium.launch({ args: [...gl, '--enable-unsafe-swiftshader'] });
+  const launch = () => chromium.launch({ args: [...gl, '--enable-unsafe-swiftshader'] });
   const shots = [];
   const queue = [...fixed, ...random];
+  // A browser draws all its pages on one thread without a GPU, so each worker has its own.
   async function worker() {
+    const browser = await launch();
     for (let seed; (seed = queue.shift()) !== undefined; ) {
       const page = await browser.newPage({ viewport: { width: 960, height: 600 } }); // its own, so a slow world can't hold up the next
       let error = '';
@@ -31,15 +33,15 @@ const random = Array.from({ length: 24 }, () => String(Math.floor(Math.random() 
       let failed = true;
       let image = '';
       try {
-        await page.goto(`${url}/w/${encodeURIComponent(seed)}`, { timeout: 120000 });
-        await page.waitForSelector('[data-settled=true], [role=alert]', { timeout: 120000 });
+        await page.goto(`${url}/w/${encodeURIComponent(seed)}`, { timeout: 240000 });
+        await page.waitForSelector('[data-settled=true], [role=alert]', { timeout: 240000 });
         // The whole map without what lies over it.
         await page.keyboard.press('Escape');
         await page.keyboard.press('0');
         await page.addStyleTag({ content: '.world > :not(.map, [role=alert]) { display: none !important }' });
         await page.waitForTimeout(3000);
-        await page.waitForSelector('[data-settled=true], [role=alert]', { timeout: 120000 });
-        image = (await page.screenshot({ type: 'jpeg', quality: 80, timeout: 120000 })).toString('base64');
+        await page.waitForSelector('[data-settled=true], [role=alert]', { timeout: 240000 });
+        image = (await page.screenshot({ type: 'jpeg', quality: 80, timeout: 240000 })).toString('base64');
         failed = (await page.locator('[role=alert]').count()) > 0;
         note = failed ? await page.locator('[role=alert] p').innerText() : (await page.title()).split(' · ')[1];
         if (error) [failed, note] = [true, error];
@@ -51,6 +53,7 @@ const random = Array.from({ length: 24 }, () => String(Math.floor(Math.random() 
       shots.push({ seed, note, ms, image, failed, random: random.includes(seed) });
       console.log(`${seed.padEnd(18)} ${String(ms).padStart(6)} ms  ${note}`);
     }
+    await browser.close();
   }
   await Promise.all([worker(), worker()]); // more would starve each other where the maps are drawn in software
 
@@ -64,6 +67,7 @@ figcaption{padding:3px 0;white-space:nowrap;overflow:hidden;text-overflow:ellips
 <main>${shots.map(cell).join('')}</main>`;
   fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'gallery.html'), html);
+  const browser = await launch();
   const sheet = await browser.newPage({ viewport: { width: 2010, height: 800 } });
   await sheet.setContent(html);
   await sheet.screenshot({ path: path.join(out, 'gallery.png'), fullPage: true });

@@ -250,11 +250,13 @@ float hash(float a) { return fract(sin(a * 127.1 + 3.7) * 43758.5453); }
 float toneOf(float made) { return floor(10.0 * fract(made) + 0.5); }
 vec3 oneOf(float tone, vec3 a, vec3 b, vec3 c, vec3 d) { return tone < 0.5 ? a : tone < 1.5 ? b : tone < 2.5 ? c : d; }
 vec3 limewash(float made) { return oneOf(toneOf(made), vec3(0.9, 0.87, 0.8), vec3(0.85, 0.68, 0.42), vec3(0.8, 0.58, 0.47), vec3(0.68, 0.73, 0.72)); }
+// Bricks of one kiln differ by how hot they were fired and what clay went in: from buff over red to brown.
+vec3 brick(float look) { float own = hash(look + 0.37); return mix(mix(vec3(0.6, 0.47, 0.35), vec3(0.55, 0.37, 0.28), smoothstep(0.0, 0.45, own)), vec3(0.42, 0.31, 0.26), smoothstep(0.55, 1.0, own)); }
 vec3 roofColour(float made, float look) {
 	float own = hash(look), tone = toneOf(made);
 	int covered = int(made + 0.5);
 	return covered == 0 ? mix(oneOf(tone, vec3(0.66, 0.56, 0.35), vec3(0.62, 0.53, 0.35), vec3(0.56, 0.5, 0.38), vec3(0.6, 0.48, 0.32)), vec3(0.45, 0.4, 0.32), own) // greyer with age
-		: covered == 1 ? mix(oneOf(tone, vec3(0.7, 0.44, 0.32), vec3(0.55, 0.32, 0.27), vec3(0.76, 0.6, 0.47), vec3(0.62, 0.47, 0.34)), vec3(0.5, 0.35, 0.27), 0.7 * own * own)
+		: covered == 1 ? mix(oneOf(tone, vec3(0.7, 0.44, 0.32), vec3(0.55, 0.32, 0.27), vec3(0.76, 0.6, 0.47), vec3(0.62, 0.47, 0.34)), vec3(0.43, 0.36, 0.3), 0.85 * own)
 		: covered == 2 ? mix(oneOf(tone, vec3(0.51, 0.56, 0.64), vec3(0.71, 0.7, 0.66), vec3(0.5, 0.59, 0.5), vec3(0.62, 0.51, 0.49)), vec3(0.5, 0.5, 0.48), 0.7 * own)
 		: covered == 3 ? mix(oneOf(tone, vec3(0.5, 0.37, 0.25), vec3(0.58, 0.55, 0.5), vec3(0.5, 0.27, 0.21), vec3(0.36, 0.3, 0.26)), vec3(0.47, 0.45, 0.42), 0.8 * own) // silver with age
 		: covered == 4 ? mix(vec3(0.37, 0.41, 0.24), vec3(0.48, 0.45, 0.3), own) : vec3(0.7, 0.62, 0.5);
@@ -424,7 +426,7 @@ void main() {
 		if (up == up && !broken) open = 0.8;
 	} else {
 		if (wood) c = vec3(0.45, 0.36, 0.26) * (1.0 - 0.4 * smoothstep(0.32, 0.5, abs(fract(vFace.x / 0.28) - 0.5)) * smoothstep(0.35, 0.12, pixel));
-		else if (walls == 3) c = vec3(0.58, 0.36, 0.27);
+		else if (walls == 3) c = vec3(0.54, 0.39, 0.31);
 		else if (walls == 4) c = mix(vec3(0.66, 0.55, 0.41), vec3(0.72, 0.52, 0.36), vMade.w);
 		if (!wood && walls != 4) {
 			// Dressed blocks at the corners, long and short in turn, and in the foot.

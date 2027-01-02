@@ -188,7 +188,7 @@ function grid(quads: number): BufferGeometry {
 
 /**
  * The ground, streamed as map apps do (D-034): the tiles `select` picks, requested nearest the middle first and a few at
- * a time, painted one or two a frame, and kept in a cache. Until a tile is ready its finer or coarser relatives stand in,
+ * a time, painted a few a frame, and kept in a cache. Until a tile is ready its finer or coarser relatives stand in,
  * and it grows out of the coarser one. Zooms 0 to BASE load as soon as the world opens and are never evicted.
  *
  * Each patch on screen draws its land, then rivers, then its animated sea and lakes, so the sea covers whatever runs
@@ -202,6 +202,9 @@ export class TileLayer {
 	private readonly rivers: Rivers[];
 	private readonly tiles = new Map<string, Tile>();
 	private readonly pending = new Set<string>();
+	/** What the view needs, the most wanted first, and how many may be on their way at once. */
+	private needed: Square[] = [];
+	private abreast = 2;
 	private gone = false;
 	private readonly base: Square[] = [];
 	private readonly patches: Patch[] = [];
@@ -219,6 +222,7 @@ export class TileLayer {
 	water = false;
 	private mpp = 0;
 	private zoomedAt = 0;
+	private view = '';
 	/** How far each delta reaches in the year shown, as a share: all of it until its history is told. */
 	reach: number[];
 	/** The year shown. */
@@ -263,6 +267,10 @@ export class TileLayer {
 			this.zoomedAt = now;
 		}
 		const settled = now - this.zoomedAt >= SETTLE;
+		// In a view that holds still a late frame goes unseen, and the ground is complete sooner.
+		const view = [camera.x, camera.y, camera.mpp, camera.pitch, camera.bearing].join();
+		const paints = !settled ? 1 : view === this.view ? 4 : 2;
+		this.view = view;
 		const season = this.shared.uSeason.value;
 		const here = this.shared.uHere.value.slice(0, 3).join();
 		if (season !== this.season || this.realms.shown !== this.year || here !== this.here) {
@@ -273,7 +281,7 @@ export class TileLayer {
 		const look = ({ square }: Tile) => `${season.join()} ${here} ${this.realms.look(square)}`;
 		let painted = 0;
 		for (const tile of this.tiles.values())
-			if (!tile.born && painted++ < (settled ? 2 : 1)) {
+			if (!tile.born && painted++ < paints) {
 				this.painter.paint(tile.textures, tile.square);
 				[tile.born, tile.look, tile.moment] = [now, look(tile), moment];
 			}
@@ -561,9 +569,15 @@ export class TileLayer {
 		const woods = wanted
 			.filter(([z]) => z === this.map.maxZoom)
 			.map(([z, x, y]): Square => [z - 1, x >> 1, y >> 1]);
-		const needed = [...wanted.map(step), ...woods, ...this.base, ...next.map(step)];
-		for (const s of needed) {
-			if (this.pending.size >= (settled ? IN_FLIGHT : 2)) break;
+		this.needed = [...wanted.map(step), ...woods, ...this.base, ...next.map(step)];
+		this.abreast = settled ? IN_FLIGHT : 2;
+		this.ask();
+	}
+
+	/** Loads the next tiles needed: every frame, and when one has arrived, so that slow frames don't keep the network waiting. */
+	private ask(): void {
+		for (const s of this.needed) {
+			if (this.pending.size >= this.abreast) break;
 			if (!this.fresh(s) && !this.pending.has(key(s))) void this.load(s);
 		}
 	}
@@ -620,6 +634,7 @@ export class TileLayer {
 			moment: -1,
 			shown: performance.now()
 		});
+		this.ask();
 	}
 
 	private remove(k: string, tile: Tile): void {

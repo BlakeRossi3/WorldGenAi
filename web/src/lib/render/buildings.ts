@@ -485,7 +485,7 @@ void main() {
 		bool solid = walls > 1 && walls < 5;
 		if (vRoof > 0.5 ? lines(vFace.x, 1.0, 0.17, pixel) < 0.5 : solid ? vFace.y > vSize.y * (0.4 + 0.3 * hash(floor(vFace.x / 0.6) + look)) : max(lines(vFace.x - 0.5 * vSize.x, vSize.x / max(1.0, floor(vSize.x / 1.8)), 0.2, pixel), lines(vFace.y, 2.4, 0.2, pixel)) < 0.5) discard;
 	}
-	vec3 c, stone = mix(countryStone(vMade.z, vMade.w), vec3(0.72, 0.68, 0.6), 0.35), earth = mix(vec3(0.63, 0.53, 0.4), vec3(0.72, 0.52, 0.36), vMade.w);
+	vec3 c, stone = mix(countryStone(vMade.z, vMade.w), vec3(0.72, 0.68, 0.6), 0.35), earth = mix(vec3(0.63, 0.53, 0.4), vec3(0.72, 0.58, 0.43), vMade.w) * mix(vec3(0.86, 0.84, 0.84), vec3(1.08, 1.07, 1.04), hash(look + 0.83)); // of a pit of its own
 	float sky = 1.0;
 	vec3 green = vec3(0.0, 0.0, 1.0); // the way a garden's leaves face
 	// What its surface is a scan of, if of any (scans.ts), and where on that this is.
@@ -619,7 +619,7 @@ void main() {
 			// Trodden mud or flagstones behind a parapet, with a hatch to climb out of.
 			vec2 in_ = 0.5 * vSize.xy - abs(vFace);
 			skin = kind < 3 ? PLASTER : walls == 1 ? PLANKS : COBBLES;
-			c = (kind < 3 ? mix(earth * mix(vec3(0.82, 0.8, 0.8), vec3(1.05, 0.98, 0.9), hash(look + 0.2)), limewash(vMade.x), hash(look + 0.7) < (vMade.x > 4.05 ? 0.5 : 0.15) ? 0.75 : 0.3 * own) : walls == 1 ? vec3(0.42, 0.35, 0.27) : 0.95 * stone) * (0.94 + 0.08 * own);
+			c = (kind < 3 ? mix(earth * mix(vec3(0.82, 0.8, 0.8), vec3(1.05, 0.98, 0.9), hash(look + 0.2)), limewash(vMade.x), hash(look + 0.7) < (vMade.x > 4.05 ? 0.5 : 0.25) ? 0.75 : 0.3 * own) : walls == 1 ? vec3(0.42, 0.35, 0.27) : 0.95 * stone) * (0.94 + 0.08 * own);
 			if (kind < 3) {
 				c *= mix(1.15, 0.85, smoothstep(0.35 - 0.5 * pixel, 0.35 + 0.5 * pixel, min(in_.x, in_.y)));
 				vec2 hatch = abs(vFace - 0.25 * vSize.xy * vec2(own - 0.5, 0.6));
@@ -644,11 +644,13 @@ void main() {
 		float up = vFace.y, storey = walls == 5 ? 2.1 : 2.7, foot = home ? 0.6 : 0.0;
 		vec2 at = vec2(vFace.x - 0.5 * vSize.x, up);
 		float bay = vSize.x / max(1.0, floor(vSize.x / (walls == 0 || walls == 6 ? 1.7 : walls == 4 ? 3.0 : 2.3)));
+		// Over a foot of brick or stone many build in timber: it is lighter and cheaper.
+		if (kind == 1 && (walls == 2 || walls == 3) && up > storey && hash(look + 0.15) < 0.4) walls = 0;
 		if (walls == 0) {
 			// Limewash between timbers.
 			float timber = max(lines(at.x, bay, 0.18, pixel), lines(up, storey, 0.22, pixel)) * step(0.3, hash(look + 0.1));
 			c = kind == 0 ? mix(vec3(0.83, 0.78, 0.66), vec3(0.66, 0.57, 0.44), hash(look + 0.7)) : mix(vec3(0.83, 0.78, 0.66), limewash(vMade.x), min(1.0, 1.5 * hash(look + 0.7)));
-			c = mix(c, vec3(0.27, 0.2, 0.14), (kind == 1 ? 0.85 : 0.4) * timber);
+			c = mix(c, mix(vec3(0.27, 0.2, 0.14), vec3(0.45, 0.38, 0.3), hash(look + 0.22)), (kind == 1 ? 0.85 : 0.4) * timber); // tarred, or silver with age
 			skin = timber > 0.5 ? PLANKS : PLASTER;
 		} else if (walls == 1) {
 			// Logs lie one on the other; those of a palisade stand.
@@ -658,12 +660,14 @@ void main() {
 			skin = PLANKS;
 		} else if (walls == 2) (c = stone * mix(vec3(0.9), vec3(1.16, 1.12, 1.04), hash(look + 0.7)), skin = !home ? ASHLAR : vMade.z > 0.0 ? FIELDSTONE : RUBBLE);
 		else if (walls == 3) {
-			c = mix(vec3(0.62, 0.36, 0.26), vec3(0.55, 0.38, 0.3), own);
+			// Many limewash their bricks; where it has worn thin they show through.
+			c = brick(home ? look : 0.1);
+			if (home) c = mix(c, limewash(vMade.x), step(hash(look + 0.7), 0.35) * (0.6 + 0.3 * own));
 			skin = BRICK;
 			if (lines(up, home ? storey : 4.0, 0.25, pixel) > 0.5) c *= 1.12; // a course set on edge
 		} else if (walls == 4) {
 			skin = PLASTER;
-			c = mix(earth, limewash(vMade.x), kind > 1 ? 0.0 : hash(look + 0.7) < (vMade.x > 4.05 ? 0.6 : 0.15) ? 0.85 : 0.3 * own) * (0.95 + 0.1 * hash(look + 0.4));
+			c = mix(earth, limewash(vMade.x), kind > 1 ? 0.0 : hash(look + 0.7) < (vMade.x > 4.05 ? 0.6 : 0.35) ? 0.85 : 0.3 * own) * (0.95 + 0.1 * hash(look + 0.4));
 			c *= 1.0 - 0.12 * smoothstep(1.2, 0.0, up); // splashed by the rain
 			if (roof == 5) c = mix(c, vec3(0.3, 0.22, 0.15), lines(at.x, 0.9, 0.2, pixel) * step(abs(up - vSize.y + 0.55), 0.1)); // ends of the beams
 		} else if (walls == 5) (c = mix(vec3(0.36, 0.36, 0.22), vec3(0.4, 0.33, 0.23), own) * (1.0 - 0.3 * lines(up, 0.24, 0.05, pixel)), skin = REED);

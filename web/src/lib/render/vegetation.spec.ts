@@ -146,7 +146,15 @@ describe('plantTrees', () => {
 		);
 		const hedged = trees.filter((t) => t.since === -2);
 		expect(hedged.length).toBeGreaterThan(5);
-		expect(hedged.every(({ x, y }) => furlong(x, y)[1] && furlong(x, y)[0] < 3)).toBe(true);
+		// But for one here and there, left for its shade.
+		const lone = hedged.filter(({ x, y }) => !(furlong(x, y)[1] && furlong(x, y)[0] < 3));
+		expect(lone.length).toBeLessThan(0.1 * hedged.length + 2);
+		// From further off they are all there is.
+		const far = (k: number) =>
+			plantTrees(land.tile, map, 64 * k, 0, 1, land.snowline, 7, true).length / TREE_STRIDE;
+		expect(Array.from({ length: 30 }, (_, k) => far(k)).reduce((a, b) => a + b)).toBe(
+			hedged.length
+		);
 		land.tile.bank.fill(50);
 		expect(
 			planted(land).filter((p) => p[17] === 2 && p[4] !== Shape.boulder).length
@@ -224,19 +232,5 @@ describe('plantTrees', () => {
 			if (whole[i + 1] < 64 && whole[i + 4] !== Shape.boulder)
 				top.push(`${whole[i].toFixed(2)} ${whole[i + 1].toFixed(2)}`);
 		expect(pair.map((t) => `${t[0].toFixed(2)} ${t[1].toFixed(2)}`).sort()).toEqual(top.sort());
-	});
-
-	it('plants a quarter of the same trees on a tile thinned by 2', () => {
-		const { tile, snowline } = flat(10, 1500);
-		const spots = (step: number) => {
-			const trees = plantTrees(tile, map, 0, 0, 1, snowline, 7, step);
-			const out: string[] = [];
-			for (let i = 0; i < trees.length; i += TREE_STRIDE) out.push(trees.subarray(i, i + 4).join());
-			return out;
-		};
-		const [all, thin] = [new Set(spots(1)), spots(2)];
-		expect(thin.every((t) => all.has(t))).toBe(true);
-		expect(thin.length / all.size).toBeGreaterThan(0.18);
-		expect(thin.length / all.size).toBeLessThan(0.32);
 	});
 });

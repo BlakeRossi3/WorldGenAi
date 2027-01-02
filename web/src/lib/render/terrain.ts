@@ -357,7 +357,7 @@ function data(
 /** A tile's textures; its picture is still to be painted. */
 export function tileTextures(tile: Prepared, size: number): TileTextures {
 	const paint = new WebGLRenderTarget(PAINT, PAINT, {
-		count: tile.trees ? 3 : 1,
+		count: tile.life ? 3 : 1, // on the finest
 		depthBuffer: false,
 		generateMipmaps: true,
 		minFilter: LinearMipmapLinearFilter,

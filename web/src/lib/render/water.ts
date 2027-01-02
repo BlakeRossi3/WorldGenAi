@@ -123,7 +123,7 @@ const vec3 FOAM = vec3(0.94, 0.96, 0.95);
 // Light under drifting clouds at m (metres, periodic): fair-weather shadows kilometres wide (RENDER-018), gone close up,
 // where one would fill the view, and from afar, where their repeating would show. The lower the sun, the farther they fall.
 vec3 clouds(vec2 m) {
-	float seen = smoothstep(4.0, 20.0, mpp) * (1.0 - smoothstep(200.0, 700.0, mpp));
+	float seen = smoothstep(4.0, 20.0, mpp) * (1.0 - smoothstep(40.0, 160.0, mpp));
 	if (seen <= 0.0) return vec3(1.0);
 	return mix(vec3(1.0), vec3(0.66, 0.72, 0.82), seen * weather(m - WIND * uDrift + 2000.0 * (SUN.xy / SUN.z - NOON.xy / NOON.z)).r);
 }
