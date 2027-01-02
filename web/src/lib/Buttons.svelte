@@ -7,13 +7,13 @@
 		shown,
 		view,
 		renderer,
-		back = undefined
+		back
 	}: {
 		shown: Shown;
 		view: View | undefined;
 		renderer: MapRenderer;
 		/** Goes back to where one was, if one has come from somewhere. */
-		back?: (() => void) | undefined;
+		back?: () => void;
 	} = $props();
 	const tilted = $derived(!!view && view[3] > 5);
 </script>
@@ -119,6 +119,11 @@
 		.view {
 			right: 0.6rem;
 			bottom: calc(var(--bar) + var(--sheet, 0px) + 0.6rem);
+			/* A second column at the left of the first, where a low screen has no room for all below the lists. */
+			display: flex;
+			flex-flow: column wrap-reverse;
+			justify-content: flex-end;
+			max-height: calc(100dvh - var(--top) - var(--bar) - var(--sheet, 0px) - 0.6rem);
 		}
 	}
 </style>
