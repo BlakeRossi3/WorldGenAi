@@ -1,0 +1,168 @@
+<!doctype html>
+<script type="importmap">{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }</script>
+<script type="module">
+	// Photographs scanned grasses, and ears of corn made here, for grass.ts: see boughs.cjs.
+	import * as THREE from 'three';
+	import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+	const [SIZE, SHARP] = [256, 4];
+	const renderer = new THREE.WebGLRenderer({ preserveDrawingBuffer: true });
+	renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+	const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+	white.needsUpdate = true;
+	/** glTF pictures stand on their heads for three.js. */
+	const masks = { loadAsync: async (url) => Object.assign(await new THREE.TextureLoader().loadAsync(url), { flipY: false }) };
+	const models = new Map();
+	const load = (name) => models.get(name) ?? models.set(name, new GLTFLoader().loadAsync(`/models/${name}/${name}.gltf`).then((m) => m.scene)).get(name);
+	const dice = (k) => ((Math.sin(k * 12.9898) * 43758.5453) % 1 + 1) % 1;
+
+	/** Its own colour, lit from above and the front: darker towards the foot and to the back. */
+	const material = (map, mask, tall) =>
+		new THREE.ShaderMaterial({
+			side: THREE.DoubleSide,
+			glslVersion: THREE.GLSL3,
+			uniforms: { map: { value: map }, mask: { value: mask }, tall: { value: tall } },
+			vertexShader: `out vec2 vUv; out vec3 vN, vP; void main() { vUv = uv; vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * p; }`,
+			fragmentShader: `uniform sampler2D map, mask; uniform float tall; in vec2 vUv; in vec3 vN, vP; out vec4 colour;
+				void main() {
+					vec4 c = texture(map, vUv);
+					if (texture(mask, vUv).r < 0.4) discard;
+					vec3 n = normalize(vN);
+					if (n.z < 0.0) n = -n;
+					float face = 0.62 + 0.3 * n.y + 0.2 * n.x * n.z, up = clamp(vP.y / tall, 0.0, 1.0);
+					colour = vec4(c.rgb * face * mix(0.45, 1.1, smoothstep(0.0, 0.7, up)) * mix(0.55, 1.0, smoothstep(-0.16, 0.12, vP.z)), 1.0);
+				}`
+		});
+
+	/** A stalk of corn, a metre high: leaves that hang, and an ear of grains in rows that nods, with beards if it is barley. */
+	function corn(seed, bearded) {
+		const [position, normal, colour, index] = [[], [], [], []];
+		/** A ribbon or a tube along points: its half widths, its colour, and how many sides. */
+		const tube = (points, widths, tint, sides) => {
+			const first = position.length / 3;
+			points.forEach((p, k) => {
+				const along = points[Math.min(k + 1, points.length - 1)].clone().sub(points[Math.max(k - 1, 0)]).normalize();
+				const side = new THREE.Vector3(-along.y, along.x, 0.01).normalize(), out = along.clone().cross(side);
+				for (let s = 0; s < sides; s++) {
+					const a = (s / sides) * 2 * Math.PI, n = side.clone().multiplyScalar(Math.cos(a)).addScaledVector(out, Math.sin(a));
+					position.push(...p.clone().addScaledVector(n, widths[k]).toArray());
+					normal.push(...n.toArray());
+					colour.push(...tint);
+					if (k) for (const t of [s - sides, ((s + 1) % sides) - sides, s, ((s + 1) % sides) - sides, (s + 1) % sides, s]) index.push(first + k * sides + t);
+				}
+			});
+		};
+		const r = (k) => dice(seed * 31.7 + k), lean = (r(1) - 0.5) * 0.22, way = r(2) * 6.28, nod = 0.5 + 1.1 * r(3), high = 0.84 + 0.12 * r(4);
+		const straw = [0.72, 0.56, 0.27], grain = [0.86 + 0.1 * r(5), 0.64 + 0.08 * r(5), 0.28];
+		const stalk = Array.from({ length: 8 }, (_, k) => new THREE.Vector3(lean * (k / 7) ** 2, (high * k) / 7, 0.3 * lean * (k / 7)));
+		tube(stalk, stalk.map(() => 0.0024), straw, 4);
+		for (let l = 0; l < 3; l++) {
+			const [from, to] = [0.22 + 0.2 * l + 0.05 * r(l + 7), way + 2.4 * l], long = 0.16 + 0.1 * r(l + 11);
+			const leaf = Array.from({ length: 7 }, (_, k) => new THREE.Vector3(Math.cos(to) * long * (k / 6) + lean * from, high * from + long * (0.9 * (k / 6) - 1.5 * (k / 6) ** 2), 0.4 * Math.sin(to) * long * (k / 6)));
+			tube(leaf, leaf.map((_, k) => 0.0045 * Math.sin(Math.PI * (0.15 + 0.85 * (1 - k / 6)))), straw.map((v) => v * (0.7 + 0.25 * r(l + 15))), 3);
+		}
+		// The ear follows the stalk and bends over under its weight.
+		let [at, angle] = [stalk[7].clone(), 1.57 - lean];
+		const hang = Math.sign(Math.cos(way)) || 1;
+		for (let k = 0; k < 9; k++) {
+			angle -= hang * (nod / 9);
+			const go = new THREE.Vector3(Math.cos(angle), Math.sin(angle), 0);
+			for (const s of [-1, 0, 1]) {
+				const size = 0.0072 * Math.sin(Math.PI * (0.25 + 0.6 * (1 - k / 9))), off = new THREE.Vector3(-go.y, go.x, 0).multiplyScalar(0.006 * s);
+				const middle = at.clone().add(off).add(new THREE.Vector3(0, 0, s ? 0 : 0.006)), tip = go.clone().addScaledVector(off, 35).normalize();
+				tube([-1, -0.5, 0.2, 1].map((t) => middle.clone().addScaledVector(tip, 0.009 * t)), [0.001, 0.7 * size, 0.7 * size, 0.0008], grain.map((v) => v * (0.82 + 0.3 * r(20 + 3 * k + s))), 5);
+				if (bearded) tube([0, 1].map((t) => middle.clone().addScaledVector(tip, 0.01 + 0.1 * t)), [0.0011, 0.0005], [0.9, 0.72, 0.38], 3);
+			}
+			at = at.clone().addScaledVector(go, 0.0095);
+		}
+		const geometry = new THREE.BufferGeometry();
+		geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+		geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+		geometry.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
+		geometry.setIndex(index);
+		return geometry;
+	}
+
+	/** One card: so many metres wide and high, and the plants on it: kinds of them, how many, and how large. */
+	async function card({ wide, tall, kinds }, nth) {
+		const scene = new THREE.Scene();
+		let k = 100 * nth;
+		for (const { name, only, count, scale = 1, high = 1 } of kinds)
+			for (let c = 0; c < count; c++) {
+				const size = scale * (0.8 + 0.4 * dice(++k));
+				let plant;
+				if (name === 'corn' || name === 'barley') {
+					const dressed = material(white, white, tall);
+					dressed.vertexColors = true;
+					dressed.vertexShader = dressed.vertexShader.replace('out vec2 vUv;', 'out vec2 vUv; out vec3 vC;').replace('vUv = uv;', 'vUv = uv; vC = color;');
+					dressed.fragmentShader = dressed.fragmentShader.replace('in vec2 vUv;', 'in vec2 vUv; in vec3 vC;').replace('c.rgb', 'vC * vC');
+					plant = new THREE.Mesh(corn(k, name === 'barley'), dressed);
+				} else {
+					const mask = await masks.loadAsync(`/models/${name}/mask.png`);
+					const parts = (await load(name)).children.filter((part) => only.test(part.name));
+					plant = parts[Math.floor(dice(k + 0.3) * parts.length)].clone();
+					plant.traverse((mesh) => mesh.isMesh && (mesh.material = material(mesh.material.map, mask, tall)));
+					plant.rotation.y = 6.28 * dice(k + 0.5);
+				}
+				// Thinner towards the sides, so that no card shows where it ends.
+				const spread = (c + 0.5 * dice(k + 0.7)) / count;
+				plant.position.set((spread - 0.5) * 0.84 * wide, 0, 0.3 * (dice(k + 0.9) - 0.5));
+				plant.scale.set(size, size * high, size);
+				scene.add(plant);
+			}
+		const camera = new THREE.OrthographicCamera(-wide / 2, wide / 2, tall, 0, 0, 20);
+		camera.position.z = 10;
+		const target = new THREE.WebGLRenderTarget(SIZE * SHARP, SIZE * SHARP, { samples: 4, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+		renderer.setClearColor(0, 0);
+		renderer.setRenderTarget(target);
+		renderer.render(scene, camera);
+		renderer.setRenderTarget(null);
+		return target.texture;
+	}
+
+	window.make = async (cards) => {
+		renderer.setSize(2 * SIZE, cards.length * SIZE);
+		const quad = new THREE.Mesh(
+			new THREE.PlaneGeometry(2, 2),
+			new THREE.ShaderMaterial({
+				uniforms: { shot: { value: null } },
+				vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+				// On the left its colour, spread into the gaps so that no edge is dark; on the right where there is any of it.
+				fragmentShader: `uniform sampler2D shot; varying vec2 vUv;
+					void main() {
+						vec2 at = vec2(fract(2.0 * vUv.x), vUv.y);
+						vec4 c = vec4(0.1);
+						for (float l = 2.0; l < 11.0; l++) { c = textureLod(shot, at, l); if (c.a > 0.02) break; }
+						gl_FragColor = vUv.x < 0.5 ? vec4(sqrt(c.rgb / max(c.a, 0.01)), 1.0) : vec4(vec3(textureLod(shot, at, 2.0).a), 1.0);
+					}`
+			})
+		);
+		const textures = [];
+		for (const [k, one] of cards.entries()) textures.push(await card(one, k));
+		renderer.autoClear = false;
+		textures.forEach((texture, k) => {
+			renderer.setViewport(0, (cards.length - 1 - k) * SIZE, 2 * SIZE, SIZE);
+			quad.material.uniforms.shot.value = texture;
+			renderer.render(quad, new THREE.Camera());
+		});
+		// Each card's colours as shares of its mean: half is as the ground is.
+		const sheet = document.createElement('canvas');
+		[sheet.width, sheet.height] = [2 * SIZE, cards.length * SIZE];
+		const pen = sheet.getContext('2d');
+		pen.drawImage(renderer.domElement, 0, 0);
+		cards.forEach((_, k) => {
+			const all = pen.getImageData(0, k * SIZE, 2 * SIZE, SIZE), { data } = all, sum = [0, 0, 0, 0];
+			for (let y = 0; y < SIZE; y++)
+				for (let x = 0; x < SIZE; x++) {
+					const at = 4 * (2 * SIZE * y + x), there = data[at + 4 * SIZE] / 255;
+					for (let i = 0; i < 3; i++) sum[i] += there * data[at + i];
+					sum[3] += there;
+				}
+			for (let y = 0; y < SIZE; y++)
+				for (let x = 0; x < SIZE; x++) for (let i = 0; i < 3; i++) (data[4 * (2 * SIZE * y + x) + i] *= (127 * sum[3]) / sum[i]);
+			pen.putImageData(all, 0, k * SIZE);
+			console.log(k, 'covers', (sum[3] / SIZE / SIZE).toFixed(2), 'mean', sum.slice(0, 3).map((v) => Math.round(v / sum[3])).join());
+		});
+		return sheet.toDataURL('image/webp', 0.86);
+	};
+</script>

@@ -129,7 +129,7 @@ function chance(seed: number): [doc: object, held: Parameters<typeof past>[1]] {
 	};
 	/** Why people rise, and why realms fight. */
 	const rise = () => [7, 8, 10, 11, 15][dice(5)];
-	const fight = () => [1, 2, 3, 4, 5, 6, 11, 13, 14, 18][dice(10)];
+	const fight = () => [1, 2, 3, 4, 5, 6, 7, 11, 13, 14, 18][dice(11)];
 	const names = 'Ana Bor Cas Dag Eli Fen Gor Hul Ivo Jas'.split(' ');
 	const dry = () => 10 * dice(6) + 1 + dice(9);
 	const realms: (RealmInfo & { rulers: RulerInfo[] })[] = [];

@@ -1,11 +1,11 @@
-// Photographs boughs of Poly Haven's scanned trees (CC0) into web/src/lib/render/scans/boughs.webp (D-107).
-//   node tools/scans/boughs.cjs CACHE_FOLDER      needs Playwright, api.polyhaven.com and dl.polyhaven.org
+// Photographs Poly Haven's scanned trees and grasses (CC0) into web/src/lib/render/scans/boughs.webp and grass.webp (D-107, D-122).
+//   node tools/scans/boughs.cjs CACHE_FOLDER boughs|grass      needs Playwright, api.polyhaven.com and dl.polyhaven.org
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { chromium } = require('playwright');
 
-const [cache] = process.argv.slice(2);
+const [cache, kind] = process.argv.slice(2);
 const web = path.join(__dirname, '../../web');
 const ball = (name, count, spread, more) =>
 	Array.from({ length: count }, (_, k) => {
@@ -23,6 +23,18 @@ const BOUGHS = [
 	{ half: 1.5, round: false, copies: [0.4, 1.7, 3.2].map((y) => ({ name: 'tree_small_02', centre: [0.1, 3.05, 0.7], turn: [0, y, 0], skip: /leaves|trunk/ })) }
 ];
 
+/** The cards of grass, in the order grass.ts has them: meadow, meadow with herbs, grazed turf, grass in seed, wheat and barley. */
+const [blades, herbs, turf, seed] = [['grass_medium_01', /tall|large|mid/], ['dandelion_01', /./], ['grass_bermuda_01', /medium/], ['grass_medium_02', /./]].map(([name, only]) => ({ name, only }));
+const GRASS = [
+	{ wide: 1, tall: 0.4, kinds: [{ ...blades, count: 46 }, { ...seed, count: 10 }] },
+	{ wide: 1, tall: 0.4, kinds: [{ ...blades, count: 30 }, { ...herbs, count: 12, high: 1.5 }, { ...seed, count: 8 }] },
+	{ wide: 0.6, tall: 0.15, kinds: [{ ...turf, count: 90 }, { ...blades, count: 26, scale: 0.4 }] },
+	{ wide: 1, tall: 0.42, kinds: [{ ...seed, count: 24 }, { ...blades, count: 24 }] },
+	{ wide: 1.4, tall: 1.25, kinds: [{ name: 'corn', count: 100 }] },
+	{ wide: 1.4, tall: 1.25, kinds: [{ name: 'barley', count: 100 }] }
+];
+const SHEET = { boughs: BOUGHS, grass: GRASS }[kind];
+
 const get = async (url) => {
 	const answer = await fetch(url, { headers: { 'user-agent': 'curl/8' } });
 	if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
@@ -32,8 +44,9 @@ const get = async (url) => {
 async function fetchModel(name) {
 	const at = path.join(cache, name);
 	if (fs.existsSync(path.join(at, `${name}.gltf`))) return;
-	const { url, include } = JSON.parse(await get(`https://api.polyhaven.com/files/${name}`)).gltf['1k'].gltf;
-	for (const [file, from] of [...Object.entries(include).map(([f, { url }]) => [f, url]), [`${name}.gltf`, url]]) {
+	const files = JSON.parse(await get(`https://api.polyhaven.com/files/${name}`)), { url, include } = files.gltf['1k'].gltf;
+	const mask = kind === 'grass' ? [['mask.png', files.Alpha['1k'].png.url]] : []; // what the model itself leaves out
+	for (const [file, from] of [...Object.entries(include).map(([f, { url }]) => [f, url]), ...mask, [`${name}.gltf`, url]]) {
 		const to = path.join(at, path.normalize(file));
 		if (!to.startsWith(at)) throw new Error(file);
 		fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -42,27 +55,28 @@ async function fetchModel(name) {
 }
 
 (async () => {
-	for (const name of new Set(BOUGHS.flatMap(({ copies }) => copies.map((copy) => copy.name)))) await fetchModel(name);
+	for (const name of new Set(SHEET.flatMap(({ copies, kinds }) => (copies ?? kinds).map((one) => one.name))))
+		if (name.includes('_')) await fetchModel(name);
 	const roots = { three: path.join(web, 'node_modules/three'), models: path.resolve(cache) };
 	const server = http
 		.createServer((request, answer) => {
 			const [, top, ...rest] = request.url.split('/');
-			const file = roots[top] ? path.join(roots[top], ...rest) : path.join(__dirname, 'boughs.html');
+			const file = roots[top] ? path.join(roots[top], ...rest) : path.join(__dirname, `${kind}.html`);
 			answer.writeHead(200, { 'content-type': file.endsWith('.js') ? 'text/javascript' : file.endsWith('.html') ? 'text/html' : 'application/octet-stream' });
 			fs.createReadStream(file).pipe(answer);
 		})
 		.listen(0);
 	const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 	const page = await browser.newPage();
-	page.on('console', (line) => line.type() === 'error' && console.log(line.text()));
+	page.on('console', (line) => /error|log/.test(line.type()) && console.log(line.text()));
 	await page.goto(`http://localhost:${server.address().port}/`);
 	await page.waitForFunction(() => window.make);
 	// Expressions do not survive the way into the page as they are.
 	const sheet = await page.evaluate(
-		(text) => window.make(JSON.parse(text, (key, value) => (key === 'skip' ? new RegExp(value) : value))),
-		JSON.stringify(BOUGHS, (key, value) => (value instanceof RegExp ? value.source : value))
+		(text) => window.make(JSON.parse(text, (key, value) => (/skip|only/.test(key) && value.startsWith('/') ? new RegExp(value.slice(1)) : value))),
+		JSON.stringify(SHEET, (key, value) => (value instanceof RegExp ? `/${value.source}` : value))
 	);
-	const out = path.join(web, 'src/lib/render/scans/boughs.webp');
+	const out = path.join(web, `src/lib/render/scans/${kind}.webp`);
 	fs.writeFileSync(out, Buffer.from(sheet.split(',')[1], 'base64'));
 	console.log(out, fs.statSync(out).size, 'bytes');
 	await browser.close();

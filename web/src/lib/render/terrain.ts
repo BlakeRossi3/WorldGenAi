@@ -131,7 +131,11 @@ vec3 cover(vec3 c, vec3 k, float worn, float rough, vec2 w, inout vec3 tilt) {
 	strew(w, GRIT, near, k.x * close * (1.0 - 0.6 * sandy), tone, lean);
 	strew(w, SHORE, near, k.x * close * sandy, tone, lean);
 	strew(w, EARTH, near, max(worn, 0.7 * sown) * close, tone, lean);
-	strew(w, COBBLES, near, cobbled * close, tone, lean);
+	// Single cobbles are gone where a pixel is as wide as one: nothing but the repeating of their photo would show.
+	strew(w, COBBLES, near, cobbled * smoothstep(0.24, 0.08, mpp), tone, lean);
+	if (cobbled > 0.02) tone *= mix(vec3(1.0), vec3(1.0) + vec3(0.5, 0.42, 0.3) * noiseAt(w, 32.0) + vec3(0.34, 0.3, 0.24) * noiseAt(w, 8.0), cobbled); // swept and trodden, or damp and dirty
+	// Before the eye those photos have no more to show: the same again, five times smaller.
+	strew(5.0 * w, k.y > max(k.x, max(worn, 0.5 * sown)) ? MEADOW : EARTH, near, 0.7 * smoothstep(0.12, 0.03, mpp) * (1.0 - cobbled) * max(max(k.x, k.y), max(worn, 0.7 * sown)), tone, lean);
 	strew(w, DRIFT, far, 0.35 * k.z, tone, lean);
 	if (k.y > 0.02 && mpp < 0.2) {
 		// Flowers in the green.

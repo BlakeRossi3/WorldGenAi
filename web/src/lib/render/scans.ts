@@ -11,6 +11,7 @@ import type { Shared } from './space.ts';
 import colour from './scans/colour.webp';
 import relief from './scans/relief.webp';
 import boughs from './scans/boughs.webp';
+import grass from './scans/grass.webp';
 
 /*
  * Photo scans of real surfaces (D-102), twenty in one texture array, so a shader takes any of them without another texture to bind.
@@ -26,23 +27,24 @@ const SIZE = 256;
 const SHEETS = [
 	['uScan', colour, 20, 4],
 	['uRelief', relief, 20, 4],
-	['uBoughs', boughs, 6, 1]
+	['uBoughs', boughs, 6, 1],
+	['uGrass', grass, 6, 1]
 ] as const;
 
 /** Places for the scans: every surface is even, and boughs are round, until `load` is called, which may be often, and they have come. */
 export function scans(easel: Easel, shared: Shared) {
 	const sheets = SHEETS.map(([name, url, count, across]) => {
-		const wrap = name === 'uBoughs' ? ClampToEdgeWrapping : RepeatWrapping;
+		const cut = across === 1;
+		const wrap = cut ? ClampToEdgeWrapping : RepeatWrapping;
 		const target = new WebGLArrayRenderTarget(SIZE, SIZE, count, {
 			...{ wrapS: wrap, wrapT: wrap },
 			magFilter: LinearFilter, // array textures are blocky up close by default
 			minFilter: LinearMipmapLinearFilter,
 			generateMipmaps: true,
-			anisotropy: 4,
+			anisotropy: cut ? 1 : 4, // what is cut out faces the eye
 			depthBuffer: false
 		});
 		shared[name].value = target.texture;
-		const cut = name === 'uBoughs';
 		const copy = picture(
 			/* glsl */ `
 			precision highp float;

@@ -89,6 +89,7 @@ export function cause(history: History, war: WarInfo): string {
 		2: 'to take its woods',
 		3: 'to take its mines',
 		5: 'to win glory',
+		7: 'to take its grain, as their own harvests have failed',
 		11: 'to claim its throne',
 		13: 'to stop paying it tribute',
 		14: 'to control its markets',

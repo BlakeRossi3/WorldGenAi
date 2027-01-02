@@ -151,6 +151,7 @@ public sealed partial class HistoryMaker
         [
             (Reason.Land, 2 * Math.Max(0, (_people[s.Seat] / (Fed(s.Seat, _craft[s.Seat]) + _supply[s.Seat])) - 0.8)),
             (Reason.Timber, _bare[s.Seat]),
+            (Reason.Hunger, _year - s.Hungry <= Step && _year - foe.Hungry > Step ? 0.7 : 0), // there is grain over the border
             (Reason.Trade, 0.6 * foe.Tolls / (foe.Tolls + s.Tolls + 3000)),
             (Reason.Metal, (((foe.Mined & ~s.Mined) >> (int)needed) & 1) == 1 ? 0.4 : 0), // what it buys could be its own
             (Reason.Faith, s.Creed >= 0 && foe.Creed >= 0 && s.Creed != foe.Creed ? (0.5 * s.Piety) + (_ruler[_faiths[s.Creed].Cell] == foe.Number ? 0.3 : 0) + Driven(Aim.HolyPlace, 0.7) : 0), // above all for where their faith began

@@ -107,7 +107,7 @@ public sealed partial class Settlements
             {
                 Block(k);
             }
-            Markets(along, At(along, -end - 4, 0), count, length, great);
+            Markets(along, At(along, -end - 4, 0), length, great);
             if (walled)
             {
                 Ring(gates, great ? 9 : 7);
@@ -214,19 +214,19 @@ public sealed partial class Settlements
         }
 
         // Stalls in rows, and the hall where the market is held.
-        private void Markets(Vec2 along, Vec2 hall, int count, int length, bool great)
+        private void Markets(Vec2 along, Vec2 hall, int length, bool great)
         {
             if (great && _wards.Chance(0.6))
             {
                 // The hall of the guilds, and the bell that tells the hours over it.
-                Build(hall, along, 12 + (4 * count), 12, 9, BuildingKind.Church);
-                Build(At(along, -10 - (2 * count), 0, hall), along, 7.5, 7.5, _wards.NextDouble(30, 48), BuildingKind.Keep, crowded: true, look: Part);
+                Build(hall, along, 12 + (4 * length), 12, 9, BuildingKind.Church);
+                Build(At(along, -10 - (2 * length), 0, hall), along, 7.5, 7.5, _wards.NextDouble(30, 48), BuildingKind.Keep, crowded: true, look: Part);
             }
             else
             {
-                Build(hall, along, 9 + (3 * count), 9, 5.5, BuildingKind.House);
+                Build(hall, along, 9 + (3 * length), 9, 5.5, BuildingKind.House);
             }
-            foreach ((Vec2 at, _) in _sites.Where(site => site.Use == Market).Skip(count))
+            foreach ((Vec2 at, _) in _sites.Where(site => site.Use == Market).Skip(length)) // beside the first row, and elsewhere
             {
                 Vec2 way = Round(_out.NextDouble());
                 if (_out.Chance(0.4))

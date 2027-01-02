@@ -177,7 +177,7 @@ void main() {
 
 	// Wind: drifting slicks on the sea, gusts (cat's paws) sweeping across lakes.
 	float slick = (1.0 - lake) * (2.0 * weather(m + WIND * uDrift).b - 1.0);
-	float gust = mix(0.8, 0.3 + 1.1 * clamp(2.0 * weather(m - WIND * uTime * 6.0).a - 0.5, 0.0, 1.0), smoothstep(104.0, 50.0, mpp));
+	float gust = mix(0.8, 0.3 + 1.1 * clamp(2.0 * weather(m - WIND * uTime * 6.0).a - 0.5, 0.0, 1.0), lake > 0.5 ? smoothstep(12.0, 4.0, mpp) : smoothstep(104.0, 50.0, mpp));
 	float hidden, crest;
 	vec2 slope = waveSlope(m, depth, lake, gust, hidden, crest);
 	// Seen along the water, crests hide the troughs behind them: less of each wave's slope shows, or the far sea is all stripes.
@@ -191,6 +191,13 @@ void main() {
 	vec3 colour = shadeWater(body, n, roughness) * (1.0 + 0.05 * slick);
 	// Water roughened by waves too small to draw reflects more sky: gusts read as drifting lighter patches.
 	colour = mix(colour, SKY, clamp(hidden * 6.0, 0.0, 0.14));
+	// From higher up a lake shows where the wind combs it: long streaks, some bright with ripples and some smooth, drifting along.
+	float combed = lake * smoothstep(1.5, 6.0, mpp);
+	if (combed > 0.0) {
+		vec2 along = m - WIND * uTime * 5.0;
+		along = vec2(2.0 * along.x + along.y, 6.0 * (2.0 * along.y - along.x)); // in whole numbers, so that it still repeats
+		colour = mix(colour, SKY, 0.22 * combed * smoothstep(-0.25, 0.8, 0.6 * noiseAt(along, 8192.0) * resolved(600.0) + 0.45 * noiseAt(along + 9000.0, 2048.0) * resolved(150.0) + 0.3 * noiseAt(along, 512.0) * resolved(40.0)));
+	}
 
 	// Shore: the water's edge laps up and down the beach; on the sea, breaking waves roll in over the shallows.
 	// Both scale with the pixel size (up to 8x) so they stay visible and moving when zoomed out.

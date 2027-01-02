@@ -2083,3 +2083,26 @@ There was one, three taps deep in the menu, and any tap on the map brought every
 **Limits** not seen on a real phone.
 
 ![Three screens of a phone, before and now by turns](devlog/2027-01-02-phone.jpg)
+
+## 2027-01-02 (session 14) — Meadows and cornfields you can stand in (RENDER-060)
+**Asked for.** Blake: "realistic looking grass".
+**Done**
+- *Grass* was drawn by a formula: a fan of ten flat blades. Tufts are now photographs of Poly Haven's scanned grasses, dandelions among them (D-122). No scan of corn is free, so wheat and barley are modelled stalk by stalk in the same tool, with ears that nod.
+- *Seventeen times as many near the eye*, with as many drawn as before. Three in five tufts stand only around the viewer, moving on with them, each always at the same spots of the land.
+- *Cost*, world 21, a meadow at eye height, 640×400 in software: 233 ms a frame before, 370 with the new grass, 267 once light and haze were worked out per tuft instead of per pixel and the pictures were read plainly. By a cornfield 883 before; not measured again at the end.
+- *The ground between them* has the same photos once more, five times finer, below 5 cm a pixel; before it was a blur. Cobbles no longer glitter from above.
+- *Lakes* were mottled. Their colour now hides the bed below 20 m, and wind draws streaks on them.
+- *Broad squares* of great towns get rows of stalls in clusters and churches beside them, instead of an empty middle.
+- *Tiles* share the bodies of their people instead of each holding a copy.
+**Limits** grass stops some 60 m off, where the ground's own picture takes over. Trees between the eye and what it looks at still give way but leave their shadow. From straight above no tuft is drawn.
+
+![Before and now](devlog/2027-01-02-grass.jpg)
+
+## 2027-01-02 (session 14) — Histories without contradictions, and wars of hunger (TIME-069)
+**Done**, for the most part by a sub agent, reviewed and merged. Counted over worlds 1 to 32, before and after:
+- *Married into a realm that no longer stood*: 382 times, now none. *Married an enemy in the middle of a war*: 852, now none. *Children born after their realm's end or parent's fall*: 97,877, now none. The cause was one: each event drew its own year within its decade. Now none can come before what it follows from.
+- *The longest war* took 208 years, now 62. Wars end after ten years without a battle, or as people tire of them, or by a marriage.
+- *Everyday words as names* ("Divorce II"): 5,985 of 439,102, now 1 of 409,198.
+- *Wars of hunger*: a ruler whose harvest failed may march on a neighbour whose did not. They start one war in a hundred, and the chronicle says how many had starved.
+**Goldens** changed on purpose, engine **0.85.0 → 0.86.0**: all histories differ, and the towns with them.
+**Limits** 39 of 1,662 famines have no bad weather at the realm's seat to show for it. Trade starts only 3 wars in 1,000.

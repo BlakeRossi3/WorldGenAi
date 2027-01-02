@@ -777,7 +777,7 @@ float silty(Ground g) { return g.water * (1.0 - g.lake) * sat(1.0 - g.hand / 100
 // in cold wet lowlands, green with algae in the warm, else clear blue.
 vec3 waterColour(Ground g) {
 	float d = g.depth * g.depth / (g.depth + 10.0 * sqrt(mpp));
-	float drift = currents(g.m);
+	float drift = currents(g.m) * (1.0 - 0.5 * g.lake); // above all in the sea
 	float region = 2.0 * vnoise(g.m / 200000.0, 340) - 1.0;
 	float ice = sat((5.0 - g.t) / 5.0);
 	float peat = (1.0 - ice) * sat((12.0 - g.t) / 5.0) * sat((g.rain - 700.0) / 500.0 + region);
@@ -789,12 +789,12 @@ vec3 waterColour(Ground g) {
 	shelf = mix(mix(SHELF0, SHELF1, warm), shelf, g.lake);
 	deep = mix(mix(OCEAN0, OCEAN1, warm), deep, g.lake);
 	clarity = mix(vec3(2.5, 9.0, 18.0), clarity, g.lake);
-	// Currents carry the shelf's silt out over the depths.
-	float down = sat(log2(1.0 + d / 5.0) / 6.5 - mix(0.07, 0.16, g.lake) * drift);
+	// Currents carry the shelf's silt out over the depths. In a lake no light comes back from below some twenty metres, so how deep it is from there on doesn't show.
+	float down = sat(mix(log2(1.0 + d / 5.0) / 6.5, 1.0 - exp(-d / 8.0), g.lake) - 0.07 * drift);
 	vec3 body = mix(shelf, deep, down) * (1.0 + 0.08 * drift);
 	// Weed stands in beds, thick in the middle and thinning to single clumps, between where waves reach and where light ends.
 	float beds = 0.6 * mosaic(g.m, 420.0, 350) + 0.25 * mosaic(g.m, 24.0, 351);
-	float weed = 0.8 * g.lake * (1.0 - ice) * smoothstep(-0.05, 0.4, beds) * sat((d - 0.6) / 1.5) * (1.0 - sat((d - 4.0) / 5.0));
+	float weed = 0.8 * g.lake * (1.0 - ice) * smoothstep(-0.05, 0.4, beds) * sat((g.depth - 0.6) / 1.5) * (1.0 - sat((g.depth - 4.0) / 5.0));
 	vec3 c = mix(body, bedColour(g, weed), exp(-d / clarity));
 	return mix(c, SILT * (1.0 + 0.3 * drift), 0.95 * silty(g));
 }

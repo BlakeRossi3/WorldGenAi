@@ -151,6 +151,7 @@ export class MapRenderer {
 			uRock: { value: null },
 			uScan: { value: null },
 			uBoughs: { value: null },
+			uGrass: { value: null },
 			uRelief: { value: null },
 			uFoliage: { value: null },
 			uWeather: { value: null },

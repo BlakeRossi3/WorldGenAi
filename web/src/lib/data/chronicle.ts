@@ -88,6 +88,7 @@ const CLAIMS: Record<number, [ours: string, theirs: string]> = {
 	4: ['to bring it the true faith', 'to break our temples'],
 	5: ['and all the world speaks of it', 'out of vanity'],
 	6: ['to avenge our dead', 'for a quarrel long settled'],
+	7: ['for bread, as our children starve', 'to empty our barns'],
 	11: ['for a throne that is ours by blood', 'with a false claim to the throne'],
 	13: ['to be free', 'breaking a sworn oath'],
 	14: ['for safe roads and fair tolls', 'to rob our merchants'],

@@ -14,6 +14,7 @@ export type Shared = Record<
 		| 'uScan'
 		| 'uRelief'
 		| 'uBoughs'
+		| 'uGrass'
 		| 'uFoliage'
 		| 'uPuffs'
 		| 'uWeather'
@@ -196,15 +197,8 @@ vec3 skyGlint(vec3 n, vec3 eye, float rough, float f0) {
 }
 `;
 
-/** Reads fragment inputs left by place(), and the air between the eye and the ground; needs lightLibrary. */
-export const airLibrary = /* glsl */ `
-in float vMpp;
-in float vAway;
-in float vHigh;
-in vec3 vView;
-uniform float uDist;
-// Where a cliff is steeper than the mesh can follow, its lowest triangles reach out over the sea: that is rock, not water.
-bool walled(vec4 wet, vec2 rise) { return wet.r > wet.g && vHigh > 2.0 && dot(rise, rise) > 0.25; }
+/** The air between the eye and the ground, from what place() leaves; needs lightLibrary. */
+export const throughAir = /* glsl */ `
 vec3 lamps = vec3(0.0); // what gives off light of its own, as it shows at night
 // Aerial perspective (RENDER-010, RENDER-018): the far view, and in a tilted one the distance, are seen through more air,
 // thickest over low country, so ranges stand out of it. It takes the blue out of the ground's light and adds its own first.
@@ -219,3 +213,14 @@ vec3 air(vec3 c, float mppAhead) {
 	return shown(sqrt(c * c + lamps * lamps * smoothstep(0.3, 0.8, uNight)));
 }
 `;
+
+/** Reads fragment inputs left by place(), and that air; needs lightLibrary. */
+export const airLibrary = /* glsl */ `
+in float vMpp;
+in float vAway;
+in float vHigh;
+in vec3 vView;
+uniform float uDist;
+// Where a cliff is steeper than the mesh can follow, its lowest triangles reach out over the sea: that is rock, not water.
+bool walled(vec4 wet, vec2 rise) { return wet.r > wet.g && vHigh > 2.0 && dot(rise, rise) > 0.25; }
+${throughAir}`;

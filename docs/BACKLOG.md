@@ -241,6 +241,8 @@ see WORLD_BIBLE "Terrain shapes history" and D-015.
 - [x] RENDER-059 Real people — AC: close up they have faces, hands and feet, and walk with bending knees; a crowd is still one draw a tile. *Done 2027-01-02.*
 - [x] WEB-007 The phone's screen — AC: the back gesture closes what is open; the map fills an upright phone; every list, speed and event button is on the screen at 360 px, upright and on its side. *Done 2027-01-02; not yet seen on a real phone.*
 - [x] WG-045 Roads keep dry — AC: no road runs into a lake, a pool or the sea (world 21, west of Kapran at `971.55,846.35`).
-- [ ] TIME-069 Weddings and wars that make sense — AC: no one weds into a realm after its end (16 such in worlds 1 and 2); a war that has gone quiet ends, so none lasts a lifetime (the longest seen: 147 years); no name is an everyday English word ("Divorce II", world 256).
+- [x] TIME-069 Weddings and wars that make sense — AC: no one weds into a realm after its end (16 such in worlds 1 and 2); a war that has gone quiet ends, so none lasts a lifetime (the longest seen: 147 years); no name is an everyday English word ("Divorce II", world 256). *Done 2027-01-02: longest war 62 years, one everyday word left in 409,198 names.*
+- [x] RENDER-060 Grass and corn you can stand in — AC: at eye height a meadow and a cornfield cover the ground, from photographs, at no more than 20% of a frame more. *Done 2027-01-02.*
+- [ ] TIME-070 Trade worth a war — AC: rich tolls start a few wars in a hundred, as SIMULATION.md says they can (0.3% now).
 - [ ] WEB-002 Share button + Open Graph image per world.
 - [x] CORE-004 Text seeds ("dragonfall") hashed to `WorldSeed` — D-030.

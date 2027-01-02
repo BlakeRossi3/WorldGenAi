@@ -269,6 +269,13 @@ export function teller(
 			if (market)
 				return `to get hold of ${town(market.cell)}, which grows rich on ${GOODS[market.good]}`;
 		}
+		if (w.reason === 7) {
+			const famine = doc.disasters.findLast(
+				(d) => d.blow === 2 && d.year <= w.from && history.owners(d.cell, d.year)[0] === w.attacker
+			);
+			if (famine)
+				return `to take its grain, because their own harvest has failed and ${count(famine.dead)} people have starved`;
+		}
 		if (w.reason === 11) {
 			const wed = doc.weddings.findLast(
 				(m) => m.year <= w.from && m.year > w.from - 80 && joins(m, w.attacker, w.defender)

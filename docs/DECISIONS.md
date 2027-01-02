@@ -789,3 +789,8 @@ Stories are still found in the history, never made up. Of those found, the best 
 Tubes can't have hands or faces, and drawing them well is a sculptor's work. MakeHuman's base body, its shapes for man and woman and its photos of skin are CC0, so they ship: `tools/people` takes them from the package `ara3d-data`, poses, dresses and simplifies them (meshoptimizer, a tool only, doesn't ship) into 85 KB, fetched once when one first comes near enough.
 One mesh stands for man and woman, with two places for each corner, so a crowd is still one draw a tile. It has 3,600 triangles up to 3 cm a pixel, 1,100 up to 12, and beyond that the tubes of before. Faces are shares of the skin's colour, so eight of them fit all skins.
 Clothes are the body again, smoothed and a little larger; skirts, cloaks, hats, tools and beasts are still tubes. All ages have the young body, scaled.
+
+## D-122 Grass from photographs, most of it where the eye is (2027-01-02)
+Six pictures of 256×256 in one sheet of 241 KB: meadow, meadow with herbs, turf, grass in seed, wheat, barley. `tools/scans/boughs.cjs CACHE grass` makes them from scans by Poly Haven (CC0), and corn from a model of its own. They hold shares of the mean colour, so tufts take the colour of the ground they stand on, as all photos here do.
+Of 48,000 tufts a patch, two in five are spread over all of it. The others repeat in squares of a half, a quarter and an eighth of its width, and each is drawn in the one square nearest the eye. The shader works that out, so nothing is sent as the view moves. Near by 17 stand on a square metre where there was less than one.
+Grass overlaps a lot, so its pixels must cost little: one read of a picture each; light, haze and night are worked out once a tuft.

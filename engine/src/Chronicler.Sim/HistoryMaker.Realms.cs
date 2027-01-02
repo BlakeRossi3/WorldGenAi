@@ -254,7 +254,7 @@ public sealed partial class HistoryMaker
         if (s.Starved > Math.Max(3000, 0.08 * s.People) && _year - s.Hungry > 50)
         {
             s.Hungry = _year;
-            _disasters.Add(new Disaster(SomeYear(), seat, Blow.Famine, (int)s.Starved));
+            _disasters.Add(new Disaster(Date(SomeYear(), s), seat, Blow.Famine, (int)s.Starved));
         }
         s.Starved = 0;
         if (s.Realm.Order == Order.Republic)
