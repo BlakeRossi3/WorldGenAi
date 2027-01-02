@@ -75,8 +75,60 @@ public sealed partial class TerrainDetail
         _rain = new float[_columns * _rows];
         _ragged = new float[_columns * _rows];
         float[] lake = new float[_columns * _rows], sea = new float[_columns * _rows];
-        DualMesh mesh = world.Mesh;
-        Hydrology h = world.Water;
+        ReadMesh(lake, sea);
+        _reliefStep = world.Settings.Spacing / ReliefCells / ReliefFiner;
+        (_reliefColumns, _reliefRows) = GridSize(_reliefStep);
+        static float Share(float sum, int count) => sum / count;
+        (_relief, _brook, _steep) = DrainageRelief(Around(Around(Around(sea, 2, Share), 2, Share), 2, Share));
+        _cones = [.. world.Volcanoes.Select(v => world.Mesh.RegionPosition(v.Region)).Select(at => Cone(at.X, at.Y))];
+
+        DrownFjords(sea);
+        (_ice, int[] below, float[] flow, List<int> upwards) = Freeze();
+        Moraines(below, flow, upwards);
+        _inSea = Around(sea, 1, Share);
+        for (int n = 0; n < _ragged.Length; n++)
+        {
+            _ragged[n] = (float)((0.3 + (0.7 * Cold(_origin + (n / _columns * _step)))) * Math.Min(1, 4 * _inSea[n]));
+        }
+        _inLake = Around([.. lake.Select(level => level < 0 ? 0f : 1f)], 1, Share);
+        _lake = Around(lake, 2, null);
+
+        // River segments, bucketed by the squares their valley can reach.
+        (_bucketColumns, _bucketRows) = (Bucket(world.Settings.Width) + 1, Bucket(world.Settings.Height) + 1);
+        _buckets = new List<int>[_bucketColumns * _bucketRows];
+        var segments = new List<double>();
+        ILookup<int, Oxbow> loops = world.Oxbows.ToLookup(loop => loop.River);
+        double[][] rivers = [.. world.Rivers.Select((river, r) => Valley(segments, river.Points, loops[r]))];
+        _segments = [.. segments];
+        foreach ((River river, double[] surface) in world.Rivers.Zip(rivers))
+        {
+            Lower(surface, river.Points);
+        }
+        double[][] cut = [.. world.Oxbows.Select(loop => Surface(loop, rivers[loop.River]))];
+        RiverSurfaces = [.. rivers, .. cut];
+        foreach ((River river, double[] surface) in world.Rivers.Zip(rivers))
+        {
+            Channel(segments, river.Points, surface);
+        }
+        // Those that have silted up are left as hollows, which hold no water, the shallower the older: last, to be told from the rest.
+        foreach ((Oxbow loop, double[] surface) in world.Oxbows.Zip(cut).Where(old => old.First.Silted >= Oxbows.Years))
+        {
+            Channel(segments, loop.Points, surface);
+        }
+        _hollows = segments.Count / SegmentStride;
+        foreach ((Oxbow loop, double[] surface) in world.Oxbows.Zip(cut).Where(old => old.First.Silted < Oxbows.Years))
+        {
+            Channel(segments, loop.Points, surface);
+        }
+        _segments = [.. segments];
+    }
+
+    // Reads the elevation, rainfall, lakes and sea of the mesh at each node of the grid.
+    private void ReadMesh(float[] lake, float[] sea)
+    {
+        DualMesh mesh = World.Mesh;
+        Hydrology h = World.Water;
+        float[] rain = World.Climate.Rainfall;
         int t = 0;
         for (int j = 0; j < _rows; j++)
         {
@@ -96,161 +148,11 @@ public sealed partial class TerrainDetail
                 double d = ((pb.Y - pc.Y) * (pa.X - pc.X)) + ((pc.X - pb.X) * (pa.Y - pc.Y));
                 double wa = (((pb.Y - pc.Y) * (x - pc.X)) + ((pc.X - pb.X) * (y - pc.Y))) / d;
                 double wb = (((pc.Y - pa.Y) * (x - pc.X)) + ((pa.X - pc.X) * (y - pc.Y))) / d;
-                _coarse[n] = (float)((wa * world.Elevation[a]) + (wb * world.Elevation[b]) + ((1 - wa - wb) * world.Elevation[c]));
-                float[] rain = world.Climate.Rainfall;
+                _coarse[n] = (float)((wa * World.Elevation[a]) + (wb * World.Elevation[b]) + ((1 - wa - wb) * World.Elevation[c]));
                 _rain[n] = (float)((wa * rain[a]) + (wb * rain[b]) + ((1 - wa - wb) * rain[c]));
                 lake[n] = Math.Max(Math.Max(LakeLevel(h, a), LakeLevel(h, b)), LakeLevel(h, c));
                 sea[n] = h.Cover[a] == Water.Ocean || h.Cover[b] == Water.Ocean || h.Cover[c] == Water.Ocean ? 1 : 0;
             }
-        }
-        _reliefStep = world.Settings.Spacing / ReliefCells / ReliefFiner;
-        (_reliefColumns, _reliefRows) = GridSize(_reliefStep);
-        static float Share(float sum, int count) => sum / count;
-        (_relief, _brook, _steep) = DrainageRelief(Around(Around(Around(sea, 2, Share), 2, Share), 2, Share));
-        _cones = [.. world.Volcanoes.Select(v => world.Mesh.RegionPosition(v.Region)).Select(at => Cone(at.X, at.Y))];
-
-        DrownFjords(sea);
-        (_ice, int[] below, float[] flow, List<int> upwards) = Freeze();
-        Moraines(below, flow, upwards);
-        _inSea = Around(sea, 1, Share);
-        for (int n = 0; n < _ragged.Length; n++)
-        {
-            _ragged[n] = (float)((0.3 + (0.7 * Cold(_origin + (n / _columns * _step)))) * Math.Min(1, 4 * _inSea[n]));
-        }
-        _inLake = Around([.. lake.Select(level => level < 0 ? 0f : 1f)], 1, Share);
-        _lake = Around(lake, 2, null);
-
-        // River segments, bucketed by the squares their valley can reach.
-        var segments = new List<double>();
-        var surfaces = new List<double[]>();
-        _bucketColumns = Bucket(world.Settings.Width) + 1;
-        _bucketRows = Bucket(world.Settings.Height) + 1;
-        _buckets = new List<int>[_bucketColumns * _bucketRows];
-        ILookup<int, Oxbow> loops = world.Oxbows.ToLookup(loop => loop.River);
-        for (int r = 0; r < world.Rivers.Count; r++)
-        {
-            // The valley follows the course with its bends averaged out, and its flat floor spans the meander belt: as
-            // far as the course strays from that line within two bends.
-            double[] p = world.Rivers[r].Points;
-            int n = p.Length / Rivers.Stride;
-            double[] cx = Mean(Mean(p, 0, n), 0, n), cy = Mean(Mean(p, 1, n), 0, n), belt = new double[n], surface = new double[n], wall = new double[n];
-            for (int k = 0; k < n; k++)
-            {
-                for (int j = Math.Max(0, k - 12); j <= Math.Min(n - 1, k + 12); j++)
-                {
-                    belt[k] = Math.Max(belt[k], Math.Sqrt(Square(p[j * Rivers.Stride] - cx[k]) + Square(p[(j * Rivers.Stride) + 1] - cy[k])));
-                }
-            }
-            foreach (Oxbow loop in loops[r])
-            {
-                for (int k = loop.From; k <= loop.From + Oxbows.Neck; k++)
-                {
-                    belt[k] = Enumerable.Range(0, loop.Points.Length / Rivers.Stride).Select(j => j * Rivers.Stride).Max(j => Math.Sqrt(Square(loop.Points[j] - cx[k]) + Square(loop.Points[j + 1] - cy[k])));
-                }
-            }
-
-            // The water surface may not stand above the ground across the inner part of its valley, nor rise downstream,
-            // nor sink below the sea. `wall` is how far the ground across the valley stands above it.
-            for (int k = 0; k < n; k++)
-            {
-                int a = Math.Max(0, k - 1), b = Math.Min(n - 1, k + 1);
-                double dx = cx[b] - cx[a], dy = cy[b] - cy[a], length = Math.Max(Math.Sqrt((dx * dx) + (dy * dy)), 1e-9);
-                double reach = (belt[k] + (0.4 * ValleyHalfWidth(p[(k * Rivers.Stride) + 2]))) / length;
-                double level = Math.Min(p[(k * Rivers.Stride) + 3], k > 0 ? surface[k - 1] : double.MaxValue), high = 0;
-                for (int side = -4; side <= 4; side++)
-                {
-                    double g = GroundOrLake(cx[k] - (dy * reach * side / 4), cy[k] + (dx * reach * side / 4));
-                    (level, high) = (Math.Min(level, g), Math.Max(high, g));
-                }
-                surface[k] = Math.Max(level, Heightmap.SeaLevel);
-                wall[k] = Math.Max(0, high - surface[k]);
-            }
-            // One valley segment a bend (the averaged course is smooth at that scale), its sides wider the higher they
-            // rise (ValleyWidening), so deep valleys are not box canyons; and the channel along every step of the course
-            // itself, with banks ChannelBank wide.
-            for (int k = 0; k + 1 < n; k += ValleyStep)
-            {
-                int e = Math.Min(k + ValleyStep, n - 1);
-                double strength = Math.Max(p[(k * Rivers.Stride) + 2], p[(e * Rivers.Stride) + 2]);
-                double floor = Math.Max(belt[k], belt[e]) + RiverHalfWidth(strength);
-                double high = Math.Max(wall[k], wall[e]);
-                double sides = ValleyHalfWidth(strength) + (ValleyWidening * high / (1 + (high / GorgeWall)));
-                AddSegment(segments, cx[k], cy[k], cx[e], cy[e], floor, floor + sides, surface[k], surface[e], channel: false);
-            }
-            surfaces.Add(surface);
-        }
-        _segments = [.. segments];
-        RiverSurfaces = surfaces;
-        foreach ((River river, double[] surface) in world.Rivers.Zip(surfaces))
-        {
-            // Where a river runs down steeply, its valley further down has cut into the slope above. There the channel comes
-            // down to that ground, in falls that have eaten their way back into it.
-            double[] p = river.Points;
-            for (int k = 0; k < surface.Length; k++)
-            {
-                double x = p[k * Rivers.Stride], y = p[(k * Rivers.Stride) + 1];
-                double left = Math.Max(Carve(x, y, GroundOrLake(x, y), false).Elevation, p[^1]);
-                surface[k] = Math.Min(surface[k], Math.Min(left, k > 0 ? surface[k - 1] : double.MaxValue));
-            }
-        }
-        foreach (Oxbow loop in world.Oxbows)
-        {
-            (double from, double to) = (surfaces[loop.River][loop.From], surfaces[loop.River][loop.From + Oxbows.Neck]);
-            int last = (loop.Points.Length / Rivers.Stride) - 1;
-            // The older a hollow, the more of it has filled up, but for its ends, which meet the river.
-            double full = loop.Silted < Oxbows.Years ? 0.2 + (0.7 * Math.Min(1, (Oxbows.Years - loop.Silted) / 5000.0)) : 0;
-            surfaces.Add([.. Enumerable.Range(0, last + 1).Select(k =>
-            {
-                (double level, double x, double y) = (from + ((to - from) * k / last), loop.Points[k * Rivers.Stride], loop.Points[(k * Rivers.Stride) + 1]);
-                return k == 0 || k == last ? level : level + (full * Math.Max(0, Carve(x, y, GroundOrLake(x, y), false).Elevation - level));
-            })]);
-        }
-        foreach ((River river, double[] surface) in world.Rivers.Zip(surfaces))
-        {
-            Channel(river.Points, surface);
-        }
-        // Those that have silted up are left as hollows, which hold no water, the shallower the older: last, to be told from the rest.
-        (Oxbow Loop, double[] Surface)[] cut = [.. world.Oxbows.Zip(surfaces.Skip(world.Rivers.Count))];
-        foreach ((Oxbow loop, double[] surface) in cut.Where(old => old.Loop.Silted >= Oxbows.Years))
-        {
-            Channel(loop.Points, surface);
-        }
-        _hollows = segments.Count / SegmentStride;
-        foreach ((Oxbow loop, double[] surface) in cut.Where(old => old.Loop.Silted < Oxbows.Years))
-        {
-            Channel(loop.Points, surface);
-        }
-        _segments = [.. segments];
-
-        void Channel(double[] p, double[] surface)
-        {
-            // The channel follows a Catmull-Rom curve through the course points, in four straight pieces a step, so it has no
-            // corners close up (HYD-010); the first is short, and a fall comes down in it.
-            int n = surface.Length;
-            double px = p[0], py = p[1];
-            for (int k = 0; k + 1 < n; k++)
-            {
-                double bank = RiverHalfWidth(Math.Max(p[(k * Rivers.Stride) + 2], p[((k + 1) * Rivers.Stride) + 2]));
-                double level = surface[k];
-                for (int piece = 1; piece <= 4; piece++)
-                {
-                    double along = (0.3 * piece) - 0.2, qx = 0, qy = 0;
-                    for (int c = -1; c <= 2; c++)
-                    {
-                        int at = Math.Clamp(k + c, 0, n - 1) * Rivers.Stride;
-                        (qx, qy) = (qx + (CatmullRom(along, c) * p[at]), qy + (CatmullRom(along, c) * p[at + 1]));
-                    }
-                    double to = surface[k] + ((surface[k] - surface[k + 1] > LeastFall ? 1 : along) * (surface[k + 1] - surface[k]));
-                    AddSegment(segments, px, py, qx, qy, bank, bank + ChannelBank, level, to, channel: true);
-                    (px, py, level) = (qx, qy, to);
-                }
-            }
-        }
-
-        double GroundOrLake(double x, double y)
-        {
-            (double ground, double lake, double inside) = (Ground(x, y, SurfaceDetail), _lake[Node(x, y)], Height(_inLake, x, y));
-            return lake < 0 ? ground : inside > 0.5 ? Math.Max(ground, lake) : Contain(ground, lake, inside);
         }
     }
 
