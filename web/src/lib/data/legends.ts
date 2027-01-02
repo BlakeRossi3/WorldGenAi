@@ -1,5 +1,4 @@
 import { count, dated, REVERES, seatOf, WORKS, type History } from './history.ts';
-import { number } from './names.ts';
 
 /** A tale told at a place, and what is behind it. */
 export interface Legend {
@@ -170,7 +169,7 @@ export function legends(history: History, cell: number, year: number, most = 2):
 		if (closed <= year - OLD && (metal === 2 || metal === 4))
 			tell(
 				['mine', closed, where, 5],
-				`people gave up a mine of ${metal === 2 ? 'silver' : 'gems'} after ${number(closed - opened)} years`,
+				`people gave up a mine of ${metal === 2 ? 'silver' : 'gems'} after ${count(closed - opened)} years`,
 				[
 					'Small grey people still dig under the hill. They closed the mine themselves, when someone down there whistled.',
 					'The last miner dug too deep, and came out under another sky. He sends up a knock now and then, to say that he is well.'

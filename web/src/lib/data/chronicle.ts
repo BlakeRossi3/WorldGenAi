@@ -67,17 +67,17 @@ const FOUND = [
 	'cast iron in blast furnaces'
 ];
 
-/** What struck, by the contract's numbers; %s is where. */
+/** What struck, by the contract's numbers, in one way or another; %s is where. */
 const BLOWS = [
-	'A plague breaks out%s',
-	'A volcano erupts%s',
-	'The harvest fails%s, and people starve',
-	'The earth shakes%s',
-	'A river floods the country%s',
-	'%s is stormed and burnt',
-	'Raiders come over the border%s',
-	'Ash from a volcano dims the sun, and summers are cold for years',
-	'Hired soldiers no one pays plunder the country%s'
+	['A plague breaks out%s'],
+	['A volcano erupts%s'],
+	['The harvest fails%s, and people starve', 'There is too little to reap%s, and people starve'],
+	['The earth shakes%s', 'Houses fall%s when the earth shakes'],
+	['A river floods the country%s', 'A river breaks its banks%s'],
+	['%s is stormed and burnt'],
+	['Raiders come over the border%s', 'Raiders burn farms and drive off the cattle%s'],
+	['Ash from a volcano dims the sun, and summers are cold for years'],
+	['Hired soldiers no one pays plunder the country%s']
 ];
 
 /** How a realm tells of its reasons for a war, and of those of others. */
@@ -134,7 +134,8 @@ export function happenings(
 	const blow = ({ blow, cell, year, dead }: (typeof doc.disasters)[number]) => {
 		const again =
 			blow === 0 && plagued.some((d) => d.year < year && d.year > year - 150 && d.dead > dead);
-		return (again ? 'The plague comes back%s' : BLOWS[blow])
+		const ways = again ? ['The plague comes back%s'] : BLOWS[blow];
+		return ways[(year + cell) % ways.length]
 			.replace(/^%s/, towns.get(cell) ?? 'A city')
 			.replace('%s', near(cell));
 	};
@@ -200,6 +201,18 @@ export function happenings(
 					: `A market town${near(cell)} grows on the trade in ${GOODS[good]}`,
 				realms: []
 			}))
+		),
+		...of(
+			'trade',
+			doc.mines
+				.filter(({ metal }) => metal === 2 || metal === 4)
+				.map(({ cell, opened, closed, metal }) => ({
+					year: opened,
+					cell,
+					weight: 300 + closed - opened,
+					text: `People find ${metal === 2 ? 'silver' : 'gems'}${near(cell)}, and ${closed === doc.years ? 'dig there to this day' : `dig there for ${count(closed - opened)} years`}`,
+					realms: []
+				}))
 		),
 		...of(
 			'war',
@@ -392,6 +405,7 @@ export function happenings(
 		)
 	].filter(({ cell }) => cell < lands);
 	realms.forEach((r, id) => {
+		const stood = r.ended - r.founded;
 		out.push({
 			about: 'realm',
 			year: r.founded,
@@ -411,10 +425,12 @@ export function happenings(
 				weight: 2 * greatness(id),
 				text:
 					r.fate === 1
-						? `${name(r.by)} conquers ${r.name}`
+						? `${name(r.by)} conquers ${r.name}${stood > 99 ? `, which has lasted ${count(stood)} years` : ''}`
 						: r.fate === 2
-							? `${r.name} falls apart ${BECAUSE[r.why]}`
-							: `${r.name} is left without an heir, and by marriage its throne goes to the ruler of ${name(r.by)}`,
+							? `${r.name}${stood > 99 ? `, ${count(stood)} years old,` : ''} falls apart ${BECAUSE[r.why]}`
+							: r.rulers.at(-1)!.death === 4
+								? `${r.name}, which has long paid tribute to ${name(r.by)}, becomes a part of it`
+								: `${r.name} is left without an heir, and by marriage its throne goes to the ruler of ${name(r.by)}`,
 				realms: r.fate === 2 ? [id] : [id, r.by]
 			});
 		r.moves.forEach(({ year, cell, reason }, k) => {

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CellMesh, RealmInfo, RulerInfo, WarInfo, WeddingInfo } from './contract.ts';
+import { happenings } from './chronicle.ts';
 import { History } from './history.ts';
 import { byname, cause } from './names.ts';
 import { retell, stories } from './stories.ts';
@@ -110,7 +111,10 @@ it('does not say that a vassal its lord took in had no heir', () => {
 	const ora = realm('Ora', 1, line, { ended: 400, fate: 3, by: 1 });
 	const weddings = [{ year: 380, realm: 0, ruler: 27, child: 0, to: 1 }];
 	line[27].children = [10, 40];
-	expect(told({ realms: [ora, tul], weddings })).toEqual([]);
+	const history = past({ realms: [ora, tul], weddings });
+	expect(stories(land, history, towns)).toEqual([]);
+	const end = happenings(history, history.first).find((h) => h.year === 400)!;
+	expect(end.text).toBe('Ora, which has long paid tribute to Tul, becomes a part of it');
 	line[29].death = 0;
 	const [story] = told({ realms: [ora, tul], weddings });
 	expect(story.chapters.some((c) => c.text.includes('no heir is left'))).toBe(true);
