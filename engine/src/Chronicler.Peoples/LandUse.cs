@@ -6,7 +6,7 @@ namespace Chronicler.Peoples;
 /// <summary>What people have made of the ground of a tile; per interior pixel, row-major.</summary>
 /// <param name="Use">How much of the land is used: 0 wild, up to <see cref="Tilled"/> the share under the plough, and from there to 1 the nearer the middle of a town (of a village or mine 0.9).</param>
 /// <param name="Road">Pixels to the edge of the nearest road, at most <see cref="Beyond"/>.</param>
-/// <param name="Rank">The <see cref="Settlement.Rank"/> of the place whose land, wood or lane it is, or <see cref="Nobody"/>.</param>
+/// <param name="Rank">The <see cref="Settlement.Rank"/> of the place whose land or wood it is; on a road and its verges that of the road: of the younger of the villages it joins, <see cref="Main"/>, or <see cref="Nobody"/> between towns.</param>
 /// <param name="Buildings">On the finest tiles, the buildings whose middle lies on it, that middle given as shares of the way across and down it.</param>
 public sealed record LandUse(float[] Use, float[] Road, byte[] Rank, IReadOnlyList<Building> Buildings)
 {
@@ -43,7 +43,7 @@ public sealed partial class Settlements
         double size = _world.Settings.Width / (1 << z), pixel = size / N, left = x * size, top = y * size;
         float[] use = new float[N * N], road = new float[N * N];
         Array.Fill(road, (float)LandUse.Beyond);
-        byte[] rank = new byte[N * N];
+        byte[] rank = new byte[N * N], ways = new byte[N * N]; // whose road it is, 0 where there is none
         Array.Fill(rank, LandUse.Nobody);
         var buildings = new List<Building>();
         double margin = z < LanesFrom ? 1.6 * MostFields / Unit : 1.5 * LongestLane;
@@ -69,6 +69,7 @@ public sealed partial class Settlements
         Wild(tile, use, left, top, pixel);
 
         const double Around = (1.5 * LongestLane) + NearRoad;
+        double verge = 1 + Math.Min(2.6 / (pixel * Unit), 3); // as far as it is drawn (ground.ts)
         List<(Road Line, byte Rank)> roads = [.. Roads.Select(road => (road, LandUse.Nobody))];
         if (z >= LanesFrom)
         {
@@ -84,9 +85,29 @@ public sealed partial class Settlements
             foreach (Settlement place in villages.Concat(towns).Where(place => Near(place.At, place.Fields)))
             {
                 Plan plan = PlanOf(place);
+                if (place.Rank == 0)
+                {
+                    // Where a town stays empty within its reach, behind a river or between two quarters, people plough and graze.
+                    const double Block = 35 / Unit;
+                    (int I, int J) BlockOf(Vec2 at) => ((int)Math.Floor((at.X - place.At.X) / Block), (int)Math.Floor((at.Y - place.At.Y) / Block));
+                    HashSet<(int, int)> lived = [.. plan.Buildings.Where(b => b.Kind is BuildingKind.House or BuildingKind.Church or BuildingKind.Keep).Select(b => b.At).Concat(plan.Streets.Where(s => s.Points[0] == s.Points[^1]).SelectMany(square => square.Points))
+                        .Select(BlockOf).Distinct().SelectMany(c => Enumerable.Range(0, 9).Select(k => (c.I + (k % 3) - 1, c.J + (k / 3) - 1)))];
+                    Each(place.At, 1.6 * place.Fields / Unit, (n, at) =>
+                    {
+                        if (rank[n] == 0 && use[n] > LandUse.Tilled && at.DistanceTo(place.At) < 1.2 * place.Reach(Towards(place.At, at)) / Unit)
+                        {
+                            var corner = new Vec2(at.X - (Block / 2), at.Y - (Block / 2));
+                            (int i, int j) = BlockOf(corner);
+                            (double u, double v) = (((corner.X - place.At.X) / Block) - i, ((corner.Y - place.At.Y) / Block) - j);
+                            double Lived(int di, int dj) => lived.Contains((i + di, j + dj)) ? 1 : 0;
+                            double there = ((1 - v) * (((1 - u) * Lived(0, 0)) + (u * Lived(1, 0)))) + (v * (((1 - u) * Lived(0, 1)) + (u * Lived(1, 1))));
+                            use[n] = (float)(LandUse.Tilled + ((use[n] - LandUse.Tilled) * Ease(there)));
+                        }
+                    });
+                }
                 foreach (Road street in plan.Streets)
                 {
-                    Draw(street, street.Width is Road.Street or Road.Gate ? LandUse.Main : LandUse.Nobody);
+                    Draw(street, street.Width is Road.Street or Road.Gate ? LandUse.Main : (byte)0);
                 }
                 if (z >= BuildingsFrom)
                 {
@@ -105,6 +126,10 @@ public sealed partial class Settlements
                     }
                 }
             }
+        }
+        for (int n = 0; n < rank.Length; n++)
+        {
+            rank[n] = ways[n] == 0 || (rank[n] == 0 && use[n] > LandUse.Tilled && ways[n] != LandUse.Main) ? rank[n] : ways[n];
         }
         if (z is >= TownsFrom and < BuildingsFrom)
         {
@@ -144,8 +169,18 @@ public sealed partial class Settlements
                 Box(new Vec2(Math.Min(a.X, b.X) - reach, Math.Min(a.Y, b.Y) - reach), new Vec2(Math.Max(a.X, b.X) + reach, Math.Max(a.Y, b.Y) + reach),
                     (n, at) =>
                     {
-                        road[n] = Math.Min(road[n], (float)(Math.Max(0, Away(at, a, b) - half) / pixel));
-                        rank[n] = rank[n] == 0 && whose == LandUse.Main && road[n] < 2 ? whose : road[n] < LandUse.Beyond ? Math.Min(rank[n], whose) : rank[n];
+                        double off = Math.Max(0, Away(at, a, b) - half) / pixel;
+                        road[n] = Math.Min(road[n], (float)off);
+                        if (off < verge && whose > 0)
+                        {
+                            ways[n] = (ways[n], whose) switch
+                            {
+                                (0, _) => whose,
+                                (LandUse.Main, _) or (_, LandUse.Main) => LandUse.Main,
+                                (LandUse.Nobody, _) or (_, LandUse.Nobody) => LandUse.Nobody,
+                                (byte one, _) => Math.Min(one, whose),
+                            };
+                        }
                     });
             }
         }

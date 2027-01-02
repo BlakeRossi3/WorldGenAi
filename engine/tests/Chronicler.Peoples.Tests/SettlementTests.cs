@@ -442,6 +442,45 @@ public class SettlementTests
     }
 
     [Fact]
+    public void A_road_between_towns_is_its_own_all_the_way()
+    {
+        const int Z = 11, N = TerrainDetail.TileSize;
+        double size = Detail.World.Settings.Width / (1 << Z);
+        int fields = 0;
+        foreach (Vec2 at in People.Roads.SelectMany(road => road.Points).Where((_, k) => k % 400 == 0).Take(20))
+        {
+            (int x, int y) = ((int)(at.X / size), (int)(at.Y / size));
+            LandUse land = People.Of(Detail.Tile(Z, x, y), Z, x, y);
+            int n = (Math.Min(N - 1, (int)(((at.Y / size) - y) * N)) * N) + Math.Min(N - 1, (int)(((at.X / size) - x) * N));
+            if (land.Use[n] is > 0 and <= (float)LandUse.Tilled)
+            {
+                fields++;
+                Assert.True(land.Rank[n] is LandUse.Nobody or LandUse.Main, $"{at}: {land.Rank[n]}"); // not of the village whose fields it crosses
+            }
+        }
+        Assert.True(fields > 3, $"{fields} spots on farmland");
+    }
+
+    [Fact]
+    public void Ground_is_built_up_only_where_something_stands()
+    {
+        const int Z = 10, N = TerrainDetail.TileSize;
+        double size = Detail.World.Settings.Width / (1 << Z), metre = 1 / (TerrainDetail.KilometresPerUnit * 1000);
+        foreach (Settlement town in People.Towns.Take(6))
+        {
+            (int x, int y) = ((int)(town.At.X / size), (int)(town.At.Y / size));
+            LandUse land = People.Of(Detail.Tile(Z, x, y), Z, x, y);
+            Plan plan = People.PlanOf(town);
+            List<Vec2> stands = [.. plan.Buildings.Select(b => b.At).Concat(plan.Streets.SelectMany(s => s.Points))];
+            Assert.All(Enumerable.Range(0, N * N).Where(n => n % 37 == 0 && land.Rank[n] == 0 && land.Use[n] > 0.75), n =>
+            {
+                var at = new Vec2((x + (((n % N) + 0.5) / N)) * size, (y + (((n / N) + 0.5) / N)) * size);
+                Assert.InRange(stands.Min(at.DistanceTo) / metre, 0, 160);
+            });
+        }
+    }
+
+    [Fact]
     public void Neighbouring_tiles_agree_on_fields_and_roads()
     {
         Vec2 at = People.Towns[0].At;

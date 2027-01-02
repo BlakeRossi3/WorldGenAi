@@ -248,6 +248,7 @@ see WORLD_BIBLE "Terrain shapes history" and D-015.
 - [x] TIME-070 Trade worth a war — AC: rich tolls start a few wars in a hundred, as SIMULATION.md says they can (0.3% now). *Done 2027-01-02: 2.8%, for the towns that take toll of what a realm buys.*
 - [x] RENDER-062 Plains and towns with trees in them — AC: open grassland from 1 to 10 m a pixel shows its wet and dry ground and lone trees, not a blur; towns have grown trees in their yards. *Done 2027-01-02.*
 - [x] RENDER-063 Dry grass and tall trees up close — tussocks in place of flat dashes, whole crowns on slim trees, straw and earth in place of blocks. *Done 2027-01-02.*
+- [x] ZOOM-024 Roads that go all the way — no road ends in a field or shows in pieces where a village isn't there yet; ground is trodden only near what stands on it. *Done 2027-01-02.*
 - [~] PERF-012 A new world sooner — AC: the first visitor to a world waits half as long for its towns (12 s on the hosted server, which has one core).
 - [ ] WEB-002 Share button + Open Graph image per world.
 - [x] CORE-004 Text seeds ("dragonfall") hashed to `WorldSeed` — D-030.

@@ -246,6 +246,8 @@ Furlong furlong(vec2 m) {
 	return f;
 }
 
+float rankAt(vec2 uv) { return 255.0 * texelFetch(uUsed, ivec2(clamp(uv, 0.0, 0.999) * 256.0), 0).a; }
+
 Ground ground() {
 	Ground g;
 	vec2 span = vUV * 256.0 * uPixel;
@@ -292,7 +294,13 @@ Ground ground() {
 	g.wash = g.arid > 0.0 ? g.hand - 1.0 - max(0.0, (500.0 - g.rain) / 20.0) : 1e9;
 	vec3 used = texture(uUsed, vUV).rgb;
 	vec4 past = texture(uPast, g.m / uBounds);
-	float rank = 255.0 * texelFetch(uUsed, ivec2(min(vUV, 0.999) * 256.0), 0).a, k = grown(rank, past) * (1.0 - uWild);
+	// On a road that is whose road it is (LandUse.cs), and whose the land is, is told beside it.
+	float way = rankAt(vUV), rank = way, verge = 1.0 + min(2.6 / uPixel, 3.0);
+	if (255.0 / 32.0 * used.g < verge && used.r > 0.0) {
+		vec2 d = vec2(4.0 / 256.0, 0.0), up = vec2(texture(uUsed, vUV + d.xy).g - texture(uUsed, vUV - d.xy).g, texture(uUsed, vUV + d.yx).g - texture(uUsed, vUV - d.yx).g);
+		rank = rankAt(vUV + (verge + 2.0) / 256.0 * normalize(up + 1e-4));
+	}
+	float k = grown(rank, past) * (1.0 - uWild);
 	g.use = useNow(used.r, rank, k);
 	// How much the place uses of its land where it is told whether this is a field: that may lie off the tile, so the slope here is followed to it.
 	g.farm = 0.0;
@@ -308,8 +316,10 @@ Ground ground() {
 	// Where houses stood 120 years ago and none do now, nettles grow over their floors.
 	g.waste = used.r > 0.7 && g.use < 0.71 ? sm((useNow(used.r, rank, grown(rank, texture(uOnce, g.m / uBounds)) * (1.0 - uWild)) - 0.72 + 0.12 * mosaic(g.m, 90.0, 62)) / 0.12) : 0.0;
 	g.mined = rank > 250.5 && rank < 254.5 ? 1.0 : 0.0;
-	g.road = mix(8.0, 255.0 / 32.0 * used.g, smoothstep(0.0, 0.05, used.r > 0.7 && g.use < 0.71 && abs(rank - 1.0) > 0.5 ? 0.0 : k));
-	g.paved = used.r < 0.71 || rank < 1.5 ? uHere.y : 0.0;
+	// A village's street is there once houses stand along it, and a town's leads on from them once there are roads to lead to.
+	bool high = abs(way - 1.0) < 0.5, empty = used.r > 0.7 && g.use < 0.71;
+	g.road = mix(8.0, 255.0 / 32.0 * used.g, smoothstep(0.0, 0.05, empty && !high && way < 254.5 ? 0.0 : grown(high && g.use < 0.71 ? 255.0 : way, past) * (1.0 - uWild)));
+	g.paved = used.r < 0.71 || way < 1.5 || way > 254.5 ? uHere.y : 0.0;
 	g.craft = past.g;
 	g.woods = mix(past.b, 1.0, uWild);
 	g.ice = 510.0 * used.b - 100.0;

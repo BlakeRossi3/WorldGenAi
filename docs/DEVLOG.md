@@ -2140,3 +2140,9 @@ There was one, three taps deep in the menu, and any tap on the map brought every
 - *Tall slim trees* fell apart into separate clumps along a bare trunk. Their boughs grow with the crown's depth.
 - *Hay ricks, charcoal mounds and soot on ruins* were drawn in square blocks; they wear the scans of straw and earth, or a soft stain.
 **Looked at and left alone** dusk and night: the light changes over some seconds, and the survey had taken its pictures too early.
+
+## 2027-01-02 (session 14) — Roads that go all the way (engine 0.88.0; ZOOM-024)
+**Done**
+- *Roads* came in loose pieces: a pixel had one number for whose it is, and a road across a village's fields took the village's. It showed only once that village stood, and the strip of field beside an older road showed without the village. On a road the number is now the road's own; whose the land is, is read beside it. A town's main streets run on past its last house only once there are roads for them to meet.
+- *Town ground* was all that lay within a town's reach, houses or not: wide bare earth behind a river or between two quarters. It is now what lies near a house, church, keep or square; the rest is farmed.
+**Goldens** changed on purpose, engine **0.87.0 → 0.88.0**: whose land it is and how much it is used are part of every tile. Histories are as they were.
