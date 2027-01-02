@@ -124,7 +124,7 @@ public sealed partial class TerrainDetail
     {
         int id = segments.Count / SegmentStride;
         double left = Math.Min(ax, bx) - reach, right = Math.Max(ax, bx) + reach, top = Math.Min(ay, by) - reach, bottom = Math.Max(ay, by) + reach;
-        segments.AddRange([ax, ay, bx, by, floor, reach, from, to, left, top, right, bottom]);
+        segments.AddRange((ReadOnlySpan<double>)[ax, ay, bx, by, floor, reach, from, to, left, top, right, bottom]);
         if (channel)
         {
             for (long j = Cell(top); j <= Cell(bottom); j++)

@@ -100,20 +100,19 @@ public sealed partial class TerrainDetail
             bool river = mouths.TryGetValue(path[^1], out Vec2 mouth);
             Vec2[] nodes = [.. path.Select(n => new Vec2(((n % columns) - 2 + water.East[n + columns + 1]) * step, ((n / columns) - 2 + water.South[n + columns + 1]) * step))];
             nodes[^1] = river ? mouth : nodes[^1];
-            var squares = new HashSet<(int, int)>();
             foreach (Vec2 at in nodes)
             {
                 for (int j = (int)Math.Floor(at.Y - BrookValley); j <= at.Y + BrookValley; j++)
                 {
                     for (int i = (int)Math.Floor(at.X - BrookValley); i <= at.X + BrookValley; i++)
                     {
-                        squares.Add((i, j));
+                        List<int> here = _reaches.TryGetValue((i, j), out List<int>? found) ? found : _reaches[(i, j)] = [];
+                        if (here.Count == 0 || here[^1] != _streams.Count)
+                        {
+                            here.Add(_streams.Count);
+                        }
                     }
                 }
-            }
-            foreach ((int, int) square in squares)
-            {
-                (_reaches.TryGetValue(square, out List<int>? found) ? found : _reaches[square] = []).Add(_streams.Count);
             }
             _streams.Add(new Stream(nodes, [.. path.Select(n => BrookHalf(flow[n])).SkipLast(1), BrookHalf(flow[path[^2]])], end.Into, end.At, river));
         }
