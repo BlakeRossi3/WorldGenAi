@@ -104,24 +104,27 @@
 <svelte:window
 	onkeydown={(e: KeyboardEvent) => {
 		if (e.key === 'Escape') close();
-		if (e.key === ' ') paused = !paused;
+		// On a button, the key presses that.
+		if (e.key === ' ' && !(e.target as Element).closest('button')) paused = !paused;
 	}}
 />
 <section aria-label="Story: {story.title}" class:title={!chapter}>
-	{#key at}
-		<div class="words" aria-live="polite">
-			{#if chapter}
-				<h2>{chapter.title}</h2>
-				<p class="when">
-					{inYear(history, chapter.year)}
-				</p>
-			{:else if at < 0}
-				<h1>{story.title}</h1>
-			{/if}
-			<p class:tale={at === chapters.length}>{text}</p>
-			{#if told && at >= 0}<small>Retold by AI from this world's records</small>{/if}
-		</div>
-	{/key}
+	<div class="words" aria-live="polite">
+		{#key at}
+			<div class="said">
+				{#if chapter}
+					<h2>{chapter.title}</h2>
+					<p class="when">
+						{inYear(history, chapter.year)}
+					</p>
+				{:else if at < 0}
+					<h1>{story.title}</h1>
+				{/if}
+				<p class:tale={at === chapters.length}>{text}</p>
+				{#if told && at >= 0}<small>Retold by AI from this world's records</small>{/if}
+			</div>
+		{/key}
+	</div>
 	<nav>
 		<button type="button" onclick={() => step(-1)} disabled={at < 0} aria-label="Back">
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg>
@@ -180,7 +183,7 @@
 		gap: 0.2rem;
 		margin-top: 0.4rem;
 	}
-	.words {
+	.said {
 		animation: rise 1.1s ease-out both;
 	}
 	@keyframes rise {
@@ -261,7 +264,7 @@
 		opacity: 1;
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.words {
+		.said {
 			animation: none;
 		}
 	}

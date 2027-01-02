@@ -68,6 +68,7 @@
 		['Arrows, + and −', 'move and zoom'],
 		['Q, E, R, F', 'turn and tilt'],
 		['0', 'the whole map'],
+		['H', 'only the map'],
 		['Escape', 'back']
 	];
 </script>
