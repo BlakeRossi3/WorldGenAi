@@ -18,7 +18,7 @@ test('the phone’s back gesture closes what is open before it leaves the world'
 	const button = (name: string) => page.getByRole('button', { name, exact: true });
 	const back = () => page.evaluate(() => history.back());
 
-	await button('Cities').click({ timeout: 120_000 });
+	await button('Cities').click();
 	await page
 		.getByRole('button', { name: /capital of/ })
 		.first()
@@ -38,7 +38,7 @@ test('the phone’s back gesture closes what is open before it leaves the world'
 	await button('Menu').click();
 	await button('Close').click();
 	await expect(page.getByRole('region', { name: 'Menu' })).toBeHidden();
-	await page.waitForTimeout(500);
+	await expect.poll(() => page.evaluate(() => JSON.stringify(history.state))).not.toContain('deep');
 	await back();
 	await expect(button('Forge a World')).toBeVisible();
 });
