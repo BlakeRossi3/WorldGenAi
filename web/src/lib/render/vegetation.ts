@@ -421,7 +421,10 @@ const ploughed = ({ x, y }: Ground) =>
 	(0.1 + 0.65 * noise(x / 500, y / 500, 50) + 0.35 * noise(x / 170, y / 170, 51)) / 1.2;
 
 /** The strip of ploughland a spot lies on, as fields() in ground.ts lays it out: metres to its nearest edge, whether a hedge grows there, the number of its great field, 0 to 1, and whether it is no field but a wood, kept for poles and fuel. */
-export function furlong(x: number, y: number): [edge: number, hedged: boolean, field: number, copse: boolean] {
+export function furlong(
+	x: number,
+	y: number
+): [edge: number, hedged: boolean, field: number, copse: boolean] {
 	const [GREAT, DEEP] = [850, 190];
 	const at = [x, y].map((v, k) => v / GREAT + 0.05 * noise(x / 256, y / 256, 58 + k));
 	const [i, j] = at.map(Math.floor);

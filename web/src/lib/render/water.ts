@@ -96,7 +96,8 @@ vec3 shadeWater(vec3 body, vec3 n, float roughness) {
 	float c = max(dot(n, h), 0.05);
 	float tan2 = (1.0 - c * c) / (c * c);
 	float glint = exp(-tan2 / (2.0 * roughness)) / (TAU * roughness * c * c * c * c);
-	return colour + mix(SKY, vec3(1.0, 0.96, 0.88), min(glint * 0.1, 1.0)) * min(glint * 0.05, 3.0);
+	float bright = 0.05 * glint;
+	return colour + mix(SKY, vec3(1.0, 0.96, 0.88), min(2.0 * bright, 1.0)) * bright / (1.0 + 1.3 * bright); // it dazzles, yet the waves still show
 }
 
 // Sunlight focused by the waves onto a shallow bed: bright lines where the noise crosses zero, never thinner than

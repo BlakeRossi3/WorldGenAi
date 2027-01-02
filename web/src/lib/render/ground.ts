@@ -456,7 +456,15 @@ vec3 town(Ground g, inout float shade) {
 	}
 	tiles = mix(its, tiles, smoothstep(1700.0, 2400.0, near_));
 	tiles *= 1.0 + (1.0 - seen) * (0.35 * mosaic(g.m, 120.0, 55) - 0.16); // quarters of a town, crowded or full of yards, and the shade in its lanes
-	return mix(c, tiles, mix(0.9 * sm((g.use - 0.68) / 0.12), roof, seen));
+	// Blocks of houses, each a little lighter or darker than the next, between its streets and yards.
+	float block = 0.72;
+	for (float s = 120.0; s > 30.0; s *= 0.4) {
+		vec4 b = cells(g.m / s);
+		float told = resolved(s) * (1.0 - seen);
+		tiles *= 1.0 + 0.25 * told * b.w;
+		block *= 1.0 + told * (1.25 * smoothstep(0.02, 0.14, b.x) - 1.0);
+	}
+	return mix(c, tiles, mix(min(block, 1.0) * sm((g.use - 0.68) / 0.12), roof, seen));
 }
 
 // The canopy from afar: dark conifers in the cold, broadleaf green, tropical, and olive where it is dry; stands of

@@ -161,7 +161,7 @@ vec3 flows(vec3 c, vec2 p, vec2 rise, float ragged) {
 	}
 	vec3 lum = c * c;
 	// The running ones: open melt below the source, closing to cracks in black crust towards the foot.
-	float wide = max(half_, step(0.5, half_) * 1.1 * mpp);
+	float wide = max(half_, step(0.5, half_) * 1.1 * mpp * uFlame.x);
 	if (off < 6.0 * wide) {
 		float open = 0.95 - 0.95 * flow.z - 0.35 * smoothstep(0.5, 1.0, off / max(wide, 1.0));
 		vec3 stream = skin(vec2(1.5 * flow.y, 2700.0 * flow.z - 2.2 * uTime), open, 1.0);
@@ -203,6 +203,7 @@ vec3 scorched(vec3 c, vec2 p, vec2 rise) {
 // The same once plants have come back over part of it, in patches.
 vec3 burnt(vec3 c, vec2 p, vec2 rise) {
 	float bare = smoothstep(-0.12, 0.12, 1.24 * uFlame.y - 0.62 + 0.35 * noiseAt(p, 512.0) + 0.25 * noiseAt(p, 128.0) + 0.15 * seenNoise(p, 16.0));
+	bare *= 1.0 - (1.0 - uFlame.x) * smoothstep(0.55, 0.8, c.b); // snow lies on it as soon as it is cold
 	return bare > 0.0 ? mix(c, scorched(c, p, rise), bare) : c;
 }
 `;

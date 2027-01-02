@@ -15,7 +15,7 @@ Overlay (names, frame, page): `web/src/app.css` and `web/src/lib/render/palette.
 | parchment | `#efe3c8` | page background, label halos |
 | water name / its halo | `#e4eef0` / `#1d3a4c` | names of seas, lakes and rivers |
 | ink | `#3b2f24` | text, frame |
-| ink-faded | `#8a7558` | secondary text, frames, cell outlines |
+| ink-faded | `#776448` | secondary text, frames (cell outlines on the map: `#8a7558`) |
 | sea | `#c9d3c4` | the canvas around the map |
 | accent | `#7a2e1f` | interactive emphasis (sealing-wax red), used sparingly |
 
