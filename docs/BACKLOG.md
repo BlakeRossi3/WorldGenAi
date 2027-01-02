@@ -250,5 +250,6 @@ see WORLD_BIBLE "Terrain shapes history" and D-015.
 - [x] RENDER-063 Dry grass and tall trees up close — tussocks in place of flat dashes, whole crowns on slim trees, straw and earth in place of blocks. *Done 2027-01-02.*
 - [x] ZOOM-024 Roads that go all the way — no road ends in a field or shows in pieces where a village isn't there yet; ground is trodden only near what stands on it. *Done 2027-01-02.*
 - [~] PERF-012 A new world sooner — AC: the first visitor to a world waits half as long for its towns (12 s on the hosted server, which has one core).
+- [x] PERF-013 More worlds at hand — going back to a world looked at a moment ago doesn't make it again. *Done 2027-01-02: four kept in 2 GB, was two.*
 - [ ] WEB-002 Share button + Open Graph image per world.
 - [x] CORE-004 Text seeds ("dragonfall") hashed to `WorldSeed` — D-030.

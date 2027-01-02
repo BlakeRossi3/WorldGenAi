@@ -2146,3 +2146,9 @@ There was one, three taps deep in the menu, and any tap on the map brought every
 - *Roads* came in loose pieces: a pixel had one number for whose it is, and a road across a village's fields took the village's. It showed only once that village stood, and the strip of field beside an older road showed without the village. On a road the number is now the road's own; whose the land is, is read beside it. A town's main streets run on past its last house only once there are roads for them to meet.
 - *Town ground* was all that lay within a town's reach, houses or not: wide bare earth behind a river or between two quarters. It is now what lies near a house, church, keep or square; the rest is farmed.
 **Goldens** changed on purpose, engine **0.87.0 → 0.88.0**: whose land it is and how much it is used are part of every tile. Histories are as they were.
+
+## 2027-01-02 (session 14) — Four worlds ready instead of two (PERF-013)
+**Done**
+- *Memory*: the server kept two worlds, as each was thought to take 700 MB. Measured, a world was 290 MB and the rest waste not yet cleared away. The largest piece (58 MB, a list for every square of the map of the streams there) is now one sorted array of 10 MB, and a world 240 MB. Four are kept, so going back to one of them doesn't make it anew (7 to 24 s on one core). With .NET held to 1.5 GB, as on a 2 GB host, and one core, five worlds one after the other peaked at 1.6 GB and were made about as fast as when two were kept.
+- *Ground close up*: trodden and ploughed ground had the softest of the scans for its finest layer; now the one with pebbles and twigs. Fields gain clearly, worn patches in squares a little.
+Worlds are as they were: no golden changed.
