@@ -10,6 +10,10 @@ import {
 	type WebGLRenderer,
 	type WebGLRenderTarget
 } from 'three';
+import { noiseTexture } from './noise.ts';
+
+/** The noise every shader reads. */
+export const uNoise = { value: noiseTexture() };
 
 /** A material of our own GLSL. */
 export const material = (
@@ -31,7 +35,12 @@ void main() {
 
 /** A material that fills a texture; its fragment shader finds the place, 0 to 1 across, in `vUV`. */
 export const picture = (fragmentShader: string, uniforms: Record<string, IUniform> = {}) =>
-	material(vertexShader, fragmentShader, uniforms, { depthTest: false, depthWrite: false });
+	material(
+		vertexShader,
+		fragmentShader,
+		{ uNoise, ...uniforms },
+		{ depthTest: false, depthWrite: false }
+	);
 
 /** Draws pictures into textures on the graphics card. */
 export class Easel {

@@ -9,6 +9,7 @@ export type Shared = Record<
 	IUniform<number>
 > &
 	Record<
+		| 'uNoise'
 		| 'uRock'
 		| 'uScan'
 		| 'uRelief'

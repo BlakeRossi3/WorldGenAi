@@ -22,7 +22,7 @@ void main() {
 	vec2 m = vUV * PERIOD;
 	// Heaps upon heaps, round on the outside, in loose fields askew to the noise's squares.
 	vec2 bent = m + 1500.0 * vec2(noiseAt(m, 8192.0), noiseAt(m + 911.0, 8192.0));
-	float cloud = 0.9 * noiseAt(vec2(2.0 * m.x + m.y, 2.0 * m.y - m.x), 65536.0), mist = noiseAt(m, 16384.0), weight = 0.36;
+	float cloud = 0.9 * pnoise(vec2(2.0 * m.x + m.y, 2.0 * m.y - m.x) / 65536.0, 2.0), mist = pnoise(m / 16384.0, 8.0), weight = 0.36;
 	for (float s = 8192.0; s > 600.0; s *= 0.5) {
 		wrap = PERIOD / s;
 		cloud += 1.5 * weight * (0.45 - length(cells(bent / s).yz));

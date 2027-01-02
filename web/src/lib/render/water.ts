@@ -38,6 +38,7 @@ const vec3 SKY = vec3(0.74, 0.83, 0.9);
 const vec2 WIND = vec2(0.92, 0.39);            // wind towards the east-north-east, like the swell
 
 uniform float uTime;  // seconds
+uniform sampler2D uNoise; // noise.ts
 uniform float uDrift; // metres the wind patterns have drifted (faster when zoomed out, so they always move)
 uniform float uFlow;  // seconds of river current, faster when zoomed out so the current always moves
 float mpp;                       // metres a device pixel covers here; set first thing in main()
@@ -63,9 +64,9 @@ float pnoise(vec2 p, float period) {
 	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
-// Noise at a position in metres with the given wavelength (a power of two), periodic on PERIOD.
+// Noise at a position in metres with the given wavelength (a power of two, at most 8192), periodic on PERIOD.
 float noiseAt(vec2 m, float wavelength) {
-	return pnoise(m / wavelength, PERIOD / wavelength);
+	return 1.7 * textureLod(uNoise, m / (16.0 * wavelength), 0.0).r - 0.85;
 }
 
 // Visible share of a feature 'wavelength' metres long: none below ~2.5 screen pixels, all from 6.

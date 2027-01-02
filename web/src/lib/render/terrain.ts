@@ -85,7 +85,7 @@ out vec4 outColour;
 uniform sampler2D uPaint;
 uniform sampler2D uPaintOld;
 uniform sampler2D uMatter;
-uniform sampler2D uSward;
+uniform sampler2D uSward; // on coarser tiles, seen from afar, whose land it is (realms.ts): a phone reads no more than 16 textures at once
 uniform sampler2D uWet;
 uniform sampler2D uUsed;
 uniform vec3 uRectOld;
@@ -97,7 +97,6 @@ uniform vec2 uWave;
 uniform vec4 uPatch;
 uniform vec3 uRect;
 uniform vec4 uTile; // the tile: its corner and width, map units; metres in one
-uniform sampler2D uRealms;
 uniform float uHistory;
 uniform float uRealm; // whether whose land it is shows
 uniform vec2 uWorld;
@@ -285,7 +284,7 @@ void main() {
 	// Whose land it is, on the wide map: a wash that keeps the ground's own light and shade.
 	float told = uHistory * uRealm * smoothstep(50.0, 600.0, uMpp);
 	if (told > 0.0) {
-		vec4 realm = texture(uRealms, (uTile.xy + vUV * uTile.z) / uWorld) * told;
+		vec4 realm = texture(uSward, (uTile.xy + vUV * uTile.z) / uWorld) * told;
 		c = c * (1.0 - realm.a) + realm.rgb * (0.45 + 1.1 * dot(c, vec3(0.3, 0.5, 0.2)));
 	}
 	vec3 lie = normalize(vec3(-vRise, 1.0));

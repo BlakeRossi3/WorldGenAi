@@ -473,7 +473,7 @@ export class TileLayer {
 		u.uUsed.value = used;
 		u.uPaint.value = paint.textures[0];
 		u.uMatter.value = paint.textures[1] ?? null;
-		u.uSward.value = paint.textures[2] ?? null;
+		u.uSward.value = paint.textures[2] ?? u.uRealms.value;
 		const old = tz ? this.nearest([tz - 1, tx >> 1, ty >> 1]) : undefined;
 		const fade = old ? Math.min(1, (now - tile.born) / FADE) : 1;
 		u.uFade.value = fade;

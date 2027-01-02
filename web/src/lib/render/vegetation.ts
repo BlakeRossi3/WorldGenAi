@@ -325,8 +325,8 @@ export function noise(x: number, y: number, salt: number): number {
 	const fx = x - i;
 	const fy = y - j;
 	const corner = (a: number, b: number, dx: number, dy: number) => {
-		const angle = (2 * Math.PI * hash(a, b, salt)) / 4294967296;
-		return Math.cos(angle) * dx + Math.sin(angle) * dy;
+		const h = hash(a, b, salt);
+		return ((h & 65535) / 32768 - 1) * dx + ((h >>> 16) / 32768 - 1) * dy;
 	};
 	const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 	const u = fade(fx);
@@ -336,7 +336,7 @@ export function noise(x: number, y: number, salt: number): number {
 	const c = corner(i, j + 1, fx, fy - 1);
 	const top = a + (b - a) * u;
 	const n = top + (c + (corner(i + 1, j + 1, fx - 1, fy - 1) - c) * u - top) * v;
-	return Math.min(1, Math.max(0, 0.5 + 1.4 * n));
+	return Math.min(1, Math.max(0, 0.5 + 1.7 * n));
 }
 
 /**

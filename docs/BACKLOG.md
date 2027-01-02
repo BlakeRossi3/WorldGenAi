@@ -235,5 +235,8 @@ see WORLD_BIBLE "Terrain shapes history" and D-015.
 - [x] RENDER-055 A sun that moves — AC: shadows, slopes and clouds follow the sun as it sinks to dusk; a dawn with mist and haze; the day can go by by itself; the day itself looks and costs the same.
 - [x] RENDER-056 Close-ups — AC: people have faces and shoulders, gardens hold plants, grass stands in tufts and never as dashes, roads have verges, wooded hills show no repeating pattern, a tree that gives way to the eye thins out instead of turning to dots; at most a few percent more for a frame.
 - [x] TIME-068 Lakes and borders that ease — AC: a dammed lake fills and runs out over some thirty years, silt closes it from its shores, rubble sinks away; borders melt into the new ones; no share changes by more than a fifth in a year.
+- [x] RENDER-057 Towns of many colours, woods among the fields (PLAN-night4, N1, N2, N4) — AC: no town is one mass of red; between 2 and 15 m a pixel the country has trees. *Done 2027-01-02.*
+- [~] PERF-010 Half the work a frame, close up — AC: the walled town `99` at `1308.4,825.1,0.3,68,60,10000` opens in half the time, and a still frame costs half. *2027-01-02: 62 s to 36 and 703 ms to 466, in software; houses, sea and grass are the largest parts now.*
+- [ ] TIME-069 Weddings and wars that make sense — AC: no one weds into a realm after its end (16 such in worlds 1 and 2); a war that has gone quiet ends, so none lasts a lifetime (the longest seen: 147 years); no name is an everyday English word ("Divorce II", world 256).
 - [ ] WEB-002 Share button + Open Graph image per world.
 - [x] CORE-004 Text seeds ("dragonfall") hashed to `WorldSeed` — D-030.

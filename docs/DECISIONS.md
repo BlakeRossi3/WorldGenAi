@@ -776,3 +776,11 @@ The design and its reasons are in PLAN-claude; steps 1 and 2 are built. The web 
 - **Years aren't sent.** The app counts from the world's beginning, the texts by its own calendar; the first real story read that way seemed to contradict itself.
 - **No streaming**, unlike KICKOFF 9.2: the check has to see all of an answer before anyone reads a word of it.
 - What the check can't see is who did what to whom. A person has to read some 30 stories before this is called good (step 3), which needs a real key.
+
+## D-119 Close up, pictures are read plainly (2027-01-02)
+The photos of the ground were read with anisotropic filtering, which looks along the line of sight up to four times a read, and with gradients of their own on both sides of each seam between pieces. Now one level of sharpness is worked out per pixel for each photo, from the shorter side of what a pixel covers but at most 2.2 times sharper than the longer one: pictures can't be told apart at a glance, and the land costs a quarter of what it did. Shares of a photo below 6% are dropped, the rest stretched to keep the blend smooth.
+Noise comes from two pictures: one of single waves (`noise.ts`) for shaders that need an exact wavelength, one of five octaves (`mosaicFragment` in ground.ts) for patchiness. Both repeat, every 16 waves, which shows nowhere since several are always mixed.
+The land's shader is at sixteen pictures, the most many phones allow. So the colours of realms share a slot with the sward: one shows only from afar, the other only close up. A seventeenth must first find such a partner.
+
+## D-120 Five stories a world, each of another kind (2027-01-02)
+Stories are still found in the history, never made up. Of those found, the best of each kind stands for it, and five are shown, from other realms where possible, so that no world is all sieges. Which wording is used is drawn from the facts themselves, so a story reads the same on every visit.

@@ -2023,3 +2023,25 @@ There was one, three taps deep in the menu, and any tap on the map brought every
 **Tested** 15 real stories pass their own check; invented people, wrong numbers and curses don't. End to end with a stand-in for Claude on the same machine: a good answer, a false one, a refusal and an error; a second request that cost nothing; no request at all when only another tool's key is set, or on the public site. The longest text allowed fits a 375 by 667 screen.
 **Found on the way** The app's years and the years in the texts are two calendars; only the texts are sent. A title said "Burnt Three times".
 **Next** AI-002 with a key; AI-003 for the public site; pictures for shared links (WEB-002).
+
+## 2027-01-02 (session 14) — Towns of many colours, woods among the fields, and half the work a frame (RENDER-057, PERF-010)
+**Asked for.** Blake: "Work all night … on continuing to improve graphics and art, game speed, and clean up code" (PLAN-night4).
+**Done, looks**
+- *Towns* were one red mass. Bricks have many colours, more walls are limewashed or half-timbered, roofs weather, and trees stand in gardens and churchyards. From afar streets part the blocks.
+- *The country* was a patchwork without a tree between 2 and 15 m a pixel. Copses lie among the fields, and trees in hedges show from twice as far off, painted with their shadows beyond that.
+- *The sea* towards the sun was burnt out to white; now it shows its waves. Snow covers lava that has gone cold.
+**Done, speed.** Each cause was found by drawing the same thing again with one part left out.
+- *The ground close up*: more than 85% of its cost was reading the photos of grass, stone and earth, up to 36 times a pixel, each read four times as careful as needed. How sharp to read is now told beforehand, and what would hardly show isn't read.
+- *Noise* in the sea, clouds and ground comes from two small pictures instead of sums.
+- *Houses*: walls on the far side are no longer drawn.
+- *Painting a tile* took 101 ms and takes 49 (medians).
+**Measured** in software on four cores, a walled town (`99`, `1308.4,825.1,0.3,68,60,10000`), before and now in turns: it opens in 62 and 69 s, now 36 and 43; a frame once still takes 703 and 861 ms, now 466 and 628. The second pair ran while other work did. A real graphics chip has hardware for reading pictures, so it will gain less.
+**Changed by it** groves stand elsewhere, as the noise that places them is another; there are as many as before. Nothing in the engine changed.
+
+![Before and after](devlog/2027-01-02-towns.jpg)
+
+## 2027-01-02 (session 14) — More stories, and half the web code's time (N7, N8)
+**Done** by two sub agents, reviewed and merged.
+- *Stories*: sixteen kinds, up to five a world, each of another kind and of other realms where there are any; more legends, each with what is behind it; a chronicle that says how long a realm had stood and where silver was found. Finding and telling them takes less than half as long (world 21: 593 ms before, 211 now).
+- *Clean-up outside the renderer*: one place for each button, pill, coat of arms and line in a list; seven faults mended, among them the rulers of some realms closing the whole page, and history playing at another pace than it said.
+**Limits** a marriage can be dated after the end of a realm, a single war can last 147 years, and a made-up name can be a real word ("Divorce II" in world 256): all in the engine, in the backlog.

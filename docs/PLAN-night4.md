@@ -11,4 +11,4 @@ Found by looking at 32 views of five worlds, from the whole map down to a street
 - [ ] **N5 Opening a view.** Tiles asked for and painted sooner; a cheaper ground painter; a cheaper frame.
 - [ ] **N6 Dusk and night**, looked at again.
 - [ ] **N7 Cleaner code**: engine, web and renderer, output unchanged.
-- [ ] **N8 Deeper stories**: more kinds, told in more ways.
+- [x] **N8 Deeper stories**: more kinds, told in more ways.

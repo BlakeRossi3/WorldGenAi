@@ -402,6 +402,10 @@ void main() {
 	vSnow = snowed(now, 1000.0);
 	vLeaves = vec4(turning(vec3(0.36, 0.46, 0.18), now, fract(aGround.x * 7.0)), leafless(now));
 	if (aNormal.x * vRoof != 0.0 && top.y == 1.0) at = vec3(0.0); // no hipped end over a gable
+	if (kind < 2 && !chimney && uCast.w == 0.0) {
+		place(uCorner + aPlace.xy, aGround.y);
+		if (dot(vNormal, normalize(vView)) < -0.1) return; // the far side of a house: no need to draw what its near side hides
+	}
 	if (kind == 11) (vRight = at, vNormal = vec3(along, 0.0), vSize.xy = size.xy); // see grown()
 	vRuin = ruin;
 	if ((ruin > 0 || ruin == -3) && vRoof > 0.5) at = vec3(0.0); // open to the sky

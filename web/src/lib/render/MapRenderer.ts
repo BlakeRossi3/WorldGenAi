@@ -23,7 +23,7 @@ import { puffTexture } from './clouds.ts';
 import { Controls } from './controls.ts';
 import { MapLabels } from './labels.ts';
 import { colour } from './life.ts';
-import { Easel } from './easel.ts';
+import { Easel, uNoise } from './easel.ts';
 import { Finish } from './finish.ts';
 import { YEARS } from './oxbows.ts';
 import { Pace } from './pace.ts';
@@ -137,6 +137,7 @@ export class MapRenderer {
 		const whole = new DataTexture(new Uint8Array(4).fill(255), 1, 1);
 		whole.needsUpdate = true;
 		const shared: Shared = {
+			uNoise,
 			uTime: uniform(0),
 			uDrift: uniform(0),
 			uNight: uniform(0),

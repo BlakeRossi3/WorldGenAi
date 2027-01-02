@@ -1,4 +1,5 @@
 import type { MapInfo } from '#lib/data/contract.ts';
+import { LinearMipmapLinearFilter, RedFormat, RepeatWrapping, WebGLRenderTarget } from 'three';
 import { picture, type Easel } from './easel.ts';
 import { snowline, TREE_PIXEL, type Square } from './prepare.ts';
 import { cellLibrary } from './cellular.ts';
@@ -6,6 +7,7 @@ import { seasonLibrary } from './seasons.ts';
 import { tonesLibrary } from './masonry.ts';
 import { stoneLibrary } from './rock.ts';
 import { heightLibrary, sunAt, type Shared } from './space.ts';
+import { BORDER } from '#lib/data/tiles.ts';
 import type { TileTextures } from './terrain.ts';
 import { pastLibrary } from './past.ts';
 import { COUPES, GROVES } from './vegetation.ts';
@@ -79,6 +81,23 @@ const colours = Object.entries({
 const glslTable = (name: string, rows: readonly (readonly number[])[]) =>
 	`const vec3 ${name}[${rows.length}] = vec3[](${rows.map((r) => `vec3(${r.map((v) => v.toFixed(4)).join(', ')})`).join(', ')});`;
 
+/** Five octaves of noise that repeat, the longest wave 64 texels long. */
+const mosaicFragment = /* glsl */ `
+precision highp float;
+in vec2 vUV;
+out vec4 outColour;
+${library}
+void main() {
+	float sum = 0.5, strength = 0.51;
+	for (int k = 0; k < 5; k++) {
+		float waves = k == 0 ? 16.0 : k == 1 ? 34.0 : k == 2 ? 73.0 : k == 3 ? 155.0 : 330.0;
+		sum += strength * pnoise(vUV * waves + 7.3 * float(k), waves);
+		strength *= 0.88;
+	}
+	outColour = vec4(sum);
+}
+`;
+
 const TOWNS = 6; // the most a tile tells apart
 const paintFragment = /* glsl */ `
 precision highp float;
@@ -92,6 +111,7 @@ uniform sampler2D uWet;  // r ocean, g lake (0 or 1), b sqrt(depth / 1250 m) (on
 uniform sampler2D uNear; // r metres above drainage, g decimetres from a river's water (255: far), b shadow of the hills, a sky seen
 uniform sampler2D uUsed; // r how much people use the land (0 wild .. 0.7 all fields .. 1 built up), g 8ths of 8 pixels from a road, b depth of glacier ice / 510 m + 50 / 255, a rank of the place whose land it is
 uniform sampler2D uFoliage;
+uniform sampler2D uMosaic;
 ${pastLibrary}
 uniform vec2 uBounds;    // width and height of the map, metres
 uniform float uWild;     // 1 to paint the land as it was before people
@@ -122,34 +142,23 @@ float hash(int a, int b, int c) {
 }
 
 // vegetation.ts noise(): gradient noise around 0.5, roughly in [0, 1], on a unit lattice.
-float corner(int x, int y, int salt, vec2 d) {
-	float a = 6.2831853 * hash(x, y, salt);
-	return cos(a) * d.x + sin(a) * d.y;
-}
 float vnoise(vec2 p, int salt) {
-	vec2 i = floor(p);
-	vec2 f = p - i;
-	vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-	int x = int(i.x);
-	int y = int(i.y);
-	float a = corner(x, y, salt, f);
-	float b = corner(x + 1, y, salt, f - vec2(1.0, 0.0));
-	float c = corner(x, y + 1, salt, f - vec2(0.0, 1.0));
-	float top = a + (b - a) * u.x;
-	return clamp(0.5 + 1.4 * (top + (c + (corner(x + 1, y + 1, salt, f - 1.0) - c) * u.x - top) * u.y), 0.0, 1.0);
+	vec2 i = floor(p), f = p - i, u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	uvec4 h = (uint(int(i.x)) + uvec4(0u, 1u, 0u, 1u)) * 0x27d4eb2du ^ (uint(int(i.y)) + uvec4(0u, 0u, 1u, 1u)) * 0x165667b1u ^ uint(salt) * 0x9e3779b1u;
+	h = (h ^ (h >> 15u)) * 0x85ebca6bu;
+	h ^= h >> 13u;
+	vec4 n = (vec4(h & 65535u) / 32768.0 - 1.0) * (f.x - vec4(0.0, 1.0, 0.0, 1.0)) + (vec4(h >> 16u) / 32768.0 - 1.0) * (f.y - vec4(0.0, 0.0, 1.0, 1.0));
+	vec2 row = mix(n.xz, n.yw, u.x);
+	return clamp(0.5 + 1.7 * mix(row.x, row.y, u.y), 0.0, 1.0);
 }
 
 // Noise at every wavelength from 'longest' down to what a pixel can hold, about -1 to 1, finer ones a little fainter:
-// patchy however far in or out you look.
+// patchy however far in or out you look. Each read of the texture (mosaicFragment) holds five of them.
 float mosaic(vec2 m, float longest, int salt) {
-	float sum = 0.0;
-	float wavelength = longest, strength = 0.9;
-	for (int i = 0; i < 16; i++) {
-		if (wavelength < 2.5 * mpp || wavelength < 6.0) break;
-		sum += strength * (vnoise(m / wavelength + float(i) * 7.3, salt + i) - 0.5) * smoothstep(2.5, 5.0, wavelength / mpp);
-		wavelength *= 0.47;
-		strength *= 0.88;
-	}
+	float sum = 0.0, strength = 3.0;
+	vec2 from = fract(float(salt) * vec2(0.618034, 0.754878));
+	for (float w = longest; w > max(2.5 * mpp, 6.0); w *= 0.023, strength *= 0.53)
+		sum += strength * (textureLod(uMosaic, fract(m / (16.0 * w) + from), max(log2(64.0 * mpp / w) + 0.4, 0.0)).r - 0.5);
 	return sum;
 }
 
@@ -193,12 +202,6 @@ float exaggeration() { return clamp(sqrt(mpp / 25.0), 1.0, 6.0); }
 
 float height(vec2 uv) { return heightAt(uElev, uv); }
 
-// How far the ground lies below the mean of points 'reach' samples away either way, in units of that distance.
-float dip(vec2 uv, float h, float reach) {
-	vec2 d = vec2(reach / 256.0, 0.0);
-	return (0.25 * (height(uv + d) + height(uv - d) + height(uv + d.yx) + height(uv - d.yx)) - h) / (reach * uPixel);
-}
-
 float dryLimit(float t) { return 250.0 + 12.0 * max(0.0, t); }
 
 Ground ground() {
@@ -206,12 +209,21 @@ Ground ground() {
 	vec2 span = vUV * 256.0 * uPixel;
 	g.m = uCorner + span;
 	g.w = uWave + span;
-	vec2 d = vec2(1.0 / 256.0, 0.0);
-	g.grad = vec2(height(vUV + d) - height(vUV - d), height(vUV + d.yx) - height(vUV - d.yx)) / (2.0 * uPixel);
+	// The height here and a sample away each way, from the twelve samples around.
+	vec2 p = vUV * 256.0 + ${BORDER - 0.5}, f = fract(p);
+	ivec2 at = ivec2(p);
+	#define H(x, y) texelFetch(uElev, at + ivec2(x, y), 0).r
+	vec2 up = vec2(H(0, -1), H(1, -1)), low = vec2(H(0, 2), H(1, 2));
+	vec4 upper = vec4(H(-1, 0), H(0, 0), H(1, 0), H(2, 0)), lower = vec4(H(-1, 1), H(0, 1), H(1, 1), H(2, 1)), row = mix(upper, lower, f.y);
+	vec2 beside = mix(row.xz, row.yw, f.x), above = mix(vec2(up.x, upper.y), vec2(up.y, upper.z), f.x), below = mix(vec2(lower.y, low.x), vec2(lower.z, low.y), f.x);
+	g.metres = mix(row.y, row.z, f.x);
+	vec2 ends = vec2(mix(above.x, above.y, f.y), mix(below.x, below.y, f.y));
+	g.grad = vec2(beside.y - beside.x, ends.y - ends.x) / (2.0 * uPixel);
 	g.slope = length(g.grad);
-	g.metres = height(vUV);
-	// Hollows at two scales.
-	g.hollow = clamp(exaggeration() * (4.0 * dip(vUV, g.metres, 1.0) + 5.0 * dip(vUV, g.metres, 6.0)), -1.0, 1.0);
+	// Hollows at two scales: how far the ground lies below the mean of points 1 and 6 samples away.
+	vec2 d = vec2(6.0 / 256.0, 0.0);
+	g.hollow = clamp(exaggeration() / uPixel * (beside.x + beside.y + ends.x + ends.y - 4.0 * g.metres
+		+ 5.0 / 6.0 * (0.25 * (height(vUV + d) + height(vUV - d) + height(vUV + d.yx) + height(vUV - d.yx)) - g.metres)), -1.0, 1.0);
 	g.line = mix(uLine.x, uLine.y, vUV.y);
 	g.t = -6.0 + 6.5 * (g.line - max(0.0, g.metres)) / 1000.0;
 	vec4 wet = texture(uWet, vUV);
@@ -225,8 +237,9 @@ Ground ground() {
 	g.sky = near.a / 255.0;
 	// Snow lies up to 500 m lower on shaded north faces, in patches near its line, gathers in hollows, and does not hold
 	// on slopes over ~45 degrees, more or less, or on blown ridges.
-	float patches = 500.0 * mosaic(g.m, 3000.0, 14) + 350.0 * g.hollow;
-	float holds = 1.0 - sm((g.slope + 0.3 * mosaic(g.m, 900.0, 30) - 0.8) / 0.3);
+	bool near_ = uSeason.y != 0.0 || g.metres > g.line - 1800.0;
+	float patches = near_ ? 500.0 * mosaic(g.m, 3000.0, 14) + 350.0 * g.hollow : 0.0;
+	float holds = near_ ? 1.0 - sm((g.slope + 0.3 * mosaic(g.m, 900.0, 30) - 0.8) / 0.3) : 0.0;
 	g.snow = sat((g.metres - g.line + 150.0 + 500.0 * sat(g.grad.y) + patches) / 300.0) * holds;
 	g.now = g.t - uSeason.x * swing(g.line, g.rain);
 	g.white = snowed(g.now - 0.004 * patches - 3.0 * g.grad.y, g.rain) * holds;
@@ -334,8 +347,11 @@ vec3 grassland(Ground g, out float bare) {
 	}
 	c = mix(c, FEN, marsh(g));
 	// Above the treeline (RENDER-012): alpine meadow, then scree towards the snowline.
-	c = mix(TUNDRA, c, sat((g.t - 0.5 + 2.0 * mosaic(g.m, 2000.0, 60)) / 3.0));
-	float stony = sat((-3.0 - g.t + 2.0 * mosaic(g.m, 1500.0, 70) - g.hollow) / 3.0);
+	float stony = 0.0;
+	if (g.t < 6.5) {
+		c = mix(TUNDRA, c, sat((g.t - 0.5 + 2.0 * mosaic(g.m, 2000.0, 60)) / 3.0));
+		stony = sat((-3.0 - g.t + 2.0 * mosaic(g.m, 1500.0, 70) - g.hollow) / 3.0);
+	}
 	bare = max(stony, sat((dry - rain) / (0.4 * dry)));
 	return mix(c, SCREE, stony);
 }
@@ -428,7 +444,7 @@ vec3 fields(Ground g, out float hedge, out float ditch, out float pool, out floa
 		sward.a = 0.3; // set out by hand, not ploughed
 		hedge *= 1.0 - rice;
 	}
-	copse = step(0.93, pick) * step(3.0, edge + rough) * step(3.0, g.t) * step(1.4 * dryLimit(g.t), g.rain) * (1.0 - rice) * step(mpp, 45.0);
+	copse = step(0.93, pick) * step(3.0, edge + rough) * step(3.0, g.t) * step(1.4 * dryLimit(g.t), g.rain) * (1.0 - rice) * smoothstep(5.0, 12.0, DEEP / mpp);
 	return crop;
 }
 
@@ -569,14 +585,18 @@ vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 	scree = max(scree, (1.0 - rock) * sm(3.0 * g.hollow - 0.5) * sm((steep - 0.3 + 0.1 * cold) / 0.25) * sm((8.0 - g.t) / 6.0));
 	c = mix(c, SCREE * mix(vec3(1.0), vec3(1.05, 0.98, 0.88), patchy), scree);
 	// The country's stone, bedded in bands that waver.
-	vec3 stone = countryStone(mosaic(g.m, 60000.0, 200), g.arid * sm((g.t + 2.0) / 6.0));
-	float beds = 0.0;
+	rock = max(rock, washed);
+	if (rock > 0.0) {
+	float region = 0.0, beds = 0.0;
+	for (float i = 0.0, wave = 60000.0, strength = 0.9; i < 7.0; i++, wave *= 0.47, strength *= 0.88) // as in buildings.ts
+		region += strength * (vnoise(g.m / wave + i * 7.3, 200 + int(i)) - 0.5) * smoothstep(2.5, 5.0, wave / mpp);
+	vec3 stone = countryStone(region, g.arid * sm((g.t + 2.0) / 6.0));
 	for (float bed = 160.0; bed > 40.0; bed *= 0.4)
 		beds += sin(6.2831853 * (g.metres / bed + 1.5 * vnoise(g.m / (12.0 * bed), 19))) * smoothstep(8.0, 20.0, bed / (mpp * max(g.slope, 0.3)));
 	stone *= 1.0 + 0.1 * (1.0 + g.arid) * beds * sat(0.2 + 2.0 * mosaic(g.m, 5000.0, 205)) + 0.35 * mosaic(g.m, 400.0, 210);
-	rock = max(rock, washed);
 	stone *= 1.0 - 0.45 * washed * lapped; // black with weed and lichen by the water
 	c = mix(c, stone, rock);
+	}
 	c = mix(c, c * 0.6 + TUNDRA * 0.3, 0.5 * scree * sat(mosaic(g.m, 90.0, 230)));
 
 	shade = 1.0;
@@ -585,21 +605,26 @@ vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 	sward = vec4(0.5, 0.5, (0.3 + 0.7 * sat(g.rain / grassLimit(g.t) - 0.4)) * (0.2 + 0.7 * sat(0.5 + 1.2 * mosaic(g.m, 45.0, 59))) * (1.0 - g.sand) * (1.0 - g.arid) * (1.0 - sat(bare)), 0.0);
 	if (g.use > 0.0) {
 		farmed = tilled(g);
-		float hedge, ditch, copse;
-		vec4 sown;
-		vec3 crop = fields(g, hedge, ditch, pool, copse, sown, shade);
-		copse *= step(g.use, 0.7);
-		farmed *= 1.0 - copse;
-		shaw = 0.75 * copse;
-		sown.b = mix(sown.b, 1.5, hedge);
-		if (farmed > 0.05) sward = sown;
-		sward.ba *= 1.0 - max(built, sm(2.0 * farmed) * ditch);
-		c = mix(c, mix(crop, grazed(crop, g), 0.45) * (1.0 + 0.12 * patchy), 0.9 * farmed);
-		c = mix(c, canopyColour(g), 0.8 * farmed * hedge);
-		c = mix(c, vec3(0.27, 0.38, 0.39), 0.9 * sm(2.0 * farmed) * ditch);
+		if (g.use < 0.72) {
+			float hedge, ditch, copse;
+			vec4 sown;
+			vec3 crop = fields(g, hedge, ditch, pool, copse, sown, shade);
+			copse *= step(g.use, 0.7);
+			farmed *= 1.0 - copse;
+			shaw = 0.75 * copse;
+			sown.b = mix(sown.b, 1.5, hedge);
+			if (farmed > 0.05) sward = sown;
+			sward.ba *= 1.0 - sm(2.0 * farmed) * ditch;
+			c = mix(c, mix(crop, grazed(crop, g), 0.45) * (1.0 + 0.12 * patchy), 0.9 * farmed);
+			c = mix(c, canopyColour(g), 0.8 * farmed * hedge);
+			c = mix(c, vec3(0.27, 0.38, 0.39), 0.9 * sm(2.0 * farmed) * ditch);
+		}
 		c = mix(c, vec3(0.55, 0.56, 0.36) * (1.0 + 0.3 * mosaic(g.m, 14.0, 61)), 0.5 * g.waste);
-		vec3 trodden = town(g, shade);
-		c = mix(c, g.mined > 0.0 ? trodden : grazed(trodden, g), built);
+		if (built > 0.0) {
+			vec3 trodden = town(g, shade);
+			c = mix(c, g.mined > 0.0 ? trodden : grazed(trodden, g), built);
+			sward.ba *= 1.0 - built;
+		}
 	}
 
 	c = mix(c, SNOW * (1.0 + 0.05 * patchy), g.white * (0.95 - 0.45 * built - 0.2 * farmed));
@@ -758,6 +783,14 @@ export const VILLAGES = 5;
 
 /** Paints the ground of tiles. */
 export class Painter {
+	private readonly mosaic = new WebGLRenderTarget(1024, 1024, {
+		format: RedFormat,
+		depthBuffer: false,
+		generateMipmaps: true,
+		minFilter: LinearMipmapLinearFilter,
+		wrapS: RepeatWrapping,
+		wrapT: RepeatWrapping
+	});
 	private readonly material = picture(paintFragment, {
 		uElev: { value: null },
 		uWet: { value: null },
@@ -767,6 +800,7 @@ export class Painter {
 		uSun: { value: sunAt(0) }, // tiles are painted once, for the day
 		uTrees: { value: 0 },
 		uWild: { value: 0 },
+		uMosaic: { value: this.mosaic.texture },
 		uCorner: { value: null },
 		uWave: { value: null },
 		uLine: { value: null },
@@ -780,6 +814,9 @@ export class Painter {
 	) {
 		const { uFoliage, uSeason, uPast, uOnce, uBounds, uHere } = shared;
 		Object.assign(this.material.uniforms, { uFoliage, uSeason, uPast, uOnce, uBounds, uHere });
+		const mosaic = picture(mosaicFragment);
+		easel.paint(mosaic, this.mosaic);
+		mosaic.dispose();
 	}
 
 	/** Paints tile (z, x, y) into its textures. */
@@ -808,5 +845,6 @@ export class Painter {
 
 	destroy(): void {
 		this.material.dispose();
+		this.mosaic.dispose();
 	}
 }

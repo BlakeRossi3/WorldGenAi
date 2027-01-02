@@ -108,16 +108,19 @@ ${scanLibrary}
 // ground leans. Which piece of it lies where hangs on 'wander', noise a few pieces wide, so that it never shows its repeating; every other piece is mirrored
 // about the diagonal, so that its rows cross.
 void strew(vec2 w, int which, float wander, float share, inout vec3 tone, inout vec2 lean) {
+	share = (share - 0.06) / 0.94;
 	if (share < 0.02) return;
 	float at = 7.0 * wander + 64.0, piece = floor(at), next = smoothstep(0.4, 0.6, at - piece);
-	vec2 dx = dFdx(w) / WIDE[which], dy = dFdy(w) / WIDE[which];
+	// How sharp to read it, told once: the same on both sides of where pieces meet, and seen aslant sharper than its length on the ground would have it.
+	vec2 dx = dFdx(w), dy = dFdy(w);
+	float a = dot(dx, dx), b = dot(dy, dy), level = log2(${SIZE}.0 / WIDE[which]) + 0.5 * log2(max(min(a, b), 0.2 * max(a, b)));
 	for (float k = 0.0; k < 2.0; k++) {
 		float weight = share * (k > 0.5 ? next : 1.0 - next);
 		if (weight < 0.01) continue;
 		bool over = mod(piece + k, 2.0) > 0.5;
 		vec3 uv = vec3((over ? w.yx : w) / WIDE[which] + fract((piece + k) * vec2(0.7549, 0.5698)), float(which));
-		vec3 rise = textureGrad(uRelief, uv, over ? dx.yx : dx, over ? dy.yx : dy).rgb;
-		tone += weight * (2.0 * textureGrad(uScan, uv, over ? dx.yx : dx, over ? dy.yx : dy).rgb * (0.4 + 0.6 * rise.b / 0.9) - 1.0);
+		vec3 rise = textureLod(uRelief, uv, level).rgb;
+		tone += weight * (2.0 * textureLod(uScan, uv, level).rgb * (0.4 + 0.6 * rise.b / 0.9) - 1.0);
 		vec2 tilt = vec2(2.0 * rise.r - 1.0, 1.0 - 2.0 * rise.g);
 		lean += weight * (over ? tilt.yx : tilt);
 	}
