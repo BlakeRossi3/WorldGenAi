@@ -382,7 +382,7 @@ export function teller(
 			);
 		const began = reigning(doc, w.attacker, w.from);
 		const reigns = reigning(doc, w.attacker, w.to) - began;
-		if (reigns && !(fell?.realm === w.attacker && fell.k === began)) {
+		if (reigns && w.to < doc.years && !(fell?.realm === w.attacker && fell.k === began)) {
 			const more = reigns < 3 ? '' : ` ${number(reigns - 1)}`;
 			out.push(
 				ruler(w.attacker, w.from) +
@@ -586,7 +586,7 @@ export function teller(
 					? `Of ${thing} only the lowest stones are left: people carried off the rest for houses of their own.`
 					: vary('stands', [
 							`${upper(thing)} still stands near ${by(home)}${form ? `, and has become ${form}` : ''}.`,
-							`Near ${by(home)} one can still see ${thing}${form ? `: ${form} today` : ''}.`,
+							`Near ${by(home)} one can still see ${thing}${form ? `. By now it is ${form}` : ''}.`,
 							`What ${key} has left near ${by(home)} is ${thing}${form ? `. Today it is ${form}` : ''}.`
 						])
 			} ${life}`,

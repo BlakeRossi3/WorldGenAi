@@ -210,7 +210,9 @@ function feuds(t: Teller): Plot[] {
 			const still = [a, b].filter((r) => !realms[r].fate).length;
 			const after =
 				last.to > doc.years - 60
-					? `The last of these wars ended ${last.to >= doc.years ? 'only now' : `${years(doc.years - last.to)} ago`}. Nothing says it will stay the last.`
+					? last.to < doc.years
+						? `The last of these wars ended ${years(doc.years - last.to)} ago. Nothing says it will stay the last.`
+						: `${name(a)} and ${name(b)} are at war as this is written.`
 					: `They never fight each other again. ${
 							still > 1
 								? `Both realms still stand, and have had ${years(doc.years - last.to)} of peace with each other.`
@@ -251,7 +253,7 @@ function feuds(t: Teller): Plot[] {
 						...t.fight(w),
 						title: w.broken
 							? 'A broken friendship'
-							: w === last
+							: w === last && w.to < doc.years
 								? 'The last war'
 								: `The ${nth(all.indexOf(w))} war`,
 						text: t.war(w, key, { turn: k + 1, first: pause(w, k) })
@@ -1151,7 +1153,7 @@ function shrines(t: Teller): Plot[] {
 								'Some go another way',
 								young.founded,
 								young.cell,
-								`${t.apart(young.cell, f.cell)} km from the temple, near ${by(young.cell)}, people who believed in ${f.name} begin to pray to ${REVERES[young.reveres]} instead. They call it ${young.name}, and their children will not walk to ${place} any more.`
+								`${t.apart(young.cell, f.cell)} km from the temple, near ${by(young.cell)}, people who believed in ${f.name} begin to pray to ${REVERES[young.reveres]} ${young.reveres === f.reveres ? 'in a way of their own' : 'instead'}. They call it ${young.name}, and their children will not walk to ${place} any more.`
 							)
 						: null,
 					grown
@@ -1160,7 +1162,7 @@ function shrines(t: Teller): Plot[] {
 								grown,
 								f.cell,
 								say(key, [
-									`${upper(years(grown - work.year))} after ${builder} began it, the temple is ${GREATER[2][work.raised.length - 1]}. One generation after another has built on it.`,
+									`${upper(years(grown - work.year))} after ${builder} began it, the temple is ${GREATER[2][work.raised.length - 1]}. It has been made greater ${work.raised.length === 1 ? 'once' : work.raised.length === 2 ? 'twice' : `${number(work.raised.length)} times`}.`,
 									`What ${builder} began has grown for ${years(grown - work.year)}. By now the temple is ${GREATER[2][work.raised.length - 1]}.`
 								]),
 								{ spot: `works/${temple}` }
