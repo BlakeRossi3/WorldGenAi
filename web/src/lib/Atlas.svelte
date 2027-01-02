@@ -157,13 +157,13 @@
 		y,
 		mpp: 1800 / Math.min(PHONE, innerWidth)
 	});
-	const seat = ({ seat }: Nation) =>
-		town(towns.get(seat) ?? { x: sites[2 * seat], y: sites[2 * seat + 1] });
 	/** The nation as a whole, in the last year it stood if it has fallen. */
 	const land = (nation: Nation): [Way, number?] => {
+		const { seat } = nation;
+		const { x, y } = towns.get(seat) ?? { x: sites[2 * seat], y: sites[2 * seat + 1] };
 		const wide = 3 * Math.sqrt(Math.max(nation.cells, 8) * CELL) * 1000;
 		return [
-			{ ...seat(nation), mpp: wide / Math.min(PHONE, innerWidth) },
+			{ x, y, mpp: wide / Math.min(PHONE, innerWidth) },
 			nation.stands ? undefined : Math.max(nation.founded, nation.ended - doc.step)
 		];
 	};
@@ -215,28 +215,6 @@
 				<span class="much">{count(n.people)}<small>{count(n.cells * CELL)} km²</small></span>
 			{/if}
 		</button>
-		{#if !query}
-			<span class="also">
-				<button
-					type="button"
-					onclick={() => go(seat(n), land(n)[1], { kind: 'place', cell: n.seat })}
-				>
-					Capital
-				</button>
-				<button
-					type="button"
-					onclick={() => shown.open({ kind: 'chronicle', realm: n.id }, shown.size, true)}
-				>
-					Its story
-				</button>
-				<button
-					type="button"
-					onclick={() => shown.open({ kind: 'family', realm: n.id }, shown.size, true)}
-				>
-					Rulers
-				</button>
-			</span>
-		{/if}
 	</li>
 {/snippet}
 
@@ -419,7 +397,10 @@
 		border-bottom: 1px solid rgb(59 47 36 / 0.15);
 	}
 	.gone {
-		opacity: 0.65;
+		color: var(--ink-faded);
+	}
+	.gone :global(svg) {
+		opacity: 0.6;
 	}
 	.age {
 		position: sticky;
@@ -470,27 +451,16 @@
 		width: 1.6rem;
 		color: var(--ink-faded);
 	}
-	.also {
-		display: flex;
-		gap: 0.4rem;
-		padding: 0 0 0.45rem 2.4rem;
-	}
-	.also button,
-	.more {
-		min-height: 2rem;
-		padding: 0.15rem 0.7rem;
-		font-size: 0.88rem;
-		border: 1px solid rgb(138 117 88 / 0.6);
-		border-radius: 1rem;
-	}
 	.more {
 		width: 100%;
-		min-height: 2.5rem;
+		min-height: 2.75rem;
 		margin-top: 0.5rem;
+		border: 1px solid rgb(138 117 88 / 0.6);
+		border-radius: 1.4rem;
 	}
 	select {
 		width: 100%;
-		height: 2.5rem;
+		height: 2.75rem;
 		padding: 0 0.6rem;
 		font: inherit;
 		color: inherit;

@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test';
 
 // The map itself needs the engine, which CI's gallery job runs.
-test('the phone’s back gesture closes what is open before it leaves the world', async ({
-	page,
-	request
-}) => {
+test.beforeEach(async ({ request }) => {
 	test.skip(!(await request.get('/api/health')).ok(), 'no engine on :5080');
 	test.setTimeout(240_000);
+});
+
+test('the phone’s back gesture closes what is open before it leaves the world', async ({
+	page
+}) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/');
 	await page.getByRole('textbox').fill('42');
@@ -37,4 +39,11 @@ test('the phone’s back gesture closes what is open before it leaves the world'
 	await page.waitForTimeout(500);
 	await back();
 	await expect(button('Forge a World')).toBeVisible();
+});
+
+test('a wide screen begins with the stories, and keeps them', async ({ page }) => {
+	await page.goto('/w/42');
+	await expect(page.getByRole('region', { name: 'Atlas' })).toBeVisible({ timeout: 120_000 });
+	await expect.poll(() => page.evaluate(() => history.length)).toBeGreaterThan(2);
+	await expect(page.getByRole('region', { name: 'Atlas' })).toBeVisible();
 });

@@ -58,8 +58,9 @@ Rule: colors are hand-tuned and stored as data. Never random.
 Self-hosted through Fontsource npm packages (no third-party font CDN at runtime).
 
 ## Interface (WEB-005)
-- The map comes first. What lies over it is light parchment (`.paper`) with round corners and a soft shadow: search and lists above, the time below, one sheet between, round buttons at the right.
-- Something to choose is a pill (`.chip`, `.choices`); the chosen one is sealing-wax red. Every button is at least 36 px high, those used most 44.
+- The map comes first. What lies over it is light parchment (`.paper`) with round corners and a soft shadow: search and lists above, the time below, one sheet between, round buttons at the right. An upright phone begins with the land as tall as the room between the bars.
+- Something to choose is a pill (`.choices`); the chosen one is sealing-wax red. Every button takes a finger: 44 px each way, seen or not.
+- Going back (the phone's gesture too) closes what is open first.
 - Book type for words, Cinzel for titles and the year, Inter only for the smallest figures.
 - A sheet says in its first line what it is about. Plain words, no jargon: "The whole map", not "Fit".
 

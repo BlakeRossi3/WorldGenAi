@@ -11,7 +11,7 @@
 	import { stories, type Story } from '#lib/data/stories.ts';
 	import { cellOf, loadSpot, loadSummits, type Town } from '#lib/data/world.ts';
 	import type { MapRenderer, View } from '#lib/render/MapRenderer.ts';
-	import { phone, TABS, type Page, type Shown } from './shown.svelte.ts';
+	import { bars, phone, TABS, type Page, type Shown } from './shown.svelte.ts';
 	import Atlas from './Atlas.svelte';
 	import Buttons from './Buttons.svelte';
 	import Chronicle from './Chronicle.svelte';
@@ -72,11 +72,10 @@
 	/** How many pixels of the map lie under what is above it and below it, or left of it: a phone's sheet as high as a peek at least. */
 	const hidden = $derived.by(() => {
 		if (shown.bare) return { left: 0, top: 0, below: 0 };
-		const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
-		const sheet = !page ? 0 : shown.size === 'half' ? innerHeight * 0.44 : 8.75 * root;
-		return phone.current
-			? { left: 0, top: 6.4 * root, below: 6.6 * root + sheet }
-			: { left: page ? 25.75 * root : 0, top: 0, below: 6.6 * root };
+		const { top, below, rem } = bars();
+		if (!phone.current) return { left: page ? 25.75 * rem : 0, top, below };
+		const sheet = !page ? 0 : shown.size === 'half' ? innerHeight * 0.44 : 8.75 * rem;
+		return { left: 0, top, below: below + sheet };
 	});
 	$effect(() => {
 		renderer.covered = phone.current && !!page && shown.size === 'full';
@@ -95,6 +94,7 @@
 		shown.close();
 		film = story;
 	};
+
 	/** Each page that is open, and a film, has an entry in the browser's history: so the phone's gesture to go back closes it, and only from the plain map leaves the world. */
 	const deep = $derived(film ? 1 : shown.bare ? 0 : shown.pages.length);
 	const held = $derived(address.state.deep ?? 0);
@@ -105,14 +105,16 @@
 		for (let n = from + 1; n <= deep; n++)
 			void goto(here, { shallow: true, state: { deep: n }, persistState: true });
 	});
+	let before = 0;
 	$effect(() => {
-		if (held >= untrack(() => deep)) return;
+		const gone = held < before;
+		before = held;
 		untrack(() => {
+			if (!gone || held >= deep) return;
 			if (film) film = null;
-			else while (shown.pages.length > held) shown.back();
+			else shown.back(held);
 		});
 	});
-
 
 	/** Where one was, and when, before each journey. */
 	let trips = $state.raw<[View, number][]>([]);
@@ -132,8 +134,8 @@
 		leave();
 		turn(battle < 0 ? to : doc.wars[battle].battle[0]);
 		search?.blur();
-		// On a phone the map comes first; elsewhere the list stays beside it.
-		if (about && (phone.current || page?.kind !== 'atlas'))
+		// On a phone the map comes first; elsewhere a list of what happened stays beside it.
+		if (about && (phone.current || page?.kind !== 'atlas' || about.kind === 'place'))
 			shown.open(about, phone.current ? 'peek' : 'half', page?.kind === 'atlas');
 		else if (phone.current && page) shown.size = 'peek';
 		await tick(); // the sheet has moved
@@ -286,11 +288,10 @@
 				onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
 			/>
 		</div>
-		<nav aria-label="Lists">
+		<nav class="paper" aria-label="Lists">
 			{#each TABS as name (name)}
 				<button
 					type="button"
-					class="chip"
 					aria-pressed={page?.kind === 'atlas' && shown.tab === name && !shown.query}
 					onclick={() => tab(name)}
 				>
@@ -300,7 +301,7 @@
 		</nav>
 	</header>
 
-	{#if !(phone.current && page && shown.size === 'full')}
+	{#if !(phone.current && page && shown.size !== 'peek')}
 		<div style:--sheet="{tall}px">
 			<Buttons {shown} {view} {renderer} back={trips.length ? back : undefined} />
 		</div>
@@ -387,7 +388,7 @@
 	{/if}
 
 	{#if waiting && !(phone.current && page)}
-		<p class="pill" role="status">Loading the land here…</p>
+		<p class="pill" class:beside={page} role="status">Loading the land here…</p>
 	{:else if here && !page}
 		<button
 			type="button"
@@ -418,10 +419,18 @@
 	header {
 		position: absolute;
 		z-index: 3;
-		top: calc(0.6rem + env(safe-area-inset-top));
-		left: 0.75rem;
-		width: 25rem;
-		max-width: calc(100% - 1.5rem);
+		top: calc(0.5rem + env(safe-area-inset-top));
+		left: max(0.75rem, env(safe-area-inset-left));
+		right: max(0.75rem, env(safe-area-inset-right));
+		display: flex;
+		gap: 0.4rem;
+		pointer-events: none; /* but for what stands in it */
+	}
+	header > * {
+		pointer-events: auto;
+		height: 2.9rem;
+		border-radius: 1.5rem;
+		overflow: hidden;
 	}
 	svg {
 		width: 1.5rem;
@@ -434,9 +443,7 @@
 	}
 	.search {
 		display: flex;
-		height: 2.9rem;
-		border-radius: 1.5rem;
-		overflow: hidden;
+		width: 25rem;
 	}
 	.search button {
 		width: 3.1rem;
@@ -456,22 +463,28 @@
 	.search input::-webkit-search-cancel-button {
 		filter: grayscale(1);
 	}
-	.search:focus-within {
+	.search:has(input:focus) {
 		border-color: var(--accent);
 	}
 	nav {
 		display: flex;
-		gap: 0.4rem;
-		margin: 0.3rem -0.75rem 0;
-		padding: 0.2rem 0.75rem 0.3rem;
-		width: max-content; /* on a wide screen past the panel's edge */
-		max-width: calc(100vw - 1.5rem);
-		overflow-x: auto;
-		scrollbar-width: none;
+	}
+	nav button {
+		flex: auto;
+		padding: 0 0.55rem;
+		border-radius: inherit;
+	}
+	nav button[aria-pressed='true'] {
+		color: var(--parchment);
+		background: var(--accent);
 	}
 	.bare {
 		--bar: env(safe-area-inset-bottom, 0px);
 		opacity: 0.85;
+	}
+	/* In the middle of what the sheet leaves. */
+	.beside {
+		left: calc(50% + 12.9rem);
 	}
 	.kept {
 		fill: var(--accent);
@@ -479,11 +492,14 @@
 	}
 	@media (max-width: 900px) and (orientation: portrait) {
 		header {
-			left: 0.6rem;
-			width: calc(100% - 1.2rem);
+			flex-direction: column;
+			gap: 0.3rem;
 		}
-		nav {
+		.search {
 			width: auto;
+		}
+		nav button {
+			padding: 0;
 		}
 	}
 </style>

@@ -160,7 +160,7 @@
 	section {
 		position: absolute;
 		inset: auto 0 0;
-		padding: 7rem max(1.1rem, calc(50% - 22rem)) 0.8rem;
+		padding: 7rem max(1.1rem, calc(50% - 22rem)) calc(0.8rem + env(safe-area-inset-bottom));
 		color: #f4ead2;
 		text-shadow: 0 1px 6px rgb(0 0 0 / 0.7);
 		background: linear-gradient(transparent, rgb(14 11 8 / 0.62) 45%, rgb(14 11 8 / 0.88));
@@ -262,10 +262,5 @@
 	}
 	.told {
 		opacity: 1;
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.said {
-			animation: none;
-		}
 	}
 </style>

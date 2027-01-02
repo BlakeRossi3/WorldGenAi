@@ -104,45 +104,53 @@
 			<path d={playing ? 'M7 5h3v14H7ZM14 5h3v14h-3Z' : 'M8 5v14l11-7Z'} />
 		</svg>
 	</button>
-	<div class="when">
-		{#if asking}
-			<form onsubmit={ask}>
-				<label>
-					Go to year
-					<input
-						type="number"
-						name="year"
-						value={Math.max(1, year - dawn)}
-						min={-dawn}
-						max={doc.years - dawn}
-						inputmode="numeric"
-						{@attach focus}
-						onblur={() => setTimeout(() => (asking = false), 200)}
-					/>
-				</label>
-				<button type="submit">Go</button>
-			</form>
-		{:else}
-			<button type="button" class="year" onclick={() => (asking = true)} title="Go to a year">
-				{#if year > dawn}Year {(year - dawn).toLocaleString('en-US')}{:else}{(
-						dawn - year
-					).toLocaleString('en-US')} years before the realms{/if}
-			</button>
-			<span class="about">
-				{AGES[age].age}{#if Math.abs(warmth) > 0.4}<i>
-						, {warmth < 0 ? 'cold' : 'warm'} years
-					</i>{/if} · {count(alive)}<i>&nbsp;people</i>
-			</span>
-		{/if}
-		<button
-			type="button"
-			class="pace"
-			onclick={() => (pace = (pace + 1) % PACES.length)}
-			aria-label="Speed: {PACES[pace][1]}"
-		>
-			{PACES[pace][1]}
+	{#if asking}
+		<form onsubmit={ask}>
+			<label>
+				Go to year
+				<input
+					type="number"
+					name="year"
+					value={Math.max(1, year - dawn)}
+					min={-dawn}
+					max={doc.years - dawn}
+					inputmode="numeric"
+					{@attach focus}
+					onblur={() => setTimeout(() => (asking = false), 200)}
+				/>
+			</label>
+			<button type="submit">Go</button>
+		</form>
+	{:else}
+		<button type="button" class="year" onclick={() => (asking = true)} title="Go to a year">
+			<strong>
+				{year > dawn ? 'Year ' : ''}{Math.abs(year - dawn).toLocaleString('en-US')}{year > dawn
+					? ''
+					: ' years'}
+			</strong>
+			<small>
+				{#if year > dawn}{AGES[age].age}{:else}before the realms{/if}<i>
+					{#if Math.abs(warmth) > 0.4}, {warmth < 0 ? 'cold' : 'warm'} years{/if} · {count(alive)} people
+				</i>
+			</small>
 		</button>
-	</div>
+		<div class="news">
+			<button type="button" onclick={() => step(-1)} aria-label="The great event before">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h2v14H7ZM19 5v14L10 12Z" /></svg>
+			</button>
+			<button
+				type="button"
+				class="headline"
+				onclick={tell}
+				aria-label="What is happening: {headline}"
+			>
+				<span>{headline || 'What is happening'}</span>
+			</button>
+			<button type="button" onclick={() => step(1)} aria-label="The next great event">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5h2v14h-2ZM5 5v14l9-7Z" /></svg>
+			</button>
+		</div>
+	{/if}
 	<div class="line">
 		<svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
 			<path d="M0 10L{crowd}L100 10Z" />
@@ -159,99 +167,73 @@
 			aria-valuetext="{inYear(history, year)}, {AGES[age].age}"
 		/>
 	</div>
-	<div class="news">
-		<button type="button" onclick={() => step(-1)} aria-label="The great event before">
-			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h2v14H7ZM19 5v14L10 12Z" /></svg>
-		</button>
-		<button
-			type="button"
-			class="headline"
-			onclick={tell}
-			aria-label="What is happening: {headline}"
-		>
-			{headline || 'What is happening'}
-		</button>
-		<button type="button" onclick={() => step(1)} aria-label="The next great event">
-			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5h2v14h-2ZM5 5v14l9-7Z" /></svg>
-		</button>
-	</div>
+	<button
+		type="button"
+		class="pace"
+		onclick={() => (pace = (pace + 1) % PACES.length)}
+		aria-label="Speed: {PACES[pace][1]}"
+	>
+		<span>{PACES[pace][1]}</span>
+	</button>
 </div>
 
 <style>
+	/* One row; on a phone held upright, when and what above, and the line to drag below. */
 	.time {
 		position: absolute;
 		z-index: 3;
-		left: 0.75rem;
-		right: 0.75rem;
-		bottom: 0.75rem;
-		height: calc(var(--bar) - 0.75rem);
-		max-width: 60rem;
+		left: max(0.75rem, env(safe-area-inset-left));
+		right: max(0.75rem, env(safe-area-inset-right));
+		bottom: calc(0.5rem + env(safe-area-inset-bottom));
+		max-width: 80rem;
 		margin-inline: auto;
 		display: grid;
-		grid-template: auto 1fr auto / 3.25rem 1fr;
-		column-gap: 0.5rem;
-		padding: 0.3rem 0.75rem 0.15rem 0.6rem;
-	}
-	@media (max-width: 900px) and (orientation: portrait) {
-		.time {
-			inset: auto 0 0;
-			height: var(--bar);
-			border-width: 1px 0 0;
-			border-radius: 0;
-			padding-bottom: env(safe-area-inset-bottom);
-		}
+		grid-template-columns: 2.75rem auto minmax(0, 1fr) minmax(0, 1.2fr) 2.75rem;
+		grid-auto-flow: column;
+		align-items: center;
+		column-gap: 0.4rem;
+		padding: 0.2rem 0.5rem;
 	}
 	button {
+		min-width: 2.75rem;
+		min-height: 2.75rem;
 		padding: 0;
 	}
 	.play {
-		grid-row: 1 / 4;
-		align-self: center;
-		width: 3.25rem;
-		height: 3.25rem;
 		color: var(--parchment);
 		background: var(--accent);
 		border-radius: 50%;
+		aspect-ratio: 1;
 	}
 	.play svg {
-		width: 2rem;
+		width: 1.8rem;
 		fill: currentColor;
 		vertical-align: middle;
 	}
-	.when {
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
-		height: 2rem;
+	.year {
+		line-height: 1.2;
+		text-align: left;
 		white-space: nowrap;
 	}
-	.year {
-		height: 100%;
+	.year strong {
+		display: block;
 		font-family: var(--font-display);
-		font-weight: 700;
 		font-size: 1.05rem;
 		font-variant-numeric: tabular-nums;
 		text-decoration: underline dotted 1px;
-		text-underline-offset: 0.25em;
+		text-underline-offset: 0.2em;
 	}
-	.about {
-		flex: 1;
-		min-width: 0;
-		overflow: hidden;
-		text-align: right;
-		text-overflow: ellipsis;
-	}
-	.about i {
+	.year i {
 		font-style: normal;
 	}
 	form {
-		flex: 1;
+		grid-column: span 2;
 		display: flex;
 		gap: 0.5rem;
 	}
 	form input {
 		width: 6rem;
-		height: 1.8rem;
+		height: 2.75rem;
 		font: inherit;
 		font-size: 1rem; /* smaller, and a phone zooms in on it */
 		color: inherit;
@@ -262,26 +244,25 @@
 		padding: 0 0.8rem;
 		color: var(--parchment);
 		background: var(--accent);
-		border-radius: 1rem;
+		border-radius: 1.4rem;
 	}
-	.pace {
-		flex: none;
+	.pace span {
+		display: inline-block;
 		width: 2.4rem;
-		height: 1.6rem;
-		font-family: var(--font-ui);
-		font-size: 0.8rem;
+		padding: 0.3rem 0;
+		font: 0.8rem var(--font-ui);
 		border: 1px solid var(--ink-faded);
 		border-radius: 1rem;
 	}
 	.line {
 		position: relative;
-		min-height: 1.75rem;
+		height: 2.75rem;
 	}
 	.line svg {
 		position: absolute;
-		inset: 0.1rem 0 0.4rem;
+		inset: 0.3rem 0 auto;
 		width: 100%;
-		height: calc(100% - 0.5rem);
+		height: 1.8rem;
 		fill: var(--ink-faded);
 		opacity: 0.35;
 	}
@@ -327,34 +308,52 @@
 	.news {
 		display: flex;
 		align-items: center;
-		height: 2.25rem;
-		margin-left: -0.5rem;
-	}
-	.news > button {
-		flex: none;
-		width: 2.75rem;
-		height: 100%;
 	}
 	.news svg {
 		width: 1.2rem;
 		fill: currentColor;
 		vertical-align: middle;
 	}
-	.news .headline {
+	.headline {
 		flex: 1;
 		min-width: 0;
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
+		font-size: 0.95rem;
 		font-style: italic;
+		line-height: 1.2;
+		text-wrap: balance;
 	}
-	@media (max-width: 640px) {
-		.about i {
+	.headline span {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+	}
+	@media (max-width: 900px) {
+		.year i {
 			display: none;
 		}
-		.about,
+	}
+	@media (max-width: 900px) and (orientation: portrait) {
+		.time {
+			inset: auto 0 0;
+			height: var(--bar);
+			grid-template: 1fr 1fr / 2.75rem auto minmax(0, 1fr) 2.75rem;
+			border-width: 1px 0 0;
+			border-radius: 0;
+			padding-bottom: calc(0.2rem + env(safe-area-inset-bottom));
+		}
+		.year {
+			grid-area: 1 / 1 / 2 / 3;
+		}
 		.news {
-			font-size: 0.9rem;
+			grid-area: 1 / 3 / 2 / 5;
+		}
+		form {
+			grid-area: 1 / 1 / 2 / 5;
+		}
+		.line {
+			grid-area: 2 / 2 / 3 / 4;
 		}
 	}
 </style>

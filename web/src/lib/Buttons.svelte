@@ -84,10 +84,14 @@
 	.view {
 		position: absolute;
 		z-index: 1;
-		right: 0.75rem;
-		bottom: calc(var(--bar) + 0.75rem);
-		display: grid;
+		right: max(0.75rem, env(safe-area-inset-right));
+		bottom: calc(var(--bar) + var(--sheet, 0px) + 0.6rem);
+		/* A second column at the left of the first, where a low screen has no room for all below the lists. */
+		display: flex;
+		flex-flow: column wrap-reverse;
+		justify-content: flex-end;
 		gap: 0.5rem;
+		max-height: calc(100dvh - var(--top) - var(--bar) - var(--sheet, 0px) - 0.6rem);
 	}
 	button {
 		width: 2.9rem;
@@ -114,16 +118,5 @@
 	}
 	.south {
 		fill: none;
-	}
-	@media (max-width: 900px) and (orientation: portrait) {
-		.view {
-			right: 0.6rem;
-			bottom: calc(var(--bar) + var(--sheet, 0px) + 0.6rem);
-			/* A second column at the left of the first, where a low screen has no room for all below the lists. */
-			display: flex;
-			flex-flow: column wrap-reverse;
-			justify-content: flex-end;
-			max-height: calc(100dvh - var(--top) - var(--bar) - var(--sheet, 0px) - 0.6rem);
-		}
 	}
 </style>

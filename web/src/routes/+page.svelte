@@ -64,6 +64,7 @@
 		gap: 1.1rem;
 		padding: 2rem max(1.25rem, env(safe-area-inset-left));
 		text-align: center;
+		text-wrap: balance;
 		color: #f7eeda;
 		text-shadow: 0 1px 8px rgb(0 0 0 / 0.75);
 		background:
@@ -110,7 +111,8 @@
 	}
 	input {
 		width: 12.5rem;
-		padding: 0.45rem 1rem;
+		height: 2.75rem;
+		padding: 0 1rem;
 		font: inherit;
 		font-size: 1rem;
 		font-style: normal;
@@ -141,7 +143,7 @@
 		font-weight: 500;
 	}
 	nav a {
-		padding: 0.4rem 1rem;
+		padding: 0.7rem 1rem;
 		color: var(--ink);
 		text-decoration: none;
 		text-shadow: none;
@@ -150,5 +152,20 @@
 	}
 	nav small {
 		color: var(--ink-faded);
+	}
+	/* A phone on its side. */
+	@media (max-height: 500px) {
+		main {
+			gap: 0.6rem;
+			padding-block: 0.75rem;
+		}
+		h1 {
+			font-size: 2.5rem;
+		}
+		.pitch {
+			margin: 0;
+			font-size: 1.1rem;
+			line-height: 1.35;
+		}
 	}
 </style>

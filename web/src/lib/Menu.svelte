@@ -160,7 +160,7 @@
 	form input {
 		flex: 1;
 		min-width: 0;
-		height: 2.5rem;
+		height: 2.75rem;
 		padding: 0 0.7rem;
 		font: inherit;
 		font-size: 1rem;

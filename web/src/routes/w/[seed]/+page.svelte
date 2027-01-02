@@ -8,7 +8,7 @@
 	import { visited } from '#lib/data/kept.ts';
 	import { cellOf, loadTowns, loadWorld, type Town } from '#lib/data/world.ts';
 	import type { MapRenderer, View } from '#lib/render/MapRenderer.ts';
-	import { phone, Shown } from '#lib/shown.svelte.ts';
+	import { bars, phone, Shown } from '#lib/shown.svelte.ts';
 	import Explorer from '#lib/Explorer.svelte';
 	import type { PageProps } from './$types';
 
@@ -67,7 +67,8 @@
 				void goto(resolve(`w/${data.seed}${hash}`), {
 					shallow: true,
 					replace: true,
-					state: page.state
+					state: page.state,
+					persistState: true
 				}),
 			400
 		);
@@ -77,13 +78,25 @@
 		return [5, 6].includes(view.length) && view.every(Number.isFinite) && view[2] > 0 ? view : null;
 	}
 
+	/** On a phone the whole map would be a strip across the middle: begin with its land as tall as the room between the bars. */
+	function upright({ map, mesh: { sites, water } }: WorldDocument): View {
+		const land = [...water.keys()].filter((c) => !water[c]);
+		const down = land.map((c) => sites[2 * c + 1]);
+		const [north, south] = [Math.min(...down), Math.max(...down)];
+		const x = land.reduce((sum, c) => sum + sites[2 * c], 0) / land.length;
+		const { top, below } = bars();
+		const units = (south - north) / (innerHeight - top - below);
+		const y = (north + south + units * (below - top)) / 2;
+		return [x, y, units * map.kilometresPerUnit * 1000, 0, 0];
+	}
+
 	function map(world: WorldDocument): Attachment<HTMLDivElement> {
 		return (host) => {
 			let current: MapRenderer | undefined;
 			let disposed = false;
 			const start = remembered();
 			// Nothing was linked to: begin with the stories of this world, where they leave room for it.
-			if (!start && !phone.current) {
+			if (!start && !phone.current && innerHeight > 600) {
 				shown.tab = 'Stories';
 				shown.open({ kind: 'atlas' });
 			}
@@ -125,7 +138,7 @@
 				await current.mount(
 					host,
 					world,
-					start ? (start.slice(0, 5) as View) : null,
+					start ? (start.slice(0, 5) as View) : phone.current ? upright(world) : null,
 					(now) => (view = now)
 				);
 				charted = true;
@@ -212,7 +225,7 @@
 		inset: 0;
 		touch-action: none;
 		overflow: hidden;
-		outline: none;
+		outline-offset: -3px;
 	}
 	.status {
 		position: absolute;
@@ -252,18 +265,14 @@
 			transform: rotate(360deg);
 		}
 	}
-	@media (prefers-reduced-motion: reduce) {
-		.status svg {
-			animation-duration: 6s;
-		}
-	}
 	header {
 		position: absolute;
 		top: calc(0.6rem + env(safe-area-inset-top));
-		left: 0.75rem;
-		padding: 0.5rem 1rem;
+		left: max(0.75rem, env(safe-area-inset-left));
 	}
 	header a {
+		display: block;
+		padding: 0.7rem 1rem;
 		font-family: var(--font-display);
 		font-weight: 700;
 		letter-spacing: 0.08em;
@@ -271,7 +280,8 @@
 		text-decoration: none;
 	}
 	.status button {
-		padding: 0.4rem 1.2rem;
+		min-height: 2.75rem;
+		padding: 0 1.4rem;
 		color: var(--parchment);
 		background: var(--accent);
 		border-radius: 1.2rem;
