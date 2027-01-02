@@ -110,6 +110,7 @@ public sealed partial class HistoryMaker
             if (_year == History.Years)
             {
                 _lodes.ForEach(Close);
+                _realms.ForEach(s => Retire(s, s.Realm.Ended, false));
                 Remember();
                 return new History
                 {
@@ -167,6 +168,20 @@ public sealed partial class HistoryMaker
 
     // Any year of this decade.
     private int SomeYear() => _year + _rng.NextInt(Step);
+
+    // The year in which something happens to these realms: `year`, unless something else already happened to one of them later in the decade.
+    private static int Date(int year, params ReadOnlySpan<State> realms)
+    {
+        foreach (State s in realms)
+        {
+            year = Math.Max(year, s.Latest);
+        }
+        foreach (State s in realms)
+        {
+            s.Latest = year;
+        }
+        return year;
+    }
 
     // Who or what each cell belongs to, and every change of it.
     private sealed class Ledger

@@ -22,8 +22,8 @@ public sealed partial class HistoryMaker
     [
         (Invention.Farming, 1, Need.None), (Invention.Pottery, 1.15, Need.None), (Invention.Weaving, 1.3, Need.None), (Invention.Plough, 1.55, Need.None), (Invention.Wheel, 1.75, Need.None),
         (Invention.Sail, 1.9, Need.Coast), (Invention.Bronze, 2.1, Need.Copper), (Invention.Writing, 2.4, Need.Realm), (Invention.Riding, 2.5, Need.Grass), (Invention.Calendar, 2.7, Need.Realm),
-        (Invention.Iron, 2.9, Need.Iron), (Invention.Coins, 3.2, Need.Silver), (Invention.Arch, 3.35, Need.Realm), (Invention.WaterMill, 3.5, Need.River), (Invention.Glass, 3.65, Need.Realm),
-        (Invention.HeavyPlough, 3.9, Need.Iron), (Invention.Paper, 4.1, Need.Realm), (Invention.Compass, 4.3, Need.Coast), (Invention.Windmill, 4.45, Need.Realm), (Invention.Castle, 4.6, Need.Realm),
+        (Invention.Iron, 2.8, Need.Iron), (Invention.Coins, 3.2, Need.Silver), (Invention.Arch, 3.35, Need.Realm), (Invention.WaterMill, 3.5, Need.River), (Invention.Glass, 3.65, Need.Realm),
+        (Invention.HeavyPlough, 3.9, Need.Iron), (Invention.Castle, 4, Need.Realm), (Invention.Paper, 4.1, Need.Realm), (Invention.Compass, 4.3, Need.Coast), (Invention.Windmill, 4.45, Need.Realm),
         (Invention.Clock, 4.75, Need.Realm), (Invention.BlastFurnace, 4.9, Need.Iron),
     ];
 
@@ -67,7 +67,7 @@ public sealed partial class HistoryMaker
             {
                 if (Meets(_unknown[k].Need, c, home))
                 {
-                    _discoveries.Add(new Discovery(_unknown[k].What, SomeYear(), c, _ruler[c]));
+                    _discoveries.Add(new Discovery(_unknown[k].What, home is null ? SomeYear() : Date(SomeYear(), home), c, _ruler[c]));
                     _unknown.RemoveAt(k--);
                     if (home is not null)
                     {

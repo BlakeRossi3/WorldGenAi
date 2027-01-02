@@ -29,8 +29,10 @@ public sealed partial class HistoryMaker
         public readonly double[] Wealth = new double[Enum.GetValues<Renown>().Length]; // what it had of each renown when it was largest
         public readonly List<int> Neighbours = [];
         public int Seat = realm.Seat; // the cell it is ruled from
+        public int Latest = realm.Founded; // the year of what happened to it last
         public int Creed, Dies; // its ruler's faith and last year
         public Death How;
+        public bool Falls; // whether its ruler will fall in this decade's next battle
         public double Wisdom, Valour, Piety, Honour; // the ruler's gifts, and how much their word is worth, 0 to 1
         public readonly SortedDictionary<int, Tie> Ties = []; // what they feel for the rulers of others
         public int Start; // its cells when they came to rule, and its tolls
@@ -99,7 +101,13 @@ public sealed partial class HistoryMaker
 
     private State Found(int seat, int parent, Reason reason)
     {
-        var s = new State(new Realm(_tongues[_folk[seat]].Tongue.Name(), seat, _folk[seat], SomeYear(), parent, reason), _realms.Count);
+        string name;
+        do
+        {
+            name = _tongues[_folk[seat]].Tongue.Name();
+        }
+        while (_realms.Exists(r => r.Realm.Name == name));
+        var s = new State(new Realm(name, seat, _folk[seat], parent < 0 ? SomeYear() : Date(SomeYear(), _realms[parent]), parent, reason), _realms.Count);
         _realms.Add(s);
         Crown(s, s.Realm.Founded, Kin.None, Reason.None);
         return s;
@@ -113,7 +121,7 @@ public sealed partial class HistoryMaker
         s.Creed = _belief[s.Seat];
         Cool(s, kin switch { Kin.Child => 0.9, Kin.Sibling => 0.85, Kin.Cousin => 0.7, _ => 0.4 });
         List<Ruler> line = s.Realm.Line;
-        int age = heir is not null ? year - heir.Born : kin switch { Kin.Sibling => _rng.NextInt(18, 50), Kin.Cousin => _rng.NextInt(16, 50), Kin.Chosen => _rng.NextInt(38, 62), _ => _rng.NextInt(24, 45) };
+        int age = heir is not null ? year - heir.Born : kin switch { Kin.Sibling => Math.Clamp(year - line[^1].Born + _rng.NextInt(-15, 16), 16, 60), Kin.Cousin => _rng.NextInt(16, 50), Kin.Chosen => _rng.NextInt(38, 62), _ => _rng.NextInt(24, 45) };
         if (age < 16)
         {
             s.Wisdom *= 0.5; // others rule for a child
@@ -128,6 +136,10 @@ public sealed partial class HistoryMaker
             {
                 (s.How, s.Dies) = (luck < 0.01 ? Death.Murder : Death.Natural, y);
             }
+        }
+        if (heir is not null)
+        {
+            heir.Died = s.Dies;
         }
         double best = Math.Max(s.Wisdom, Math.Max(s.Valour, s.Piety));
         Gift gift = best < 0.5 ? Gift.Weak : best == s.Valour ? Gift.Warrior : best == s.Wisdom ? Gift.Wise : Gift.Pious;
@@ -148,14 +160,14 @@ public sealed partial class HistoryMaker
 
     private int Since(Dictionary<(int, int), int> when, int a, int b) => when.TryGetValue((Math.Min(a, b), Math.Max(a, b)), out int year) ? _year - year : 1000;
 
-    private void Join(State s, State to)
+    private void Join(State s, State to, int year)
     {
         foreach (int c in _land.Where(c => _ruler[c] == s.Number))
         {
             Give(c, to.Number, Math.Min(0.6, _loyal[c]));
             to.Size++;
         }
-        End(s, Fate.Joined, to.Number, Reason.Throne);
+        End(s, Fate.Joined, to, Reason.Throne, year);
     }
 
     private void Give(int c, int realm, double loyal)
@@ -216,7 +228,7 @@ public sealed partial class HistoryMaker
             if (_danger[c] > 2 && !_walled[c] && _craft[c] >= 2.5 && _rng.Chance(0.15 * s.Wisdom))
             {
                 _walled[c] = true;
-                _monuments.Add(new Monument(Work.Fort, Math.Max(s.Realm.Line[^1].From, SomeYear()), c, s.Number, s.Realm.Line.Count - 1));
+                _monuments.Add(new Monument(Work.Fort, Date(SomeYear(), s), c, s.Number, s.Realm.Line.Count - 1));
             }
         }
         for (int k = 0; k < count; k++)
@@ -252,6 +264,10 @@ public sealed partial class HistoryMaker
         if (s.Realm.Line[^1].Aim == Aim.None)
         {
             Dream(s);
+            if (s.Realm.Line[^1].Target is int target and >= 0)
+            {
+                Date(s.Realm.Line[^1].From, _realms[target]);
+            }
         }
         Cool(s, 0.95);
         Marry(s);
@@ -260,13 +276,13 @@ public sealed partial class HistoryMaker
         if (s.Bond is Bond bond)
         {
             State lord = _realms[bond.Lord];
-            if (lord.Size == 0 || Power(s) > 0.8 * Power(lord))
+            if (Power(s) > 0.8 * Power(lord))
             {
-                Free(s);
+                Free(s, Date(SomeYear(), s, lord));
             }
             else if (_year - bond.From > 60 && s.Creed == lord.Creed && s.Neighbours.Contains(bond.Lord) && _rng.Chance(0.06))
             {
-                Join(s, lord);
+                Join(s, lord, SomeYear());
                 return;
             }
         }
@@ -282,7 +298,7 @@ public sealed partial class HistoryMaker
                 Gift.Warrior => Work.Walls,
                 _ => river >= 0 ? Work.Canal : port && _rng.Chance(0.4) ? Work.Harbour : craft > 3 && !s.Library && _rng.Chance(0.4) ? Work.Library : Work.Road,
             };
-            Build(s, what, SomeYear(), what == Work.Canal ? river : seat);
+            Build(s, what, Date(SomeYear(), s), what == Work.Canal ? river : seat);
         }
         Achieve(s);
     }
@@ -322,7 +338,7 @@ public sealed partial class HistoryMaker
     private static void Settle(State s, int seat, int year, Reason why)
     {
         s.Seat = seat;
-        s.Realm.Seats.Add(new Move(Math.Max(year, s.Realm.Seats.Count > 0 ? s.Realm.Seats[^1].Year : 0), seat, why));
+        s.Realm.Seats.Add(new Move(Date(year, s), seat, why));
     }
 
     // A new ruler with a will of their own may rule from another great town: one that armies do not reach, or nearer to most of the people, or richer.
@@ -342,15 +358,16 @@ public sealed partial class HistoryMaker
                 : _market[c] > 2 * _market[s.Seat] && _people[c] > _people[s.Seat] ? Reason.Trade : Reason.None;
             if (why != Reason.None)
             {
-                Settle(s, c, Math.Max(ruler.From, _year), why);
+                Settle(s, c, SomeYear(), why);
                 return;
             }
         }
     }
 
-    private void Free(State s)
+    private void Free(State s, int year)
     {
-        s.Bond!.To = Math.Max(s.Bond.From, _year);
+        Date(s.Bond!.To = year, s);
+        Date(year, _realms[s.Bond.Lord]);
         s.Bond = null;
     }
 
@@ -393,11 +410,13 @@ public sealed partial class HistoryMaker
                 {
                     Give(cell, -1, 0);
                 }
-                End(s, Fate.Collapsed, -1, reason);
+                End(s, Fate.Collapsed, null, reason, SomeYear());
                 return;
             }
+            int year = Date(SomeYear(), s);
             s.Realm.Line[^1].Death = Death.Overthrown;
-            Crown(s, Math.Max(s.Realm.Line[^1].From, SomeYear()), s.Realm.Order == Order.Crown ? Kin.None : Kin.Chosen, reason);
+            Retire(s, year, false);
+            Crown(s, year, s.Realm.Order == Order.Crown ? Kin.None : Kin.Chosen, reason);
             s.Contested = -1;
             rebels.ForEach(cell => _unrest[cell] *= 0.4);
         }
@@ -408,7 +427,7 @@ public sealed partial class HistoryMaker
             rebels.ForEach(cell => (_unrest[cell], _people[cell]) = (0.2, 0.985 * _people[cell]));
             if (dead > 500)
             {
-                _revolts.Add(new Revolt(SomeYear(), c, s.Number, reason, (int)dead));
+                _revolts.Add(new Revolt(Date(SomeYear(), s), c, s.Number, reason, (int)dead));
             }
         }
         else
@@ -427,25 +446,25 @@ public sealed partial class HistoryMaker
         }
     }
 
-    private void End(State s, Fate fate, int by, Reason why)
+    private void End(State s, Fate fate, State? by, Reason why, int year)
     {
         Realm gone = s.Realm;
-        (gone.Ended, gone.Fate, gone.By, gone.Why) = (Math.Max(gone.Line[^1].From, SomeYear()), fate, by, why);
+        (gone.Ended, gone.Fate, gone.By, gone.Why) = (Date(year, s), fate, by?.Number ?? -1, why);
+        if (by is not null)
+        {
+            Date(gone.Ended, by);
+        }
         s.Size = 0;
         _supply[s.Seat] = 0;
         Leave(s);
-        if (s.Bond is not null)
+        foreach (State vassal in _realms.Where(v => v.Bond is Bond bond && (v == s || bond.Lord == s.Number)))
         {
-            Free(s);
+            Free(vassal, gone.Ended);
         }
-        foreach (War war in _raging)
+        foreach (War war in _raging.Where(w => w.Attacker == s.Number || w.Defender == s.Number))
         {
-            war.Friends.Remove(s.Number);
-            war.Foes.Remove(s.Number);
-            if (war.Attacker == s.Number || war.Defender == s.Number)
-            {
-                Finish(war, gone.Ended);
-            }
+            Date(war.To = gone.Ended, _realms[war.Attacker]);
+            Date(war.To, _realms[war.Defender]);
         }
         _raging.RemoveAll(w => w.To < History.Years);
     }

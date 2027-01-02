@@ -28,18 +28,31 @@ public sealed partial class HistoryMaker
         }
     }
 
-    // A ruler is gone. Who follows: their eldest living child; or first a grown brother or sister, if the child is not grown and no law says otherwise yet;
-    // else some cousin. Those passed over, and those far off, make for dispute. Where no one is left, a ruler who married into the house may inherit it all.
-    private void Succeed(State s, int year, Death how)
+    // A realm's last ruler rules no more: no more children are told of, and they lived until then at least.
+    private static void Retire(State s, int year, bool dead)
     {
         List<Ruler> line = s.Realm.Line;
         Ruler last = line[^1];
-        last.Death = how;
         last.Brood.RemoveAll(child => child.Born > year);
-        if (how == Death.Battle && _raging.Find(w => Side(w, s.Number) != 0) is War war)
+        if (last.Parent >= 0 && line[last.Parent].Brood.Find(child => child.Born == last.Born) is Child self)
         {
-            last.By = Side(war, s.Number) > 0 ? war.Defender : war.Attacker;
-            Feel(s, last.By, -0.5, Wrong.Slain);
+            self.Died = dead ? year : Math.Max(self.Died, year);
+        }
+    }
+
+    // A ruler is gone, killed in battle by the realm `by` or otherwise. Who follows: their eldest living child; or first a grown brother or sister, if the
+    // child is not grown and no law says otherwise yet; else some cousin. Those passed over, and those far off, make for dispute. Where no one is left, a ruler who married into the house may inherit it all.
+    private void Succeed(State s, int year, Death how, int by = -1)
+    {
+        year = Date(year, s);
+        List<Ruler> line = s.Realm.Line;
+        Ruler last = line[^1];
+        last.Death = how;
+        Retire(s, year, true);
+        if (by >= 0)
+        {
+            last.By = by;
+            Feel(s, by, -0.5, Wrong.Slain);
         }
         if (last.Gift == Gift.Warrior && _craft[s.Seat] < 3.4 && _rng.Chance(0.06))
         {
@@ -50,10 +63,6 @@ public sealed partial class HistoryMaker
             Crown(s, year, Kin.Chosen, Reason.None);
             Blamed();
             return;
-        }
-        if (last.Parent >= 0 && line[last.Parent].Brood.Find(child => child.Born == last.Born) is Child self)
-        {
-            self.Died = year;
         }
         Child? Living(int parent) => parent < 0 ? null : line[parent].Brood.Find(child => child.Died > year);
         (Child? child, Child? sibling) = (Living(line.Count - 1), Living(last.Parent));
@@ -80,7 +89,7 @@ public sealed partial class HistoryMaker
         }
         else if (s.Neighbours.Select(n => _realms[n]).FirstOrDefault(n => n.Size > s.Size && n.Realm.Order == Order.Crown && n.Creed == s.Creed && !AtWar(n.Number, s.Number) && Since(_wed, s.Number, n.Number) < 80) is State heir)
         {
-            Join(s, heir);
+            Join(s, heir, year);
             return;
         }
         else
@@ -109,9 +118,9 @@ public sealed partial class HistoryMaker
         }
         State other = _realms[_cradle.Pick(s.Neighbours)];
         if (other.Size > 0 && other.Realm.Order == Order.Crown && other.Creed == s.Creed && !AtWar(s.Number, other.Number)
-            && s.Realm.Line[^1].Brood.Find(child => child.To < 0 && child.Born <= _year - 15 && child.Born > _year - 35 && child.Died > _year) is Child bride)
+            && s.Realm.Line[^1].Brood.Find(child => child.To < 0 && child.Born <= _year - 15 && child.Born > _year - 35 && child.Died >= _year + Step) is Child bride)
         {
-            (bride.To, bride.Wed) = (other.Number, Math.Min(SomeYear(), bride.Died));
+            (bride.To, bride.Wed) = (other.Number, Date(SomeYear(), s, other));
             _wed[(Math.Min(s.Number, other.Number), Math.Max(s.Number, other.Number))] = _year;
             Feel(s, other.Number, 0.4);
             Feel(other, s.Number, 0.4);
