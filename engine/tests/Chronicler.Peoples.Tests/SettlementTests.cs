@@ -65,7 +65,6 @@ public class SettlementTests
     [Fact]
     public void Port_cities_come_down_to_the_water_but_stand_on_land()
     {
-        const double Unit = TerrainDetail.KilometresPerUnit * 1000;
         int border = Detail.World.Mesh.BoundaryRegionCount;
         Centre[] centres = [.. Enumerable.Range(border, Detail.World.Biomes.Length - border).Where(r => Detail.World.Land.CoastDistance[r] == 1).Where((_, k) => k % 20 == 0).Take(12).Select(r => new Centre(r - border, 20000, true))];
         Settlement[] ports = [.. new Settlements(Detail, centres).Towns.Where(town => town.Kind != SettlementKind.Town)];
