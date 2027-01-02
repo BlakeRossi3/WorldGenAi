@@ -59,7 +59,8 @@
 	function forge(e: SubmitEvent) {
 		e.preventDefault();
 		const to = asked.trim() ? parseSeed(asked.trim()) : String(randomSeed());
-		if (to !== null) void goto(resolve('/w/[seed]', { seed: encodeURIComponent(to) }));
+		if (to !== null)
+			void goto(resolve('/w/[seed]', { seed: encodeURIComponent(to) }), { replace: true });
 	}
 	const KEYS = [
 		['Space', 'play or stop'],

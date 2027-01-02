@@ -2,6 +2,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import type { WorldDocument } from '#lib/data/contract.ts';
 	import { loadHistory, type History } from '#lib/data/history.ts';
 	import { visited } from '#lib/data/kept.ts';
@@ -48,6 +49,7 @@
 	let remember = 0;
 	let view = $state.raw<View>();
 	$effect(() => {
+		void page.state; // going back brings an old address back too
 		if (!view) return;
 		const [x, y, mpp] = view;
 		const hash: `#${string}` = `#${[
@@ -61,7 +63,12 @@
 		if (hash === location.hash) return;
 		clearTimeout(remember);
 		remember = window.setTimeout(
-			() => void goto(resolve(`w/${data.seed}${hash}`), { shallow: true, replace: true }),
+			() =>
+				void goto(resolve(`w/${data.seed}${hash}`), {
+					shallow: true,
+					replace: true,
+					state: page.state
+				}),
 			400
 		);
 	});

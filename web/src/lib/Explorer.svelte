@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page as address } from '$app/state';
 	import { cities, type City, type Way } from '#lib/data/atlas.ts';
 	import { happenings, news, tell, told, type Happening } from '#lib/data/chronicle.ts';
 	import type { WorldDocument } from '#lib/data/contract.ts';
@@ -92,6 +95,24 @@
 		shown.close();
 		film = story;
 	};
+	/** Each page that is open, and a film, has an entry in the browser's history: so the phone's gesture to go back closes it, and only from the plain map leaves the world. */
+	const deep = $derived(film ? 1 : shown.bare ? 0 : shown.pages.length);
+	const held = $derived(address.state.deep ?? 0);
+	$effect(() => {
+		const from = untrack(() => held);
+		if (deep < from) return window.history.go(deep - from);
+		const here = resolve(`w/${seed}${location.hash as `#${string}`}`);
+		for (let n = from + 1; n <= deep; n++)
+			void goto(here, { shallow: true, state: { deep: n }, persistState: true });
+	});
+	$effect(() => {
+		if (held >= untrack(() => deep)) return;
+		untrack(() => {
+			if (film) film = null;
+			else while (shown.pages.length > held) shown.back();
+		});
+	});
+
 
 	/** Where one was, and when, before each journey. */
 	let trips = $state.raw<[View, number][]>([]);
@@ -185,7 +206,7 @@
 			.split(',')
 			.map(Number);
 		if (place.seed !== seed)
-			return void location.assign(`/w/${encodeURIComponent(place.seed)}${place.hash}`);
+			return void location.replace(`/w/${encodeURIComponent(place.seed)}${place.hash}`);
 		leave();
 		turn(then);
 		renderer.show([x, y, mpp, pitch, bearing]);

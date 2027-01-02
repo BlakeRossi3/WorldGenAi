@@ -1,0 +1,40 @@
+import { expect, test } from '@playwright/test';
+
+// The map itself needs the engine, which CI's gallery job runs.
+test('the phone’s back gesture closes what is open before it leaves the world', async ({
+	page,
+	request
+}) => {
+	test.skip(!(await request.get('/api/health')).ok(), 'no engine on :5080');
+	test.setTimeout(240_000);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/');
+	await page.getByRole('textbox').fill('42');
+	await page.getByRole('button', { name: 'Forge a World' }).click();
+	const button = (name: string) => page.getByRole('button', { name, exact: true });
+	const back = () => page.evaluate(() => history.back());
+
+	await button('Cities').click({ timeout: 120_000 });
+	await page
+		.getByRole('button', { name: /capital of/ })
+		.first()
+		.click();
+	await expect(page.getByRole('region', { name: 'This place' })).toBeVisible();
+	await back();
+	await expect(page.getByRole('region', { name: 'Atlas' })).toBeVisible();
+
+	await button('Stories').click();
+	await page.locator('.list .row').first().click();
+	await expect(button('Close')).toBeVisible();
+	await back();
+	await expect(button('Close')).toBeHidden();
+	await expect(button('Menu')).toBeVisible();
+
+	// What is closed by its button leaves nothing behind to go back through.
+	await button('Menu').click();
+	await button('Close').click();
+	await expect(page.getByRole('region', { name: 'Menu' })).toBeHidden();
+	await page.waitForTimeout(500);
+	await back();
+	await expect(button('Forge a World')).toBeVisible();
+});
