@@ -14,16 +14,16 @@ public sealed partial class HistoryMaker
     private const double Deadfall = 0.005; // share of the trees that falls by itself each year
 
     private const double Fuel = 150; // m³ of wood, burnt to charcoal, to smelt a tonne of copper or iron: some 100 kg a kg
+    private const double Heat = 3; // m³ of wood that warm as much as a tonne of coal
 
     // By age: farmers a km² of the best land feeds; hectares of field, fallow, pasture and heath each keeps open; wood each builds and works with, m³ a year.
-    private static readonly double[] Farmers = [0, 2, 6, 14, 28, 50];
-    private static readonly double[] Hectares = [0, 5, 5, 5, 4.2, 2.2];
-    private static readonly double[] Timber = [0.02, 0.1, 0.3, 0.45, 0.6, 0.7];
+    private static ReadOnlySpan<double> Farmers => [0, 2, 6, 14, 28, 50];
+    private static ReadOnlySpan<double> Hectares => [0, 5, 5, 5, 4.2, 2.2];
+    private static ReadOnlySpan<double> Timber => [0.02, 0.1, 0.3, 0.45, 0.6, 0.7];
     // By age: what is left of the soil where all of it is worked, by burning a new patch, fallow every other year, every third, and dung.
-    private static readonly double[] Tired = [1, 0.5, 0.65, 0.78, 0.86, 0.9];
+    private static ReadOnlySpan<double> Tired => [1, 0.5, 0.65, 0.78, 0.86, 0.9];
     // By age: herders a km² of good grass feeds.
-    private const double Heat = 3; // m³ of wood that warm as much as a tonne of coal
-    private static readonly double[] Herders = [0, 0.3, 1, 1.3, 1.6, 1.8];
+    private static ReadOnlySpan<double> Herders => [0, 0.3, 1, 1.3, 1.6, 1.8];
 
     private readonly double[] _wild, _soil, _rough, _wood, _cold; // per cell: foragers it feeds; how good its soil is, 0 to 1; how hard to cross, 0 to about 2; trees by nature; m³ of firewood a head a year
     private readonly double[] _trees; // per cell: how many stand
@@ -82,7 +82,7 @@ public sealed partial class HistoryMaker
         }
     }
 
-    private static double ByAge(double[] table, double craft)
+    private static double ByAge(ReadOnlySpan<double> table, double craft)
     {
         int age = Math.Min((int)craft, table.Length - 2);
         return table[age] + ((table[age + 1] - table[age]) * (craft - age));

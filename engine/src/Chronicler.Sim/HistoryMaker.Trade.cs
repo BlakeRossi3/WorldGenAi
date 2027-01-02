@@ -12,7 +12,7 @@ public sealed partial class HistoryMaker
     private const double Loading = 1000, Toll = 400; // from shore to ship or back; over a border
 
     // By good: how much its price can bear before no one buys, in the same units.
-    private static readonly double[] Worth = [40_000, 4_000, 3_000, 20_000, 60_000, 30_000, 150_000, 100_000, 200_000, 15_000, 4_000, 250_000, 300_000];
+    private static ReadOnlySpan<double> Worth => [40_000, 4_000, 3_000, 20_000, 60_000, 30_000, 150_000, 100_000, 200_000, 15_000, 4_000, 250_000, 300_000];
 
     // By metal: the good it is.
     private static readonly Good[] Dug = [Good.Copper, Good.Iron, Good.Silver, Good.Coal, Good.Gems];
@@ -31,6 +31,9 @@ public sealed partial class HistoryMaker
     private readonly Dictionary<(int, int), Route> _busy = []; // by the two cells, the lower first; only looked up
     private readonly List<Market> _markets = [];
     private readonly List<Route> _routes = [];
+
+    // What Spread works with, the same each time: it runs thousands of times. `Place`: where a cell stands in the heap, from 1; 0 not in it yet.
+    private readonly (List<int> Reached, double[] Cost, int[] From, int[] Source, int[] Heap, int[] Place) _spread;
 
     // Who has a good to sell.
     private bool Sells(Good good, int c)
@@ -76,6 +79,7 @@ public sealed partial class HistoryMaker
     {
         int n = _people.Length;
         double[] passes = new double[n], lives = new double[n], most = new double[n], dealt = new double[n];
+        double[] load = new double[n], sent = new double[n]; // of one good
         var main = new Good[n];
         var (bought, spent) = (new Good[n], new double[n]);
         var edges = new Dictionary<(int, int), (double All, double Most, Good Good)>();
@@ -113,7 +117,8 @@ public sealed partial class HistoryMaker
             };
             (List<int> reached, double[] cost, int[] from, int[] source) = Spread(sources, Worth[(int)good]);
             // What each buys, and how much of it each source has to send.
-            double[] load = new double[n], sent = new double[n];
+            Array.Clear(load);
+            Array.Clear(sent);
             foreach (int c in reached)
             {
                 double share = 1 - (cost[c] / Worth[(int)good]);
@@ -240,12 +245,12 @@ public sealed partial class HistoryMaker
     // cell they come, and from which source.
     private (List<int> Reached, double[] Cost, int[] From, int[] Source) Spread(int[] sources, double worth)
     {
-        int n = _step.Length;
-        (double[] cost, int[] from, int[] source) = (new double[n], new int[n], new int[n]);
+        (List<int> reached, double[] cost, int[] from, int[] source, int[] heap, int[] place) = _spread;
+        reached.Clear();
         Array.Fill(cost, worth);
-        var reached = new List<int>(n);
+        Array.Clear(place);
         // A heap of the cells to go on from, the cheapest first, that knows where each stands in it: most of a history's time goes here (PERF-008).
-        (int[] heap, int[] place, int count) = (new int[n], new int[n], 0); // place: from 1; 0 not in it yet
+        int count = 0;
         void Lift(int c, int at)
         {
             while (at > 0 && cost[heap[(at - 1) / 4]] > cost[c])

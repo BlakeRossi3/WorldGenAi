@@ -56,6 +56,7 @@ public sealed partial class HistoryMaker
         (_market, _lack, _shipped, _fetched, _granary, _sold, _partner, _road) = (new double[n], new double[n], new double[n], new double[n], new double[n], new int[n], new int[n], new bool[n]);
         _apart = [.. _near.Select((near, c) => near.Select(to => Away(c, to)).ToArray())];
         _step = [.. _near.Select(near => new double[near.Length])];
+        _spread = (new List<int>(n), new double[n], new int[n], new int[n], new int[n], new int[n]);
         _brine = Ore.Springs(world);
         var amber = new SimplexNoise(WorldRng.Derive(world.Seed.Key, "amber"));
         _amber = [.. Enumerable.Range(0, n).Select(c => _dry[c] && _beside[c].Length < _near[c].Length && _world.Climate.Temperature[_world.RegionOfCell(c)] is > 0 and < 11 && amber.Sample(_at[c].X * 0.006, _at[c].Y * 0.006) > 0.45)];
