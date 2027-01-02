@@ -53,7 +53,7 @@ public sealed partial class TerrainDetail
             double nx = (((first + (n % Nodes)) * Lattice) + 0.5) * pixel, ny = (((firstRow + (n / Nodes)) * Lattice) + 0.5) * pixel;
             Country country = CountryAt(nx, ny);
             Relief ground = Base(nx, ny, spurs), sum = Detail(nx, ny, ground, country, default, 0, smooth);
-            new ReadOnlySpan<double>([sum.H, sum.X, sum.Y, Smooth(_rain, nx, ny).H, country.Rolling, country.Ragged,
+            new ReadOnlySpan<double>([sum.H, sum.X, sum.Y, Height(_rain, nx, ny), country.Rolling, country.Ragged,
                 ground.H, ground.X, ground.Y, ground.Level, ground.Brook, IceLevel(nx, ny)])
                 .CopyTo(low.AsSpan(n * Values));
             iced |= low[(n * Values) + 11] > ground.H - (150 / MetresPerElevation);
@@ -311,7 +311,7 @@ public sealed partial class TerrainDetail
     // How far (x, y) lies inside a body of water's basin, 0.5 on its edge, the edge ragged.
     private double Basin(float[] inside, double x, double y)
     {
-        double share = Smooth(inside, x, y).H;
+        double share = Height(inside, x, y);
         return share is < 0.01 or > 0.99 ? share : share + (0.12 * _noise.Fractal((x / 5) + 71.9, (y / 5) - 23.4, 4));
     }
 
@@ -328,7 +328,7 @@ public sealed partial class TerrainDetail
     // marsh, with lagoons where the sea still is.
     private (double Height, bool Marsh, float Born) Fan(double x, double y, bool inSea)
     {
-        foreach (Delta delta in World.Deltas)
+        foreach (Delta delta in _deltas)
         {
             if (Square(x - delta.Apex.X) + Square(y - delta.Apex.Y) > Square(1.7 * delta.Radius))
             {

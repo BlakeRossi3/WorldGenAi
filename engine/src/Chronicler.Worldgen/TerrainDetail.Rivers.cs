@@ -77,11 +77,12 @@ public sealed partial class TerrainDetail
         }
         // Valley sides stand up to three times as steep in places, here on one bank, there on the other, so a valley is
         // not a trench of one width dug across the country.
-        double steepen = 1 + (2 * Math.Clamp(0.4 + (1.2 * _noise.Fractal((x / 5) - 37.1, (y / 5) + 58.6, 4)), 0, 1));
+        double steepen = 0; // worked out for the first that reaches here, for most don't
         foreach (int id in valleys)
         {
             if (Reach(id, x, y, false) is (double side, double surface, _))
             {
+                steepen = steepen > 0 ? steepen : 1 + (2 * Math.Clamp(0.4 + (1.2 * _noise.Fractal((x / 5) - 37.1, (y / 5) + 58.6, 4)), 0, 1));
                 double relief = ground - surface;
                 if (relief < 0 && inWater)
                 {
@@ -99,11 +100,12 @@ public sealed partial class TerrainDetail
         e = drain < 0 ? ground : lake < 0 ? e : Contain(e, lake, inLake); // only the channel cuts through the shore that holds a lake
         if (_channels.TryGetValue((Cell(y) << 32) + Cell(x), out List<int>? channels))
         {
-            double rough = 1 + (0.8 * _noise.Fractal((x / 0.05) - 11.3, (y / 0.05) + 6.8, 3)); // the walls of its gorges have ribs and bays
+            double rough = 0; // likewise: the walls of its gorges have ribs and bays
             foreach (int id in channels)
             {
                 if (Reach(id, x, y, true) is (double side, double surface, double beyond))
                 {
+                    rough = rough > 0 ? rough : 1 + (0.8 * _noise.Fractal((x / 0.05) - 11.3, (y / 0.05) + 6.8, 3));
                     double bed = inWater ? surface - EstuaryDepth : surface; // the sea or lake runs up the channel to its shore
                     e = Math.Min(e, bed + (Math.Max(0, ground - bed) * Ease(side * rough)));
                     if (id < _hollows)

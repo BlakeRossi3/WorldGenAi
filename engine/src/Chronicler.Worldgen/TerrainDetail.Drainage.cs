@@ -33,7 +33,7 @@ public sealed partial class TerrainDetail
             if (_relief[n - 1] < 0 || _relief[n + 1] < 0 || _relief[n - _reliefColumns] < 0 || _relief[n + _reliefColumns] < 0)
             {
                 double x = ((n % _reliefColumns) - 2) * _reliefStep, y = ((n / _reliefColumns) - 2) * _reliefStep;
-                if (Cold(y) > 0 && sea[Node(x, y)] > 0 && Smooth(_coarse, x, y).H < Heightmap.SeaLevel)
+                if (Cold(y) > 0 && sea[Node(x, y)] > 0 && Height(_coarse, x, y) < Heightmap.SeaLevel)
                 {
                     steps[n] = 1;
                     queue.Enqueue(n);
@@ -50,7 +50,7 @@ public sealed partial class TerrainDetail
                     continue;
                 }
                 double x = (i - 2) * _reliefStep, y = (j - 2) * _reliefStep, deeper = _relief[m] * (1 + (FjordDepth * Cold(y)));
-                if (_relief[m] < 0 && Smooth(_coarse, x, y).H + deeper < Heightmap.SeaLevel)
+                if (_relief[m] < 0 && Height(_coarse, x, y) + deeper < Heightmap.SeaLevel)
                 {
                     (_relief[m], steps[m]) = ((float)deeper, steps[n] + 1);
                     queue.Enqueue(m);
@@ -96,7 +96,7 @@ public sealed partial class TerrainDetail
             double above = coarse.H - Heightmap.SeaLevel;
             // Old mountains are worn gentle; ice and height keep others steep.
             double steepness = 0.15 + (1.6 * _noise.Sample((x / 75) - 33.4, (y / 75) + 19.7)) + (0.2 * Cold(y)) + (0.7 * above);
-            double filled = Math.Clamp(Smooth(_rain, x, y).H / 500, 0.2, 1); // sand and dust fill a desert's valleys
+            double filled = Math.Clamp(Height(_rain, x, y) / 500, 0.2, 1); // sand and dust fill a desert's valleys
             double hills = filled * LowlandSlope * (0.1 + Ease(0.12 + (0.9 * _noise.Sample((x / 60) + 3.3, (y / 60) + 9.1)))) * Math.Min(1, above / 0.02);
             rise[n] = (float)(ReliefSlope * rough * (0.8 + (0.3 * Math.Clamp(steepness, 0, 1))) * (above < 0 || !Inside(n, columns, rows) ? 0 : Math.Max(
                 (Math.Clamp((above - 0.1) / 0.5, 0, 1) * Level(coarse)) - 0.03, Math.Max(hills, 0.3 * Iced(x, y)))));
@@ -126,7 +126,7 @@ public sealed partial class TerrainDetail
         foreach ((int n, Vec2 at) in Courses(_reliefColumns, _reliefRows, _reliefStep))
         {
             courses.TryAdd(n, at);
-            fine[n] = Math.Min(fine[n], (float)Smooth(_coarse, ((n % _reliefColumns) - 2) * _reliefStep, ((n / _reliefColumns) - 2) * _reliefStep).H);
+            fine[n] = Math.Min(fine[n], (float)Height(_coarse, ((n % _reliefColumns) - 2) * _reliefStep, ((n / _reliefColumns) - 2) * _reliefStep));
         }
         float[] brook = Wear(fine, steep, _reliefColumns, _reliefRows, _reliefStep, 2, GatherArea, courses.Keys, out Flow water);
         Gather(water, _reliefColumns, _reliefStep, courses);
@@ -159,7 +159,7 @@ public sealed partial class TerrainDetail
             if (departs < 0)
             {
                 double x = ((n % _reliefColumns) - 2) * _reliefStep, y = ((n / _reliefColumns) - 2) * _reliefStep;
-                double least = -0.6 * (Smooth(_coarse, x, y).H - Heightmap.SeaLevel) / (1 + (FjordDepth * Cold(y)));
+                double least = -0.6 * (Height(_coarse, x, y) - Heightmap.SeaLevel) / (1 + (FjordDepth * Cold(y)));
                 departs = departs >= least ? departs : least + ((departs - least) * Math.Min(1, 3 * Iced(x, y))); // where no ice was
             }
             relief[n] = (float)(departs * begun);
@@ -168,13 +168,13 @@ public sealed partial class TerrainDetail
         {
             // A river carves its own valley, but the lowest reaches of one that ice dug drown with it.
             double x = ((n % _reliefColumns) - 2) * _reliefStep, y = ((n / _reliefColumns) - 2) * _reliefStep;
-            bool drowns = Cold(y) is > 0 and double cold && Smooth(_coarse, x, y).H + (relief[n] * (1 + (FjordDepth * cold))) < Heightmap.SeaLevel;
+            bool drowns = Cold(y) is > 0 and double cold && Height(_coarse, x, y) + (relief[n] * (1 + (FjordDepth * cold))) < Heightmap.SeaLevel;
             relief[n] = drowns ? relief[n] : Math.Max(relief[n], 0);
         }
         return (relief, brook, steep);
 
         // How far glaciers dug the valleys at (x, y) down below the sea, 0 to 1.
-        double Iced(double x, double y) => Cold(y) is > 0 and double cold ? cold * Math.Clamp(5 * Smooth(coastal, x, y).H, 0, 1) : 0;
+        double Iced(double x, double y) => Cold(y) is > 0 and double cold ? cold * Math.Clamp(5 * Height(coastal, x, y), 0, 1) : 0;
 
         // The coarse node whose square, reaching on from it, holds fine node n.
         int Holder(int n) =>
@@ -210,7 +210,7 @@ public sealed partial class TerrainDetail
             (int i, int j) = (left + (n % SpurSide), top + (n / SpurSide));
             double x = i * step, y = j * step;
             Relief valleys = Bicubic(_relief, _reliefColumns, _reliefRows, _reliefStep, x, y, _brook);
-            (before[n], valley[n]) = ((float)(Smooth(_coarse, x, y).H + valleys.H), (float)valleys.Brook);
+            (before[n], valley[n]) = ((float)(Height(_coarse, x, y) + valleys.H), (float)valleys.Brook);
             h[n] = before[n] + (float)(0.0003 * _noise.Sample((x / 0.4) - 47.3, (y / 0.4) + 12.9));
             int at = (Math.Clamp(((j + 2) / SpurFiner) + 2, 0, _reliefRows - 1) * _reliefColumns) + Math.Clamp(((i + 2) / SpurFiner) + 2, 0, _reliefColumns - 1);
             double face = Inside(n, SpurSide, SpurSide) ? _steep[at] : 0, high = Math.Min(1, (4 * face / ReliefSlope) - 1.4); // mountains have cliffs, not low country

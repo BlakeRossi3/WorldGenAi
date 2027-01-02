@@ -15,7 +15,7 @@ public sealed partial class TerrainDetail
 
     private readonly Dictionary<(int Column, int Row), List<(Vec2 From, Vec2 To, double Wide)>> _moraines = []; // stripes of rubble on the ice, by square of the map
 
-    private double IceLevel(double x, double y) => Bicubic(_ice, _reliefColumns, _reliefRows, _reliefStep, x, y, _ice).H;
+    private double IceLevel(double x, double y) => Height(_ice, _reliefColumns, _reliefRows, _reliefStep, x, y, rounded: true);
 
     // Each node of the relief grid passes the ice that forms on it, less what melts there, down the way water would run. The
     // more comes through a valley and the gentler it is, the deeper the ice in it, which fills the valley to that level.
@@ -27,7 +27,7 @@ public sealed partial class TerrainDetail
         {
             double y = ((n / _reliefColumns) - 2) * _reliefStep;
             double line = Heightmap.SeaLevel + (World.Climate.Snowline(Math.Clamp(y / World.Settings.Height, 0, 1)) / MetresPerElevation);
-            double h = Smooth(_coarse, ((n % _reliefColumns) - 2) * _reliefStep, y).H + _relief[n];
+            double h = Height(_coarse, ((n % _reliefColumns) - 2) * _reliefStep, y) + _relief[n];
             level[n] = (float)h - (1000 / (float)MetresPerElevation);
             if (_steep[n] > 0 && Inside(n, _reliefColumns, _reliefRows) && h > Math.Max(Heightmap.SeaLevel, line - (IceReach / MetresPerElevation)))
             {

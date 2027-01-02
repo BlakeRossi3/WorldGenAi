@@ -15,7 +15,7 @@ public sealed partial class TerrainDetail
 
     private Country CountryAt(double x, double y) => new(
         Math.Clamp(0.45 + (1.1 * _noise.Sample((x / 90) + 11.7, (y / 90) - 64.2)), 0, 1),
-        Smooth(_ragged, x, y).H);
+        Height(_ragged, x, y));
 
     // The mesh's smooth surface with the mountains' drainage relief (see DrainageRelief) and the volcanoes, before any detail.
     private Relief Base(double x, double y, bool spurs = false)
@@ -94,7 +94,7 @@ public sealed partial class TerrainDetail
         double steeper = dry && _inSea[Node(x, y)] > 0 ? Fall * Math.Max(1, (Sample(x, y, ground.H + detail.H + Metre).Elevation - e) / Metre) : Fall; // on a sea cliff
         double brook = Math.Max(0, drain < 0 ? ground.Brook : Math.Min(ground.Brook, (e - drain) * MetresPerElevation));
         return new Site(dry, (e + depth - Heightmap.SeaLevel) * MetresPerElevation, (ground.X + detail.X) * steeper, (ground.Y + detail.Y) * steeper,
-            brook, bank * MetresPerUnit, Smooth(_rain, x, y).H, Worn(x, y));
+            brook, bank * MetresPerUnit, Height(_rain, x, y), Worn(x, y));
     }
 
     // Whether spurs and hollows (see Spurs) shape the ground close up.
@@ -119,7 +119,7 @@ public sealed partial class TerrainDetail
     {
         Country country = CountryAt(x, y);
         Relief ground = Base(x, y);
-        return ground.H + Detail(x, y, ground, country, default, 0, Octaves(minWavelength)).H + Desert(x, y, ground, Smooth(_rain, x, y).H, minWavelength).Rise;
+        return ground.H + Detail(x, y, ground, country, default, 0, Octaves(minWavelength)).H + Desert(x, y, ground, Height(_rain, x, y), minWavelength).Rise;
     }
 
     // Dunes one apart, 0 to 1 high: long crests across the wind that bend and fork, rising gently from windward and falling
@@ -210,35 +210,62 @@ public sealed partial class TerrainDetail
             height * ((0.35 * Square(Math.Clamp(1 + (inside / 0.06), 0, 1))) + (0.65 * Ease(inside / 0.012)));
     }
 
-    // A grid field (the world's shape, its rainfall) at (x, y).
+    // A grid field (the world's shape, its rainfall) at (x, y), and without its slopes.
     private Relief Smooth(float[] grid, double x, double y) => Bicubic(grid, _columns, _rows, _step, x, y);
+
+    private double Height(float[] grid, double x, double y) => Height(grid, _columns, _rows, _step, x, y);
 
     // Catmull-Rom read of a grid of `step` spacing that starts two nodes before the map's corner, over the 4×4 nodes
     // around the point: smooth slopes that pass through every node. Past the grid's edge (tiles reach beyond the map) the
-    // field holds its edge value instead of shooting off. `brook` is a second grid on the same nodes, read for its height alone.
+    // field holds its edge value instead of shooting off. `brook` is a second grid on the same nodes, read for its height
+    // alone; with one, both are `rounded` (see Weights).
     private static Relief Bicubic(float[] grid, int columns, int rows, double step, double x, double y, float[]? brook = null)
     {
-        double fx = (x / step) + 2, fy = (y / step) + 2;
-        int i = Math.Clamp((int)Math.Floor(fx), 1, columns - 3), j = Math.Clamp((int)Math.Floor(fy), 1, rows - 3);
-        double tx = Math.Clamp(fx - i, 0, 1), ty = Math.Clamp(fy - j, 0, 1), h = 0, dx = 0, dy = 0, above = 0;
-        (double a, double b, double c, double d, double da, double db, double dc, double dd) = Weights(tx, brook is not null);
+        (int corner, double tx, double ty) = NodesAround(columns, rows, step, x, y);
+        (double a, double b, double c, double d) = Weights(tx, brook is not null);
+        (double da, double db, double dc, double dd) = Slopes(tx, brook is not null);
         var down = Weights(ty, brook is not null);
-        ReadOnlySpan<double> weights = [down.A, down.B, down.C, down.D], slopes = [down.Da, down.Db, down.Dc, down.Dd];
-        for (int row = 0; row < 4; row++)
+        var steeper = Slopes(ty, brook is not null);
+        ReadOnlySpan<double> weights = [down.A, down.B, down.C, down.D], slopes = [steeper.A, steeper.B, steeper.C, steeper.D];
+        double h = 0, dx = 0, dy = 0, above = 0;
+        for (int row = 0; row < 4; row++, corner += columns)
         {
-            int n = ((j + row - 1) * columns) + i - 1;
-            ReadOnlySpan<float> at = grid.AsSpan(n, 4);
+            ReadOnlySpan<float> at = grid.AsSpan(corner, 4);
             double line = (a * at[0]) + (b * at[1]) + (c * at[2]) + (d * at[3]), weight = weights[row];
             h += weight * line;
             dx += weight * ((da * at[0]) + (db * at[1]) + (dc * at[2]) + (dd * at[3]));
             dy += slopes[row] * line;
             if (brook is not null)
             {
-                at = brook.AsSpan(n, 4);
+                at = brook.AsSpan(corner, 4);
                 above += weight * ((a * at[0]) + (b * at[1]) + (c * at[2]) + (d * at[3]));
             }
         }
         return new Relief(h, dx / step, dy / step, 0, above);
+    }
+
+    // The height alone that Bicubic reads, for most ask for no more.
+    private static double Height(float[] grid, int columns, int rows, double step, double x, double y, bool rounded = false)
+    {
+        (int corner, double tx, double ty) = NodesAround(columns, rows, step, x, y);
+        (double a, double b, double c, double d) = Weights(tx, rounded);
+        var down = Weights(ty, rounded);
+        ReadOnlySpan<double> weights = [down.A, down.B, down.C, down.D];
+        double h = 0;
+        for (int row = 0; row < 4; row++, corner += columns)
+        {
+            ReadOnlySpan<float> at = grid.AsSpan(corner, 4);
+            h += weights[row] * ((a * at[0]) + (b * at[1]) + (c * at[2]) + (d * at[3]));
+        }
+        return h;
+    }
+
+    // The first of the 4×4 nodes around (x, y), and how far past the second of them it lies, east and south.
+    private static (int Corner, double East, double South) NodesAround(int columns, int rows, double step, double x, double y)
+    {
+        double fx = (x / step) + 2, fy = (y / step) + 2;
+        int i = Math.Clamp((int)Math.Floor(fx), 1, columns - 3), j = Math.Clamp((int)Math.Floor(fy), 1, rows - 3);
+        return (((j - 1) * columns) + i - 1, Math.Clamp(fx - i, 0, 1), Math.Clamp(fy - j, 0, 1));
     }
 
     // One row of the relief grid, `y` down the map and its columns moved by `shift`, read from a coarser grid as Bicubic does.
@@ -272,16 +299,22 @@ public sealed partial class TerrainDetail
         _ => 0.5 * t * t * (t - 1),
     };
 
-    // Weights of four nodes in a row for a point a fraction t past the second, and their slopes: Catmull-Rom, which passes
-    // through the nodes, or a cubic B-spline, which rounds them off and bends without a break, so the grid never shows.
-    private static (double A, double B, double C, double D, double Da, double Db, double Dc, double Dd) Weights(double t, bool rounded)
+    // Weights of four nodes in a row for a point a fraction t past the second, and how they change with t: Catmull-Rom, which
+    // passes through the nodes, or a cubic B-spline, which rounds them off and bends without a break, so the grid never shows.
+    private static (double A, double B, double C, double D) Weights(double t, bool rounded)
     {
         double u = 1 - t;
         return rounded
-            ? (u * u * u / 6, ((((3 * t) - 6) * t * t) + 4) / 6, ((((3 * u) - 6) * u * u) + 4) / 6, t * t * t / 6,
-                -0.5 * u * u, ((1.5 * t) - 2) * t, -((1.5 * u) - 2) * u, 0.5 * t * t)
-            : (CatmullRom(t, -1), CatmullRom(t, 0), CatmullRom(t, 1), CatmullRom(t, 2),
-                0.5 * (-1 + (t * (4 - (3 * t)))), t * ((4.5 * t) - 5), 0.5 * (1 + (t * (8 - (9 * t)))), 0.5 * t * ((3 * t) - 2));
+            ? (u * u * u / 6, ((((3 * t) - 6) * t * t) + 4) / 6, ((((3 * u) - 6) * u * u) + 4) / 6, t * t * t / 6)
+            : (CatmullRom(t, -1), CatmullRom(t, 0), CatmullRom(t, 1), CatmullRom(t, 2));
+    }
+
+    private static (double A, double B, double C, double D) Slopes(double t, bool rounded)
+    {
+        double u = 1 - t;
+        return rounded
+            ? (-0.5 * u * u, ((1.5 * t) - 2) * t, -((1.5 * u) - 2) * u, 0.5 * t * t)
+            : (0.5 * (-1 + (t * (4 - (3 * t)))), t * ((4.5 * t) - 5), 0.5 * (1 + (t * (8 - (9 * t)))), 0.5 * t * ((3 * t) - 2));
     }
 
     // A height with its slope, in elevation per map unit east and south; of the ground, also how level its country is (see Level)

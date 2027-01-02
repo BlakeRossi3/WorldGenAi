@@ -132,7 +132,7 @@ public sealed partial class TerrainDetail
     {
         Relief ground = Base(x, y, true);
         double detail = Detail(x, y, ground, CountryAt(x, y), default, 0, Octaves(0.05)).H;
-        return Sample(x, y, ground.H + detail + Desert(x, y, ground, Smooth(_rain, x, y).H, 0.05).Rise);
+        return Sample(x, y, ground.H + detail + Desert(x, y, ground, Height(_rain, x, y), 0.05).Rise);
     }
 
     private double BrookLevel(Vec2 at) => BrookGround(at.X, at.Y) is (float ground, float depth, _, _, _, _) ? ground + depth : 0;

@@ -279,12 +279,23 @@ public sealed partial class Settlements
         Vec2 middle = _world.Mesh.RegionPosition(region);
         var around = new List<int>(8);
         _world.Mesh.RegionsAroundRegion(region, around);
-        return Enumerable.Range(0, 49).Select(k => new Vec2(spot.X + (0.28 * ((k % 7) - 3)), spot.Y + (0.28 * ((k / 7) - 3))))
-            .Where(at => !around.Exists(n => _world.Mesh.RegionPosition(n).DistanceSquaredTo(at) < middle.DistanceSquaredTo(at)))
-            .MaxBy(Fits);
+        (Vec2 best, double most, int first) = (default, double.MinValue, 0);
+        foreach ((int k, Vec2 at) in Enumerable.Range(0, 49).Select(k => new Vec2(spot.X + (0.28 * ((k % 7) - 3)), spot.Y + (0.28 * ((k / 7) - 3)))).Index()
+            .Where(near => !around.Exists(n => _world.Mesh.RegionPosition(n).DistanceSquaredTo(near.Item) < middle.DistanceSquaredTo(near.Item)))
+            .OrderBy(near => near.Item.DistanceSquaredTo(spot)))
+        {
+            if (3 - Away(at) < most)
+            {
+                break; // the best of ground does not make up for the way
+            }
+            double fits = Fits(at);
+            (best, most, first) = fits > most || (fits == most && k < first) ? (at, fits, k) : (best, most, first);
+        }
+        return best;
 
         // Close looks are dear, so only where water may run in between the hills.
         Site Look(Vec2 at, bool inlet = false) => _detail.SiteAt(at.X, at.Y) is var site && site is { Dry: true, Metres: >= 2.5 } && (inlet || Drowns(site)) ? _detail.SiteAt(at.X, at.Y, true) : site;
+        double Away(Vec2 at) => 0.15 * Math.Sqrt(at.DistanceSquaredTo(spot));
         double Fits(Vec2 at)
         {
             if (Look(at, Inlet(at)) is not { Dry: true, Metres: >= 2.5, Slope: < 0.15 })
@@ -300,7 +311,7 @@ public sealed partial class Settlements
                 land += there is { Dry: true, Metres: >= 1.5, Slope: < 0.3 } ? 1 : 0;
                 water += there.Dry && there.Bank > 40 ? 0 : 1;
             }
-            return (2 * Math.Min(1, land / 11)) + Math.Min(1, water / 4) - (0.15 * Math.Sqrt(at.DistanceSquaredTo(spot)));
+            return (2 * Math.Min(1, land / 11)) + Math.Min(1, water / 4) - Away(at);
         }
     }
 

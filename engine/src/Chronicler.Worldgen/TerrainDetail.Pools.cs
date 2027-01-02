@@ -44,12 +44,12 @@ public sealed partial class TerrainDetail
         int octaves = Octaves(PoolStep / 3);
         for (int n = 0; n < nodes.Length; n++)
         {
-            double x = (left + (n % PoolSide)) * PoolStep, y = (top + (n / PoolSide)) * PoolStep, inSea = Smooth(_inSea, x, y).H;
+            double x = (left + (n % PoolSide)) * PoolStep, y = (top + (n / PoolSide)) * PoolStep, inSea = Height(_inSea, x, y);
             if (inSea < 0.3)
             {
                 continue;
             }
-            bool sea = inSea > 0.99 && Smooth(_coarse, x, y).H < Heightmap.SeaLevel - NeverLand
+            bool sea = inSea > 0.99 && Height(_coarse, x, y) < Heightmap.SeaLevel - NeverLand
                 && !World.Deltas.Any(delta => Square(x - delta.Apex.X) + Square(y - delta.Apex.Y) < Square(1.7 * delta.Radius));
             if (!sea)
             {

@@ -27,6 +27,7 @@ public sealed partial class TerrainDetail
     public const double MetresPerElevation = 5000;
 
     private readonly SimplexNoise _noise;
+    private readonly Delta[] _deltas; // the world's, which every look at the ground goes through
     private readonly double _origin, _step;
     private readonly int _columns, _rows;
     private readonly float[] _coarse, _rain; // per grid node: elevation; rainfall (mm)
@@ -57,7 +58,7 @@ public sealed partial class TerrainDetail
     public TerrainDetail(GeneratedWorld world)
     {
         ArgumentNullException.ThrowIfNull(world);
-        World = world;
+        (World, _deltas) = (world, [.. world.Deltas]);
         Pcg32 rng = WorldRng.Derive(world.Seed.Key, "detail");
         _noise = new SimplexNoise(rng);
         _scatter = rng.NextUInt();
@@ -245,7 +246,7 @@ public sealed partial class TerrainDetail
 
         double GroundOrLake(double x, double y)
         {
-            (double ground, double lake, double inside) = (Ground(x, y, SurfaceDetail), _lake[Node(x, y)], Smooth(_inLake, x, y).H);
+            (double ground, double lake, double inside) = (Ground(x, y, SurfaceDetail), _lake[Node(x, y)], Height(_inLake, x, y));
             return lake < 0 ? ground : inside > 0.5 ? Math.Max(ground, lake) : Contain(ground, lake, inside);
         }
     }
