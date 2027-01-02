@@ -22,7 +22,7 @@ var app = builder.Build();
 app.UseResponseCompression();
 app.UseCors(DevCors);
 
-const int Kept = 2; // some 700 MB each, and a small host has 2 GB
+const int Kept = 4; // some 240 MB each and as much again while one is made, and a small host has 2 GB
 ThreadPool.SetMinThreads(32, 32); // many requests wait for a world being made: they mustn't keep those that needn't waiting too
 var recent = new List<Known>(); // the worlds last asked for, newest at the end
 Known Recall(WorldSeed seed)

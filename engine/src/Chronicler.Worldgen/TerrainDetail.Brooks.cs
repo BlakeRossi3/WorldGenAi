@@ -25,13 +25,15 @@ public sealed partial class TerrainDetail
     private readonly record struct BrookPoint(double X, double Y, double Half, double Level, double Along);
 
     private readonly List<Stream> _streams = [];
-    private readonly Dictionary<(int Column, int Row), List<int>> _reaches = []; // the streams that may run through each map unit
+    private long[] _reaches = []; // the streams that may run through each map unit: the unit's number and the stream's, in order
     private readonly Kept<int, BrookPoint[]> _brooks; // their courses
     private readonly Kept<(int Column, int Row), (BrookPoint A, BrookPoint B)[]> _blocks; // the pieces of brook that shape the ground of each BrookBlock square
 
     /// <summary>Spots some 50 m apart along the brooks at least <paramref name="width"/> metres wide within <paramref name="reach"/> map units east or west and north or south of (<paramref name="x"/>, <paramref name="y"/>).</summary>
     public IEnumerable<Vec2> BrooksNear(double x, double y, double reach, double width) =>
         BrooksWithin(x - reach, y - reach, 2 * reach, 0, width / 2 / MetresPerUnit).SelectMany(run => run.Where((_, k) => k % 6 == 0)).Select(at => new Vec2(at.X, at.Y));
+
+    private static long ReachOf(int column, int row) => (((row + 4L) << 16) + column + 4) << 32;
 
     // Gathers the relief's drainage into streams, each with the most water running on where two meet. `mouths` are the nodes on rivers.
     private void Gather(Flow water, int columns, double step, Dictionary<int, Vec2> mouths)
@@ -73,6 +75,8 @@ public sealed partial class TerrainDetail
                 ends.Push((n, -1, 0));
             }
         }
+        var reaches = new List<long>();
+        var near = new HashSet<long>();
         while (ends.TryPop(out (int Node, int Into, int At) end))
         {
             var path = new List<int> { water.Below(end.Node, columns) };
@@ -100,22 +104,22 @@ public sealed partial class TerrainDetail
             bool river = mouths.TryGetValue(path[^1], out Vec2 mouth);
             Vec2[] nodes = [.. path.Select(n => new Vec2(((n % columns) - 2 + water.East[n + columns + 1]) * step, ((n / columns) - 2 + water.South[n + columns + 1]) * step))];
             nodes[^1] = river ? mouth : nodes[^1];
+            near.Clear();
             foreach (Vec2 at in nodes)
             {
                 for (int j = (int)Math.Floor(at.Y - BrookValley); j <= at.Y + BrookValley; j++)
                 {
                     for (int i = (int)Math.Floor(at.X - BrookValley); i <= at.X + BrookValley; i++)
                     {
-                        List<int> here = _reaches.TryGetValue((i, j), out List<int>? found) ? found : _reaches[(i, j)] = [];
-                        if (here.Count == 0 || here[^1] != _streams.Count)
-                        {
-                            here.Add(_streams.Count);
-                        }
+                        near.Add(ReachOf(i, j) + _streams.Count);
                     }
                 }
             }
+            reaches.AddRange(near);
             _streams.Add(new Stream(nodes, [.. path.Select(n => BrookHalf(flow[n])).SkipLast(1), BrookHalf(flow[path[^2]])], end.Into, end.At, river));
         }
+        reaches.Sort();
+        _reaches = [.. reaches];
     }
 
     // Half a brook's width, map units: ~1.2 m wide where it begins, 4 m from the rain of 230 km², near the 15 m at which a river begins.
@@ -263,7 +267,15 @@ public sealed partial class TerrainDetail
         {
             for (int i = (int)Math.Floor(left); i <= right; i++)
             {
-                streams.UnionWith(_reaches.GetValueOrDefault((i, j), []).Where(stream => _streams[stream].Half[^1] >= half));
+                int at = Array.BinarySearch(_reaches, ReachOf(i, j));
+                for (int k = at < 0 ? ~at : at; k < _reaches.Length && _reaches[k] < ReachOf(i + 1, j); k++)
+                {
+                    int stream = (int)_reaches[k];
+                    if (_streams[stream].Half[^1] >= half)
+                    {
+                        streams.Add(stream);
+                    }
+                }
             }
         }
         foreach (int stream in streams)
