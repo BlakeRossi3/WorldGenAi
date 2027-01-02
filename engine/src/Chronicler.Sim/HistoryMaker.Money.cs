@@ -56,7 +56,7 @@ public sealed partial class HistoryMaker
         }
     }
 
-    private void Proclaim(State s, Edict what) => _decrees.Add(new Decree(what, Math.Max(s.Realm.Line[^1].From, SomeYear()), s.Number, s.Realm.Line.Count - 1));
+    private void Proclaim(State s, Edict what) => _decrees.Add(new Decree(what, Date(SomeYear(), s), s.Number, s.Realm.Line.Count - 1));
 
     // Soldiers no one pays live off the land they last fought over.
     private void Plunder(State s, double soldiers)

@@ -31,6 +31,19 @@ public class NamingTests
     }
 
     [Fact]
+    public void No_name_is_an_everyday_word()
+    {
+        // Each came up in the names of one world or another.
+        string[] words = ["Divorce", "With", "Since", "Later", "Sharon", "Lion", "Mother", "Motor", "Pope"];
+        string[] names = [.. Enumerable.Range(0, 3000).SelectMany(k =>
+        {
+            var language = new NamingLanguage(WorldRng.Derive((ulong)k, "tongue:0"));
+            return Enumerable.Range(0, 60).Select(_ => language.Name());
+        })];
+        Assert.Empty(names.Intersect(words));
+    }
+
+    [Fact]
     public void Every_great_feature_gets_its_own_name()
     {
         GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(5));

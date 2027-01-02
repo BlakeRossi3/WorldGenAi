@@ -28,7 +28,7 @@ public sealed partial class HistoryMaker
             _faiths[f].Crowds[_year / History.Frame] = (int)come[f];
             if (come[f] > 2000 && _ruler[holy] >= 0 && _realms[_ruler[holy]] is State s && s.Creed == f && !_monuments.Exists(m => m.What == Work.Temple && m.Cell == holy && m.Robbed == 0))
             {
-                _monuments.Add(new Monument(Work.Temple, Math.Max(s.Realm.Line[^1].From, SomeYear()), holy, s.Number, s.Realm.Line.Count - 1));
+                _monuments.Add(new Monument(Work.Temple, Date(SomeYear(), s), holy, s.Number, s.Realm.Line.Count - 1));
             }
         }
     }

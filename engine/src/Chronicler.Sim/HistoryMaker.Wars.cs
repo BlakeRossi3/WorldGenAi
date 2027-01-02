@@ -16,7 +16,7 @@ public sealed partial class HistoryMaker
     // 1 for those who fight beside the attacker, -1 beside the defender, 0 for all others.
     private static int Side(War w, int realm) => w.Attacker == realm || w.Friends.Contains(realm) ? 1 : w.Defender == realm || w.Foes.Contains(realm) ? -1 : 0;
 
-    private bool AtWar(int a, int b) => _raging.Exists(w => Side(w, a) * Side(w, b) < 0);
+    private bool AtWar(int a, int b) => _raging.Exists(w => w.To == History.Years && Side(w, a) * Side(w, b) < 0);
 
     // What a realm can bring to bear in cell `c`: its loyal people, their arms and ruler, spread over its borders, less far from its seat.
     private double Strength(State s, int c)
@@ -50,10 +50,7 @@ public sealed partial class HistoryMaker
             foreach (int realm in Everyone(w))
             {
                 fighting[realm] = true;
-                if (_realms[realm].Dies >= _year + Step && _rng.Chance(0.12 * _realms[realm].Valour))
-                {
-                    (_realms[realm].How, _realms[realm].Dies) = (Death.Battle, _year + Step); // at the head of their men
-                }
+                _realms[realm].Falls = _rng.Chance(0.12 * _realms[realm].Valour); // at the head of their men
             }
         }
         foreach (int c in _land)
@@ -87,15 +84,25 @@ public sealed partial class HistoryMaker
                 Battle(war, _realms[realm], _realms[foe], c, to);
             }
         }
+        // Whoever begins a war marches first.
+        foreach (War war in _raging.Where(w => w.Campaign == 0).ToArray())
+        {
+            (int From, int To)[] border = [.. _land.Where(c => _ruler[c] == war.Attacker).SelectMany(c => _beside[c].Where(n => _ruler[n] == war.Defender).Select(n => (c, n)))];
+            if (war.To == History.Years && border.Length > 0)
+            {
+                (int c, int to) = _rng.Pick(border);
+                Battle(war, _realms[war.Attacker], _realms[war.Defender], c, to);
+            }
+        }
         foreach (War war in _raging.Where(w => _year > w.From))
         {
-            // It ends when those who began it can no longer win it, or everyone is tired of it.
+            // It ends when those who began it can no longer win it, when no one has fought for ten years, or when everyone is tired of it, as they are sooner each decade.
             (State a, State d) = (_realms[war.Attacker], _realms[war.Defender]);
-            double attack = Power(a) + (0.5 * war.Friends.Sum(r => Power(_realms[r]))), defence = Power(d) + (0.5 * war.Foes.Sum(r => Power(_realms[r])));
+            (double attack, double defence) = (Force(a, war.With), Force(d, war.Against));
             bool sworn = a.Realm.Line[^1] is { Done: 0 } ruler && ruler.Target == d.Number;
-            if (attack < 0.9 * defence || _rng.Chance(sworn ? 0.12 : 0.3))
+            if (attack < 0.9 * defence || war.Campaign < _year || _rng.Chance((sworn ? 0.15 : 0.3) * (((_year - war.From) / Step) + 1)))
             {
-                Finish(war, SomeYear());
+                war.To = Date(SomeYear(), a, d);
                 if (Math.Abs(war.Won) > 2)
                 {
                     Avenge(war.Won > 0 ? a : d, war.Won > 0 ? d.Number : a.Number);
@@ -107,12 +114,17 @@ public sealed partial class HistoryMaker
                     d.Bond = new Bond(d.Number, a.Number, war.To);
                     _bonds.Add(d.Bond);
                 }
+                // Else a marriage seals it, if the defender's house or the attacker's has a child of age.
+                else if (!Wed(d, a))
+                {
+                    Wed(a, d);
+                }
             }
         }
         _raging.RemoveAll(w => w.To < History.Years);
     }
 
-    private static void Finish(War war, int year) => war.To = Math.Max(war.From, Math.Max(year, war.Greatest?.Year ?? 0));
+    private double Force(State s, IReadOnlyList<int> allies) => Power(s) + (0.5 * allies.Select(r => _realms[r]).Where(ally => ally.Size > 0).Sum(Power));
 
     private static IEnumerable<int> Everyone(War w) => [w.Attacker, w.Defender, .. w.Friends, .. w.Foes];
 
@@ -127,7 +139,7 @@ public sealed partial class HistoryMaker
         int minded = s.Realm.Line[^1] is { Done: 0 } ruler && s.Neighbours.Contains(ruler.Target) && _heart.Chance(0.6) ? ruler.Target : -1, next = _rng.Pick(s.Neighbours);
         State foe = _realms[minded >= 0 ? minded : next];
         bool lord = s.Bond?.Lord == foe.Number;
-        if (foe.Size == 0 || AtWar(s.Number, foe.Number) || foe.Bond?.Lord == s.Number || Since(_peace, s.Number, foe.Number) < Truce)
+        if (foe.Size == 0 || _raging.Exists(w => Side(w, s.Number) * Side(w, foe.Number) != 0) || foe.Bond?.Lord == s.Number || Since(_peace, s.Number, foe.Number) < Truce)
         {
             return;
         }
@@ -154,10 +166,10 @@ public sealed partial class HistoryMaker
             return;
         }
         Tie? tie = love < 0 ? s.Ties[foe.Number] : null;
-        var war = new War(s.Number, foe.Number, SomeYear(), reason) { Wrong = tie?.Wrong ?? Wrong.None, Since = tie?.Year ?? 0, Broken = love > Dear };
+        var war = new War(s.Number, foe.Number, Date(SomeYear(), s, foe), reason) { Wrong = tie?.Wrong ?? Wrong.None, Since = tie?.Year ?? 0, Broken = love > Dear };
         if (lord)
         {
-            Free(s);
+            Free(s, war.From);
         }
         if (war.Broken)
         {
@@ -172,6 +184,7 @@ public sealed partial class HistoryMaker
             if (other.Bond?.Lord == foe.Number || foe.Bond?.Lord == other.Number || (foe.League is not null && other.League == foe.League) || comes || (nearS && Power(other) < Power(s) && Since(_wed, s.Number, other.Number) > 40 && _rng.Chance(Wants(other, Aim.Safety, s.Number) ? 0.6 : s.Conquests > 10 ? 0.35 : 0.1)))
             {
                 war.Foes.Add(other.Number);
+                Date(war.From, other);
                 Feel(foe, other.Number, 0.4);
                 Feel(other, foe.Number, 0.2);
             }
@@ -182,6 +195,7 @@ public sealed partial class HistoryMaker
             else if (other.Bond?.Lord == s.Number || (nearFoe && loves < Hated && _rng.Chance(-0.7 * loves)))
             {
                 war.Friends.Add(other.Number);
+                Date(war.From, other);
             }
         }
         _wars.Add(war);
@@ -192,7 +206,8 @@ public sealed partial class HistoryMaker
     private void Battle(War war, State s, State foe, int c, int to)
     {
         double dead = 0.02 * (_people[c] + _people[to]);
-        int year = Math.Max(war.From, SomeYear());
+        // The battles of a decade are one campaign.
+        war.Campaign = Date(war.Campaign < _year ? SomeYear() : war.Campaign, _realms[war.Attacker], _realms[war.Defender], s, foe);
         _danger[to]++;
         (_people[c], _people[to]) = (0.98 * _people[c], 0.98 * _people[to]);
         if (Strength(s, c) * _rng.NextDouble(0.7, 1.4) >= 1.2 * Strength(foe, to) * (1 + (0.5 * _rough[to]) + (_walled[to] ? 0.6 : 0)))
@@ -217,7 +232,7 @@ public sealed partial class HistoryMaker
                 double lost = _craft[to] >= 2 ? 0.3 * _people[to] : 0;
                 if (lost > 500)
                 {
-                    _disasters.Add(new Disaster(year, to, Blow.Sack, (int)lost));
+                    _disasters.Add(new Disaster(war.Campaign, to, Blow.Sack, (int)lost));
                 }
                 _people[to] -= lost;
                 dead += lost;
@@ -229,7 +244,7 @@ public sealed partial class HistoryMaker
                 // Without its seat a realm goes on from its next greatest town, unless the victor is far stronger.
                 if (rest.Length > 0 && Power(s) < 2 * Power(foe))
                 {
-                    Settle(foe, rest.MaxBy(other => _people[other]), year, Reason.Conquest);
+                    Settle(foe, rest.MaxBy(other => _people[other]), war.Campaign, Reason.Conquest);
                 }
                 else
                 {
@@ -239,14 +254,22 @@ public sealed partial class HistoryMaker
                     }
                     (s.Size, s.Conquests) = (s.Size + rest.Length, s.Conquests + rest.Length);
                     war.Won += Side(war, s.Number) * rest.Length;
-                    End(foe, Fate.Conquered, s.Number, war.Reason);
+                    End(foe, Fate.Conquered, s, war.Reason, war.Campaign);
                 }
             }
         }
         war.Dead += (int)dead;
         if (dead > (war.Greatest?.Dead ?? 0))
         {
-            war.Greatest = new Battle(Math.Min(year, war.To), to, (int)dead);
+            war.Greatest = new Battle(war.Campaign, to, (int)dead);
+        }
+        foreach ((State fallen, State by) in new[] { (s, foe), (foe, s) })
+        {
+            if (fallen.Falls && fallen.Size > 0)
+            {
+                fallen.Falls = false;
+                Succeed(fallen, war.Campaign, Death.Battle, by.Number);
+            }
         }
     }
 

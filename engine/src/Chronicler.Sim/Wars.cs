@@ -37,6 +37,8 @@ public sealed record War(int Attacker, int Defender, int From, Reason Reason)
     /// <summary>The most soldiers for hire that one side paid.</summary>
     public int Hired { get; internal set; }
 
+    internal int Campaign { get; set; } // the year of its last battles
+
     /// <summary>Its deadliest battle, if any was fought.</summary>
     public Battle? Greatest { get; internal set; }
 }

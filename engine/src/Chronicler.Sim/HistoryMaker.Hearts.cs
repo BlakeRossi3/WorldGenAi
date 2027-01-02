@@ -117,10 +117,11 @@ public sealed partial class HistoryMaker
         {
             dead.By = s.Number;
         }
-        else if (s.Neighbours.Find(n => Love(_realms[n], s.Number) < -0.2 && _realms[n].Honour < 0.6) is int foe and > 0 && _heart.Chance(0.6))
+        else if (s.Neighbours.Select(n => _realms[n]).FirstOrDefault(n => n.Size > 0 && Love(n, s.Number) < -0.2 && n.Honour < 0.6) is State foe && _heart.Chance(0.6))
         {
-            dead.By = foe;
-            Feel(s, foe, -0.9, Wrong.Murder);
+            dead.By = foe.Number;
+            Date(s.Latest, foe);
+            Feel(s, foe.Number, -0.9, Wrong.Murder);
         }
     }
 }

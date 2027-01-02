@@ -306,15 +306,64 @@ public class HistoryTests
     public void Plagues_that_kill_many_are_centuries_apart_and_most_kill_few()
     {
         double Dead(History h, Disaster d) => d.Dead / h.People[d.Year / History.Frame].Sum(n => n / 0.8 * n / 0.8);
+        (List<double> old, double worst) = ([], 0);
         foreach (History history in Histories)
         {
             Disaster[] plagues = [.. history.Disasters.Where(d => d.Blow == Blow.Plague)];
             int[] great = [.. plagues.Where(d => Dead(history, d) > 0.25).Select(d => d.Year)];
             Assert.All(great.Zip(great.Skip(1)), two => Assert.True(two.Second - two.First > 300, $"{two}"));
+            // For two centuries a great one comes back, a dozen times in some worlds; all others stay near.
+            old.AddRange(plagues.Where(d => !great.Any(year => d.Year >= year && d.Year < year + 210)).Select(d => Dead(history, d)));
+            worst = Math.Max(worst, plagues.Select(d => Dead(history, d)).DefaultIfEmpty().Max());
         }
-        double[] all = [.. Histories.SelectMany(h => h.Disasters.Where(d => d.Blow == Blow.Plague).Select(d => Dead(h, d))).Order()];
-        Assert.InRange(all[all.Length / 2], 0, 0.05);
-        Assert.True(all[^1] > 0.1, $"the worst killed {all[^1]:P0}");
+        Assert.InRange(old.Order().ElementAt(old.Count / 2), 0, 0.01);
+        Assert.True(worst > 0.1, $"the worst killed {worst:P0}");
+    }
+
+    [Fact]
+    public void What_happens_to_a_realm_happens_while_it_stands_and_in_order()
+    {
+        foreach (History history in Histories)
+        {
+            bool Stood(int realm, int year) => realm < 0 || (history.Realms[realm].Founded <= year && year <= history.Realms[realm].Ended);
+            int End(Realm realm, int ruler) => ruler + 1 < realm.Rulers.Count ? realm.Rulers[ruler + 1].From : realm.Ended;
+            int Found(Invention what) => history.Discoveries.Where(d => d.What == what).Select(d => d.Year).DefaultIfEmpty(History.Years).Min();
+            Assert.All(history.Realms, (realm, number) =>
+            {
+                Assert.True(Stood(realm.Parent, realm.Founded) && Stood(realm.By, realm.Ended), $"{realm}");
+                Assert.All(realm.Moves, move => Assert.True(Stood(number, move.Year), $"{move}"));
+                Assert.All(realm.Rulers, (ruler, k) =>
+                {
+                    int end = End(realm, k);
+                    Assert.True(Stood(ruler.By, end) && (ruler.Target < 0 || history.Realms[ruler.Target].Ended >= ruler.From), $"{ruler}");
+                    Assert.Equal(ruler.Death == Death.Battle, ruler.By >= 0 && ruler.Death != Death.Murder);
+                    Assert.All(ruler.Children, child => Assert.True(child.Born <= end && (child.To < 0 || (child.Wed <= end && Stood(child.To, child.Wed))), $"{child}"));
+                });
+            });
+            Assert.All(history.Wars, war => Assert.All([war.Attacker, war.Defender], side => Assert.True(Stood(side, war.From) && Stood(side, war.To), $"{war}")));
+            Assert.All(history.Wars, war => Assert.All(war.With.Concat(war.Against), ally => Assert.True(Stood(ally, war.From), $"{war}")));
+            Assert.All(history.Bonds, bond => Assert.True(Stood(bond.Lord, bond.From) && Stood(bond.Lord, bond.To) && Stood(bond.Vassal, bond.To), $"{bond}"));
+            Assert.All(history.Revolts, revolt => Assert.True(Stood(revolt.Realm, revolt.Year), $"{revolt}"));
+            foreach ((int realm, int ruler, int year) in history.Monuments.Select(m => (m.Realm, m.Ruler, m.Year)).Concat(history.Decrees.Select(d => (d.Realm, d.Ruler, d.Year))))
+            {
+                Assert.InRange(year, history.Realms[realm].Rulers[ruler].From, End(history.Realms[realm], ruler));
+            }
+            Assert.All(history.Monuments.Where(m => m.What == Work.Fort), fort => Assert.All(fort.Raised, year => Assert.True(year >= Found(Invention.Castle), $"{fort}")));
+        }
+    }
+
+    [Fact]
+    public void Wars_end_when_no_one_fights_them_and_none_lasts_a_lifetime()
+    {
+        foreach (History history in Histories)
+        {
+            Assert.All(history.Wars, war => Assert.InRange(war.To - war.From, 0, 70));
+            // The few that outlast a generation were begun by those who had sworn it.
+            Assert.InRange(history.Wars.Count(w => w.To - w.From > 30) / (double)history.Wars.Count, 0, 0.1);
+            Assert.InRange(history.Wars.Count(w => w.Greatest is null) / (double)history.Wars.Count, 0, 0.06);
+            bool Wed(int realm, int to, int year) => history.Realms[realm].Rulers.Any(r => r.Children.Any(child => child.To == to && child.Wed >= year && child.Wed < year + History.Step));
+            Assert.InRange(history.Wars.Count(w => Wed(w.Attacker, w.Defender, w.To) || Wed(w.Defender, w.Attacker, w.To)) / (double)history.Wars.Count, 0.02, 0.2); // a marriage seals the peace
+        }
     }
 
     private static int[] Rulers(History history)
