@@ -42,6 +42,7 @@ public sealed partial class Settlements
         private readonly Pcg32 _made = new(place.Key, 7);
         private readonly Pcg32 _wards = new(place.Key, 17);
         private readonly Pcg32 _out = new(place.Key, 23);
+        private readonly Pcg32 _commons = new(place.Key, 31);
         private readonly Dictionary<(int, int), List<(Vec2 At, Vec2 Way, double Width, double Depth)>> _built = [];
         private readonly List<(Vec2 A, Vec2 B, double Half)> _avenues = []; // no house stands on these
 
@@ -106,6 +107,34 @@ public sealed partial class Settlements
             map = Map(at);
             Site site = detail.SiteAt(map.X, map.Y, true);
             return site.Dry && site.Bank >= 4 + half && site.Metres >= lowest && site.Slope <= Steepest;
+        }
+
+        // What everyone shares on a square or green: a well where there is room, in a great one a cross on steps, and trees at the sides.
+        private void Commons(Vec2 middle, Vec2 way, double reach, bool cross = false)
+        {
+            bool Somewhere(double size, double high, BuildingKind kind, out Vec2 at)
+            {
+                at = default;
+                bool found = false;
+                for (int k = 0; k < 12 && !found; k++)
+                {
+                    at = At(way, _commons.NextDouble(-reach, reach), 0.6 * _commons.NextDouble(-reach, reach), middle);
+                    found = Free(at, way, size + 4, size + 4) && Build(at, way, size, size, high, kind, look: Part);
+                }
+                return found;
+            }
+            if (cross && Somewhere(4.4, 0.4, BuildingKind.Rock, out Vec2 steps))
+            {
+                foreach ((double size, double high) in new[] { (3.2, 0.8), (2.0, 1.2), (0.5, 5.5) })
+                {
+                    Build(steps, way, size, size, high, BuildingKind.Rock, crowded: true, look: Part);
+                }
+            }
+            Somewhere(2.4, 2.5, BuildingKind.Shaft, out _);
+            for (int k = _commons.NextInt(4); k > 0; k--)
+            {
+                Somewhere(7, 12, BuildingKind.Fruit, out _);
+            }
         }
 
         // A fence around a rectangle, open towards the front.

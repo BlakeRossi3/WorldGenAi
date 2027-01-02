@@ -219,7 +219,14 @@ export function populate(
 			const from = builtFrom(tile.use[p] / 255, tile.rank[p]) + 0.05;
 			crew(BUILDER, beside(at, 1.6), beside(at, 0.6), own, from);
 			crew(BUILDER, beside(-at, 1.6), beside(-at, 9), own, from);
-		} else if (kind === 13 || kind === 18)
+		} else if (kind === 13 && own === 1) {
+			// For water, and to hear what is new.
+			for (let n = 0; n < 5; n++) {
+				const turn = 2 * Math.PI * random();
+				const out = (far: number) => [mx + far * Math.cos(turn), my + far * Math.sin(turn)];
+				crew(n ? BUYER : WORKER, out(1.9), out(n < 3 ? 2.4 : 12), random(), 0.42);
+			}
+		} else if ((kind === 13 || kind === 18) && own < 1)
 			for (let n = kind === 13 ? 10 : 1; n > 0; n--) {
 				const [turn, near] = [2 * Math.PI * random(), kind === 18 ? 1.4 : 3.5];
 				const out = (far: number) => [mx + far * Math.cos(turn), my + far * Math.sin(turn)];

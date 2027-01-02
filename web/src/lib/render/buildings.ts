@@ -147,8 +147,8 @@ export function raise(
 						? 0.5
 						: kind > 24 && kind < SCAFFOLD
 							? 0.4
-							: (kind > 3 && kind < 7) || kind > 14
-								? (kind < 6 || kind === SCAFFOLD) && look < 255 // a town's wall goes up stretch after stretch (Plans.cs), and soon closes
+							: (kind > 3 && kind < 7) || (kind > 14 && !(kind === 18 && look === 255)) // a market's cross comes with its stalls
+								? (kind < 6 || kind === SCAFFOLD) && look < 255 // a town's wall goes up stretch after stretch (Landmarks.cs), and soon closes
 									? 0.6 + 0.04 * (look / 255)
 									: 0.7
 								: clamp(0.02 + 0.9 * builtFrom(use[p] / 255, rank[p]) + 0.1 * (look / 255 - 0.5))
@@ -224,7 +224,7 @@ float raised(vec4 past) {
 		made.xy = vec2(walls == 4 ? 4.0 : 1.0, covered == 5 ? 5.0 : 0.0);
 		return craft < 3.0 ? 0.0 : stands;
 	}
-	// The ring about a town, not its castle (Plans.cs).
+	// The ring about a town, not its castle (Landmarks.cs).
 	if (uWalled < 0.5 && (kind == 4 || kind == 5) && aGround.x < 0.999) return 0.0;
 	if (kind == ${SCAFFOLD}) {
 		if (uWalled < 0.5 || craft < 3.9 || stands == 0.0 || stands > 0.97) return 0.0;
@@ -516,10 +516,19 @@ void main() {
 		}
 		if (walls == 0 && vRoof < 0.5 && pixel < 0.12 && lines(vFace.x, 0.22, 0.13, pixel) + lines(vFace.y + 0.1, 0.55, 0.09, pixel) < 0.5) discard;
 	} else if (kind == 9) {
-		// An awning in stripes over a counter.
+		// An awning over a counter heaped with baskets: bare sailcloth, or cloth striped or dyed all over, bleached and stained.
 		vec3 dye = own < 0.35 ? uDyes[0] : own < 0.6 ? uDyes[1] : own < 0.8 ? vec3(0.66, 0.5, 0.2) : vec3(0.3, 0.42, 0.26);
-		c = vRoof > 0.5 ? mix(vec3(0.82, 0.77, 0.66), dye, lines(vFace.x, 0.8, 0.4, pixel)) : vec3(0.42, 0.32, 0.22);
-		if (vRoof < 0.5 && vFace.y > 0.9 && abs(vFace.x) < 0.5 * vSize.x - 0.12) discard;
+		float sort = hash(look + 0.3), wide = 0.3 + 0.5 * hash(look + 0.6);
+		vec3 cloth = mix(vec3(0.78, 0.73, 0.62), vec3(0.6, 0.53, 0.42), hash(look + 0.9)), basket = vec3(floor(vFace.x / 0.45), fract(vFace.x / 0.45) - 0.5, vFace.y);
+		c = vRoof > 0.5 ? mix(cloth, mix(dye, cloth, 0.25), sort < 0.45 ? 0.0 : sort < 0.6 ? 1.0 : lines(vFace.x, 2.0 * wide, wide, pixel)) * (0.8 + 0.35 * texture(uRock, vFace / vec2(9.0, 23.0) + own).b) : vec3(0.42, 0.32, 0.22);
+		if (vRoof < 0.5) skin = PLANKS;
+		if (vRoof < 0.5 && basket.z > 0.72 && basket.z < 0.9 + 0.1 * (1.0 - 4.0 * basket.y * basket.y)) {
+			float of_ = hash(basket.x + 31.0 * look), row = floor(vFace.y / 0.075);
+			vec2 fruit = vec2(vFace.x / 0.09 + 0.5 * row, vFace.y / 0.075), round_ = fract(fruit) - 0.5;
+			skin = -1;
+			c = of_ < 0.25 ? vec3(0.5, 0.14, 0.08) : of_ < 0.45 ? vec3(0.62, 0.48, 0.2) : of_ < 0.65 ? vec3(0.34, 0.42, 0.16) : of_ < 0.8 ? vec3(0.7, 0.62, 0.48) : vec3(0.36, 0.25, 0.3);
+			c *= (0.85 + 0.3 * hash(floor(fruit.x) + 7.0 * row)) * mix(0.75, 1.15 - 2.4 * dot(round_, round_), smoothstep(0.1, 0.02, pixel)) * (abs(basket.y) > 0.46 ? 0.4 : 1.0);
+		} else if (vRoof < 0.5 && vFace.y > 0.9 && abs(vFace.x) < 0.5 * vSize.x - 0.12) discard;
 	} else if (kind == 14) {
 		// Turf over earth.
 		float tuft = hash(floor(vFace.x / 0.4) + 7.0 * floor(vFace.y / 0.4));
@@ -607,11 +616,13 @@ void main() {
 		c = fract(vFace.y / 0.9 + vFace.x) < 0.5 ? vec3(0.62, 0.2, 0.16) : vec3(0.85, 0.81, 0.7); // ribbons wound around the pole
 		if (vFace.y > vSize.y - 0.8) c = vec3(0.3, 0.45, 0.2);
 	} else if (kind == 18) {
-		c = 1.12 * stone * (0.88 + 0.24 * own);
+		c = 1.12 * stone * (0.88 + 0.24 * own), skin = ASHLAR;
 	} else if (kind == 13 && vRoof < 0.5) {
-		// Posts around a dark hole.
+		// Posts around a dark hole, or on the kerb of a well.
 		if (vFace.y > 0.9 && abs(vFace.x) < 0.5 * vSize.x - 0.3) discard;
-		c = vFace.y > 0.9 ? vec3(0.4, 0.31, 0.22) : vec3(0.16, 0.13, 0.11);
+		bool kerb = vSize.x < 3.0 && vFace.y < 0.9;
+		c = vFace.y > 0.9 ? vec3(0.4, 0.31, 0.22) : kerb ? stone : vec3(0.16, 0.13, 0.11);
+		skin = kerb ? FIELDSTONE : PLANKS;
 	} else if (kind == 10) c = mix(vec3(0.72, 0.6, 0.34), vec3(0.58, 0.5, 0.32), own) * (0.9 + 0.2 * hash(floor(vFace.x / 0.3) + 5.0 * floor(vFace.y / 0.25)));
 	else if (kind == 11) {
 		// Beds of greens in rows, each of its own kind; from afar their mean.
@@ -935,7 +946,7 @@ export function sorted(buildings: Float32Array) {
 			const n = Math.max(2, Math.round(long / (long > 40 ? 5.2 : 4)));
 			for (let i = 0; i < n; i++) add(BAY, i, n);
 			for (const end of [-1, 1]) add(END, end);
-			// A nave that rises over its aisles; its wings stand 0.18 of its length from the middle (Plans.cs).
+			// A nave that rises over its aisles; its wings stand 0.18 of its length from the middle (Landmarks.cs).
 			if (high > 1.4 * wide && long > 5 * wide)
 				for (let i = 1; i < n; i++)
 					if (Math.abs((i / n - 0.5 + 0.18) * long) > 1.9 * wide) add(FLYER, i, n);

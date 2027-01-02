@@ -2045,3 +2045,15 @@ There was one, three taps deep in the menu, and any tap on the map brought every
 - *Stories*: sixteen kinds, up to five a world, each of another kind and of other realms where there are any; more legends, each with what is behind it; a chronicle that says how long a realm had stood and where silver was found. Finding and telling them takes less than half as long (world 21: 593 ms before, 211 now).
 - *Clean-up outside the renderer*: one place for each button, pill, coat of arms and line in a list; seven faults mended, among them the rulers of some realms closing the whole page, and history playing at another pace than it said.
 **Limits** a marriage can be dated after the end of a realm, a single war can last 147 years, and a made-up name can be a real word ("Divorce II" in world 256): all in the engine, in the backlog.
+
+## 2027-01-02 (session 14) — Fields with edges, markets with a well, roads that keep dry, a tidier engine (RENDER-058, WG-045, N7)
+**Done**
+- *Farmland* ended in round blobs. It now ends field by field, at a hedge: what a field is used for is asked once, at its middle.
+- *Mangrove flats* were bare brown; between the trees now grows sedge, with mud here and there.
+- *Roads* ran through small pools, since the planner looked for water only every 400 to 500 m. It now looks every 125 m, also along the bends and lanes drawn afterwards, and a test looks between those points too.
+- *Markets and village greens* have a well, with people at it, and up to three trees. The first market of a great town has a stone cross on steps. Stalls have weathered awnings, plain, dyed or striped, and baskets of goods.
+- *The engine*, cleaned up by a sub agent and reviewed: `Plans.cs`, `History.cs` and the world tests split by subject, work that was done twice done once. Same output to the byte before this entry's other changes. By its own measurements, on a machine busy with other work, making a world costs 12 to 18% less time and one history allocates 704 MB instead of 1,397.
+**Goldens** changed on purpose, engine **0.84.0 → 0.85.0**: roads take other ways around water, and squares hold new things. Histories are the same.
+**Limits** what the closer look for water costs was not measured. Roads still seldom cross a bay or strait by bridge or ferry.
+
+![Country by Kapran before and now, and a market](devlog/2027-01-02-market.jpg)

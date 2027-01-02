@@ -237,6 +237,8 @@ see WORLD_BIBLE "Terrain shapes history" and D-015.
 - [x] TIME-068 Lakes and borders that ease — AC: a dammed lake fills and runs out over some thirty years, silt closes it from its shores, rubble sinks away; borders melt into the new ones; no share changes by more than a fifth in a year.
 - [x] RENDER-057 Towns of many colours, woods among the fields (PLAN-night4, N1, N2, N4) — AC: no town is one mass of red; between 2 and 15 m a pixel the country has trees. *Done 2027-01-02.*
 - [~] PERF-010 Half the work a frame, close up — AC: the walled town `99` at `1308.4,825.1,0.3,68,60,10000` opens in half the time, and a still frame costs half. *2027-01-02: 62 s to 36 and 703 ms to 466, in software; houses, sea and grass are the largest parts now.*
+- [x] RENDER-058 Fields that end where a field ends — AC: farmland stops at hedges and furrows, never along a smooth curve through the crop; trees and ground agree on where. *Done 2027-01-02.*
+- [x] WG-045 Roads keep dry — AC: no road runs into a lake, a pool or the sea (world 21, west of Kapran at `971.55,846.35`).
 - [ ] TIME-069 Weddings and wars that make sense — AC: no one weds into a realm after its end (16 such in worlds 1 and 2); a war that has gone quiet ends, so none lasts a lifetime (the longest seen: 147 years); no name is an everyday English word ("Divorce II", world 256).
 - [ ] WEB-002 Share button + Open Graph image per world.
 - [x] CORE-004 Text seeds ("dragonfall") hashed to `WorldSeed` — D-030.

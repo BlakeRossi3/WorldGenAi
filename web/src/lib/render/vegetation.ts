@@ -413,18 +413,44 @@ export const ground = (): Ground => ({
 	road: Infinity
 });
 
-/** Whether the spot is a field: fields fill the land around a village with ragged edges, and leave woods and pasture between. */
-const tilled = (g: Ground) => smooth((1.2 / 0.05) * (Math.min(1, g.use / 0.7) - ploughed(g)) + 0.5);
+/** Whether the spot is a field: fields fill the land around a village one by one, and leave woods and pasture between. */
+const tilled = (g: Ground) =>
+	g.use > 0 ? smooth((1.2 / 0.05) * (Math.min(1, g.use / 0.7) - furlong(g.x, g.y).poor) + 0.5) : 0;
 
-/** The share of its land a place must use for the spot to be a field. */
-const ploughed = ({ x, y }: Ground) =>
-	(0.1 + 0.65 * noise(x / 500, y / 500, 50) + 0.35 * noise(x / 170, y / 170, 51)) / 1.2;
+/**
+ * How far a place must have grown to plough pixel (i, j), where `g` is read: 0 to 1, or 2 if it never does. Its furlong is
+ * ploughed as one, by how much of the land is used at its middle; as that may lie off the tile, the slope here is followed
+ * to it, as in ground.ts.
+ */
+function ploughed(
+	{ use }: TerrainTile,
+	size: number,
+	pixel: number,
+	i: number,
+	j: number,
+	g: Ground
+) {
+	const reach = Math.round(Math.max(1, Math.min(32, 150 / pixel)));
+	const ends = (v: number) => [Math.max(v - reach, 0), Math.min(v + reach, size - 1)];
+	const [[w, e], [n, s]] = [ends(i), ends(j)];
+	const [west, east, north, south] = [
+		use[j * size + w],
+		use[j * size + e],
+		use[n * size + i],
+		use[s * size + i]
+	];
+	const here = use[j * size + i];
+	if (here > 0.72 * 255 || here + west + east + north + south === 0) return 2;
+	const { aside, poor } = furlong(g.x, g.y);
+	const share =
+		here +
+		((east - west) / (e - w)) * (aside[0] / pixel) +
+		((south - north) / (s - n)) * (aside[1] / pixel);
+	return share > 0 ? Math.max(0.02, 1 - Math.min(1, share / 255 / 0.7) + poor) : 2;
+}
 
-/** The strip of ploughland a spot lies on, as fields() in ground.ts lays it out: metres to its nearest edge, whether a hedge grows there, the number of its great field, 0 to 1, and whether it is no field but a wood, kept for poles and fuel. */
-export function furlong(
-	x: number,
-	y: number
-): [edge: number, hedged: boolean, field: number, copse: boolean] {
+/** The strip of ploughland a spot lies on, as furlong() in ground.ts lays it out. */
+export function furlong(x: number, y: number) {
 	const [GREAT, DEEP] = [850, 190];
 	const at = [x, y].map((v, k) => v / GREAT + 0.05 * noise(x / 256, y / 256, 58 + k));
 	const [i, j] = at.map(Math.floor);
@@ -445,14 +471,30 @@ export function furlong(
 	const py = (Math.cos(turn) * by - Math.sin(turn) * bx) * GREAT;
 	const row = Math.floor(py / DEEP);
 	const wide = 90 + (190 * hash(id, row, 53)) / 4294967296;
-	const along = px / wide + hash(id, row, 54) / 4294967296;
-	const [u, v] = [(along - Math.floor(along)) * wide, py - row * DEEP];
-	return [
-		Math.min(u, wide - u, v, DEEP - v, 0.35 * GREAT * (Math.sqrt(d2) - Math.sqrt(d1))),
-		hash(id + Math.floor(along), row, 56) >= 0.45 * 4294967296,
-		field,
-		hash(id + Math.floor(along), row, 55) > 0.93 * 4294967296
+	const from = hash(id, row, 54) / 4294967296;
+	const column = Math.floor(px / wide + from);
+	const [u, v] = [px - (column - from) * wide, py - row * DEEP];
+	const [ax, ay] = [u - wide / 2, v - DEEP / 2];
+	const aside = [
+		Math.cos(turn) * ax - Math.sin(turn) * ay,
+		Math.sin(turn) * ax + Math.cos(turn) * ay
 	];
+	const poor = (wave: number, salt: number) =>
+		noise((at[0] * GREAT + aside[0]) / wave, (at[1] * GREAT + aside[1]) / wave, salt);
+	return {
+		/** Metres to its nearest edge. */
+		edge: Math.min(u, wide - u, v, DEEP - v, 0.35 * GREAT * (Math.sqrt(d2) - Math.sqrt(d1))),
+		/** Whether a hedge grows around it. */
+		hedged: hash(id + column, row, 56) >= 0.45 * 4294967296,
+		/** The number of its great field, 0 to 1. */
+		field,
+		/** Whether it is no field but a wood, kept for poles and fuel. */
+		copse: hash(id + column, row, 55) > 0.93 * 4294967296,
+		/** The way to its middle, metres, where it is told whether it is a field. */
+		aside,
+		/** The share of its land a place must use there for it to be a field. */
+		poor: (0.1 + 0.65 * poor(500, 50) + 0.35 * poor(170, 51)) / 1.2
+	};
 }
 
 /**
@@ -463,7 +505,7 @@ const spare = (g: Ground, luck: number) => {
 	if (!enclosed(g) || g.road < 5) return false;
 	if (luck > 0.9997) return true;
 	if (luck > 0.15) return false;
-	const [edge, hedged, field] = furlong(g.x, g.y);
+	const { edge, hedged, field } = furlong(g.x, g.y);
 	return hedged && edge < 1.8 && !paddy(g, field);
 };
 
@@ -478,7 +520,7 @@ const paddy = (g: Ground, field: number) =>
 /** Whether the spot lies in a copse among the fields. */
 const copsed = (g: Ground) => {
 	if (!enclosed(g)) return false;
-	const [edge, , field, copse] = furlong(g.x, g.y);
+	const { edge, field, copse } = furlong(g.x, g.y);
 	return copse && edge > 3 && !paddy(g, field);
 };
 
@@ -652,9 +694,10 @@ export function plantTrees(
 			clamp((((colour >> shift) & 255) / 255) * light * (1 + hue * [0.18, 0.1, -0.22][k]))
 		);
 	// Orchards, and a tree or two at the ends of a garden: olives where it is warm and dry, dates in the desert, palms in the wet
-	// heat, else apples and pears; and by a church, limes, oaks or cypresses.
+	// heat, else apples and pears; and by a church or on a square, limes, oaks or cypresses.
 	for (const { x, y, way, width: long, depth, kind } of tile.buildings) {
 		if (kind !== 29 && kind !== 11 && !(kind === 2 && long > 9)) continue;
+		const great = kind === 2 || (kind === 29 && long > 5); // by a church, on a square or green
 		const [aside, back] = kind === 2 ? [long / 2 + 6, depth / 2 + 6] : [0.42 * long, 0.42 * depth];
 		const spots = kind === 29 ? 1 : 4;
 		for (let k = 0; k < spots; k++) {
@@ -675,7 +718,7 @@ export function plantTrees(
 					? [3, 11, Shape.datePalm, 0x6f7651, 0, 0]
 					: g.t > 20
 						? [2.4, 7, Shape.palm, 0x5d8a30, 0, 0]
-						: kind === 2
+						: great
 							? warm
 								? [1.5, 15, Shape.column, 0x2a3b2b, 0, 0]
 								: [4, 14, Shape.lobed, 0x43592d, 0, 1]
@@ -720,7 +763,7 @@ export function plantTrees(
 			const clears = yard
 				? 2
 				: Math.min(
-						use > 0 ? Math.max(0.02, 1 - Math.min(1, use / 0.7) + ploughed(g)) : 2,
+						ploughed(tile, size, pixel, i, j, g),
 						use > 0.7 ? builtFrom(use, rank) + 0.02 : 2,
 						road < 1.5 ? 0.05 : 2,
 						house ? 0.9 : 2

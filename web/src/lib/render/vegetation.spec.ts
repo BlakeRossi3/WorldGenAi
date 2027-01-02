@@ -147,7 +147,7 @@ describe('plantTrees', () => {
 		const hedged = trees.filter((t) => t.since === -2);
 		expect(hedged.length).toBeGreaterThan(5);
 		// But for one here and there, left for its shade.
-		const lone = hedged.filter(({ x, y }) => !(furlong(x, y)[1] && furlong(x, y)[0] < 3));
+		const lone = hedged.filter(({ x, y }) => !(furlong(x, y).hedged && furlong(x, y).edge < 3));
 		expect(lone.length).toBeLessThan(0.1 * hedged.length + 2);
 		// From further off they are all there is.
 		const far = (k: number) =>

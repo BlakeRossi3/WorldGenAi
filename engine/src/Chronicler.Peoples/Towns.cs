@@ -124,6 +124,12 @@ public sealed partial class Settlements
                 Quarry();
             }
             Trades();
+            bool first = great;
+            foreach ((Vec2 at, _) in _sites.Where(site => site.Use == Market))
+            {
+                Commons(at, along, 22, first);
+                first = false;
+            }
         }
 
         // Where its castle will stand, on the highest ground by the wall that no gate is near; nowhere if it is ruled by its merchants.

@@ -27,8 +27,8 @@ public sealed partial class Settlements
     /// <summary>The road between towns nearest to <paramref name="at"/>, for as far as <paramref name="length"/> along it, map units; empty if none is within 25.</summary>
     public IReadOnlyList<Vec2> RoadNear(Vec2 at, double length)
     {
-        ((Vec2[] line, int k), double off) = Roads.SelectMany(road => road.Points.Select((point, k) => ((road.Points, k), point.DistanceSquaredTo(at)))).MinBy(spot => spot.Item2);
-        if (line is null || off > 25 * 25)
+        ((Vec2[] line, int k), double off) = Roads.SelectMany(road => road.Points.Select((point, k) => ((road.Points, k), point.DistanceSquaredTo(at)))).Append((([], 0), 25 * 25)).MinBy(spot => spot.Item2);
+        if (line.Length == 0)
         {
             return [];
         }
@@ -245,12 +245,10 @@ public sealed partial class Settlements
         // Whether the way from a place to the one next to it in direction k is known to lead through water, k counting a square of nine from 0.
         public bool Drowned(int at, int k) => _firm[Step(at, k)] == false;
 
-        // The same on dry land, after a look.
+        // Whether it is dry, after a look.
         public bool Firm((int X, int Y) from, (int X, int Y) to, TerrainDetail detail)
         {
-            (Vec2 p, Vec2 q) = (Place(from), Place(to));
-            return _firm[Step(At(from), (3 * (to.Y - from.Y + 1)) + to.X - from.X + 1)]
-                ??= Enumerable.Range(1, 3).All(k => !AtSea(detail.SiteAt(p.X + (k * (q.X - p.X) / 4), p.Y + (k * (q.Y - p.Y) / 4))));
+            return _firm[Step(At(from), (3 * (to.Y - from.Y + 1)) + to.X - from.X + 1)] ??= Dry(Place(from), Place(to), detail);
         }
 
         // Where a step stands in _firm: with whichever of its ends comes first.
@@ -318,6 +316,13 @@ public sealed partial class Settlements
     // Water that no bridge spans: the sea or a lake.
     private static bool AtSea(Site site) => !site.Dry && site.Bank > 0;
 
+    // Whether none of that lies between two places, nor a pool more than ~125 m wide.
+    private static bool Dry(Vec2 a, Vec2 b, TerrainDetail detail)
+    {
+        int steps = (int)Math.Ceiling(a.DistanceTo(b) / 0.1);
+        return Enumerable.Range(1, steps).All(k => !AtSea(detail.SiteAt(a.X + (k * (b.X - a.X) / steps), a.Y + (k * (b.Y - a.Y) / steps))));
+    }
+
     // What a stretch of road between two places costs: its length, more the steeper it is and the hill it crosses.
     private static double Effort(double from, double to, double slope, double length)
     {
@@ -353,7 +358,8 @@ public sealed partial class Settlements
                 to = Straight(route[from], route[next]) < 1.05 * along ? next : to;
             }
             int before = line.Count;
-            if (!Bend(route[from], route[to], line))
+            Bend(route[from], route[to], line);
+            if (!Dry(line.GetRange(before - 1, line.Count - before + 1)))
             {
                 line.RemoveRange(before, line.Count - before);
                 line.AddRange(route[(from + 1)..(to + 1)]); // it bent into a bay: from place to place then
@@ -362,19 +368,21 @@ public sealed partial class Settlements
         return line;
     }
 
-    // Adds the way from a to b to `line`, halved again and again, each middle moved aside to where the ground is easiest, or
-    // where it happened to be trodden. False if it runs into the sea or a lake.
-    private bool Bend(Vec2 a, Vec2 b, List<Vec2> line) => Bend(a, _detail.SiteAt(a.X, a.Y).Metres, b, _detail.SiteAt(b.X, b.Y).Metres, line);
+    private bool Dry(List<Vec2> line) => line.Zip(line.Skip(1)).All(step => Dry(step.First, step.Second, _detail));
 
-    private bool Bend(Vec2 a, double ha, Vec2 b, double hb, List<Vec2> line)
+    // Adds the way from a to b to `line`, halved again and again, each middle moved aside to where the ground is easiest, or
+    // where it happened to be trodden.
+    private void Bend(Vec2 a, Vec2 b, List<Vec2> line) => Bend(a, _detail.SiteAt(a.X, a.Y).Metres, b, _detail.SiteAt(b.X, b.Y).Metres, line);
+
+    private void Bend(Vec2 a, double ha, Vec2 b, double hb, List<Vec2> line)
     {
         double run = a.DistanceTo(b);
         if (run < 0.3)
         {
             line.Add(b);
-            return true;
+            return;
         }
-        (Vec2 middle, double metres, double least, bool dry) = (default, 0, double.MaxValue, true);
+        (Vec2 middle, double metres, double least) = (default, 0, double.MaxValue);
         for (int k = -3; k <= 3; k++)
         {
             double aside = 0.08 * k;
@@ -382,9 +390,10 @@ public sealed partial class Settlements
             Site site = _detail.SiteAt(at.X, at.Y);
             double cost = ((Math.Abs(site.Metres - ha) + Math.Abs(site.Metres - hb)) / (run * Unit)) + (0.5 * site.Slope) + (0.012 * Math.Abs(k)) + (0.08 * _wander.Sample(1.7 * at.X, 1.7 * at.Y))
                 + (AtSea(site) ? 1 : site.Dry ? site.Brook < 1.5 ? 0.05 : 0 : 0.3);
-            (middle, metres, least, dry) = cost < least ? (at, site.Metres, cost, !AtSea(site)) : (middle, metres, least, dry);
+            (middle, metres, least) = cost < least ? (at, site.Metres, cost) : (middle, metres, least);
         }
-        return Bend(a, ha, middle, metres, line) & Bend(middle, metres, b, hb, line) & dry;
+        Bend(a, ha, middle, metres, line);
+        Bend(middle, metres, b, hb, line);
     }
 
     // Corners cut once, rounded to 1 cm: servers send each other roads (D-103).
@@ -453,14 +462,14 @@ public sealed partial class Settlements
         double before = double.NaN;
         foreach (Vec2 at in line)
         {
-            Site site = _detail.SiteAt(at.X, at.Y);
-            if (AtSea(site) || Math.Abs(site.Metres - before) > 50)
+            double metres = _detail.SiteAt(at.X, at.Y).Metres;
+            if (Math.Abs(metres - before) > 50)
             {
                 return null;
             }
-            before = site.Metres;
+            before = metres;
         }
-        return new Road(Rounded(line), 3);
+        return Dry(line) ? new Road(Rounded(line), 3) : null;
     });
 
     // The bridges that carry a road over rivers.

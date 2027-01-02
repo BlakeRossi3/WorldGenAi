@@ -61,6 +61,7 @@ public sealed partial class Settlements
             }
             Mills(0.35 * place.Fields, 0.8 * place.Fields, 1);
             Trades();
+            Commons(default, way, green > 0 ? green : 12);
         }
 
         private void Farm(Vec2 farm, Vec2 front)

@@ -98,8 +98,9 @@ public class SettlementTests
         int joined = People.Towns.Count(town => People.Roads.Any(road => new[] { road.Points[0], road.Points[^1] }.Any(end => end.DistanceSquaredTo(town.At) < 1)));
         // Some have an island to themselves.
         Assert.True(joined > 0.6 * People.Towns.Count, $"{joined} of {People.Towns.Count} towns have a road");
-        List<Vec2> points = [.. People.Roads.SelectMany(road => road.Points).Where((_, i) => i % 20 == 0)];
-        Assert.True(points.Count(at => Detail.SiteAt(at.X, at.Y) is { Dry: false, Bank: > 0 }) < 0.002 * points.Count);
+        List<Vec2> points = [.. People.Roads.SelectMany(road => road.Points.Zip(road.Points.Skip(1))).SelectMany(step => Enumerable.Range(1, 4).Select(k => new Vec2(step.First.X + (k * (step.Second.X - step.First.X) / 4), step.First.Y + (k * (step.Second.Y - step.First.Y) / 4))))];
+        int drowned = points.Count(at => Detail.SiteAt(at.X, at.Y) is { Dry: false, Bank: > 0 });
+        Assert.True(drowned < 0.0005 * points.Count, $"{drowned} of {points.Count} places on roads lie in the sea or a lake");
     }
 
     [Fact]

@@ -46,6 +46,7 @@ const colours = Object.entries({
 	SAND1: 0xd6c79c,
 	SAND2: 0xe7dcb8,
 	MUD: 0x5f5a45,
+	SEDGE: 0x6c7c41, // on tidal flats
 	FLOOR: 0x36422a, // the shaded ground between trees
 	FOREST0: 0x26392a, // canopy from afar (matched to the drawn forest close up): conifer, broadleaf, tropical, dry
 	FOREST1: 0x384f28,
@@ -188,6 +189,7 @@ struct Ground {
 	float arid;   // 0 where grass grows .. 1 desert
 	float wash;   // m above the dry bed of its brook, in a desert
 	float use;    // how much people use it: 0 wild .. 0.7 all fields .. 1 built up
+	float farm;   // the same at the middle of its furlong, up to 0.7
 	float waste;  // whether houses stood here not long ago, 0..1
 	float road;   // pixels from a road, 8 at most
 	float mined;  // 1 at a mine
@@ -203,6 +205,46 @@ float exaggeration() { return clamp(sqrt(mpp / 25.0), 1.0, 6.0); }
 float height(vec2 uv) { return heightAt(uElev, uv); }
 
 float dryLimit(float t) { return 250.0 + 12.0 * max(0.0, t); }
+
+// Fields (ZOOM-005): the land of a village lies in a few great fields, each cut its own way into furlongs of long strips; a
+// furlong is sown with one crop, or lies fallow, or is grazed (furlong() in vegetation.ts).
+const float GREAT = 850.0, DEEP = 190.0; // metres across a great field and along a strip
+struct Furlong {
+	vec2 p;     // metres from the middle of its great field, along the rows and across
+	vec2 in_;   // the same from its corner
+	float wide, brink; // m; brink: to the edge of the great field
+	float own;  // the great field's number, 0 to 1
+	int id, row, column;
+	float poor; // the share of its land a place must use for this to be a field
+	vec2 aside; // the way to the spot where that is told, m
+} plot;
+Furlong furlong(vec2 m) {
+	Furlong f;
+	vec2 at = m / GREAT + 0.05 * vec2(vnoise(m / 256.0, 58), vnoise(m / 256.0, 59)), i = floor(at), best, here;
+	float d1 = 9.0, d2 = 9.0;
+	for (int k = 0; k < 9; k++) {
+		vec2 c = i + vec2(k % 3 - 1, k / 3 - 1), r = c + 0.08 + 0.84 * vec2(hash(int(c.x), int(c.y), 63), hash(int(c.x), int(c.y), 64)) - at;
+		float d = dot(r, r);
+		if (d < d1) { d2 = d1; d1 = d; best = r; here = c; }
+		else if (d < d2) d2 = d;
+	}
+	f.brink = 0.35 * GREAT * (sqrt(d2) - sqrt(d1));
+	f.own = hash(int(here.x), int(here.y), 65);
+	f.id = int(here.x) * 7 + int(here.y) * 1009;
+	float turn = 6.2831853 * f.own;
+	mat2 way = mat2(cos(turn), -sin(turn), sin(turn), cos(turn));
+	f.p = way * best * GREAT;
+	f.row = int(floor(f.p.y / DEEP));
+	f.wide = 90.0 + 190.0 * hash(f.id, f.row, 53);
+	float from = hash(f.id, f.row, 54);
+	f.column = int(floor(f.p.x / f.wide + from));
+	f.in_ = f.p - vec2((float(f.column) - from) * f.wide, float(f.row) * DEEP);
+	// Told at its middle, so that farmland ends at the edge of a field; from afar at each spot.
+	f.aside = (f.in_ - vec2(0.5 * f.wide, 0.5 * DEEP)) * way * step(3.0, DEEP / mpp);
+	vec2 middle = f.aside == vec2(0.0) ? m : at * GREAT + f.aside;
+	f.poor = 0.65 * vnoise(middle / 500.0, 50) + 0.35 * vnoise(middle / 170.0, 51);
+	return f;
+}
 
 Ground ground() {
 	Ground g;
@@ -252,6 +294,17 @@ Ground ground() {
 	vec4 past = texture(uPast, g.m / uBounds);
 	float rank = 255.0 * texelFetch(uUsed, ivec2(min(vUV, 0.999) * 256.0), 0).a, k = grown(rank, past) * (1.0 - uWild);
 	g.use = useNow(used.r, rank, k);
+	// How much the place uses of its land where it is told whether this is a field: that may lie off the tile, so the slope here is followed to it.
+	g.farm = 0.0;
+	if (g.use < 0.72) {
+		float reach = clamp(150.0 / uPixel, 1.0, 32.0) / 256.0;
+		vec2 a = max(vUV - reach, 0.5 / 256.0), b = min(vUV + reach, 1.0 - 0.5 / 256.0);
+		vec2 low = vec2(texture(uUsed, vec2(a.x, vUV.y)).r, texture(uUsed, vec2(vUV.x, a.y)).r), high = vec2(texture(uUsed, vec2(b.x, vUV.y)).r, texture(uUsed, vec2(vUV.x, b.y)).r);
+		if (used.r + low.x + low.y + high.x + high.y > 0.0) {
+			plot = furlong(g.m);
+			g.farm = useNow(clamp(used.r + dot((high - low) / (b - a), plot.aside / (256.0 * uPixel)), 0.0, 0.7), rank, k);
+		}
+	}
 	// Where houses stood 120 years ago and none do now, nettles grow over their floors.
 	g.waste = used.r > 0.7 && g.use < 0.71 ? sm((useNow(used.r, rank, grown(rank, texture(uOnce, g.m / uBounds)) * (1.0 - uWild)) - 0.72 + 0.12 * mosaic(g.m, 90.0, 62)) / 0.12) : 0.0;
 	g.mined = rank > 250.5 && rank < 254.5 ? 1.0 : 0.0;
@@ -285,10 +338,9 @@ float rocky(Ground g) {
 
 // Share of the ground that is fields: vegetation.ts tilled(), and its mean where it is too small to see.
 float tilled(Ground g) {
-	float share = min(g.use / 0.7, 1.0) * (1.0 - sm((g.use - 0.7) / 0.02)) * (1.0 - g.waste); // no one ploughs between houses
+	float share = g.farm / 0.7 * (1.0 - sm((g.use - 0.7) / 0.02)) * (1.0 - g.waste); // no one ploughs between houses
 	if (share == 0.0) return 0.0;
-	float edge = 0.65 * vnoise(g.m / 500.0, 50) + 0.35 * vnoise(g.m / 170.0, 51);
-	return mix(share, sm((1.2 * share - 0.1 - edge) / 0.05 + 0.5), smoothstep(2.0, 5.0, 500.0 / mpp));
+	return mix(share, sm((1.2 * share - 0.1 - plot.poor) / 0.05 + 0.5), smoothstep(2.0, 5.0, 500.0 / mpp));
 }
 
 // Mean tree cover: vegetation.ts canopy().
@@ -366,28 +418,15 @@ vec3 grazed(vec3 c, Ground g) {
 	return mix(c, vec3(0.67, 0.57, 0.36), 0.6 * grows * winter * dry * sm((g.t - 19.0) / 3.0));
 }
 
-// Fields (ZOOM-005): the land of a village lies in a few great fields, each cut its own way into furlongs of long strips; a
-// furlong is sown with one crop, ripe or green, or lies fallow, or is grazed, or kept as a wood for poles and fuel, with tracks and hedges between (furlong() in vegetation.ts).
+// The crops of a field, or the wood for poles and fuel that stands in its place, with tracks and hedges between.
 vec3 fields(Ground g, out float hedge, out float ditch, out float pool, out float copse, out vec4 sward, inout float shade) {
-	const float GREAT = 850.0, DEEP = 190.0;
-	vec2 at = g.m / GREAT + 0.05 * vec2(vnoise(g.m / 256.0, 58), vnoise(g.m / 256.0, 59)), i = floor(at), best, here;
-	float d1 = 9.0, d2 = 9.0;
-	for (int k = 0; k < 9; k++) {
-		vec2 c = i + vec2(k % 3 - 1, k / 3 - 1), r = c + 0.08 + 0.84 * vec2(hash(int(c.x), int(c.y), 63), hash(int(c.x), int(c.y), 64)) - at;
-		float d = dot(r, r);
-		if (d < d1) { d2 = d1; d1 = d; best = r; here = c; }
-		else if (d < d2) d2 = d;
-	}
-	float brink = 0.35 * GREAT * (sqrt(d2) - sqrt(d1)), own_ = hash(int(here.x), int(here.y), 65), turn = 6.2831853 * own_;
-	int id = int(here.x) * 7 + int(here.y) * 1009;
-	vec2 p = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * best * GREAT;
-	float row = floor(p.y / DEEP), wide = 90.0 + 190.0 * hash(id, int(row), 53), column = floor(p.x / wide + hash(id, int(row), 54));
-	vec2 in_ = vec2(fract(p.x / wide + hash(id, int(row), 54)) * wide, fract(p.y / DEEP) * DEEP); // metres into the furlong
-	float pick = hash(id + int(column), int(row), 55);
+	vec2 p = plot.p, in_ = plot.in_;
+	int id = plot.id, row = plot.row, column = plot.column;
+	float wide = plot.wide, brink = plot.brink, turn = 6.2831853 * plot.own, pick = hash(id + column, row, 55);
 	float lush = sat((g.t - 18.0) / 5.0) * sat((g.rain - 1100.0) / 400.0);
 	vec3 wheat = mix(vec3(0.7, 0.63, 0.43), vec3(0.57, 0.58, 0.32), lush), green;
 	// A great field has one kind of each: rye for wheat where it is cold; barley, oats where it is cool and wet, and millet where it is hot.
-	float sort = fract(11.7 * own_);
+	float sort = fract(11.7 * plot.own);
 	bool rye = sort < sat((12.0 - g.t) / 6.0), millet = sort < sat((g.t - 14.0) / 5.0), oats = sort > 1.0 - sat((13.0 - g.t) / 6.0) * sat((g.rain - 500.0) / 300.0);
 	if (rye) wheat = vec3(0.65, 0.62, 0.45);
 	green = millet ? vec3(0.54, 0.54, 0.31) : oats ? vec3(0.52, 0.55, 0.37) : vec3(0.56, 0.56, 0.31);
@@ -398,16 +437,16 @@ vec3 fields(Ground g, out float hedge, out float ditch, out float pool, out floa
 	}
 	vec3 crop = pick < 0.38 ? wheat : pick < 0.62 ? green : pick < 0.76 ? plough : graze;
 	float stands = pick < 0.38 ? (uSeason.y == 0.0 ? (rye ? 1.05 : 0.8) : uSeason.y < 0.0 ? 0.4 : 0.12) : pick < 0.62 ? (uSeason.y == 0.0 ? (millet ? 0.7 : 0.5) : 0.12) : pick < 0.76 ? 0.0 : 0.15;
-	sward = vec4(0.5 + 0.5 * vec2(cos(turn), sin(turn)), stands * (0.85 + 0.3 * hash(id + int(column), int(row), 57)), step(pick, 0.76));
-	float strip = hash(int(floor(p.x / 14.0)), int(row) + id, 52) - 0.5;
+	sward = vec4(0.5 + 0.5 * vec2(cos(turn), sin(turn)), stands * (0.85 + 0.3 * hash(id + column, row, 57)), step(pick, 0.76));
+	float strip = hash(int(floor(p.x / 14.0)), row + id, 52) - 0.5;
 	crop *= 1.0 + 0.24 * strip * resolved(14.0) + (pick < 0.76 ? 0.03 : 0.0) * sin(0.8976 * p.x) * resolved(7.0);
 	float edge = min(min(min(in_.x, wide - in_.x), min(in_.y, DEEP - in_.y)), brink), rough = 2.0 * noiseAt(g.w, 16.0) + 1.2 * noiseAt(g.w, 4.0);
 	// From afar, thinner than a pixel, they still draw the country's net of lines.
-	hedge = (1.0 - smoothstep(0.8, max(2.2, 1.3 * mpp), edge + rough)) * step(0.45, hash(id + int(column), int(row), 56)) * min(1.0, 2.5 / mpp) * smoothstep(14.0, 6.0, mpp);
+	hedge = (1.0 - smoothstep(0.8, max(2.2, 1.3 * mpp), edge + rough)) * step(0.45, hash(id + column, row, 56)) * min(1.0, 2.5 / mpp) * smoothstep(14.0, 6.0, mpp);
 	if (uPixel > 3.0) {
 		// The trees in it (spare() in vegetation.ts), with their shadows, where a tile is too coarse to have them stand.
 		vec2 lee = 9.0 * normalize(SUN.xy), at_ = in_ + mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * lee;
-		float beside = min(min(at_.x, wide - at_.x), min(at_.y, DEEP - at_.y)), there = step(0.45, hash(id + int(column), int(row), 56)) * smoothstep(16.0, 9.0, mpp);
+		float beside = min(min(at_.x, wide - at_.x), min(at_.y, DEEP - at_.y)), there = step(0.45, hash(id + column, row, 56)) * smoothstep(16.0, 9.0, mpp);
 		float crown = there * sm((7.0 - edge) / 3.0) * sm(5.0 * vnoise(g.m / 17.0, 66) - 2.4);
 		shade *= 1.0 - 0.45 * (1.0 - crown) * there * sm((7.0 - beside) / 3.0) * sm(5.0 * vnoise((g.m + lee) / 17.0, 66) - 2.4);
 		hedge = max(hedge, crown);
@@ -419,11 +458,11 @@ vec3 fields(Ground g, out float hedge, out float ditch, out float pool, out floa
 	ditch = max(ditch, dug * (1.0 - smoothstep(3.0, 4.5, brink)) * resolved(9.0));
 	hedge *= 1.0 - dug;
 	// From afar each great field has one colour: they take turns at winter corn, spring corn and rest.
-	float turn_ = fract(7.3 * own_);
+	float turn_ = fract(7.3 * plot.own);
 	vec3 afar = mix(vec3(0.66, 0.59, 0.37), turn_ < 0.35 ? wheat : turn_ < 0.7 ? green : plough, 0.75 * smoothstep(1.5, 5.0, GREAT / mpp));
 	crop = mix(afar, crop, smoothstep(3.0, 12.0, DEEP / mpp));
 	// Where it is hot and wet, rice (crops() in history.ts), at the edge of its climate on some great fields only: small plots behind banks of earth that keep to the slope, some under water.
-	float rice = step(own_ + 0.001, 0.8 * sm((g.t - 20.0) / 2.0) * sm((g.rain - 650.0) / 150.0));
+	float rice = step(plot.own + 0.001, 0.8 * sm((g.t - 20.0) / 2.0) * sm((g.rain - 650.0) / 150.0));
 	pool = 0.0;
 	if (rice > 0.0) {
 		const float STEP = 1.4; // metres from one terrace to the next
@@ -562,7 +601,7 @@ vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 	float bare;
 	vec3 c = grazed(grassland(g, bare), g);
 	if (beach) c = mix(c, t < 0.6 ? mix(SAND0, SAND1, t / 0.6) : mix(SAND1, SAND2, (t - 0.6) / 0.4), sm(-2.0 * over) * (1.0 - washed));
-	c = mix(c, MUD, mangal);
+	if (mangal > 0.0) c = mix(c, mix(SEDGE, MUD, sm(1.2 * mosaic(g.m, 260.0, 48) + 0.35)) * (1.0 + 0.3 * mosaic(g.m, 1200.0, 49)), mangal); // mud shows between the sedge
 	// Light and dark, warm and cool patches down to a few metres.
 	float patchy = mosaic(g.m, 700.0, 130) * (1.0 - 0.4 * g.arid) * (1.0 - 0.7 * g.sand);
 	c *= 1.0 + (beach ? 0.06 : 0.15) * patchy;
@@ -603,7 +642,7 @@ vec3 landColour(Ground g, out vec4 matter, out vec4 sward, out float shade) {
 	float farmed = 0.0, pool = 0.0, shaw = 0.0, built = sm((g.use - 0.72 + 0.12 * mosaic(g.m, 200.0, 57)) / 0.2);
 	// Grass is as tall as the rain lets it grow, in patches.
 	sward = vec4(0.5, 0.5, (0.3 + 0.7 * sat(g.rain / grassLimit(g.t) - 0.4)) * (0.2 + 0.7 * sat(0.5 + 1.2 * mosaic(g.m, 45.0, 59))) * (1.0 - g.sand) * (1.0 - g.arid) * (1.0 - sat(bare)), 0.0);
-	if (g.use > 0.0) {
+	if (g.use > 0.0 || g.farm > 0.0) {
 		farmed = tilled(g);
 		if (g.use < 0.72) {
 			float hedge, ditch, copse;
