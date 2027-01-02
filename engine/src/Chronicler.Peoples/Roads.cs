@@ -143,12 +143,7 @@ public sealed partial class Settlements
         double[] covered = new double[Corners];
         bool level = (town.Key >> 52) % 3 == 0 && ways.Length > 0;
         // The way each road leaves it.
-        Vec2[] leaving = [.. ways.Select(way =>
-        {
-            Vec2 on = way.FirstOrDefault(at => at.DistanceSquaredTo(town.At) > across * across * square * square, way[^1]);
-            double off = on.DistanceTo(town.At);
-            return new Vec2((on.X - town.At.X) / off, (on.Y - town.At.Y) / off);
-        })];
+        Vec2[] leaving = [.. ways.Select(way => Towards(town.At, way.FirstOrDefault(at => at.DistanceSquaredTo(town.At) > across * across * square * square, way[^1])))];
         Vec2 main = leaving.FirstOrDefault(new Vec2(1, 0));
         // Some keep to one long street, on a ridge or beside a river.
         Vec2? street = (town.Key >> 56) % 4 == 0 && ways.Length > 0 ? main : null;
@@ -411,11 +406,7 @@ public sealed partial class Settlements
     {
         List<Vec2> way = [.. last ? line.AsEnumerable().Reverse() : line];
         // The share of the way out to a point at which the houses end.
-        double Edge(Vec2 at)
-        {
-            double off = Math.Max(at.DistanceTo(town.At), 1e-9);
-            return town.Reach(new Vec2((at.X - town.At.X) / off, (at.Y - town.At.Y) / off)) / Unit / off;
-        }
+        double Edge(Vec2 at) => town.Reach(Towards(town.At, at)) / Unit / Math.Max(at.DistanceTo(town.At), 1e-9);
         int first = Math.Min(Math.Max(1, way.FindLastIndex(at => Edge(at) > 1) + 1), way.Count - 1);
         Vec2 out_ = way[first];
         double share = Math.Min(1, Edge(out_));
