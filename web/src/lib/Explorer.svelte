@@ -61,7 +61,7 @@
 	const names = $derived(new Map([...towns].map(([c, t]) => [c, t.name])));
 	const all = $derived(happenings(history, history.first, names));
 	const headline = $derived(news(all, ages, year));
-	const great = $derived(towns.size ? stories(history, names) : []);
+	const great = $derived(towns.size ? stories(world, history, names) : []);
 	/** The great events, to step through. */
 	const steps = $derived(told(all, 0, doc.years, 200));
 
