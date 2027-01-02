@@ -105,7 +105,7 @@ export function cellOf(
 ): number {
 	let [cell, least] = [0, Infinity];
 	for (let c = 0; c < cellCount; c++) {
-		const away = water[c] ? Infinity : Math.hypot(sites[2 * c] - x, sites[2 * c + 1] - y);
+		const away = water[c] ? Infinity : (sites[2 * c] - x) ** 2 + (sites[2 * c + 1] - y) ** 2;
 		if (away < least) [cell, least] = [c, away];
 	}
 	return cell;

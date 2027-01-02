@@ -49,7 +49,8 @@ export function hues(
 			const other = realms[i];
 			const years = Math.min(ended, other.ended) - Math.max(founded, other.founded);
 			if (years <= 0) return;
-			const [dx, dy] = [0, 1].map((k) => sites[2 * seat + k] - sites[2 * other.seat + k]);
+			const dx = sites[2 * seat] - sites[2 * other.seat];
+			const dy = sites[2 * seat + 1] - sites[2 * other.seat + 1];
 			used[hue] += years / (dx * dx + dy * dy + 100);
 		});
 		// Of those equally free, the next in turn.
@@ -77,9 +78,9 @@ export class History {
 	readonly first: Moment;
 	/** The most people who ever lived in each cell. */
 	readonly most: Float32Array;
-	/** Which of REALMS' colours each realm is drawn in. */
 	/** Which towns have walls, and since when (walls). */
 	readonly walls: Map<number, number>;
+	/** Which of REALMS' colours each realm is drawn in. */
 	readonly hues: number[];
 	/** The year the first of them wrote. */
 	private readonly writing: number;
@@ -102,18 +103,19 @@ export class History {
 		const take = (n: number) => bytes.subarray(at, (at += n));
 		this.fields = [0, 1, 2, 3].map(() => {
 			const field = take(cells * this.frames).slice();
-			for (let i = 0; i < field.length; i++) if (i % this.frames) field[i] += field[i - 1];
+			for (let row = 0; row < field.length; row += this.frames)
+				for (let i = row + 1; i < row + this.frames; i++) field[i] += field[i - 1];
 			return field;
 		});
 		const numbers = (n: number) => {
 			const [low, high] = [take(n), take(n)];
-			return Uint16Array.from(low, (b, i) => b + 256 * high[i]);
+			return new Uint16Array(n).map((_, i) => low[i] + 256 * high[i]);
 		};
 		const ledger = (): Ledger => {
 			const from = new Uint32Array(cells + 1);
 			numbers(cells).forEach((n, c) => (from[c + 1] = from[c] + n));
 			const all = from[cells];
-			return { from, year: numbers(all), to: Int16Array.from(numbers(all), (n) => n - 1) };
+			return { from, year: numbers(all), to: new Int16Array(numbers(all)).map((n) => n - 1) };
 		};
 		[this.realms, this.faiths, this.folks] = [ledger(), ledger(), ledger()];
 		for (let frame = 0; frame < this.frames; frame++)
@@ -125,15 +127,12 @@ export class History {
 			? Math.floor((Math.min(...realms.map((r) => r.founded)) - 1) / step) * step
 			: 0;
 		this.first = this.at(0);
-		this.most = Float32Array.from(
-			{ length: cells },
-			(_, c) =>
-				(this.fields[0]
-					.subarray(c * this.frames, (c + 1) * this.frames)
-					.reduce((a, b) => Math.max(a, b)) /
-					0.8) **
-				2
-		);
+		this.most = new Float32Array(cells).map((_, c) => {
+			let most = 0;
+			for (let frame = 0; frame < this.frames; frame++)
+				most = Math.max(most, this.fields[0][c * this.frames + frame]);
+			return (most / 0.8) ** 2;
+		});
 		this.hues = hues(this.doc.realms, mesh.sites);
 		this.walls = walls(this.doc);
 	}
@@ -142,13 +141,18 @@ export class History {
 		const cells = this.mesh.cellCount;
 		const frame = Math.min(this.frames - 2, Math.floor(year / this.doc.frame));
 		const part = year / this.doc.frame - frame;
-		const field = (k: number, value: (byte: number) => number) =>
-			Float32Array.from({ length: cells }, (_, c) => {
-				const i = c * this.frames + frame;
-				return value(this.fields[k][i] * (1 - part) + this.fields[k][i + 1] * part);
-			});
-		const owner = (ledger: Ledger) =>
-			Int16Array.from({ length: cells }, (_, c) => this.holder(ledger, c, year));
+		// This runs ten times a second while history plays: plain loops, several times as fast as Float32Array.from.
+		const field = (k: number, value: (byte: number) => number) => {
+			const [bytes, out] = [this.fields[k], new Float32Array(cells)];
+			for (let c = 0, i = frame; c < cells; c++, i += this.frames)
+				out[c] = value(bytes[i] * (1 - part) + bytes[i + 1] * part);
+			return out;
+		};
+		const owner = (ledger: Ledger) => {
+			const out = new Int16Array(cells);
+			for (let c = 0; c < cells; c++) out[c] = this.holder(ledger, c, year);
+			return out;
+		};
 		return {
 			year,
 			realm: owner(this.realms),
@@ -195,7 +199,9 @@ export class History {
 	/** How many people live in the world at the start of each frame. */
 	alive(): number[] {
 		const out = new Array<number>(this.frames).fill(0);
-		this.fields[0].forEach((b, i) => (out[i % this.frames] += (b / 0.8) ** 2));
+		const [people] = this.fields;
+		for (let row = 0; row < people.length; row += this.frames)
+			for (let i = 0; i < this.frames; i++) out[i] += (people[row + i] / 0.8) ** 2;
 		return out;
 	}
 
@@ -468,8 +474,10 @@ export const woodUse = (celsius: number, craft: number): number =>
 export function count(n: number): string {
 	if (n >= 1e9) return `${+(n / 1e9).toPrecision(3)} billion`;
 	if (n >= 1e6) return `${+(n / 1e6).toPrecision(3)} million`;
-	return (+n.toPrecision(n >= 1000 ? 3 : 2)).toLocaleString('en-US', { maximumFractionDigits: 0 });
+	return WHOLE.format(+n.toPrecision(n >= 1000 ? 3 : 2));
 }
+/** Kept, as making one takes far longer than using it. */
+const WHOLE = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 
 /** A year as people write it. */
 export const dated = ({ dawn }: Pick<History, 'dawn'>, year: number): string =>
