@@ -57,12 +57,9 @@ public static class Tectonics
                 queue.Enqueue(a);
             }
         }
-        var neighbors = new List<int>(8);
         while (queue.TryDequeue(out int r))
         {
-            neighbors.Clear();
-            mesh.RegionsAroundRegion(r, neighbors);
-            foreach (int n in neighbors)
+            foreach (int n in mesh.RegionsAround(r))
             {
                 if (n < solid && plate[n] == plate[r] && distance[n] == int.MaxValue && distance[r] < Reach)
                 {

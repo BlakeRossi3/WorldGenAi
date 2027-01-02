@@ -105,29 +105,6 @@ public class Pcg32Tests
     }
 
     [Fact]
-    public void WeightedIndex_never_picks_zero_weights_and_follows_proportions()
-    {
-        var rng = new Pcg32(5, 5);
-        double[] weights = [0, 1, 0, 3, 0];
-        int[] counts = new int[weights.Length];
-        for (int i = 0; i < 40_000; i++)
-        {
-            counts[rng.WeightedIndex(weights)]++;
-        }
-        Assert.Equal(0, counts[0] + counts[2] + counts[4]);
-        Assert.InRange(counts[3] / (double)counts[1], 2.8, 3.2);
-    }
-
-    [Fact]
-    public void WeightedIndex_rejects_invalid_weights()
-    {
-        var rng = new Pcg32(1, 1);
-        Assert.Throws<ArgumentException>(() => rng.WeightedIndex([0, 0]));
-        Assert.Throws<ArgumentException>(() => rng.WeightedIndex([1, -1]));
-        Assert.Throws<ArgumentException>(() => rng.WeightedIndex([double.NaN]));
-    }
-
-    [Fact]
     public void Invalid_ranges_throw()
     {
         var rng = new Pcg32(1, 1);

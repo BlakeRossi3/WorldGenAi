@@ -12,4 +12,7 @@ public readonly record struct Vec2(double X, double Y)
         double dy = Y - other.Y;
         return (dx * dx) + (dy * dy);
     }
+
+    /// <summary>Distance to <paramref name="other"/>.</summary>
+    public double DistanceTo(Vec2 other) => Math.Sqrt(DistanceSquaredTo(other));
 }

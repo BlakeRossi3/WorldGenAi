@@ -23,12 +23,10 @@ public sealed record TerrainMetrics(double LandRatio, int Landmasses, double Lar
         ArgumentNullException.ThrowIfNull(sizes);
         bool Land(int r) => r < cover.Length && !mesh.IsBoundaryRegion(r) && cover[r] != Water.Ocean;
         int land = 0, slivers = 0, edge = 0, edgeLand = 0;
-        var around = new List<int>(8);
         for (int r = mesh.BoundaryRegionCount; r < mesh.SolidRegionCount; r++)
         {
-            around.Clear();
-            mesh.RegionsAroundRegion(r, around);
-            bool atEdge = around.Exists(n => n >= cover.Length || mesh.IsBoundaryRegion(n));
+            int[] around = mesh.RegionsAround(r);
+            bool atEdge = around.Any(n => n >= cover.Length || mesh.IsBoundaryRegion(n));
             (edge, edgeLand) = (edge + (atEdge ? 1 : 0), edgeLand + (atEdge && Land(r) ? 1 : 0));
             if (Land(r))
             {

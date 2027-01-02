@@ -233,7 +233,7 @@ public sealed partial class Settlements
             for (int k = 1; k < street.Length; k++)
             {
                 (Vec2 a, Vec2 b) = (street[k - 1], street[k]);
-                double length = Math.Sqrt(a.DistanceSquaredTo(b));
+                double length = a.DistanceTo(b);
                 var way = new Vec2((b.X - a.X) / length, (b.Y - a.Y) / length);
                 int plots = Math.Max(1, (int)Math.Round(length / _rng.NextDouble(17, 24)));
                 double wide = length / plots;
@@ -553,7 +553,7 @@ public sealed partial class Settlements
             double x = 12;
             for (int k = 1; k < way.Length; k++)
             {
-                double length = Math.Sqrt(way[k - 1].DistanceSquaredTo(way[k]));
+                double length = way[k - 1].DistanceTo(way[k]);
                 var on = new Vec2((way[k].X - way[k - 1].X) / length, (way[k].Y - way[k - 1].Y) / length);
                 for (; x < length; x += _rng.NextDouble(56, 74))
                 {
@@ -621,7 +621,7 @@ public sealed partial class Settlements
             for (int n = 0; n < _edge.Length; n++)
             {
                 (Vec2 a, Vec2 b) = (_edge[n], _edge[(n + 1) % _edge.Length]);
-                double length = Math.Sqrt(a.DistanceSquaredTo(b));
+                double length = a.DistanceTo(b);
                 if (length > 1 && Away(middle, a, b) < 100)
                 {
                     var out_ = new Vec2((b.Y - a.Y) / length, (a.X - b.X) / length);
@@ -630,7 +630,7 @@ public sealed partial class Settlements
             }
             foreach ((Vec2 at, int other) in _sites)
             {
-                double apart = Math.Sqrt(at.DistanceSquaredTo(middle));
+                double apart = at.DistanceTo(middle);
                 if (apart is > 0 and < 180)
                 {
                     double half = use == Market && other == Market ? 0 : use == Main && other == Main && apart < 55 ? 3.9 : 1.6 + (0.9 * ((int)apart % 2)); // 55: across a main street
@@ -658,7 +658,7 @@ public sealed partial class Settlements
             if (_towers > 0 && use != Gardens && outer < 0.6 && _wards.Chance(0.4))
             {
                 (Vec2 corner, Vec2 next) = (edges[0].From, edges[1].From);
-                double side = Math.Max(1, Math.Sqrt(corner.DistanceSquaredTo(next)));
+                double side = Math.Max(1, corner.DistanceTo(next));
                 Vec2 along = new((next.X - corner.X) / side, (next.Y - corner.Y) / side);
                 double wide = _wards.NextDouble(6, 8.5);
                 _towers -= Build(At(along, wide, (wide / 2) + 0.2, new Vec2(middle.X + corner.X, middle.Y + corner.Y)), along, wide, wide, _wards.NextDouble(19, 26) + (22 * _wards.NextDouble() * (1 - outer)), BuildingKind.Keep, look: Part) ? 1 : 0;
@@ -668,7 +668,7 @@ public sealed partial class Settlements
             for (int e = 0; e < edges.Count; e++)
             {
                 ((Vec2 from, double half), Vec2 to) = (edges[e], edges[(e + 1) % edges.Count].From);
-                double length = Math.Sqrt(from.DistanceSquaredTo(to));
+                double length = from.DistanceTo(to);
                 if (length < 1)
                 {
                     continue;
@@ -778,7 +778,7 @@ public sealed partial class Settlements
             double since = 13;
             foreach (Vec2 at in Enumerable.Range(1, 2400).Select(k => Round(k / 2400.0)).Select(way => At(way, Reach(way, share), 0)))
             {
-                since += Math.Sqrt(at.DistanceSquaredTo(last));
+                since += at.DistanceTo(last);
                 last = at;
                 if (since >= 13)
                 {
@@ -790,7 +790,7 @@ public sealed partial class Settlements
             for (int k = 0; k < count; k++)
             {
                 (Vec2 a, Vec2 b) = (ring[k], ring[(k + 1) % count]);
-                double length = Math.Sqrt(a.DistanceSquaredTo(b));
+                double length = a.DistanceTo(b);
                 var middle = new Vec2((a.X + b.X) / 2, (a.Y + b.Y) / 2);
                 var way = new Vec2((b.X - a.X) / length, (b.Y - a.Y) / length);
                 byte turn = (byte)(k * 254 / count); // it is built stretch after stretch (buildings.ts)
@@ -802,7 +802,7 @@ public sealed partial class Settlements
                     {
                         Vec2 tower = Beside(gates[at], -8), other = Beside(gates[at], 8);
                         tower = other.DistanceSquaredTo(end) < tower.DistanceSquaredTo(end) ? other : tower;
-                        double left = Math.Sqrt(end.DistanceSquaredTo(tower));
+                        double left = end.DistanceTo(tower);
                         Build(new Vec2((end.X + tower.X) / 2, (end.Y + tower.Y) / 2), new Vec2((end.X - tower.X) / left, (end.Y - tower.Y) / left), left + 1, 2.4, high, BuildingKind.Wall, crowded: true, look: turn);
                     }
                 }
@@ -1033,7 +1033,7 @@ public sealed partial class Settlements
         {
             for (int k = 1; ; k++)
             {
-                double length = Math.Sqrt(road[k - 1].DistanceSquaredTo(road[k]));
+                double length = road[k - 1].DistanceTo(road[k]);
                 way = new Vec2((road[k].X - road[k - 1].X) / Math.Max(length, 1e-6), (road[k].Y - road[k - 1].Y) / Math.Max(length, 1e-6));
                 if (metres <= length || k == road.Length - 1)
                 {
@@ -1049,7 +1049,7 @@ public sealed partial class Settlements
             for (int k = 1; k < road.Length; k++)
             {
                 (Vec2 a, Vec2 b) = (road[k - 1], road[k]);
-                double length = Math.Sqrt(a.DistanceSquaredTo(b));
+                double length = a.DistanceTo(b);
                 var way = new Vec2((b.X - a.X) / length, (b.Y - a.Y) / length);
                 for (double x = 2; x < length - 5;)
                 {
@@ -1274,6 +1274,6 @@ public sealed partial class Settlements
     {
         (double dx, double dy) = (b.X - a.X, b.Y - a.Y);
         double t = Math.Clamp((((at.X - a.X) * dx) + ((at.Y - a.Y) * dy)) / Math.Max((dx * dx) + (dy * dy), 1e-12), 0, 1);
-        return Math.Sqrt(at.DistanceSquaredTo(new Vec2(a.X + (t * dx), a.Y + (t * dy))));
+        return at.DistanceTo(new Vec2(a.X + (t * dx), a.Y + (t * dy)));
     }
 }

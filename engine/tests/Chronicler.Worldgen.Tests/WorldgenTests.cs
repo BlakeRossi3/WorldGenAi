@@ -90,11 +90,9 @@ public class ArchetypeTests
             Landform[] form = world.Land.Landforms;
             Assert.Contains(Landform.Mountains, form);
             Assert.All(Enumerable.Range(0, form.Length), r => Assert.Equal(world.Water.Cover[r] != Water.Land, form[r] == Landform.Water));
-            var neighbors = new List<int>();
             foreach (Volcano v in world.Volcanoes)
             {
-                neighbors.Clear();
-                world.Mesh.RegionsAroundRegion(v.Region, neighbors); // flat summits are tilted by drainage epsilons
+                int[] neighbors = world.Mesh.RegionsAround(v.Region); // flat summits are tilted by drainage epsilons
                 Assert.Equal(Water.Land, world.Water.Cover[v.Region]);
                 Assert.All(neighbors, n => Assert.True(world.Elevation[n] <= world.Elevation[v.Region] + 0.001f, $"seed {seed}: volcano {v.Region} is not a peak"));
             }
@@ -261,14 +259,13 @@ public class PrimitiveTests
         float[] elevation = new float[Mesh.RegionCount];
         int spike = CellNear(100, 60);
         elevation[spike] = 1;
-        var neighbors = new List<int>();
-        Mesh.RegionsAroundRegion(spike, neighbors);
+        int[] neighbors = Mesh.RegionsAround(spike);
 
         Heightmap.Smooth(Mesh, elevation, passes: 1);
 
-        Assert.Equal(1f / (neighbors.Count + 1), elevation[spike], 5);
+        Assert.Equal(1f / (neighbors.Length + 1), elevation[spike], 5);
         Assert.All(neighbors, n => Assert.True(elevation[n] > 0));
-        Assert.Equal(neighbors.Count + 1, elevation.Count(e => e > 0));
+        Assert.Equal(neighbors.Length + 1, elevation.Count(e => e > 0));
     }
 
     [Fact]
@@ -282,12 +279,9 @@ public class PrimitiveTests
         // The ridge cells (exactly at full height) form one connected path from end to end.
         var ridge = new HashSet<int> { from };
         var queue = new Queue<int>([from]);
-        var neighbors = new List<int>();
         while (queue.TryDequeue(out int r))
         {
-            neighbors.Clear();
-            Mesh.RegionsAroundRegion(r, neighbors);
-            foreach (int n in neighbors.Where(n => n < Mesh.SolidRegionCount && elevation[n] == 0.5f && ridge.Add(n)))
+            foreach (int n in Mesh.RegionsAround(r).Where(n => n < Mesh.SolidRegionCount && elevation[n] == 0.5f && ridge.Add(n)))
             {
                 queue.Enqueue(n);
             }
@@ -321,12 +315,9 @@ public class GeographyTests
         GeneratedWorld world = WorldGenerator.Generate(new WorldSeed(42));
         int[] d = world.Land.CoastDistance;
         Water[] cover = world.Water.Cover;
-        var neighbors = new List<int>();
         for (int r = 0; r < d.Length; r++)
         {
-            neighbors.Clear();
-            world.Mesh.RegionsAroundRegion(r, neighbors);
-            neighbors.RemoveAll(n => n >= d.Length);
+            int[] neighbors = [.. world.Mesh.RegionsAround(r).Where(n => n < d.Length)];
             bool ocean = cover[r] == Water.Ocean;
             Assert.Equal(neighbors.Any(n => (cover[n] == Water.Ocean) != ocean), d[r] == 1);
             Assert.All(neighbors.Where(n => (cover[n] == Water.Ocean) == ocean), n => Assert.InRange(d[n] - d[r], -1, 1));
@@ -362,7 +353,6 @@ public class GeographyTests
         IReadOnlyList<MountainRange> ranges = world.Land.Ranges;
         Assert.NotEmpty(ranges);
         Assert.Equal(ranges.OrderByDescending(r => r.Regions.Length), ranges);
-        var neighbors = new List<int>();
         foreach (MountainRange range in ranges)
         {
             Assert.InRange(range.Regions.Length, Geography.MinRangeCells, int.MaxValue);
@@ -370,9 +360,7 @@ public class GeographyTests
             foreach (int r in range.Regions)
             {
                 Assert.Equal(Landform.Mountains, form[r]);
-                neighbors.Clear();
-                world.Mesh.RegionsAroundRegion(r, neighbors);
-                Assert.All(neighbors.Where(n => n < form.Length && form[n] == Landform.Mountains), n => Assert.True(Array.BinarySearch(range.Regions, n) >= 0));
+                Assert.All(world.Mesh.RegionsAround(r).Where(n => n < form.Length && form[n] == Landform.Mountains), n => Assert.True(Array.BinarySearch(range.Regions, n) >= 0));
             }
         }
     }
@@ -507,7 +495,7 @@ public class TerrainDetailTests
                     var at = new Vec2((column + ((p % Side) / (double)Side)) * size, (row + (p / Side / (double)Side)) * size);
                     if (tile.Silt[p] > 0 && tile.Cover[p] == Water.Land && at.DistanceSquaredTo(delta.Apex) < 2.8 * delta.Radius * delta.Radius)
                     {
-                        built.Add((tile.Silt[p], Math.Sqrt(at.DistanceSquaredTo(delta.Apex)) / delta.Radius));
+                        built.Add((tile.Silt[p], at.DistanceTo(delta.Apex) / delta.Radius));
                     }
                 }
             }

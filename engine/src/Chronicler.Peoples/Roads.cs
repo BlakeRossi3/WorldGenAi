@@ -37,7 +37,7 @@ public sealed partial class Settlements
         for (double far = 0; far < length && (from > 0 || to < line.Length - 1);)
         {
             bool back = from > 0 && (to == line.Length - 1 || k - from <= to - k);
-            far += Math.Sqrt(back ? line[from].DistanceSquaredTo(line[--from]) : line[to].DistanceSquaredTo(line[++to]));
+            far += back ? line[from].DistanceTo(line[--from]) : line[to].DistanceTo(line[++to]);
         }
         return line[from..(to + 1)];
     }
@@ -132,7 +132,7 @@ public sealed partial class Settlements
         {
             for (int k = 1; k < way.Length && way[k].DistanceSquaredTo(town.At) < 9 * across * across * square * square; k++)
             {
-                int steps = 1 + (int)(2 * Math.Sqrt(way[k].DistanceSquaredTo(way[k - 1])) / square);
+                int steps = 1 + (int)(2 * way[k].DistanceTo(way[k - 1]) / square);
                 for (int n = 0; n <= steps; n++)
                 {
                     double t = (double)n / steps;
@@ -146,7 +146,7 @@ public sealed partial class Settlements
         Vec2[] leaving = [.. ways.Select(way =>
         {
             Vec2 on = way.FirstOrDefault(at => at.DistanceSquaredTo(town.At) > across * across * square * square, way[^1]);
-            double off = Math.Sqrt(on.DistanceSquaredTo(town.At));
+            double off = on.DistanceTo(town.At);
             return new Vec2((on.X - town.At.X) / off, (on.Y - town.At.Y) / off);
         })];
         Vec2 main = leaving.FirstOrDefault(new Vec2(1, 0));
@@ -313,7 +313,7 @@ public sealed partial class Settlements
                 if (ground.Seen[next] != search || so < ground.Cost[next])
                 {
                     (ground.Cost[next], ground.Before[next], ground.Seen[next]) = (so, here, search);
-                    open.Enqueue(next, so + (0.5 * Math.Sqrt(Place(ground.Node(next)).DistanceSquaredTo(Place(end)))));
+                    open.Enqueue(next, so + (0.5 * Place(ground.Node(next)).DistanceTo(Place(end))));
                 }
             }
         }
@@ -338,7 +338,7 @@ public sealed partial class Settlements
         var line = new List<Vec2> { route[0] };
         double Straight(Vec2 a, Vec2 b)
         {
-            double length = Math.Sqrt(a.DistanceSquaredTo(b)), sum = 0;
+            double length = a.DistanceTo(b), sum = 0;
             int steps = (int)Math.Ceiling(length / Step);
             Site before = _detail.SiteAt(a.X, a.Y);
             for (int k = 1; k <= steps; k++)
@@ -373,7 +373,7 @@ public sealed partial class Settlements
 
     private bool Bend(Vec2 a, double ha, Vec2 b, double hb, List<Vec2> line)
     {
-        double run = Math.Sqrt(a.DistanceSquaredTo(b));
+        double run = a.DistanceTo(b);
         if (run < 0.3)
         {
             line.Add(b);
@@ -413,7 +413,7 @@ public sealed partial class Settlements
         // The share of the way out to a point at which the houses end.
         double Edge(Vec2 at)
         {
-            double off = Math.Max(Math.Sqrt(at.DistanceSquaredTo(town.At)), 1e-9);
+            double off = Math.Max(at.DistanceTo(town.At), 1e-9);
             return town.Reach(new Vec2((at.X - town.At.X) / off, (at.Y - town.At.Y) / off)) / Unit / off;
         }
         int first = Math.Min(Math.Max(1, way.FindLastIndex(at => Edge(at) > 1) + 1), way.Count - 1);
@@ -480,7 +480,7 @@ public sealed partial class Settlements
         for (int k = 1; k < road.Points.Length; k++)
         {
             (Vec2 a, Vec2 b) = (road.Points[k - 1], road.Points[k]);
-            double length = Math.Sqrt(a.DistanceSquaredTo(b));
+            double length = a.DistanceTo(b);
             for (double t = 0; t < length; t += Step / Unit)
             {
                 var at = new Vec2(a.X + (t / length * (b.X - a.X)), a.Y + (t / length * (b.Y - a.Y)));
@@ -488,7 +488,7 @@ public sealed partial class Settlements
                 shore = wet ? shore ?? last : shore;
                 if (!wet && shore is { } from)
                 {
-                    double span = Math.Sqrt(from.DistanceSquaredTo(at));
+                    double span = from.DistanceTo(at);
                     var middle = new Vec2((from.X + at.X) / 2, (from.Y + at.Y) / 2);
                     double deck = Math.Max(_detail.SiteAt(from.X, from.Y).Metres, _detail.SiteAt(at.X, at.Y).Metres) - _detail.SiteAt(middle.X, middle.Y).Metres;
                     if (span * Unit < Widest)

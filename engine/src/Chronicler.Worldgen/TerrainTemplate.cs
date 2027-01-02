@@ -162,12 +162,9 @@ public sealed class TerrainTemplate
 
     private static int Summit(DualMesh mesh, float[] e, int r)
     {
-        var neighbors = new List<int>(8);
         while (true)
         {
-            neighbors.Clear();
-            mesh.RegionsAroundRegion(r, neighbors);
-            int best = neighbors.Where(n => n < mesh.SolidRegionCount).MaxBy(n => e[n]);
+            int best = mesh.RegionsAround(r).Where(n => n < mesh.SolidRegionCount).MaxBy(n => e[n]);
             if (e[best] <= e[r])
             {
                 return r;

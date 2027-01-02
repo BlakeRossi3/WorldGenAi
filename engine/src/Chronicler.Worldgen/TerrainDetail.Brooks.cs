@@ -238,7 +238,7 @@ public sealed partial class TerrainDetail
                 if (sum < cost[m])
                 {
                     (cost[m], before[m]) = (sum, n);
-                    queue.Enqueue((m, sum), (sum + (Math.Sqrt(Spot(m).DistanceSquaredTo(Spot(end))) * MetresPerUnit), m));
+                    queue.Enqueue((m, sum), (sum + (Spot(m).DistanceTo(Spot(end)) * MetresPerUnit), m));
                 }
             }
         }

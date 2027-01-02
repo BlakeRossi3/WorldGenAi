@@ -13,8 +13,7 @@ namespace Chronicler.Geometry;
 /// </remarks>
 public static class PoissonDiscSampler
 {
-    /// <summary>Default number of candidates tried around each active point before retiring it.</summary>
-    public const int DefaultMaxAttempts = 30;
+    private const int MaxAttempts = 30; // candidates tried around each active point before retiring it (Bridson's k)
 
     /// <summary>
     /// Samples points in <c>[0, width) × [0, height)</c> such that no two are closer than <paramref name="minDistance"/>.
@@ -23,15 +22,13 @@ public static class PoissonDiscSampler
     /// <param name="width">Domain width (positive).</param>
     /// <param name="height">Domain height (positive).</param>
     /// <param name="minDistance">Minimum spacing between points (positive).</param>
-    /// <param name="maxAttempts">Candidates tried per active point (Bridson's <c>k</c>).</param>
     /// <returns>Points in generation order.</returns>
-    public static IReadOnlyList<Vec2> Sample(Pcg32 rng, double width, double height, double minDistance, int maxAttempts = DefaultMaxAttempts)
+    public static IReadOnlyList<Vec2> Sample(Pcg32 rng, double width, double height, double minDistance)
     {
         ArgumentNullException.ThrowIfNull(rng);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(minDistance);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxAttempts);
 
         // A cell of side r/√2 can hold at most one point, so a 5×5 neighbourhood covers distance 2r.
         double cellSize = minDistance / Math.Sqrt(2.0);
@@ -81,7 +78,7 @@ public static class PoissonDiscSampler
             Vec2 origin = points[active[slot]];
             bool placed = false;
 
-            for (int attempt = 0; attempt < maxAttempts; attempt++)
+            for (int attempt = 0; attempt < MaxAttempts; attempt++)
             {
                 Vec2 candidate = SampleAnnulus(rng, origin, minDistance, minDistanceSquared, outerSquared);
                 if (candidate.X < 0 || candidate.X >= width || candidate.Y < 0 || candidate.Y >= height)

@@ -57,7 +57,7 @@ public sealed partial class Settlements
             double fields = Math.Max(place.Fields / Unit, pixel), furthest = 1.2 * (place.Outline.Count > 0 ? place.Outline.Max() : 1.35 * place.Radius) / Unit; // no house stands so far off
             Each(place.At, 1.6 * fields, (n, at) =>
             {
-                double away = Math.Sqrt(at.DistanceSquaredTo(place.At));
+                double away = at.DistanceTo(place.At);
                 double within = away > furthest ? double.PositiveInfinity : away / (place.Reach(new Vec2((at.X - place.At.X) / Math.Max(away, 1e-9), (at.Y - place.At.Y) / Math.Max(away, 1e-9))) / Unit); // 1 where its houses end
                 double stray = 1 + (0.5 * _wander.Sample(at.X / 1.6, at.Y / 1.6)) + (0.25 * _wander.Sample(at.X / 0.5, (at.Y / 0.5) + 9)); // good soil runs on here and ends there
                 double share = place.Kind == SettlementKind.Mine ? 0 : LandUse.Tilled * Ease(2.2 * (1 - (away * stray / fields))), size = place.Kind is SettlementKind.Village or SettlementKind.Mine ? 0.65 : 1, middle = size * Math.Clamp(1 - (within / 1.15), 0, 1), town = size * Ease((1.15 - within) / 0.25);
@@ -95,7 +95,7 @@ public sealed partial class Settlements
                 foreach (Building house in plan.Buildings.Where(b => b.Kind is BuildingKind.Cottage or BuildingKind.House or BuildingKind.Church && Near(b.At, 60)))
                 {
                     // Yards and trodden ground around those that stand outside, where the map else shows fields. Farms are there long before a town grows out of its gates.
-                    double off = Math.Sqrt(house.At.DistanceSquaredTo(place.At)), most = place.Rank > 0 ? 0.65 : 1;
+                    double off = house.At.DistanceTo(place.At), most = place.Rank > 0 ? 0.65 : 1;
                     double edge = place.Reach(new Vec2((house.At.X - place.At.X) / Math.Max(off, 1e-9), (house.At.Y - place.At.Y) / Math.Max(off, 1e-9))) / Unit;
                     float yard = (float)(LandUse.Tilled + ((1 - LandUse.Tilled) * most * (house.Kind == BuildingKind.Cottage ? 0.6 : 0.15)));
                     if (off > edge)
@@ -154,7 +154,7 @@ public sealed partial class Settlements
         {
             const int Stride = TerrainDetail.BrookStride;
             const double Ford = 1.8; // metres wide
-            (Vec2 way, double length) = (new Vec2(b.X - a.X, b.Y - a.Y), Math.Sqrt(a.DistanceSquaredTo(b)));
+            (Vec2 way, double length) = (new Vec2(b.X - a.X, b.Y - a.Y), a.DistanceTo(b));
             foreach (float[] run in tile.Brooks)
             {
                 for (int k = Stride; k < run.Length; k += Stride)

@@ -98,7 +98,7 @@ public sealed partial class Settlements
                         holds &= water.Count < Most;
                     }
                     double worth = water.Count / (wide + 200);
-                    if (!holds || worth <= most || places.Exists(place => water.Exists(at => Math.Sqrt(place.At.DistanceSquaredTo(new Vec2((left * size) + (at.X * pixel), (top * size) + (at.Y * pixel)))) * Unit < place.Radius + 60)))
+                    if (!holds || worth <= most || places.Exists(place => water.Exists(at => place.At.DistanceTo(new Vec2((left * size) + (at.X * pixel), (top * size) + (at.Y * pixel))) * Unit < place.Radius + 60)))
                     {
                         continue;
                     }

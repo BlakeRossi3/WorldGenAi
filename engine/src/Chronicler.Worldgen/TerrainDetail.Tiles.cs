@@ -340,9 +340,9 @@ public sealed partial class TerrainDetail
                 double dx = to.X - from.X, dy = to.Y - from.Y;
                 double t = Math.Clamp((((x - from.X) * dx) + ((y - from.Y) * dy)) / (Square(dx) + Square(dy)), 0, 1);
                 var on = new Vec2(from.X + (t * dx), from.Y + (t * dy));
-                double along = Math.Sqrt(on.DistanceSquaredTo(delta.Apex)) / delta.Radius;
+                double along = on.DistanceTo(delta.Apex) / delta.Radius;
                 double width = delta.Radius * Math.Min(0.05 + (0.3 * along), 0.33 - (0.2 * along));
-                double here = 1 - (Math.Sqrt(on.DistanceSquaredTo(new Vec2(x, y))) / width);
+                double here = 1 - (on.DistanceTo(new Vec2(x, y)) / width);
                 (within, born) = (Math.Max(within, here), Math.Min(born, (along + (0.3 * Square(1 - here))) / 1.2));
             }
             if (within > -2)

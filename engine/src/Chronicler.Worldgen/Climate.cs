@@ -65,14 +65,11 @@ public sealed record Climate(double North, double South, Vec2 Wind, float[] Temp
         int count = Temperature.Length;
         double[] along = [.. Enumerable.Range(0, count).Select(r => (mesh.RegionPosition(r).X * Wind.X) + (mesh.RegionPosition(r).Y * Wind.Y))];
         double[] humidity = new double[count];
-        var neighbors = new List<int>(8);
         foreach (int r in Enumerable.Range(0, count).OrderBy(r => along[r]).ThenBy(r => r))
         {
-            neighbors.Clear();
-            mesh.RegionsAroundRegion(r, neighbors);
             double capacity = Capacity(Temperature[r]), sum = 0;
             int upwind = 0;
-            foreach (int n in neighbors)
+            foreach (int n in mesh.RegionsAround(r))
             {
                 if (n < count && along[n] < along[r])
                 {

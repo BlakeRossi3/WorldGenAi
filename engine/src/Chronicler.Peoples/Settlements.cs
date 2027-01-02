@@ -195,10 +195,7 @@ public sealed partial class Settlements
         {
             return 0;
         }
-        var around = new List<int>(8);
-        _world.Mesh.RegionsAroundRegion(r, around);
-        around.RemoveAll(n => n >= _world.Biomes.Length);
-        double food = around.Append(r).Average(n => Math.Max(Biomes.Traits[(int)_world.Biomes[n]].Food, Biomes.Traits[(int)_world.Biomes[n]].Fish)) / 5.0;
+        double food = _world.Mesh.RegionsAround(r).Where(n => n < _world.Biomes.Length).Append(r).Average(n => Math.Max(Biomes.Traits[(int)_world.Biomes[n]].Food, Biomes.Traits[(int)_world.Biomes[n]].Fish)) / 5.0;
         double river = Math.Clamp(Math.Sqrt(_world.Water.Flux[r] / (Hydrology.RiverFlux * 12)), 0, 1) * (_world.Water.Flux[r] >= Hydrology.RiverFlux ? 1 : 0);
         double coast = _world.Land.CoastDistance[r] == 1 ? 1 : 0;
         double level = _world.Land.Landforms[r] switch { Landform.Plains => 1, Landform.Hills => 0.75, Landform.Plateau => 0.7, _ => 0.15 };
@@ -215,9 +212,7 @@ public sealed partial class Settlements
         double reach = port ? 11 : 5.5; // the shore may lie in a cell of the sea
         Vec2 at = _world.Mesh.RegionPosition(r);
         bool coastal = port || _world.Land.CoastDistance[r] <= 2;
-        var around = new List<int>(8);
-        _world.Mesh.RegionsAroundRegion(r, around);
-        List<Vec2> others = [.. around.Where(n => n < _world.Biomes.Length && _world.Water.Cover[n] == Water.Land).Select(_world.Mesh.RegionPosition)];
+        List<Vec2> others = [.. _world.Mesh.RegionsAround(r).Where(n => n < _world.Biomes.Length && _world.Water.Cover[n] == Water.Land).Select(_world.Mesh.RegionPosition)];
         var river = new List<(Vec2 At, double Strength)>();
         foreach (double[] p in _world.Rivers.Select(course => course.Points))
         {
@@ -255,7 +250,7 @@ public sealed partial class Settlements
                 double water = 0;
                 foreach ((Vec2 point, double strength) in river)
                 {
-                    double off = Math.Sqrt(point.DistanceSquaredTo(spot)) - (Rivers.Width(strength) / 2 / Unit);
+                    double off = point.DistanceTo(spot) - (Rivers.Width(strength) / 2 / Unit);
                     water = Math.Max(water, Ease(1 - (Math.Abs(off - Beside) / 0.8)) * Math.Min(1.3, 0.6 + (0.2 * strength)));
                 }
                 if (coastal)
@@ -279,11 +274,10 @@ public sealed partial class Settlements
     {
         int region = Enumerable.Range(0, _world.Biomes.Length).MinBy(r => _world.Mesh.RegionPosition(r).DistanceSquaredTo(spot));
         Vec2 middle = _world.Mesh.RegionPosition(region);
-        var around = new List<int>(8);
-        _world.Mesh.RegionsAroundRegion(region, around);
+        int[] around = _world.Mesh.RegionsAround(region);
         (Vec2 best, double most, int first) = (default, double.MinValue, 0);
         foreach ((int k, Vec2 at) in Enumerable.Range(0, 49).Select(k => new Vec2(spot.X + (0.28 * ((k % 7) - 3)), spot.Y + (0.28 * ((k / 7) - 3)))).Index()
-            .Where(near => !around.Exists(n => _world.Mesh.RegionPosition(n).DistanceSquaredTo(near.Item) < middle.DistanceSquaredTo(near.Item)))
+            .Where(near => !around.Any(n => _world.Mesh.RegionPosition(n).DistanceSquaredTo(near.Item) < middle.DistanceSquaredTo(near.Item)))
             .OrderBy(near => near.Item.DistanceSquaredTo(spot)))
         {
             if (3 - Away(at) < most)
@@ -297,7 +291,7 @@ public sealed partial class Settlements
 
         // Close looks are dear, so only where water may run in between the hills.
         Site Look(Vec2 at, bool inlet = false) => _detail.SiteAt(at.X, at.Y) is var site && site is { Dry: true, Metres: >= 2.5 } && (inlet || Drowns(site)) ? _detail.SiteAt(at.X, at.Y, true) : site;
-        double Away(Vec2 at) => 0.15 * Math.Sqrt(at.DistanceSquaredTo(spot));
+        double Away(Vec2 at) => 0.15 * at.DistanceTo(spot);
         double Fits(Vec2 at)
         {
             if (Look(at, Inlet(at)) is not { Dry: true, Metres: >= 2.5, Slope: < 0.15 })
@@ -343,7 +337,7 @@ public sealed partial class Settlements
         {
             // On a coast people live off the sea: as near the shore as there is room for their houses.
             const double Stride = 40 / Unit;
-            int steps = (int)(Math.Sqrt(to.DistanceSquaredTo(from)) / Stride);
+            int steps = (int)(to.DistanceTo(from) / Stride);
             Vec2 Along(int k) => new(from.X + ((to.X - from.X) * k / steps), from.Y + ((to.Y - from.Y) * k / steps));
             Site There(int k) => _detail.SiteAt(Along(k).X, Along(k).Y, true);
             int shore = Enumerable.Range(1, steps).FirstOrDefault(k => There(k) is { Dry: false, Metres: < 0.5 });
@@ -376,8 +370,8 @@ public sealed partial class Settlements
         key = n > 0 ? StableHash.Combine(key, (ulong)n) : key;
         var rng = new Pcg32(key, key ^ 1);
         var spot = new Vec2((column + rng.NextDouble(0.05, 0.95)) * Parish, (row + rng.NextDouble(0.05, 0.95)) * Parish);
-        double near = Towns.Max(town => Ease(1.4 * (1 - (Math.Sqrt(town.At.DistanceSquaredTo(spot)) / (n > 0 ? 0.004 * town.Radius + 2 : town.Kind == SettlementKind.Town ? 8 : 16)))));
-        if (rng.NextDouble() >= 0.9 * near || (Village(column, row) is { } village && Math.Sqrt(village.At.DistanceSquaredTo(spot)) * Unit < village.Radius + 700))
+        double near = Towns.Max(town => Ease(1.4 * (1 - (town.At.DistanceTo(spot) / (n > 0 ? 0.004 * town.Radius + 2 : town.Kind == SettlementKind.Town ? 8 : 16)))));
+        if (rng.NextDouble() >= 0.9 * near || (Village(column, row) is { } village && village.At.DistanceTo(spot) * Unit < village.Radius + 700))
         {
             return null;
         }
@@ -397,7 +391,7 @@ public sealed partial class Settlements
         double near = 0.1;
         foreach (Settlement town in Towns)
         {
-            double away = Math.Sqrt(town.At.DistanceSquaredTo(at));
+            double away = town.At.DistanceTo(at);
             if (away * Unit < (1.5 * town.Radius) + 500)
             {
                 return 0; // its own fields

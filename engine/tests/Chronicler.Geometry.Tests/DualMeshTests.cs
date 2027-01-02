@@ -41,17 +41,11 @@ public class DualMeshTests
     public Property Neighbor_relation_is_symmetric(uint seed)
     {
         DualMesh mesh = Make(seed).Mesh;
-        var around = new List<int>();
-        var back = new List<int>();
         for (int r = 0; r < mesh.SolidRegionCount; r++)
         {
-            around.Clear();
-            mesh.RegionsAroundRegion(r, around);
-            foreach (int n in around)
+            foreach (int n in mesh.RegionsAround(r))
             {
-                back.Clear();
-                mesh.RegionsAroundRegion(n, back);
-                if (!back.Contains(r))
+                if (!mesh.RegionsAround(n).Contains(r))
                 {
                     return false.Label($"{n} does not list {r}");
                 }
@@ -64,31 +58,28 @@ public class DualMeshTests
     public void Only_boundary_regions_touch_the_ghost()
     {
         DualMesh mesh = Make(42).Mesh;
-        var around = new List<int>();
-        mesh.RegionsAroundRegion(mesh.GhostRegion, around);
+        int[] around = mesh.RegionsAround(mesh.GhostRegion);
         Assert.NotEmpty(around);
         Assert.All(around, r => Assert.True(mesh.IsBoundaryRegion(r), $"Hull region {r} is not a boundary point"));
-        Assert.Equal(mesh.BoundaryRegionCount, around.Count);
+        Assert.Equal(mesh.BoundaryRegionCount, around.Length);
     }
 
     [Fact]
     public void Interior_cells_are_closed_polygons_of_real_triangles_around_their_site()
     {
         (DualMesh mesh, IReadOnlyList<Vec2> boundary, _) = Make(7);
-        var triangles = new List<int>();
         for (int r = boundary.Count; r < mesh.SolidRegionCount; r++)
         {
-            triangles.Clear();
-            mesh.TrianglesAroundRegion(r, triangles);
-            Assert.InRange(triangles.Count, 3, 16);
+            int[] triangles = mesh.TrianglesAround(r);
+            Assert.InRange(triangles.Length, 3, 16);
             Assert.All(triangles, t => Assert.False(mesh.IsGhostTriangle(t)));
             // The site lies inside its own Voronoi cell (the polygon is convex and wound consistently).
             Vec2 site = mesh.RegionPosition(r);
             int sign = 0;
-            for (int i = 0; i < triangles.Count; i++)
+            for (int i = 0; i < triangles.Length; i++)
             {
                 Vec2 a = mesh.TrianglePosition(triangles[i]);
-                Vec2 b = mesh.TrianglePosition(triangles[(i + 1) % triangles.Count]);
+                Vec2 b = mesh.TrianglePosition(triangles[(i + 1) % triangles.Length]);
                 double cross = ((b.X - a.X) * (site.Y - a.Y)) - ((b.Y - a.Y) * (site.X - a.X));
                 int s = Math.Sign(cross);
                 if (s != 0)
@@ -156,16 +147,14 @@ public class DualMeshTests
     private static double AreaSpread(DualMesh mesh, int firstInterior)
     {
         var areas = new List<double>();
-        var triangles = new List<int>();
         for (int r = firstInterior; r < mesh.SolidRegionCount; r++)
         {
-            triangles.Clear();
-            mesh.TrianglesAroundRegion(r, triangles);
+            int[] triangles = mesh.TrianglesAround(r);
             double a2 = 0;
-            for (int i = 0; i < triangles.Count; i++)
+            for (int i = 0; i < triangles.Length; i++)
             {
                 Vec2 a = mesh.TrianglePosition(triangles[i]);
-                Vec2 b = mesh.TrianglePosition(triangles[(i + 1) % triangles.Count]);
+                Vec2 b = mesh.TrianglePosition(triangles[(i + 1) % triangles.Length]);
                 a2 += (a.X * b.Y) - (b.X * a.Y);
             }
             areas.Add(Math.Abs(a2) / 2);

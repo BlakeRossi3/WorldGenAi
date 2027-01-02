@@ -52,7 +52,6 @@ public sealed record Hydrology(Water[] Cover, int[] Downstream, float[] Flux, fl
         int[] downstream = new int[count];
         float[] filled = new float[count];
         bool[] visited = new bool[count];
-        var neighbors = new List<int>(8);
 
         bool[] sea = Sea(mesh, elevation);
 
@@ -72,9 +71,7 @@ public sealed record Hydrology(Water[] Cover, int[] Downstream, float[] Flux, fl
         var landOrder = new List<int>(count);
         while (flood.TryDequeue(out int r, out _))
         {
-            neighbors.Clear();
-            mesh.RegionsAroundRegion(r, neighbors);
-            foreach (int n in neighbors)
+            foreach (int n in mesh.RegionsAround(r))
             {
                 if (n >= count || visited[n])
                 {
@@ -128,12 +125,9 @@ public sealed record Hydrology(Water[] Cover, int[] Downstream, float[] Flux, fl
         bool[] sea = new bool[mesh.SolidRegionCount];
         var queue = new Queue<int>(Enumerable.Range(0, mesh.BoundaryRegionCount));
         Array.Fill(sea, true, 0, mesh.BoundaryRegionCount);
-        var neighbors = new List<int>(8);
         while (queue.TryDequeue(out int r))
         {
-            neighbors.Clear();
-            mesh.RegionsAroundRegion(r, neighbors);
-            foreach (int n in neighbors)
+            foreach (int n in mesh.RegionsAround(r))
             {
                 if (n < sea.Length && !sea[n] && elevation[n] <= Heightmap.SeaLevel)
                 {
