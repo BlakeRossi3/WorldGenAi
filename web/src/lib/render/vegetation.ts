@@ -504,7 +504,11 @@ export function furlong(x: number, y: number) {
 const spare = (g: Ground, luck: number) => {
 	if (!enclosed(g) || g.road < 5) return false;
 	if (luck > 0.9997) return true;
-	if (luck > 0.15) return false;
+	return luck < 0.15 && inHedge(g);
+};
+
+/** Whether a hedge runs there. */
+const inHedge = (g: Ground) => {
 	const { edge, hedged, field } = furlong(g.x, g.y);
 	return hedged && edge < 1.8 && !paddy(g, field);
 };
@@ -778,6 +782,17 @@ export function plantTrees(
 					: [rank, clears, planted ? -2 : 0.02 + 0.97 * felled];
 			const shaded = shade(j * size + i);
 			const foot = footing(x - x0, y - y0);
+			if (!planted && !shaw && enclosed({ ...g, use, road }) && road > 4 && inHedge(g)) {
+				// The hedge itself: thorn and hazel, kept low.
+				const grow = 0.8 + 0.4 * u(h2, 0);
+				trees.push([
+					...[x - x0, y - y0, 2.1 * grow, (1.5 + u(h3, 0)) * grow, Shape.shrub, u(h1, 1), 0, 0],
+					...tint(0x40562c, shaded * (0.85 + 0.3 * u(h2, 1)), u(h3, 1) - 0.5),
+					...[u(h3, 1) < 0.3 ? 5 : 0, foot, g.t, swing(line, g.rain)],
+					...[g.t < 15 ? 1 : 0, rank, clears, -2]
+				]);
+				continue;
+			}
 			if (!planted && (c <= 0 || u(h2, 0) >= c)) {
 				const size = 0.3 + 2.2 * u(h3, 1) ** 4;
 				if (u(h3, 0) < boulders(g) && g.water === 0) {

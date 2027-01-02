@@ -1,5 +1,6 @@
 // Photographs Poly Haven's scanned trees and grasses (CC0) into web/src/lib/render/scans/boughs.webp and grass.webp (D-107, D-122).
-//   node tools/scans/boughs.cjs CACHE_FOLDER boughs|grass      needs Playwright, api.polyhaven.com and dl.polyhaven.org
+// and a meadow from above into CACHE_FOLDER/meadow, where pack.py looks for it.
+//   node tools/scans/boughs.cjs CACHE_FOLDER boughs|grass|meadow      needs Playwright, api.polyhaven.com and dl.polyhaven.org
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
@@ -33,7 +34,17 @@ const GRASS = [
 	{ wide: 1.4, tall: 1.25, kinds: [{ name: 'corn', count: 100 }] },
 	{ wide: 1.4, tall: 1.25, kinds: [{ name: 'barley', count: 100 }] }
 ];
-const SHEET = { boughs: BOUGHS, grass: GRASS }[kind];
+/** What grows on 16 m of meadow, and how much of each. */
+const MEADOW = {
+	count: 90000,
+	plants: [
+		{ name: 'grass_medium_01', only: /tall|small|mid_b/, much: 5, scale: 1.5 },
+		{ name: 'grass_medium_02', only: /_[abc]$/, much: 2.5, scale: 1.5 },
+		{ name: 'dandelion_01', only: /_[cde]_/, much: 0.5, scale: 1.3 },
+		{ name: 'weed_plant_02', only: /_[bc]_/, much: 0.4, scale: 1.3 }
+	]
+};
+const SHEET = { boughs: BOUGHS, grass: GRASS, meadow: MEADOW }[kind];
 
 const get = async (url) => {
 	const answer = await fetch(url, { headers: { 'user-agent': 'curl/8' } });
@@ -45,7 +56,7 @@ async function fetchModel(name) {
 	const at = path.join(cache, name);
 	if (fs.existsSync(path.join(at, `${name}.gltf`))) return;
 	const files = JSON.parse(await get(`https://api.polyhaven.com/files/${name}`)), { url, include } = files.gltf['1k'].gltf;
-	const mask = kind === 'grass' ? [['mask.png', files.Alpha['1k'].png.url]] : []; // what the model itself leaves out
+	const mask = kind !== 'boughs' ? [['mask.png', files.Alpha['1k'].png.url]] : []; // what the model itself leaves out
 	for (const [file, from] of [...Object.entries(include).map(([f, { url }]) => [f, url]), ...mask, [`${name}.gltf`, url]]) {
 		const to = path.join(at, path.normalize(file));
 		if (!to.startsWith(at)) throw new Error(file);
@@ -55,7 +66,7 @@ async function fetchModel(name) {
 }
 
 (async () => {
-	for (const name of new Set(SHEET.flatMap(({ copies, kinds }) => (copies ?? kinds).map((one) => one.name))))
+	for (const name of new Set((SHEET.plants ?? SHEET.flatMap(({ copies, kinds }) => copies ?? kinds)).map((one) => one.name)))
 		if (name.includes('_')) await fetchModel(name);
 	const roots = { three: path.join(web, 'node_modules/three'), models: path.resolve(cache) };
 	const server = http
@@ -76,9 +87,12 @@ async function fetchModel(name) {
 		(text) => window.make(JSON.parse(text, (key, value) => (/skip|only/.test(key) && value.startsWith('/') ? new RegExp(value.slice(1)) : value))),
 		JSON.stringify(SHEET, (key, value) => (value instanceof RegExp ? `/${value.source}` : value))
 	);
-	const out = path.join(web, `src/lib/render/scans/${kind}.webp`);
-	fs.writeFileSync(out, Buffer.from(sheet.split(',')[1], 'base64'));
-	console.log(out, fs.statSync(out).size, 'bytes');
+	const pictures = kind === 'meadow' ? Object.entries(sheet).map(([name, url]) => [path.join(cache, kind, `${name}.jpg`), url]) : [[path.join(web, `src/lib/render/scans/${kind}.webp`), sheet]];
+	for (const [out, url] of pictures) {
+		fs.mkdirSync(path.dirname(out), { recursive: true });
+		fs.writeFileSync(out, Buffer.from(url.split(',')[1], 'base64'));
+		console.log(out, fs.statSync(out).size, 'bytes');
+	}
 	await browser.close();
 	server.close();
 })();

@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main] # other branches hold the same commits, and Mac runners are scarce
   pull_request:
 
 env:
@@ -69,7 +70,7 @@ jobs:
 
   gallery:
     name: Gallery (QA-004)
-    needs: [engine, web]
+    needs: web # not the engine's three: a Mac runner may take long to come
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

@@ -37,8 +37,8 @@ function flat(t: number, rain: number, metres = 100, hand = 255, size = map.tile
 }
 
 /** Everything planted on a flat tile; its trees alone, without the boulders. */
-function planted({ tile, snowline }: ReturnType<typeof flat>, x0 = 0, seed = 7) {
-	const trees = plantTrees(tile, map, x0, 0, 1, snowline, seed);
+function planted({ tile, snowline }: ReturnType<typeof flat>, x0 = 0, seed = 7, kept = false) {
+	const trees = plantTrees(tile, map, x0, 0, 1, snowline, seed, kept);
 	return Array.from({ length: trees.length / TREE_STRIDE }, (_, i) =>
 		trees.subarray(i * TREE_STRIDE, (i + 1) * TREE_STRIDE)
 	);
@@ -142,16 +142,24 @@ describe('plantTrees', () => {
 		land.tile.use.fill(170);
 		land.tile.rank.fill(9);
 		const trees = Array.from({ length: 30 }, (_, k) => k).flatMap((k) =>
-			planted(land, 64 * k).map((p) => ({ x: p[0] + 64 * k, y: p[1], since: p[18] }))
+			planted(land, 64 * k).map((p) => ({ x: p[0] + 64 * k, y: p[1], shape: p[4], since: p[18] }))
 		);
-		const hedged = trees.filter((t) => t.since === -2);
+		const [bushes, hedged] = [true, false].map((low) =>
+			trees.filter((t) => t.since === -2 && (t.shape === Shape.shrub) === low)
+		);
+		expect(bushes.length).toBeGreaterThan(5 * hedged.length);
+		// To within the half pixel their spot is read by.
+		const off = bushes
+			.map(({ x, y }) => furlong(x, y))
+			.filter((f) => f.edge > (f.hedged ? 2.5 : 0.7));
+		expect(off).toEqual([]);
 		expect(hedged.length).toBeGreaterThan(5);
 		// But for one here and there, left for its shade.
 		const lone = hedged.filter(({ x, y }) => !(furlong(x, y).hedged && furlong(x, y).edge < 3));
 		expect(lone.length).toBeLessThan(0.1 * hedged.length + 2);
-		// From further off they are all there is.
+		// From further off the trees are all there is.
 		const far = (k: number) =>
-			plantTrees(land.tile, map, 64 * k, 0, 1, land.snowline, 7, true).length / TREE_STRIDE;
+			planted(land, 64 * k, 7, true).filter((p) => p[4] !== Shape.shrub).length;
 		expect(Array.from({ length: 30 }, (_, k) => far(k)).reduce((a, b) => a + b)).toBe(
 			hedged.length
 		);

@@ -1,6 +1,7 @@
 """Packs photo scans of surfaces (Poly Haven, CC0) into the two pictures scans.ts loads (D-102).
 
-    python3 tools/scans/pack.py CACHE_FOLDER      # needs Pillow and numpy, and api.polyhaven.com and dl.polyhaven.org
+    node tools/scans/boughs.cjs CACHE_FOLDER meadow   # which has a picture of its own
+    python3 tools/scans/pack.py CACHE_FOLDER          # needs Pillow and numpy, and api.polyhaven.com and dl.polyhaven.org
 
 colour.webp: each colour as a share of the surface's mean, half of it at 128, so that a shader sets the mean itself.
 relief.webp: which way it tilts, right and up, and how open it lies to the sky. Four scans to a row, in the order of SCANS.
@@ -20,7 +21,7 @@ SCANS = [
     "medieval_blocks_03", "castle_wall_slates", "stone_wall", "medieval_red_brick",
     "medieval_wall_01", "weathered_brown_planks", "bark_brown_02", "thatch_roof_angled",
     "roof_slates_02", "clay_roof_tiles_02", "cobblestone_floor_08", "rock_face_03",
-    "aerial_grass_rock", "rocky_terrain_02", "aerial_rocks_04", "aerial_rocks_01",
+    "meadow", "rocky_terrain_02", "aerial_rocks_04", "aerial_rocks_01",
     "aerial_ground_rock", "aerial_beach_01", "snow_field_aerial", "dirt_aerial_03",
 ]
 GROUND = 12  # from here on they are the ground from the air

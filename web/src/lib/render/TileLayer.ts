@@ -502,10 +502,9 @@ export class TileLayer {
 		const corner = [east(tx * tileSize), south(ty * tileSize)];
 		const origin = [(tx * tileSize) / this.map.width, (ty * tileSize) / this.map.height];
 		if (tile.houses) {
-			const { group, uniforms, level } = tile.houses;
+			const { group, uniforms, lay } = tile.houses;
 			group.visible = true;
-			level(sees(corner, span));
-			uniforms.uCorner.value = corner;
+			lay(corner, sees);
 			uniforms.uOrigin.value = origin;
 			uniforms.uGrown.value = old && !old.houses ? fade : 1; // those of the coarser tile already stand
 		}
@@ -516,12 +515,11 @@ export class TileLayer {
 			tile.life.uniforms.uOrigin.value = origin;
 		}
 		if (tile.trees) {
-			const { group, uniforms, level } = tile.trees;
+			const { group, uniforms, lay } = tile.trees;
 			group.visible = true;
-			uniforms.uCorner.value = corner;
 			uniforms.uOrigin.value = origin;
 			uniforms.uGrown.value = fade;
-			level(sees(corner, span));
+			lay(corner, sees);
 		}
 	}
 
@@ -598,8 +596,10 @@ export class TileLayer {
 		if (this.gone) return;
 		const size = map.width / 2 ** z;
 		const pixel = (size * metres) / map.tileSize;
-		const trees = tile.trees?.length ? treeMeshes(this.shared, tile.trees) : null;
-		const houses = tile.buildings.length ? houseMeshes(this.shared, tile.buildings) : null;
+		const trees = tile.trees?.length ? treeMeshes(this.shared, tile.trees, size * metres) : null;
+		const houses = tile.buildings.length
+			? houseMeshes(this.shared, tile.buildings, size * metres)
+			: null;
 		const pits: Float32Array[] = [];
 		for (let k = 0; k < tile.buildings.length; k += STRIDE)
 			if (tile.buildings[k + 7] === 19) {

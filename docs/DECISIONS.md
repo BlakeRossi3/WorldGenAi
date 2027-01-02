@@ -794,3 +794,7 @@ Clothes are the body again, smoothed and a little larger; skirts, cloaks, hats, 
 Six pictures of 256×256 in one sheet of 241 KB: meadow, meadow with herbs, turf, grass in seed, wheat, barley. `tools/scans/boughs.cjs CACHE grass` makes them from scans by Poly Haven (CC0), and corn from a model of its own. They hold shares of the mean colour, so tufts take the colour of the ground they stand on, as all photos here do.
 Of 48,000 tufts a patch, two in five are spread over all of it. The others repeat in squares of a half, a quarter and an eighth of its width, and each is drawn in the one square nearest the eye. The shader works that out, so nothing is sent as the view moves. Near by 17 stand on a square metre where there was less than one.
 Grass overlaps a lot, so its pixels must cost little: one read of a picture each; light, haze and night are worked out once a tuft.
+
+## D-123 Tree crowns and a meadow measured from scans (2027-01-02)
+`tools/scans/crowns.py` groups the leaves of six scanned trees (Poly Haven, CC0) into 7, 14 and 36 boughs and their wood into 14 limbs, and keeps only places and sizes: 13 KB in `crowns.json`, a small texture the trees' shader reads. Each tree takes one, turned its own way. Spires, columns, palms and shrubs keep their drawn shapes. Shipping the models themselves was ruled out: most have one to two million triangles.
+The ground's photo of a meadow is our own: `tools/scans/meadow.html` sets 90,000 scanned plants on 16 m and looks down on them. Seen four times as large it also tells a pasture's patches.

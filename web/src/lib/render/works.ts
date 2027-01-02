@@ -289,7 +289,7 @@ export class Works {
 				const parts = seen.flatMap((work) => this.raise(work, metres));
 				const stones = parts.filter((part) => part.length === ROCK_STRIDE);
 				const built = parts.filter((part) => part.length > ROCK_STRIDE);
-				this.houses = houseMeshes(this.shared, Float32Array.from(built.flat()));
+				this.houses = houseMeshes(this.shared, Float32Array.from(built.flat()), 1);
 				this.rocks = rockMeshes(this.shared, stones);
 				this.group.add(this.houses.group, this.rocks.group);
 				const folk = seen.flatMap((work) => (work.what === LAIR ? this.gather(work, metres) : []));
@@ -311,12 +311,9 @@ export class Works {
 				}
 			}
 		}
-		for (const shown of [this.houses, this.rocks, this.folk])
-			if (shown)
-				shown.uniforms.uCorner.value = [
-					(this.anchor[0] - camera.x) * metres,
-					(this.anchor[1] - camera.y) * metres
-				];
+		const corner = [(this.anchor[0] - camera.x) * metres, (this.anchor[1] - camera.y) * metres];
+		this.houses?.lay(corner, () => 0);
+		for (const shown of [this.rocks, this.folk]) if (shown) shown.uniforms.uCorner.value = corner;
 		if (this.folk) {
 			this.folk.gather();
 			this.folk.uniforms.uOrigin.value = [

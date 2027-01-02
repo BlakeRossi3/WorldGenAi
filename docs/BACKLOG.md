@@ -243,6 +243,8 @@ see WORLD_BIBLE "Terrain shapes history" and D-015.
 - [x] WG-045 Roads keep dry — AC: no road runs into a lake, a pool or the sea (world 21, west of Kapran at `971.55,846.35`).
 - [x] TIME-069 Weddings and wars that make sense — AC: no one weds into a realm after its end (16 such in worlds 1 and 2); a war that has gone quiet ends, so none lasts a lifetime (the longest seen: 147 years); no name is an everyday English word ("Divorce II", world 256). *Done 2027-01-02: longest war 62 years, one everyday word left in 409,198 names.*
 - [x] RENDER-060 Grass and corn you can stand in — AC: at eye height a meadow and a cornfield cover the ground, from photographs, at no more than 20% of a frame more. *Done 2027-01-02.*
+- [x] RENDER-061 Countryside that looks grown — AC: crowns have the shape of real trees, fields have hedges one can see, meadows look like grass at 2 to 10 cm a pixel, and no view costs more than before. *Done 2027-01-02.*
+- [x] PERF-011 Nothing drawn that can't be seen — AC: trees and houses out of view cost nothing; forest and farmland close up take a fifth less time a frame. *Done 2027-01-02: 517 ms to 383 and 300 to 233, in software.*
 - [ ] TIME-070 Trade worth a war — AC: rich tolls start a few wars in a hundred, as SIMULATION.md says they can (0.3% now).
 - [ ] WEB-002 Share button + Open Graph image per world.
 - [x] CORE-004 Text seeds ("dragonfall") hashed to `WorldSeed` — D-030.

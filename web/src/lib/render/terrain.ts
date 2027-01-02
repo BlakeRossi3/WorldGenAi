@@ -122,7 +122,10 @@ vec3 cover(vec3 c, vec3 k, float worn, float rough, vec2 w, inout vec3 tilt) {
 	k.y *= (1.0 - 0.75 * sown) * (1.0 - worn) * (1.0 - cobbled);
 	vec3 tone = vec3(1.0);
 	vec2 lean = vec2(0.0);
-	strew(w, PASTURE, far, k.y * (1.0 - rough), tone, lean);
+	// Stones lie about where the grass is poor; where it is lush, the meadow's own picture seen four times as large tells its patches.
+	float lush = smoothstep(0.0, 0.05, c.g - c.r);
+	strew(w, PASTURE, far, k.y * (1.0 - rough) * (1.0 - lush), tone, lean);
+	strew(0.25 * w, MEADOW, far, k.y * (1.0 - rough) * lush, tone, lean);
 	strew(w, CRAG, far, k.y * rough, tone, lean);
 	strew(w, MEADOW, near, k.y * close, tone, lean);
 	tone = mix(vec3(dot(tone, vec3(0.3, 0.6, 0.1))), tone, smoothstep(-0.04, 0.04, c.g - c.r)); // what shows between the blades would be violet on brown earth

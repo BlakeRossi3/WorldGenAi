@@ -1,0 +1,95 @@
+<!doctype html>
+<script type="importmap">{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }</script>
+<script type="module">
+	// A meadow of scanned plants seen from straight above, for pack.py: see boughs.cjs.
+	import * as THREE from 'three';
+	import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+	const [SIZE, SHARP, WIDE] = [512, 4, 16]; // pixels, and metres across
+	const EARTH = [0.07, 0.066, 0.03, 0]; // moss and dead leaves, between the plants
+	const dice = (k) => (((Math.sin(k * 12.9898) * 43758.5453) % 1) + 1) % 1;
+	/** Noise that repeats after `n` cells, -1 to 1. */
+	const noise = (x, y, n, salt) => {
+		const [i, j] = [Math.floor(x), Math.floor(y)], [u, v] = [x - i, y - j].map((t) => t * t * (3 - 2 * t));
+		const at = (a, b) => dice(((i + a) % n) * 7.13 + ((j + b) % n) * 131.7 + salt);
+		return 2 * ((at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v) - 1;
+	};
+
+	window.make = async ({ plants, count }) => {
+		const renderer = new THREE.WebGLRenderer();
+		const scene = new THREE.Scene();
+		const spots = plants.map(() => []);
+		// Each kind in patches of its own, thicker here and thinner there.
+		for (let k = 0; k < count; k++) {
+			const [x, z] = [dice(k + 0.1), dice(k + 0.37)];
+			const thick = 0.5 + 0.5 * noise(4 * x, 4 * z, 4, 3) + 0.5 * noise(16 * x, 16 * z, 16, 5);
+			if (dice(k + 0.53) > 0.45 + 0.6 * thick) continue;
+			const share = plants.map(({ much }, p) => much * Math.exp(1.6 * noise(3 * x, 3 * z, 3, 11 + p) + 1.6 * noise(12 * x, 12 * z, 12, 31 + p)));
+			let pick = dice(k + 0.71) * share.reduce((a, b) => a + b), p = 0;
+			while (p < plants.length - 1 && (pick -= share[p]) >= 0) p++;
+			spots[p].push([x, z, 0.7 + 0.5 * thick + 0.4 * dice(k + 0.9), 6.28 * dice(k + 0.77), k]);
+		}
+		for (const [p, { name, only, scale }] of plants.entries()) {
+			const mask = Object.assign(await new THREE.TextureLoader().loadAsync(`/models/${name}/mask.png`), { flipY: false });
+			const parts = (await new GLTFLoader().loadAsync(`/models/${name}/${name}.gltf`)).scene.children.filter((part) => only.test(part.name));
+			parts.forEach((part, n) => {
+				const own = spots[p].filter(([, , , , k]) => k % parts.length === n);
+				const material = new THREE.ShaderMaterial({
+					side: THREE.DoubleSide,
+					glslVersion: THREE.GLSL3,
+					uniforms: { map: { value: part.material.map }, mask: { value: mask } },
+					vertexShader: `out vec2 vUv; out vec3 vN; out float vUp; void main() { vUv = uv; vec4 p = instanceMatrix * vec4(position, 1.0); vUp = p.y; vN = mat3(instanceMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * p; }`,
+					// Its own colour, darker deep down between the others; in the alpha how high it is.
+					fragmentShader: `uniform sampler2D map, mask; in vec2 vUv; in vec3 vN; in float vUp; out vec4 colour;
+						void main() {
+							if (texture(mask, vUv).r < 0.4) discard;
+							vec3 c = texture(map, vUv).rgb;
+							colour = vec4(c * (0.75 + 0.35 * abs(normalize(vN).y)) * mix(0.5, 1.1, smoothstep(0.0, 0.3, vUp)), 0.02 + vUp);
+						}`
+				});
+				// Those at its edges stand on the other side as well.
+				const all = own.flatMap(([x, z, size, turn]) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => [x + i, z + j, size, turn])).filter(([x, z]) => Math.max(Math.abs(x - 0.5), Math.abs(z - 0.5)) < 0.53));
+				const mesh = new THREE.InstancedMesh(part.geometry, material, all.length);
+				all.forEach(([x, z, size, turn], i) => {
+					const at = new THREE.Vector3((x - 0.5) * WIDE, 0, (z - 0.5) * WIDE);
+					mesh.setMatrixAt(i, new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), new THREE.Vector3(1, 1, 1).multiplyScalar(scale * size)));
+				});
+				mesh.frustumCulled = false;
+				scene.add(mesh);
+			});
+		}
+		const eye = new THREE.OrthographicCamera(-WIDE / 2, WIDE / 2, WIDE / 2, -WIDE / 2, 0, 20);
+		eye.position.y = 10;
+		eye.up.set(0, 0, -1);
+		eye.lookAt(0, 0, 0);
+		const shot = new THREE.WebGLRenderTarget(SIZE * SHARP, SIZE * SHARP, { type: THREE.FloatType });
+		renderer.setClearColor(0, 0);
+		renderer.setRenderTarget(shot);
+		renderer.render(scene, eye);
+		const fine = new Float32Array(4 * (SIZE * SHARP) ** 2), small = new Float32Array(4 * SIZE ** 2);
+		renderer.readRenderTargetPixels(shot, 0, 0, SIZE * SHARP, SIZE * SHARP, fine);
+		for (let y = 0; y < SIZE * SHARP; y++)
+			for (let x = 0; x < SIZE * SHARP; x++)
+				for (let i = 0; i < 4; i++) small[4 * (Math.floor(y / SHARP) * SIZE + Math.floor(x / SHARP)) + i] += (fine[4 * (y * SIZE * SHARP + x) + i] || EARTH[i]) / SHARP ** 2;
+		const high = (x, y) => small[4 * (((y + SIZE) % SIZE) * SIZE + ((x + SIZE) % SIZE)) + 3];
+		const sheet = (pixel) => {
+			const canvas = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }), pen = canvas.getContext('2d'), all = pen.createImageData(SIZE, SIZE);
+			for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) all.data.set([...pixel(x, y).map((v) => 255 * v), 255], 4 * ((SIZE - 1 - y) * SIZE + x));
+			pen.putImageData(all, 0, 0);
+			return canvas.toDataURL('image/jpeg', 0.95);
+		};
+		return {
+			diff: sheet((x, y) => [0, 1, 2].map((i) => Math.sqrt(small[4 * (y * SIZE + x) + i]))),
+			nor: sheet((x, y) => {
+				const [a, b] = [high(x - 1, y) - high(x + 1, y), high(x, y - 1) - high(x, y + 1)].map((d) => (d * SIZE) / WIDE / 2), long = Math.hypot(a, b, 1);
+				return [0.5 + (0.5 * a) / long, 0.5 + (0.5 * b) / long, 0.5 + 0.5 / long];
+			}),
+			// How open it lies to the sky: how high it stands over what is around it.
+			ao: sheet((x, y) => {
+				let around = 0;
+				for (let k = 0; k < 24; k++) around += high(x + Math.round(2.5 * Math.sqrt(k) * Math.cos(2.4 * k)), y + Math.round(2.5 * Math.sqrt(k) * Math.sin(2.4 * k))) / 24;
+				return Array(3).fill(Math.min(1, Math.max(0.3, 0.9 + 4 * (high(x, y) - around))));
+			})
+		};
+	};
+</script>

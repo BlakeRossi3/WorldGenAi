@@ -5,11 +5,14 @@ import {
 	InstancedBufferGeometry,
 	InstancedInterleavedBuffer,
 	InterleavedBufferAttribute,
-	Mesh
+	Mesh,
+	Uint16BufferAttribute,
+	type Sphere
 } from 'three';
 import { FAIRS } from '#lib/data/history.ts';
 import { BORDER, type TerrainTile } from '#lib/data/tiles.ts';
 import { clamp, hash } from './cells.ts';
+import { around, inCells, settle } from './cull.ts';
 import { material } from './easel.ts';
 import { seasonLibrary, swing } from './seasons.ts';
 import { airLibrary, lightLibrary, placeLibrary, type Shared } from './space.ts';
@@ -958,61 +961,81 @@ export function sorted(buildings: Float32Array) {
 /** The houses of a tile. */
 export type Houses = ReturnType<typeof houseMeshes>;
 
-/** A tile's buildings, from raise's output. */
-export function houseMeshes(shared: Shared, built: Float32Array) {
-	const [[houses_], ...works] = sorted(built);
-	const buildings = Float32Array.from(houses_);
-	const instanced = (
-		position: number[],
-		normal: number[],
-		index: number[],
-		buffer = houses,
-		size = 3
-	) => {
-		const geometry = new InstancedBufferGeometry();
-		geometry.setAttribute('aPosition', new Float32BufferAttribute(position, size));
-		geometry.setAttribute('aNormal', new Float32BufferAttribute(normal, 3));
-		for (const [name, size, offset] of [
-			['aPlace', 4, 0],
-			['aSize', 4, 4],
-			['aGround', 4, 8],
-			['aLight', 4, 12],
-			['aMade', 4, 16],
-			['aSince', 2, 20]
-		] as const)
-			geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, size, offset));
-		geometry.setIndex(index);
-		return geometry;
-	};
-	const houses = new InstancedInterleavedBuffer(buildings, STRIDE);
+/** Corners, their normals, and the triangles between them. */
+const corners = (position: number[], normal: number[], index: number[], size = 3) => ({
+	position: new Float32BufferAttribute(position, size),
+	normal: new Float32BufferAttribute(normal, 3),
+	index: new Uint16BufferAttribute(index, 1)
+});
+const WALLS = corners(shape.position, shape.normal, shape.index);
+const GROUND = corners(
+	[-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0],
+	new Array<number>(12).fill(0),
+	[0, 1, 2, 0, 2, 3]
+);
+const cards = Array.from({ length: PUFFS }, (_, k) => k);
+const SMOKE = corners(
+	cards.flatMap((k) => [-1, -1, k, 1, -1, k, 1, 1, k, -1, 1, k]),
+	new Array<number>(12 * PUFFS).fill(0),
+	cards.flatMap((k) => [0, 1, 2, 0, 2, 3].map((v) => 4 * k + v))
+);
+
+/** `things` in this shape, all of them in the sphere `around`. */
+function instanced(
+	{ position, normal, index }: ReturnType<typeof corners>,
+	things: InstancedInterleavedBuffer,
+	around: Sphere
+) {
+	const geometry = new InstancedBufferGeometry();
+	geometry.boundingSphere = around;
+	geometry.setAttribute('aPosition', position);
+	geometry.setAttribute('aNormal', normal);
+	for (const [name, size, offset] of [
+		['aPlace', 4, 0],
+		['aSize', 4, 4],
+		['aGround', 4, 8],
+		['aLight', 4, 12],
+		['aMade', 4, 16],
+		['aSince', 2, 20]
+	] as const)
+		geometry.setAttribute(name, new InterleavedBufferAttribute(things, size, offset));
+	geometry.setIndex(index);
+	return geometry;
+}
+
+/** The buildings of a tile `span` metres across, from raise's output. */
+export function houseMeshes(shared: Shared, built: Float32Array, span: number) {
+	const [[houses], ...works] = sorted(built);
 	const uniforms = {
 		...shared,
 		uCorner: { value: [0, 0] },
 		uOrigin: { value: [0, 0] },
 		uGrown: { value: 1 }
 	};
-	const walls = new Mesh(
-		instanced(shape.position, shape.normal, shape.index),
-		material(vertex, fragment, uniforms, { side: 2 })
-	);
-	const ground = new Mesh(
-		instanced(
-			[-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0],
-			new Array<number>(12).fill(0),
-			[0, 1, 2, 0, 2, 3]
-		),
-		material(groundVertex, groundFragment, uniforms, {
-			transparent: true,
-			premultipliedAlpha: true,
-			depthWrite: false,
-			side: 2
-		})
-	);
+	const clear = { transparent: true, premultipliedAlpha: true, depthWrite: false };
+	const wallLook = material(vertex, fragment, uniforms, { side: 2 });
+	const groundLook = material(groundVertex, groundFragment, uniforms, { ...clear, side: 2 });
+	const smokeLook = material(smokeVertex, smokeFragment, uniforms, clear);
+	const cells = inCells(Float32Array.from(houses), STRIDE, 9, span, 60).map((cell) => {
+		const { things, around } = cell;
+		const walls = new Mesh(instanced(WALLS, things, around), wallLook);
+		const ground = new Mesh(instanced(GROUND, things, around), groundLook);
+		const smoke = new Mesh(instanced(SMOKE, things, around), smokeLook);
+		let homes = things.count;
+		while (homes > 0 && inYard(things.array[(homes - 1) * STRIDE + 7])) homes--;
+		ground.geometry.instanceCount = smoke.geometry.instanceCount = homes;
+		[walls.renderOrder, ground.renderOrder, smoke.renderOrder] = [-1, 3, 4];
+		return { ...cell, walls, ground, smoke, homes };
+	});
 	const stones = works.flatMap(([list, bays], shape) => {
 		if (!list.length) return [];
 		const { position, normal, out, index } = shapes[shape];
-		const buffer = new InstancedInterleavedBuffer(Float32Array.from(list), STRIDE);
-		const geometry = instanced(position, normal, index, buffer, 4);
+		const own = Float32Array.from(list);
+		const geometry = instanced(
+			corners(position, normal, index, 4),
+			new InstancedInterleavedBuffer(own, STRIDE),
+			around(own, STRIDE, 9, 150)
+		);
 		geometry.setAttribute('aOut', new Float32BufferAttribute(out, 3));
 		if (bays.length)
 			geometry.setAttribute('aBay', new InstancedBufferAttribute(Float32Array.from(bays), 2));
@@ -1029,47 +1052,31 @@ export function houseMeshes(shared: Shared, built: Float32Array) {
 			{ side: 2 }
 		);
 		const mesh = new Mesh(geometry, look);
-		mesh.layers.enable(CASTS);
+		mesh.renderOrder = -1;
 		return [mesh];
 	});
-	const cards = Array.from({ length: PUFFS }, (_, k) => k);
-	const smoke = new Mesh(
-		instanced(
-			cards.flatMap((k) => [-1, -1, k, 1, -1, k, 1, 1, k, -1, 1, k]),
-			new Array<number>(12 * PUFFS).fill(0),
-			cards.flatMap((k) => [0, 1, 2, 0, 2, 3].map((v) => 4 * k + v))
-		),
-		material(smokeVertex, smokeFragment, uniforms, {
-			transparent: true,
-			premultipliedAlpha: true,
-			depthWrite: false
-		})
-	);
-	let homes = buildings.length / STRIDE;
-	while (homes > 0 && inYard(buildings[(homes - 1) * STRIDE + 7])) homes--;
-	ground.geometry.instanceCount = smoke.geometry.instanceCount = homes;
-	walls.layers.enable(CASTS);
+	for (const mesh of [...cells.map((c) => c.walls), ...stones]) mesh.layers.enable(CASTS);
+	const meshes = [...cells.flatMap((c) => [c.walls, c.ground, c.smoke]), ...stones];
 	const group = new Group();
-	const meshes = [walls, ground, smoke, ...stones];
-	meshes.forEach((mesh, k) => {
-		mesh.renderOrder = [-1, 3, 4][k] ?? -1;
-		mesh.frustumCulled = false;
-		group.add(mesh);
-	});
+	if (meshes.length) group.add(...meshes);
 	return {
 		group,
 		uniforms,
-		/** Draws what is small only where a nearest device pixel covers less than a metre: `mpp`. */
-		level: (mpp: number) => {
-			smoke.visible = mpp < 1;
-			walls.geometry.instanceCount = mpp < 1 ? buildings.length / STRIDE : homes;
-			walls.geometry.setDrawRange(0, mpp < 1 ? shape.index.length : shape.house);
+		/** Lays the tile's corner at (x, y) metres from the point looked at, and draws what is small only where `sees` tells that a nearest device pixel covers less than a metre. */
+		lay: ([x, y]: number[], sees: (corner: number[], span: number) => number) => {
+			uniforms.uCorner.value = [x, y];
+			settle(group, [x, y], shared.uLift.value);
+			for (const { walls, smoke, homes, things, corner, wide } of cells) {
+				const near = sees([x + corner[0], y + corner[1]], wide) < 1;
+				smoke.visible = near;
+				walls.geometry.instanceCount = near ? things.count : homes;
+				walls.geometry.setDrawRange(0, near ? shape.index.length : shape.house);
+			}
 		},
 		destroy: () => {
-			for (const mesh of meshes) {
-				mesh.geometry.dispose();
-				mesh.material.dispose();
-			}
+			for (const mesh of meshes) mesh.geometry.dispose();
+			for (const look of [wallLook, groundLook, smokeLook, ...stones.map((m) => m.material)])
+				look.dispose();
 		}
 	};
 }

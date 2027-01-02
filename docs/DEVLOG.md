@@ -2106,3 +2106,14 @@ There was one, three taps deep in the menu, and any tap on the map brought every
 - *Wars of hunger*: a ruler whose harvest failed may march on a neighbour whose did not. They start one war in a hundred, and the chronicle says how many had starved.
 **Goldens** changed on purpose, engine **0.85.0 → 0.86.0**: all histories differ, and the towns with them.
 **Limits** 39 of 1,662 famines have no bad weather at the realm's seat to show for it. Trade starts only 3 wars in 1,000.
+
+## 2027-01-02 (session 14) — Hedges, trees after real ones, a real meadow, and nothing drawn that can't be seen (RENDER-061, PERF-011)
+**Done**
+- *Trees* were balls of leaves spread evenly. Their boughs and limbs now stand where those of six scanned trees do (D-123), so crowns are lopsided and have gaps.
+- *Hedges* between fields were a dark line on the ground. They are bushes now, with trees in them, and come and go with their fields.
+- *Meadows* looked like lichen on rock between 2 and 10 cm a pixel, for the photo was half gravel. There is no free photo of a plain meadow from the air, so 16 m of scanned grasses, dandelions and weeds were planted and photographed from above. Stones are left to dry land.
+- *Out of view, not drawn*: trees and houses are kept in 16 cells a tile, and each cell is skipped out of view and picks its detail by its own distance (PERF-011). Before, all of a tile went through the shader, and with it every tree ever felled there.
+**Measured** in software, 400×250, ms a frame, before and after, with the new trees, hedges and meadow: farmland (world 1337) 300 → 233; forest (world 21) 517 → 383; the steep hills of PERF-007 (world 1) 283 → 250. Houses in cells took a town (world 99) from 300 to 283.
+**Limits** the trees of cells in view that were felled long ago still cost their share. Hedges have gaps where the lattice trees grow on misses their line.
+
+![Before and now](devlog/2027-01-02-hedges.jpg)

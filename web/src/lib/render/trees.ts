@@ -1,9 +1,10 @@
 import {
 	CustomBlending,
+	DataTexture,
 	DoubleSide,
+	FloatType,
 	Group,
 	InstancedBufferGeometry,
-	InstancedInterleavedBuffer,
 	LinearMipmapLinearFilter,
 	RepeatWrapping,
 	WebGLRenderTarget,
@@ -12,10 +13,13 @@ import {
 	GLSL3,
 	Mesh,
 	OneFactor,
+	RGBAFormat,
 	RawShaderMaterial,
+	Uint16BufferAttribute,
 	ZeroFactor
 } from 'three';
 import { picture, type Easel } from './easel.ts';
+import { inCells, settle } from './cull.ts';
 import { cellLibrary } from './cellular.ts';
 import { library } from './water.ts';
 import { seasonLibrary } from './seasons.ts';
@@ -24,6 +28,7 @@ import { TREE_STRIDE } from './vegetation.ts';
 import { lavaMapLibrary } from './lava.ts';
 import { airLibrary, lightLibrary, placeLibrary, treeLibrary, type Shared } from './space.ts';
 import { scanLibrary } from './scans.ts';
+import crowns from './scans/crowns.json';
 import { CASTS } from './sun.ts';
 
 /*
@@ -149,6 +154,7 @@ uniform sampler2D uBefore; // uPast 40 years ago
 uniform float uGrown; // 0 to 1 as a new tile's trees spring up
 uniform vec3 uWorks[4]; // great works: metres from the point looked at, and how far around them is clear
 uniform vec4 uLakes[2], uDams[2]; // see space.ts
+uniform sampler2D uCrowns; // real trees (crowns.py), one a row: 7, 14 and 36 boughs, each its place in the crown and its size, and both ends of 14 limbs with their girth
 ${placeLibrary}
 ${treeLibrary}
 ${depthLibrary}
@@ -225,6 +231,12 @@ flat out float vDown; // how far down the crown, 0 to 1
 flat out vec3 vColour;
 flat out float vBloom;
 
+// Its crown: how far it reaches, where its top is, how deep it hangs, and how the real tree is turned.
+float R, H, deep;
+mat2 turned;
+vec4 real(int k) { return texelFetch(uCrowns, ivec2(k, int(fract(aLook.y * 29.3) * float(textureSize(uCrowns, 0).y))), 0); }
+vec3 hung(vec3 p) { return vec3(turned * p.xy * R, H - deep * (1.0 - p.z)); }
+
 void main() {
 	gl_Position = place(uCorner + aTree.xy, aGround);
 	float stands = standing(), grown = grownHere() * abs(stands);
@@ -237,10 +249,13 @@ void main() {
 	int shape = int(aLook.x + 0.5);
 	bool palm = shape == 7 || shape == 9;
 	vec2 big = sized();
-	float R = big.x, H = big.y, deep = H * crownDepth(shape, R, H), u = aPosition.z;
+	(R = big.x, H = big.y, deep = H * crownDepth(shape, R, H));
+	float u = aPosition.z;
 	// No two trees have their boughs in the same places.
+	bool airy = shape > 0 && shape < 5 || shape == 6; // its boughs are where a real tree has them
 	float spin = 6.2832 * fract(aLook.y * 13.7), own = fract(sin(dot(aPosition, vec3(12.99, 78.23, 37.7)) + aLook.y * 90.0) * 4375.85);
-	vec2 dir = mat2(cos(spin), sin(spin), -sin(spin), cos(spin)) * aPosition.xy;
+	turned = mat2(cos(spin), sin(spin), -sin(spin), cos(spin));
+	vec2 dir = turned * aPosition.xy;
 	vec3 at, card = vec3(0.0); // where a bough is, and its corner from there, which faces the eye however the tree lies
 	vBark = u > 1.5 ? 1 : 0;
 	vNormal = vec3(dir, 0.0);
@@ -259,15 +274,18 @@ void main() {
 	} else if (u > 3.5) {
 		// A limb, from the trunk into the crown.
 		if (shape == 0 || shape > 4 && shape != 6) return;
-		vec2 aside = vec2(-dir.y, dir.x);
-		at = u < 4.5 ? vec3(0.0, 0.0, H - deep * (0.8 + 0.25 * own)) : vec3(dir * 0.72 * R, H - 0.4 * deep) + vec3(crownOffset(), 0.0);
-		vNormal = vec3(aside * aBough.x, aBough.y);
-		at += vNormal * girth * (u < 4.5 ? 0.6 : 0.15);
+		vec4 tip = real(57 + 2 * int(aBough.w)), fork = real(58 + 2 * int(aBough.w)), end = u < 4.5 ? fork : tip;
+		tip.xyz = hung(tip.xyz), fork.xyz = hung(fork.xyz);
+		vec3 way = normalize(tip.xyz - fork.xyz), aside = normalize(cross(way, vec3(0.3, 0.2, 1.0)));
+		at = u < 4.5 ? fork.xyz : tip.xyz;
+		at.xy += crownOffset() * smoothstep(-0.15, 0.2, end.z);
+		vNormal = aside * aBough.x + cross(way, aside) * aBough.y;
+		at += vNormal * girth * 0.8 * end.w;
 	} else if (u > 1.5) {
 		// The trunk: thicker at the foot, up into the crown; boulders and shrubs have none.
 		bool up = u > 2.5;
-		at = vec3(dir * (up ? palm ? 0.7 : 0.25 : 1.0) * girth, up ? (palm ? H : H - 0.35 * deep) : -0.4);
-		if (up) at.xy += crownOffset();
+		at = vec3(dir * (up ? palm ? 0.7 : airy ? 0.75 : 0.25 : 1.0) * girth, up ? (palm ? H : H - (airy ? 0.8 : 0.35) * deep) : -0.4);
+		if (up) at.xy += crownOffset() * (airy ? 0.0 : 1.0);
 	} else if (palm) {
 		// Fronds, each of so many pieces along it: the young ones stand up, the old ones hang.
 		if (aBough.z == 0.0) return;
@@ -317,11 +335,18 @@ void main() {
 				at.xy *= 0.55;
 			} else {
 				if (shape == 5) size *= vec2(0.7, 1.1);
+				if (airy) {
+					vec4 place_ = real(int(aBough.w) + (aBough.z > 0.9 ? 0 : aBough.z > 0.6 ? 7 : 21));
+					at = hung(place_.xyz);
+					size = vec2(vWide = (2.9 - 1.05 * aBough.z) * place_.w * R * (0.85 + 0.3 * own));
+					u = 1.0 - place_.z;
+					vNormal = vec3(at.xy, 1.2 * (at.z - H + 0.6 * deep)) / R;
+				}
 				vec3 out_ = vNormal + vec3(0.0, 0.0, shape == 4 ? -0.8 : 0.5);
 				float jitter = 1.2 * (fract(own * 17.3) - 0.5);
 				vSpin = normalize(vec2(dot(out_, across), dot(out_, along)) + vec2(0.01, 0.02));
 				vSpin = mat2(cos(jitter), sin(jitter), -sin(jitter), cos(jitter)) * vSpin;
-				at = mix(vec3(0.0, 0.0, H - 0.5 * deep), at, (shape == 5 ? 0.66 : 0.68) + (shape == 5 ? 0.2 : 0.38) * fract(own * 7.3));
+				if (!airy) at = mix(vec3(0.0, 0.0, H - 0.5 * deep), at, (shape == 5 ? 0.66 : 0.68) + (shape == 5 ? 0.2 : 0.38) * fract(own * 7.3));
 			}
 			if (vLeafless > 0.1 + 0.75 * fract(own * 5.7)) vLeaf = 5; // one after the other they shed their leaves
 			// However tall and slim the tree, its boughs leave no gaps.
@@ -330,7 +355,7 @@ void main() {
 			if (shape == 0) (at += card, card = vec3(0.0));
 		} else if (shape != 10) {
 			if (shape == 0) at = vec3(dir * mix(wide, 0.0, step(0.8, u)) * R, max(at.z, H - 0.86 * deep));
-			float core = (shape == 1 || shape == 3 ? 0.2 : shape == 0 ? 0.6 : shape == 5 ? 0.72 : 0.6) * (1.0 - vLeafless);
+			float core = (airy ? 0.15 : shape == 5 ? 0.72 : 0.6) * (1.0 - vLeafless);
 			at = mix(vec3(0.0, 0.0, H - 0.5 * deep), at, vec3(core, core, shape == 0 || shape == 5 ? 0.97 : core));
 		}
 		at.xy += crownOffset();
@@ -481,17 +506,11 @@ void main() {
 }
 `;
 
-interface Form {
-	position: number[];
-	bough: number[];
-	index: number[];
-}
-
 /**
  * A tree: a core in rings this far down the crown, 0 at the top to 1, each in `sides` steps; boughs spread evenly around it
  * like the seeds of a sunflower; a trunk under it of so many sides, and limbs that carry it.
  */
-function tree(rings: number[], sides: number, boughs: number, round = 3, limbs = 0): Form {
+function tree(rings: number[], sides: number, boughs: number, round = 3, limbs = 0) {
 	const position = [0, 0, 0];
 	const index: number[] = [];
 	const ring = (down: number, steps: number, shift = 0) => {
@@ -545,45 +564,41 @@ function tree(rings: number[], sides: number, boughs: number, round = 3, limbs =
 		}
 		index.push(corner, corner + 1, corner + 2, corner, corner + 2, corner + 3);
 	}
-	return { position, bough, index };
+	return {
+		position: new Float32BufferAttribute(position, 3),
+		bough: new Float32BufferAttribute(bough, 4),
+		index: new Uint16BufferAttribute(index, 1)
+	};
 }
 
 /** Trees by level of detail, with the metres a device pixel must cover for each to do. */
-const FORMS: [least: number, Form][] = [
+const FORMS: [least: number, ReturnType<typeof tree>][] = [
 	[0.3, tree([0.8], 5, 7)],
 	[0.1, tree([0.35, 0.85], 5, 14)],
-	[0, tree([0.2, 0.45, 0.7, 1], 8, 36, 5, 5)]
+	[0, tree([0.2, 0.45, 0.7, 1], 8, 36, 5, 14)]
 ];
+
+/** Real crowns: uCrowns. */
+const REAL = new DataTexture(
+	Float32Array.from(crowns.flat()),
+	crowns[0].length / 4,
+	crowns.length,
+	RGBAFormat,
+	FloatType
+);
+REAL.needsUpdate = true;
 
 /** The trees of a tile. */
 export type Trees = ReturnType<typeof treeMeshes>;
 
-/** A tile's trees, from plantTrees' output. */
-export function treeMeshes(shared: Shared, trees: Float32Array) {
-	const buffer = new InstancedInterleavedBuffer(trees, TREE_STRIDE);
-	const instanced = ({ position, bough, index }: Form) => {
-		const geometry = new InstancedBufferGeometry();
-		geometry.instanceCount = trees.length / TREE_STRIDE;
-		geometry.setAttribute('aPosition', new Float32BufferAttribute(position, 3));
-		geometry.setAttribute('aBough', new Float32BufferAttribute(bough, 4));
-		for (const [name, size, offset] of [
-			['aTree', 4, 0],
-			['aLook', 4, 4],
-			['aColour', 4, 8],
-			['aGround', 1, 12],
-			['aYear', 3, 13],
-			['aSince', 3, 16]
-		] as const)
-			geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, size, offset));
-		geometry.setIndex(index);
-		return geometry;
-	};
-	const forms = FORMS.map(([, form]) => instanced(form));
+/** The trees of a tile `span` metres across, from plantTrees' output. */
+export function treeMeshes(shared: Shared, trees: Float32Array, span: number) {
 	const uniforms = {
 		...shared,
 		uCorner: { value: [0, 0] },
 		uOrigin: { value: [0, 0] },
-		uGrown: { value: 0 }
+		uGrown: { value: 0 },
+		uCrowns: { value: REAL }
 	};
 	const material = new RawShaderMaterial({
 		glslVersion: GLSL3,
@@ -599,20 +614,47 @@ export function treeMeshes(shared: Shared, trees: Float32Array) {
 		blendSrcAlpha: ZeroFactor,
 		blendDstAlpha: OneFactor
 	});
-	const crowns = new Mesh(forms[0], material);
-	crowns.renderOrder = -1; // before the ground, so that it isn't shaded where trees hide it (PERF-006); so are houses
-	crowns.frustumCulled = false;
-	crowns.layers.enable(CASTS);
-	const group = new Group().add(crowns);
+	const group = new Group();
+	// A tree may be 45 m tall, and lean out.
+	const stands = inCells(trees, TREE_STRIDE, 12, span, 50).map(({ things, around, ...cell }) => {
+		const forms = FORMS.map(([, { position, bough, index }]) => {
+			const geometry = new InstancedBufferGeometry();
+			geometry.instanceCount = things.count;
+			geometry.boundingSphere = around;
+			geometry.setAttribute('aPosition', position);
+			geometry.setAttribute('aBough', bough);
+			for (const [name, size, offset] of [
+				['aTree', 4, 0],
+				['aLook', 4, 4],
+				['aColour', 4, 8],
+				['aGround', 1, 12],
+				['aYear', 3, 13],
+				['aSince', 3, 16]
+			] as const)
+				geometry.setAttribute(name, new InterleavedBufferAttribute(things, size, offset));
+			geometry.setIndex(index);
+			return geometry;
+		});
+		const crowns = new Mesh(forms[0], material);
+		crowns.renderOrder = -1; // before the ground, so that it isn't shaded where trees hide it (PERF-006); so are houses
+		crowns.layers.enable(CASTS);
+		group.add(crowns);
+		return { crowns, forms, ...cell };
+	});
 	return {
 		group,
 		uniforms,
-		/** Picks the crowns' geometry for a nearest device pixel of `mpp` metres. */
-		level: (mpp: number) => {
-			crowns.geometry = forms[FORMS.findIndex(([least]) => mpp >= least)];
+		/** Lays the tile's corner at (x, y) metres from the point looked at, each cell in the form its nearest device pixel asks for: `sees` tells the metres that covers. */
+		lay: ([x, y]: number[], sees: (corner: number[], span: number) => number) => {
+			uniforms.uCorner.value = [x, y];
+			settle(group, [x, y], shared.uLift.value);
+			for (const { crowns, forms, corner, wide } of stands) {
+				const mpp = sees([x + corner[0], y + corner[1]], wide);
+				crowns.geometry = forms[FORMS.findIndex(([least]) => mpp >= least)];
+			}
 		},
 		destroy: () => {
-			for (const form of forms) form.dispose();
+			for (const { forms } of stands) for (const form of forms) form.dispose();
 			material.dispose();
 		}
 	};

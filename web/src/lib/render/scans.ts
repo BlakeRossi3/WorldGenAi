@@ -16,7 +16,7 @@ import grass from './scans/grass.webp';
 /*
  * Photo scans of real surfaces (D-102), twenty in one texture array, so a shader takes any of them without another texture to bind.
  * They hold only how a surface differs from its mean: the shaders say what colour it has here, and from afar it fades into that by itself.
- * tools/scans/pack.py makes the two pictures, and boughs.cjs a third, of boughs of scanned trees (D-107): on the left how leaves tilt and how
+ * tools/scans/pack.py makes the two pictures (that of a meadow is of scanned plants set out on 16 m, D-123), and boughs.cjs a third, of boughs of scanned trees (D-107): on the left how leaves tilt and how
  * light they are, on the right where there are any.
  */
 

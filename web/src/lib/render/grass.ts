@@ -37,6 +37,7 @@ out vec2 vCorner;
 flat out vec3 vDark;   // black as the air shows it, and how far from it the ground's colour is
 flat out vec3 vColour;
 flat out vec2 vCard; // which photograph (boughs.cjs), and 1, or -1 if seen from behind
+flat out float vThere; // 0 to 1 as it comes into sight
 flat out float vFar; // 1 where its blades are too small to tell apart
 ${heightLibrary}
 ${placeLibrary}
@@ -74,7 +75,8 @@ void main() {
 	// It fades out as it gets too small, and seen from above, where there is nothing of it to see.
 	tall *= smoothstep(${GRASS}, 0.6 * ${GRASS}, vMpp) * smoothstep(0.97, 0.85, vView.z);
 	// A few pixels high, it would be no more than a dash, all the more where few stand.
-	if (tall < (1.0 + 0.6 * fract(own * 7.1)) * (level > 1.0 ? 8.0 : 15.0) * vMpp) return;
+	vThere = smoothstep(1.0, 1.8, tall / ((1.0 + 0.6 * fract(own * 7.1)) * (level > 1.0 ? 8.0 : 15.0) * vMpp));
+	if (vThere == 0.0) return;
 	vec4 paint = textureLod(uPaint, uv, 0.0);
 	float wide = (sward.a > 0.5 ? 0.2 + 0.6 * tall : 0.16 + 0.9 * tall) * (0.8 + 0.5 * fract(own * 7.1)) / sqrt(max(uThin, 0.1));
 	vec2 right = normalize(vec2(viewMatrix[0][0], -viewMatrix[1][0]));
@@ -98,6 +100,7 @@ in vec2 vCorner;
 flat in vec3 vDark;
 flat in vec3 vColour;
 flat in vec2 vCard;
+flat in float vThere;
 flat in float vFar;
 uniform sampler2DArray uGrass;
 out vec4 outColour;
@@ -105,7 +108,7 @@ void main() {
 	// A photograph of grass, seen from either side. From afar gaps and blades blur into each other, and no tuft stands out from the next.
 	float up = vCorner.y - 0.12 * vCorner.x * vCorner.x;
 	vec4 card = texture(uGrass, vec3(0.5 + 0.5 * vCorner.x * vCard.y, up, vCard.x));
-	float alpha = step(0.0, up) * mix(clamp((card.a - 0.45) / max(fwidth(card.a), 0.08) + 0.5, 0.0, 1.0), card.a, vFar);
+	float alpha = step(0.0, up) * mix(clamp((card.a - 0.45) / max(fwidth(card.a), 0.08) + 0.5, 0.0, 1.0), card.a, vFar) * vThere;
 	if (alpha < 0.1) discard;
 	// It is as light and dark as the photograph, and in part of its colours, but on the whole as the ground is.
 	vec3 share = 2.0 * card.rgb;
