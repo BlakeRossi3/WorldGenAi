@@ -16,7 +16,7 @@ public sealed partial class HistoryMaker
     // 1 for those who fight beside the attacker, -1 beside the defender, 0 for all others.
     private static int Side(War w, int realm) => w.Attacker == realm || w.Friends.Contains(realm) ? 1 : w.Defender == realm || w.Foes.Contains(realm) ? -1 : 0;
 
-    private bool AtWar(int a, int b) => _raging.Exists(w => Side(w, a) * Side(w, b) < 0);
+    private bool AtWar(int a, int b) => _raging.Exists(w => w.To == History.Years && Side(w, a) * Side(w, b) < 0);
 
     // What a realm can bring to bear in cell `c`: its loyal people, their arms and ruler, spread over its borders, less far from its seat.
     private double Strength(State s, int c)
@@ -113,6 +113,11 @@ public sealed partial class HistoryMaker
                 {
                     d.Bond = new Bond(d.Number, a.Number, war.To);
                     _bonds.Add(d.Bond);
+                }
+                // Else a marriage seals it, if the defender's house or the attacker's has a child of age.
+                else if (!Wed(d, a))
+                {
+                    Wed(a, d);
                 }
             }
         }

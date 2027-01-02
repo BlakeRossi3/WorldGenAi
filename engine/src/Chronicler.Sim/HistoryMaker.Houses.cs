@@ -116,14 +116,21 @@ public sealed partial class HistoryMaker
         {
             return;
         }
-        State other = _realms[_cradle.Pick(s.Neighbours)];
-        if (other.Size > 0 && other.Realm.Order == Order.Crown && other.Creed == s.Creed && !AtWar(s.Number, other.Number)
+        Wed(s, _realms[_cradle.Pick(s.Neighbours)]);
+    }
+
+    // A grown child of one house marries into the other, if there is one, and both are of one faith and at peace. Whether they did.
+    private bool Wed(State s, State other)
+    {
+        if (other.Size > 0 && s.Realm.Order == Order.Crown && other.Realm.Order == Order.Crown && other.Creed == s.Creed && !AtWar(s.Number, other.Number)
             && s.Realm.Line[^1].Brood.Find(child => child.To < 0 && child.Born <= _year - 15 && child.Born > _year - 35 && child.Died >= _year + Step) is Child bride)
         {
             (bride.To, bride.Wed) = (other.Number, Date(SomeYear(), s, other));
             _wed[(Math.Min(s.Number, other.Number), Math.Max(s.Number, other.Number))] = _year;
             Feel(s, other.Number, 0.4);
             Feel(other, s.Number, 0.4);
+            return true;
         }
+        return false;
     }
 }

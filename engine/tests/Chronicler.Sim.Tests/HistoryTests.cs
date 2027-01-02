@@ -361,6 +361,8 @@ public class HistoryTests
             // The few that outlast a generation were begun by those who had sworn it.
             Assert.InRange(history.Wars.Count(w => w.To - w.From > 30) / (double)history.Wars.Count, 0, 0.1);
             Assert.InRange(history.Wars.Count(w => w.Greatest is null) / (double)history.Wars.Count, 0, 0.06);
+            bool Wed(int realm, int to, int year) => history.Realms[realm].Rulers.Any(r => r.Children.Any(child => child.To == to && child.Wed >= year && child.Wed < year + History.Step));
+            Assert.InRange(history.Wars.Count(w => Wed(w.Attacker, w.Defender, w.To) || Wed(w.Defender, w.Attacker, w.To)) / (double)history.Wars.Count, 0.02, 0.2); // a marriage seals the peace
         }
     }
 
