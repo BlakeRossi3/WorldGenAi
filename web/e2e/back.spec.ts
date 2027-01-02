@@ -1,9 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect as quick, test } from '@playwright/test';
+
+const expect = quick.configure({ timeout: 60_000 }); // the map is drawn without a graphics card
 
 // The map itself needs the engine, which CI's gallery job runs.
 test.beforeEach(async ({ request }) => {
 	test.skip(!(await request.get('/api/health')).ok(), 'no engine on :5080');
-	test.setTimeout(240_000);
+	test.setTimeout(480_000);
 });
 
 test('the phone’s back gesture closes what is open before it leaves the world', async ({

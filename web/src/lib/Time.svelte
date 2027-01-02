@@ -122,7 +122,12 @@
 			<button type="submit">Go</button>
 		</form>
 	{:else}
-		<button type="button" class="year" onclick={() => (asking = true)} title="Go to a year">
+		<button
+			type="button"
+			class="year"
+			onclick={() => ([playing, asking] = [false, true])}
+			title="Go to a year"
+		>
 			<strong>
 				{year > dawn ? 'Year ' : ''}{Math.abs(year - dawn).toLocaleString('en-US')}{year > dawn
 					? ''
@@ -233,6 +238,7 @@
 	}
 	form input {
 		width: 6rem;
+		margin-left: 0.3rem;
 		height: 2.75rem;
 		font: inherit;
 		font-size: 1rem; /* smaller, and a phone zooms in on it */
