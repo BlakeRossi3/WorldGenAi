@@ -529,16 +529,17 @@ export function told(
 
 /** Says of a cell which town it lies near, as " near X", or '' if none is. */
 export function around({ mesh: { sites } }: History, towns: Map<number, string>) {
-	const all = [...towns];
 	const known = new Map<number, string>();
 	return (cell: number): string => {
 		let text = known.get(cell);
 		if (text === undefined) {
-			const far = ([c]: [number, string]) =>
-				Math.hypot(sites[2 * c] - sites[2 * cell], sites[2 * c + 1] - sites[2 * cell + 1]);
-			const [best] = all.toSorted((a, b) => far(a) - far(b));
-			text =
-				!best || far(best) > NEAR ? '' : best[0] === cell ? ` at ${best[1]}` : ` near ${best[1]}`;
+			const [x, y] = [sites[2 * cell], sites[2 * cell + 1]];
+			let [best, least] = [-1, Infinity];
+			for (const c of towns.keys()) {
+				const far = Math.hypot(sites[2 * c] - x, sites[2 * c + 1] - y);
+				if (far < least) [best, least] = [c, far];
+			}
+			text = least > NEAR ? '' : ` ${best === cell ? 'at' : 'near'} ${towns.get(best)}`;
 			known.set(cell, text);
 		}
 		return text;

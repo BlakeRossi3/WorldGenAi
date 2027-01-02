@@ -98,7 +98,7 @@
 				history = all;
 			});
 			void loadTowns(world.seed).then((all) => {
-				if (!disposed) towns = new Map(all.map((t) => [cellOf(world.mesh, t), t]));
+				if (!disposed) towns = new Map(all.toReversed().map((t) => [cellOf(world.mesh, t), t])); // the greatest of a cell stays
 			});
 			// A tap, not a drag, asks about a place.
 			let down = [0, 0];
