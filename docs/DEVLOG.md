@@ -2133,3 +2133,10 @@ There was one, three taps deep in the menu, and any tap on the map brought every
 - *Looking for a town's place* worked out all brooks around each spot, just to see that it is dry. It leaves them out: 13.0 → 6.3 s for the towns and roads of world 42, 6.4 → 4.9 for world 1337, on one core.
 **Tried and dropped** clouds marched in long strides and short ones: more broken, 14% slower.
 **Goldens** changed on purpose, engine **0.86.0 → 0.87.0**: histories and towns differ.
+
+## 2027-01-02 (session 14) — Dry grass and tall trees up close (RENDER-063)
+**Done**
+- *Dry and grazed land* close up, seen at a phone's size, was covered in flat dark dashes: tufts stretched to three or four times their height. Short grass now stands in domed tussocks, the fewer the drier.
+- *Tall slim trees* fell apart into separate clumps along a bare trunk. Their boughs grow with the crown's depth.
+- *Hay ricks, charcoal mounds and soot on ruins* were drawn in square blocks; they wear the scans of straw and earth, or a soft stain.
+**Looked at and left alone** dusk and night: the light changes over some seconds, and the survey had taken its pictures too early.

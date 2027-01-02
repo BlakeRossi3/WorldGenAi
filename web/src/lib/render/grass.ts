@@ -37,6 +37,7 @@ out vec2 vCorner;
 flat out vec3 vDark;   // black as the air shows it, and how far from it the ground's colour is
 flat out vec3 vColour;
 flat out vec2 vCard; // which photograph (boughs.cjs), and 1, or -1 if seen from behind
+flat out float vDome;  // how much lower it is at its sides
 flat out float vThere; // 0 to 1 as it comes into sight
 flat out float vFar; // 1 where its blades are too small to tell apart
 ${heightLibrary}
@@ -56,8 +57,11 @@ void main() {
 	if (spot != clamp(spot, 0.0, 1.0) || (level > 0.0 && off > 0.5)) return;
 	vec2 uv = uRect.xy + spot * uRect.z;
 	vec4 sward = textureLod(uSward, uv, 0.0);
-	if (sward.b > 0.03) sward.b = max(sward.b, 0.11); // the shortest turf that shows
-	float own = aSpot.z, tall = 1.6 * sward.b * (0.65 + 0.5 * own) * uFade;
+	// Where it stays short it stands in tussocks, the fewer the drier, with turf too low to see between them.
+	float own = aSpot.z, tussock = sward.a > 0.5 ? 0.0 : smoothstep(0.28, 0.12, sward.b);
+	if (sward.b < 0.03 || fract(own * 53.7) > 1.0 - tussock * (0.7 - 2.5 * sward.b)) return;
+	sward.b = mix(sward.b, 0.24 - 0.1 * sward.b, tussock);
+	float tall = 1.6 * sward.b * (0.65 + 0.5 * own) * uFade;
 	vec2 wet = textureLod(uWet, uv, 0.0).rg;
 	if (tall < 0.06 || wet.r + wet.g > 0.3) return;
 	vec2 at = uPatch.xy + spot * uPatch.z;
@@ -78,18 +82,19 @@ void main() {
 	vThere = smoothstep(1.0, 1.8, tall / ((1.0 + 0.6 * fract(own * 7.1)) * (level > 1.0 ? 8.0 : 15.0) * vMpp));
 	if (vThere == 0.0) return;
 	vec4 paint = textureLod(uPaint, uv, 0.0);
-	float wide = (sward.a > 0.5 ? 0.2 + 0.6 * tall : 0.16 + 0.9 * tall) * (0.8 + 0.5 * fract(own * 7.1)) / sqrt(max(uThin, 0.1));
+	float wide = (sward.a > 0.5 ? 0.2 + 0.6 * tall : (0.1 - 0.1 * tussock + 0.8 * tall)) * (0.8 + 0.5 * fract(own * 7.1)) / sqrt(max(uThin, 0.1));
 	vec2 right = normalize(vec2(viewMatrix[0][0], -viewMatrix[1][0]));
 	float gust = sin(1.6 * uTime + 0.11 * at.x + 0.05 * at.y) + 0.5 * sin(3.7 * uTime + 0.5 * at.x - 0.3 * at.y + 6.0 * own);
 	at += right * aCorner.x * wide + aCorner.y * aCorner.y * tall * (0.1 + 0.07 * gust) * vec2(0.92, 0.39);
 	gl_Position = place(at, ground + (aCorner.y * tall - 0.05) / uLift);
 	vCorner = aCorner;
+	vDome = mix(0.1, 0.35, tussock);
 	float kind = fract(own * 29.3);
 	vCard.x = sward.a > 0.5 ? (sward.b > 0.3 ? 4.0 + step(0.5, fract(7.0 * sward.r + 3.0 * sward.g)) : 2.0) : sward.b < 0.16 ? 2.0 : kind < 0.2 ? 1.0 : kind < 0.7 ? 0.0 : 3.0;
 	vCard.y = fract(own * 17.9) < 0.5 ? -1.0 : 1.0;
 	vFar = smoothstep(0.004, 0.03, vMpp);
 	vDark = air(vec3(0.0), uMpp);
-	vColour = air(0.84 * beyond(paint.rgb) * (0.92 + 0.2 * fract(own * 13.7)), uMpp) - vDark;
+	vColour = air((0.84 + 0.2 * tussock) * beyond(paint.rgb) * (0.92 + 0.2 * fract(own * 13.7)), uMpp) - vDark;
 }
 `;
 
@@ -100,13 +105,14 @@ in vec2 vCorner;
 flat in vec3 vDark;
 flat in vec3 vColour;
 flat in vec2 vCard;
+flat in float vDome;
 flat in float vThere;
 flat in float vFar;
 uniform sampler2DArray uGrass;
 out vec4 outColour;
 void main() {
 	// A photograph of grass, seen from either side. From afar gaps and blades blur into each other, and no tuft stands out from the next.
-	float up = vCorner.y - 0.12 * vCorner.x * vCorner.x;
+	float up = vCorner.y + vDome * vCorner.x * vCorner.x;
 	vec4 card = texture(uGrass, vec3(0.5 + 0.5 * vCorner.x * vCard.y, up, vCard.x));
 	float alpha = step(0.0, up) * mix(clamp((card.a - 0.45) / max(fwidth(card.a), 0.08) + 0.5, 0.0, 1.0), card.a, vFar) * vThere;
 	if (alpha < 0.1) discard;

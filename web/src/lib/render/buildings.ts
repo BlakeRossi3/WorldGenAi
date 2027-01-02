@@ -533,9 +533,9 @@ void main() {
 			c *= (0.85 + 0.3 * hash(floor(fruit.x) + 7.0 * row)) * mix(0.75, 1.15 - 2.4 * dot(round_, round_), smoothstep(0.1, 0.02, pixel)) * (abs(basket.y) > 0.46 ? 0.4 : 1.0);
 		} else if (vRoof < 0.5 && vFace.y > 0.9 && abs(vFace.x) < 0.5 * vSize.x - 0.12) discard;
 	} else if (kind == 14) {
-		// Turf over earth.
-		float tuft = hash(floor(vFace.x / 0.4) + 7.0 * floor(vFace.y / 0.4));
-		c = mix(vec3(0.35, 0.39, 0.19), vec3(0.62, 0.56, 0.36), vMade.w) * (0.8 + 0.4 * mix(0.5, tuft, smoothstep(0.5, 0.15, pixel)));
+		// Turf over earth, or hay.
+		c = mix(vec3(0.35, 0.39, 0.19), vec3(0.62, 0.56, 0.36), vMade.w);
+		skin = vMade.w > 0.5 ? REED : MEADOW;
 	} else if (kind == 16) {
 		// Four arms, each with a cloth on laths to one side.
 		vec2 p = abs(vFace.x) > abs(vFace.y) ? vec2(abs(vFace.x), sign(vFace.x) * vFace.y) : vec2(abs(vFace.y), -sign(vFace.y) * vFace.x);
@@ -552,11 +552,11 @@ void main() {
 		c = mix(vec3(0.34, 0.26, 0.18), vec3(0.2, 0.19, 0.13), smoothstep(1.2, 2.2, r));
 	} else if (kind == 25) {
 		// Turf and earth over the smouldering wood, scorched where the smoke gets out; or the black ring it leaves.
-		float speck = hash(floor(vFace.x / 0.16) + 7.0 * floor(vFace.y / 0.13) + look), sod = hash(floor(vFace.x / 0.6) + 5.0 * floor(vFace.y / 0.5 + 0.3 * vFace.x) + look);
+		float speck = texture(uRock, vFace / vec2(3.1, 2.7) + look).b;
 		if (vRoof > 0.5 ? vNormal.z > 0.99 : vSize.y < 0.2) {
 			if (vRoof < 0.5 || length(vFace) > vSize.x * (0.42 + 0.08 * speck)) discard;
 			c = vec3(0.1, 0.09, 0.08) * (0.8 + 0.6 * speck);
-		} else c = mix(vec3(0.27, 0.23, 0.17), vec3(0.33, 0.34, 0.2), 0.6 * sod) * (0.75 + 0.5 * mix(0.5, speck, smoothstep(0.16, 0.06, pixel))) * mix(0.5, 1.0, smoothstep(0.1, 0.9, vFace.y));
+		} else (c = mix(vec3(0.27, 0.23, 0.17), vec3(0.33, 0.34, 0.2), speck) * mix(0.5, 1.0, smoothstep(0.1, 0.9, vFace.y)), skin = EARTH);
 	} else if (kind == 26) {
 		// Clay, or courses of brick, scorched towards the top; fire in its mouth.
 		bool kiln = vSize.x > 3.0;
@@ -626,7 +626,7 @@ void main() {
 		bool kerb = vSize.x < 3.0 && vFace.y < 0.9;
 		c = vFace.y > 0.9 ? vec3(0.4, 0.31, 0.22) : kerb ? stone : vec3(0.16, 0.13, 0.11);
 		skin = kerb ? FIELDSTONE : PLANKS;
-	} else if (kind == 10) c = mix(vec3(0.72, 0.6, 0.34), vec3(0.58, 0.5, 0.32), own) * (0.9 + 0.2 * hash(floor(vFace.x / 0.3) + 5.0 * floor(vFace.y / 0.25)));
+	} else if (kind == 10) (c = mix(vec3(0.72, 0.6, 0.34), vec3(0.58, 0.5, 0.32), own), skin = REED);
 	else if (kind == 11) {
 		// Beds of greens in rows, each of its own kind; from afar their mean.
 		if (pixel < 0.25 && uCast.w == 0.0) c = grown(vRight, look, green);
@@ -770,7 +770,7 @@ void main() {
 	if (vRuin == -1 && (vRoof > 0.5 || walls < 2 || walls > 4)) c = mix(vec3(0.66, 0.5, 0.32), vec3(0.74, 0.6, 0.42), own); // fresh from the wood
 	if (vRuin > 0) {
 		// Soot, or moss.
-		float patch_ = hash(floor(vFace.x / 0.5) + 9.0 * floor(vFace.y / 0.4) + look);
+		float patch_ = smoothstep(0.25, 0.75, texture(uRock, vFace / vec2(9.0, 7.0) + look).b);
 		c = vRuin == 2 ? mix(0.55 * c, vec3(0.05, 0.045, 0.04), (walls == 2 || walls == 3 ? 0.0 : 0.35) + 0.6 * patch_) : mix(0.8 * c, vec3(0.3, 0.34, 0.2), 0.2 + 0.5 * patch_);
 		lamps = vec3(0.0);
 	}

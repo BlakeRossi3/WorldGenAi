@@ -338,7 +338,8 @@ void main() {
 				if (airy) {
 					vec4 place_ = real(int(aBough.w) + (aBough.z > 0.9 ? 0 : aBough.z > 0.6 ? 7 : 21));
 					at = hung(place_.xyz);
-					size = vec2(vWide = (2.9 - 1.05 * aBough.z) * place_.w * R * (0.85 + 0.3 * own));
+					float slim = max(1.0, 0.4 * deep / R);
+					size = vec2(sqrt(slim), slim) * (vWide = (2.9 - 1.05 * aBough.z) * place_.w * R * (0.85 + 0.3 * own));
 					u = 1.0 - place_.z;
 					vNormal = vec3(at.xy, 1.2 * (at.z - H + 0.6 * deep)) / R;
 				}
