@@ -245,18 +245,21 @@ public sealed partial class Settlements
         public int[] Seen { get; } = new int[columns * rows];
         public int[] Done { get; } = new int[columns * rows]; // the last search that has gone on from it
         public int Search { get; set; }
-        public Dictionary<(int, int), bool> Steps { get; } = []; // whether the way between two places next to each other is dry
+        private readonly bool?[] _firm = new bool?[4 * columns * rows]; // whether the way to each of the four places next to one that come after it is dry, as far as anyone has looked
 
+        // Whether the way from a place to the one next to it in direction k is known to lead through water, k counting a square of nine from 0.
+        public bool Drowned(int at, int k) => _firm[Step(at, k)] == false;
+
+        // The same on dry land, after a look.
         public bool Firm((int X, int Y) from, (int X, int Y) to, TerrainDetail detail)
         {
-            (int a, int b) = (Math.Min(At(from), At(to)), Math.Max(At(from), At(to)));
-            if (!Steps.TryGetValue((a, b), out bool firm))
-            {
-                (Vec2 p, Vec2 q) = (Place(from), Place(to));
-                Steps[(a, b)] = firm = Enumerable.Range(1, 3).All(k => !AtSea(detail.SiteAt(p.X + (k * (q.X - p.X) / 4), p.Y + (k * (q.Y - p.Y) / 4))));
-            }
-            return firm;
+            (Vec2 p, Vec2 q) = (Place(from), Place(to));
+            return _firm[Step(At(from), (3 * (to.Y - from.Y + 1)) + to.X - from.X + 1)]
+                ??= Enumerable.Range(1, 3).All(k => !AtSea(detail.SiteAt(p.X + (k * (q.X - p.X) / 4), p.Y + (k * (q.Y - p.Y) / 4))));
         }
+
+        // Where a step stands in _firm: with whichever of its ends comes first.
+        private int Step(int at, int k) => k > 4 ? (4 * at) + k - 5 : (4 * (at + (k % 3) - 1 + (((k / 3) - 1) * Columns))) + 3 - k;
 
         public int At((int X, int Y) node) => ((node.Y + Margin) * Columns) + node.X + Margin;
 
@@ -302,7 +305,7 @@ public sealed partial class Settlements
             {
                 int next = here + (k % 3) - 1 + (((k / 3) - 1) * ground.Columns);
                 Look(next);
-                if (ground.Done[next] == search || (ground.Sea[next] && next != goal) || !ground.Steps.GetValueOrDefault((Math.Min(here, next), Math.Max(here, next)), true))
+                if (ground.Done[next] == search || (ground.Sea[next] && next != goal) || ground.Drowned(here, k))
                 {
                     continue;
                 }
@@ -366,7 +369,9 @@ public sealed partial class Settlements
 
     // Adds the way from a to b to `line`, halved again and again, each middle moved aside to where the ground is easiest, or
     // where it happened to be trodden. False if it runs into the sea or a lake.
-    private bool Bend(Vec2 a, Vec2 b, List<Vec2> line)
+    private bool Bend(Vec2 a, Vec2 b, List<Vec2> line) => Bend(a, _detail.SiteAt(a.X, a.Y).Metres, b, _detail.SiteAt(b.X, b.Y).Metres, line);
+
+    private bool Bend(Vec2 a, double ha, Vec2 b, double hb, List<Vec2> line)
     {
         double run = Math.Sqrt(a.DistanceSquaredTo(b));
         if (run < 0.3)
@@ -374,9 +379,7 @@ public sealed partial class Settlements
             line.Add(b);
             return true;
         }
-        double ha = _detail.SiteAt(a.X, a.Y).Metres, hb = _detail.SiteAt(b.X, b.Y).Metres, least = double.MaxValue;
-        Vec2 middle = default;
-        bool dry = true;
+        (Vec2 middle, double metres, double least, bool dry) = (default, 0, double.MaxValue, true);
         for (int k = -3; k <= 3; k++)
         {
             double aside = 0.08 * k;
@@ -384,9 +387,9 @@ public sealed partial class Settlements
             Site site = _detail.SiteAt(at.X, at.Y);
             double cost = ((Math.Abs(site.Metres - ha) + Math.Abs(site.Metres - hb)) / (run * Unit)) + (0.5 * site.Slope) + (0.012 * Math.Abs(k)) + (0.08 * _wander.Sample(1.7 * at.X, 1.7 * at.Y))
                 + (AtSea(site) ? 1 : site.Dry ? site.Brook < 1.5 ? 0.05 : 0 : 0.3);
-            (middle, least, dry) = cost < least ? (at, cost, !AtSea(site)) : (middle, least, dry);
+            (middle, metres, least, dry) = cost < least ? (at, site.Metres, cost, !AtSea(site)) : (middle, metres, least, dry);
         }
-        return Bend(a, middle, line) & Bend(middle, b, line) & dry;
+        return Bend(a, ha, middle, metres, line) & Bend(middle, metres, b, hb, line) & dry;
     }
 
     // Corners cut once, rounded to 1 cm: servers send each other roads (D-103).

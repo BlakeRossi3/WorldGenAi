@@ -211,6 +211,7 @@ public sealed partial class Settlements
     private Vec2? Ground(int r, bool port = false)
     {
         const double Step = 0.5, Beside = 0.35; // Beside: from the middle of the town to the middle of a small river
+        double help = port ? 2.5 : 1.3; // the most that water makes up for
         double reach = port ? 11 : 5.5; // the shore may lie in a cell of the sea
         Vec2 at = _world.Mesh.RegionPosition(r);
         bool coastal = port || _world.Land.CoastDistance[r] <= 2;
@@ -236,7 +237,8 @@ public sealed partial class Settlements
             {
                 var spot = new Vec2(x, y);
                 bool within = Math.Min(x, y) > 6 && x < _world.Settings.Width - 6 && y < _world.Settings.Height - 6;
-                if (!within || others.Exists(other => other.DistanceSquaredTo(spot) < at.DistanceSquaredTo(spot)))
+                double far = spot.DistanceSquaredTo(at) / 200;
+                if (!within || 1 - far + help <= most || others.Exists(other => other.DistanceSquaredTo(spot) < at.DistanceSquaredTo(spot)))
                 {
                     continue;
                 }
@@ -245,10 +247,10 @@ public sealed partial class Settlements
                 {
                     continue;
                 }
-                double score = 1 - (6 * site.Slope) - (spot.DistanceSquaredTo(at) / 200) - (Ease((site.Brook - 30) / 60) * 0.5);
-                if (score + (port ? 2.5 : 1.3) <= most)
+                double score = 1 - (6 * site.Slope) - far - (Ease((site.Brook - 30) / 60) * 0.5);
+                if (score + help <= most)
                 {
-                    continue; // no water makes up for that
+                    continue;
                 }
                 double water = 0;
                 foreach ((Vec2 point, double strength) in river)
